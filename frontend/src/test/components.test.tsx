@@ -1,0 +1,273 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import App from "../App";
+import Shell from "../Shell";
+import Metric from "../components/Metric";
+import MiniChart from "../components/MiniChart";
+import Page from "../components/Page";
+import RoomCard from "../components/RoomCard";
+import DeviceRow from "../components/DeviceRow";
+import SectionTitle from "../components/SectionTitle";
+import SettingRow from "../components/SettingRow";
+import Dashboard from "../pages/Dashboard";
+import Rooms from "../pages/Rooms";
+import RoomDetail from "../pages/RoomDetail";
+import Devices from "../pages/Devices";
+import AutomationsPage from "../pages/AutomationsPage";
+import ScenesPage from "../pages/ScenesPage";
+import EnergyPage from "../pages/EnergyPage";
+import HistoryPage from "../pages/HistoryPage";
+import SettingsPage from "../pages/SettingsPage";
+import NotFoundPage from "../pages/NotFoundPage";
+import { api } from "../api";
+import type { AppData } from "../appTypes";
+import type { Capability, Device, Room } from "../types";
+vi.mock("../api", () => ({
+  api: {
+    home: vi.fn(),
+    scenes: vi.fn(),
+    automations: vi.fn(),
+    history: vi.fn(),
+    command: vi.fn(),
+    activateScene: vi.fn(),
+    runAutomation: vi.fn(),
+    createAutomation: vi.fn(),
+    updateAutomation: vi.fn(),
+    deleteAutomation: vi.fn(),
+    runs: vi.fn(),
+    notifications: vi.fn(),
+    readNotification: vi.fn(),
+  },
+}));
+const cap = (
+  id: string,
+  kind: string,
+  value: number | boolean,
+  unit?: string,
+  writable = false,
+): Capability => ({ id, kind, name: kind, writable, unit, value });
+const light: Device = {
+  id: "light",
+  room_id: "r1",
+  name: "Floor Lamp",
+  available: true,
+  capabilities: [
+    cap("switch", "switch", false, undefined, true),
+    cap("bright", "brightness", 0, "%", true),
+  ],
+};
+const lounge: Room = {
+  id: "r1",
+  name: "Lounge",
+  devices: [
+    {
+      id: "temp",
+      room_id: "r1",
+      name: "Temperature",
+      available: true,
+      capabilities: [cap("temperature", "temperature", 22.1, "°C")],
+    },
+    {
+      id: "humidity",
+      room_id: "r1",
+      name: "Humidity",
+      available: true,
+      capabilities: [cap("humidity", "humidity", 46, "%")],
+    },
+    light,
+    {
+      id: "climate",
+      room_id: "r1",
+      name: "Climate",
+      available: true,
+      capabilities: [cap("target", "target_temperature", 21, "°C", true)],
+    },
+    {
+      id: "energy",
+      room_id: "r1",
+      name: "Energy Monitor",
+      available: true,
+      capabilities: [
+        cap("power", "power", 1.8, "kW"),
+        cap("energy", "energy", 4.8, "kWh"),
+      ],
+    },
+  ],
+};
+const outside: Room = {
+  id: "out",
+  name: "Outside",
+  devices: [
+    {
+      id: "outside-temp",
+      room_id: "out",
+      name: "Temperature",
+      available: true,
+      capabilities: [cap("outside-temperature", "temperature", 15, "°C")],
+    },
+  ],
+};
+const data: AppData = {
+  home: { id: "home", name: "My Home", rooms: [lounge, outside] },
+  scenes: [{ id: "scene", name: "Movie Night", icon: "film", actions: [] }],
+  automations: [
+    {
+      id: "automation",
+      name: "Lamp rule",
+      enabled: true,
+      trigger_capability_id: "temperature",
+      above: 24,
+      action: { device_id: "light", capability_id: "switch", value: true },
+    },
+  ],
+};
+const wrap = (ui: ReactNode, path = "/") =>
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+beforeEach(() => {
+  vi.mocked(api.home).mockResolvedValue(data.home);
+  vi.mocked(api.scenes).mockResolvedValue(data.scenes);
+  vi.mocked(api.automations).mockResolvedValue(data.automations);
+  vi.mocked(api.history).mockResolvedValue([
+    {
+      capability_id: "temperature",
+      timestamp: new Date().toISOString(),
+      value: 22.1,
+    },
+  ]);
+  vi.mocked(api.notifications).mockResolvedValue([]);
+  vi.mocked(api.runs).mockResolvedValue([]);
+  vi.mocked(api.command).mockResolvedValue({});
+  global.fetch = vi
+    .fn()
+    .mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          status: "ok",
+          database: "connected",
+          uptime_seconds: 60,
+          integrations: { simulation: "connected" },
+        }),
+    }) as typeof fetch;
+});
+afterEach(cleanup);
+describe("shared components", () => {
+  it("renders Metric", () => {
+    wrap(<Metric icon={<span>i</span>} label="Inside" value="22°" />);
+    expect(screen.getByText("Inside")).toBeInTheDocument();
+  });
+  it("renders Page", () => {
+    wrap(
+      <Page title="Title" sub="Subtitle">
+        <p>Body</p>
+      </Page>,
+    );
+    expect(screen.getByText("Body")).toBeInTheDocument();
+  });
+  it("navigates SectionTitle", async () => {
+    wrap(<SectionTitle title="Rooms" action="All" actionTo="/rooms" />);
+    expect(screen.getByRole("link", { name: /All/ })).toHaveAttribute(
+      "href",
+      "/rooms",
+    );
+  });
+  it("renders RoomCard", () => {
+    wrap(<RoomCard room={lounge} index={0} />);
+    expect(screen.getByRole("link", { name: /Lounge/ })).toBeInTheDocument();
+  });
+  it("commands DeviceRow", async () => {
+    wrap(<DeviceRow device={light} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Turn on Floor Lamp" }),
+    );
+    expect(api.command).toHaveBeenCalled();
+  });
+  it("renders MiniChart", async () => {
+    wrap(<MiniChart capability={lounge.devices[0].capabilities[0]} />);
+    await waitFor(() => expect(api.history).toHaveBeenCalled());
+  });
+  it("renders SettingRow", () => {
+    wrap(<SettingRow label="Database" value="Connected" good />);
+    expect(screen.getByText("Connected")).toBeInTheDocument();
+  });
+  it("renders NotFoundPage", () => {
+    wrap(<NotFoundPage />);
+    expect(screen.getByText(/coming next/i)).toBeInTheDocument();
+  });
+});
+describe("page components", () => {
+  it("renders Dashboard and opens notifications", async () => {
+    const fn = vi.fn();
+    wrap(<Dashboard data={data} onNotifications={fn} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open notifications" }),
+    );
+    expect(fn).toHaveBeenCalled();
+  });
+  it("renders Rooms", () => {
+    wrap(<Rooms rooms={[lounge]} />);
+    expect(screen.getByText(/room by room/i)).toBeInTheDocument();
+  });
+  it("controls RoomDetail target", async () => {
+    wrap(
+      <Routes>
+        <Route path="/rooms/:id" element={<RoomDetail data={data} />} />
+      </Routes>,
+      "/rooms/r1",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "+" }));
+    expect(api.command).toHaveBeenCalledWith("climate", "target", 21.5);
+  });
+  it("renders Devices without sensor buttons", () => {
+    wrap(<Devices rooms={[lounge]} />);
+    expect(
+      screen.queryByRole("button", { name: /Temperature/ }),
+    ).not.toBeInTheDocument();
+  });
+  it("renders AutomationsPage", () => {
+    wrap(<AutomationsPage data={data} reload={vi.fn()} />);
+    expect(screen.getByText("Lamp rule")).toBeInTheDocument();
+  });
+  it("activates ScenesPage", async () => {
+    wrap(<ScenesPage scenes={data.scenes} />);
+    await userEvent.click(screen.getByRole("button", { name: /Movie Night/ }));
+    expect(api.activateScene).toHaveBeenCalledWith("scene");
+  });
+  it("renders EnergyPage", () => {
+    wrap(<EnergyPage rooms={[lounge]} />);
+    expect(screen.getByText("Live consumption")).toBeInTheDocument();
+  });
+  it("changes HistoryPage range", async () => {
+    wrap(<HistoryPage rooms={[lounge]} />);
+    await userEvent.click(screen.getByRole("button", { name: "7D" }));
+    await waitFor(() =>
+      expect(api.history).toHaveBeenCalledWith("temperature", "7d"),
+    );
+  });
+  it("renders SettingsPage health", async () => {
+    wrap(<SettingsPage connected />);
+    expect(await screen.findByText("Operational")).toBeInTheDocument();
+  });
+});
+describe("application components", () => {
+  it("renders Shell from query data", async () => {
+    wrap(<Shell />);
+    expect(await screen.findByText(/Good morning/)).toBeInTheDocument();
+  });
+  it("renders App", async () => {
+    render(<App />);
+    expect(await screen.findByText(/Good morning/)).toBeInTheDocument();
+  });
+});
