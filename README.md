@@ -5,15 +5,17 @@ Haven is a local-first smart-home platform that models the physical home rather 
 ## Run locally
 
 ```bash
-cp .env.example .env
+cp haven.example.toml haven.toml
 docker compose up -d postgres mqtt
-cd backend && DATABASE_URL=postgres://haven:haven@localhost:5432/haven cargo run
+cd backend && cargo run
 cd frontend && npm run dev -- --host 0.0.0.0
 ```
 
 Open `http://localhost:5173`. Vite proxies `/api` and realtime WebSockets to the backend, so the same frontend address works over LAN and Tailscale. Both processes bind to `0.0.0.0`.
 
-The backend starts in resilient in-memory mode when PostgreSQL is unavailable and reports `database: degraded` from `/api/health`; with `DATABASE_URL` configured it automatically applies the migrations in `backend/migrations`.
+Runtime settings live in `haven.toml`. The local file is ignored because it may contain database or MQTT credentials; `haven.example.toml` documents every setting. Pass a different path with `cargo run -- --config /path/to/haven.toml`.
+
+The backend starts in resilient in-memory mode when PostgreSQL is unavailable and reports `database: degraded` from `/api/health`; when `database.url` is configured it automatically applies the migrations in `backend/migrations`.
 
 ## Architecture
 
@@ -37,4 +39,4 @@ Implemented endpoints include health, home/room/device reads, capability command
 
 ## Current integration boundary
 
-Simulation uses the exact same `apply_event` route as commands and automation actions. MQTT configuration is reserved in `.env.example`; the next adapter should implement message ingestion and normalize Zigbee2MQTT properties to core capability kinds before publishing them. Protocol metadata belongs in the `devices.metadata` JSONB debug field, never in normal UI state.
+Simulation uses the exact same `apply_event` route as commands and automation actions. MQTT configuration is reserved in `haven.example.toml`; the next adapter should implement message ingestion and normalize Zigbee2MQTT properties to core capability kinds before publishing them. Protocol metadata belongs in the `devices.metadata` JSONB debug field, never in normal UI state.

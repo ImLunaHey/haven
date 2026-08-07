@@ -1,6 +1,8 @@
+mod config;
 mod domain;
 mod seed;
 mod storage;
+use arc_swap::ArcSwap;
 use axum::{
     Json, Router,
     extract::{
@@ -12,6 +14,7 @@ use axum::{
     routing::{get, post, put},
 };
 use chrono::{Duration, Timelike, Utc};
+use config::Config;
 use domain::*;
 use futures::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -34,6 +37,7 @@ struct AppState {
     tx: broadcast::Sender<RealtimeEvent>,
     pool: Option<PgPool>,
     started: Instant,
+    config: Arc<ArcSwap<Config>>,
 }
 #[derive(Clone, Serialize)]
 struct HistoryPoint {
@@ -67,12 +71,17 @@ struct AutomationInput {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    dotenvy::dotenv().ok();
+    let (config, config_path) = Config::load()?;
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .with_env_filter(tracing_subscriber::EnvFilter::new(&config.logging.filter))
         .init();
-    let pool = match std::env::var("DATABASE_URL") {
-        Ok(url) => match PgPool::connect(&url).await {
+    if let Some(path) = &config_path {
+        tracing::info!(path = %path.display(), "configuration loaded");
+    } else {
+        tracing::warn!("haven.toml not found; using safe defaults");
+    }
+    let pool = match config.database.url.as_deref() {
+        Some(url) => match PgPool::connect(url).await {
             Ok(p) => {
                 sqlx::migrate!("./migrations").run(&p).await?;
                 Some(p)
@@ -82,7 +91,7 @@ async fn main() -> anyhow::Result<()> {
                 None
             }
         },
-        Err(_) => None,
+        None => None,
     };
     let seeded = seed::seed();
     let snapshot = if let Some(database) = &pool {
@@ -127,8 +136,12 @@ async fn main() -> anyhow::Result<()> {
         tx,
         pool,
         started: Instant::now(),
+        config: Arc::new(ArcSwap::from_pointee(config)),
     };
     tokio::spawn(simulator(state.clone()));
+    if let Some(path) = config_path {
+        tokio::spawn(config_watcher(state.clone(), path));
+    }
     tokio::spawn(checkpoint_platform(state.clone()));
     tokio::spawn(context_engine(state.clone()));
     let app = Router::new()
@@ -157,8 +170,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
-        .with_state(state);
-    let bind = std::env::var("BIND_ADDRESS").unwrap_or_else(|_| "0.0.0.0:8080".into());
+        .with_state(state.clone());
+    let bind = state.config.load().server.bind.clone();
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind,"Haven backend ready");
     axum::serve(listener, app).await?;
@@ -166,9 +179,32 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
+    let config = s.config.load();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":"connected","mqtt":"not_configured"}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":if config.mqtt.enabled{"configured"}else{"disabled"}}}),
     )
+}
+async fn config_watcher(state: AppState, path: std::path::PathBuf) {
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(2));
+    loop {
+        tick.tick().await;
+        match Config::load_path(&path) {
+            Ok(next) if *state.config.load_full() != next => {
+                let previous = state.config.load_full();
+                if previous.server != next.server || previous.database != next.database {
+                    tracing::warn!(
+                        "server.bind and database.url changes require a backend restart"
+                    );
+                }
+                state.config.store(Arc::new(next));
+                tracing::info!(path = %path.display(), "configuration hot-reloaded");
+            }
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(%error, "configuration reload rejected; keeping last valid settings")
+            }
+        }
+    }
 }
 async fn checkpoint_platform(state: AppState) {
     let Some(pool) = state.pool.clone() else {
@@ -514,15 +550,12 @@ async fn record_activity(s: &AppState, kind: &str, title: String, reason: String
     let _ = s.tx.send(RealtimeEvent::ActivityCreated { entry });
 }
 async fn context_engine(s: AppState) {
-    let grace_seconds = std::env::var("AWAY_GRACE_SECONDS")
-        .ok()
-        .and_then(|value| value.parse::<i64>().ok())
-        .unwrap_or(900)
-        .max(5);
     let mut empty_since = Some(Utc::now());
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(5));
     loop {
         tick.tick().await;
+        let household = s.config.load().household.clone();
+        let grace_seconds = household.away_grace_seconds;
         let occupied_rooms = {
             let home = s.home.read().await;
             home.rooms
@@ -576,7 +609,8 @@ async fn context_engine(s: AppState) {
             }
         } else {
             empty_since = None;
-            let night = now.hour() >= 22 || now.hour() < 6;
+            let night =
+                now.hour() >= household.quiet_hours_start || now.hour() < household.quiet_hours_end;
             transition_mode(
                 &s,
                 if night {
@@ -749,6 +783,9 @@ async fn simulator(s: AppState) {
     let mut n = 0f64;
     loop {
         tick.tick().await;
+        if !s.config.load().simulation.enabled {
+            continue;
+        }
         n += 1.0;
         let targets: Vec<(Uuid, Uuid, f64)> = {
             let h = s.home.read().await;

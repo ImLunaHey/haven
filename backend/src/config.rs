@@ -1,0 +1,153 @@
+use anyhow::{Context, Result};
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Config {
+    pub server: ServerConfig,
+    pub database: DatabaseConfig,
+    pub logging: LoggingConfig,
+    pub simulation: SimulationConfig,
+    pub household: HouseholdConfig,
+    pub mqtt: MqttConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ServerConfig {
+    pub bind: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct DatabaseConfig {
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct LoggingConfig {
+    pub filter: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct SimulationConfig {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct HouseholdConfig {
+    pub away_grace_seconds: i64,
+    pub quiet_hours_start: u32,
+    pub quiet_hours_end: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct MqttConfig {
+    pub enabled: bool,
+    pub broker: String,
+    pub username: String,
+    pub password: String,
+    pub zigbee2mqtt_topic: String,
+}
+
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            bind: "0.0.0.0:8080".into(),
+        }
+    }
+}
+
+impl Default for LoggingConfig {
+    fn default() -> Self {
+        Self {
+            filter: "backend=info,tower_http=info".into(),
+        }
+    }
+}
+
+impl Default for SimulationConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
+impl Default for HouseholdConfig {
+    fn default() -> Self {
+        Self {
+            away_grace_seconds: 900,
+            quiet_hours_start: 22,
+            quiet_hours_end: 6,
+        }
+    }
+}
+
+impl Default for MqttConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            broker: "mqtt://localhost:1883".into(),
+            username: String::new(),
+            password: String::new(),
+            zigbee2mqtt_topic: "zigbee2mqtt".into(),
+        }
+    }
+}
+
+impl Config {
+    pub fn load() -> Result<(Self, Option<PathBuf>)> {
+        let explicit = std::env::args()
+            .skip_while(|arg| arg != "--config")
+            .nth(1)
+            .map(PathBuf::from);
+        let candidates = explicit
+            .map(|path| vec![path])
+            .unwrap_or_else(|| vec![PathBuf::from("haven.toml"), PathBuf::from("../haven.toml")]);
+        let Some(path) = candidates.into_iter().find(|path| path.exists()) else {
+            return Ok((Self::default(), None));
+        };
+        Ok((Self::load_path(&path)?, Some(path)))
+    }
+
+    pub fn load_path(path: &Path) -> Result<Self> {
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("could not read {}", path.display()))?;
+        let config: Self = toml::from_str(&text)
+            .with_context(|| format!("invalid configuration in {}", path.display()))?;
+        config.validate(path)?;
+        Ok(config)
+    }
+
+    fn validate(&self, path: &Path) -> Result<()> {
+        anyhow::ensure!(
+            self.household.away_grace_seconds >= 5,
+            "{}: household.away_grace_seconds must be at least 5",
+            path.display()
+        );
+        anyhow::ensure!(
+            self.household.quiet_hours_start < 24 && self.household.quiet_hours_end < 24,
+            "{}: quiet hours must be between 0 and 23",
+            path.display()
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn partial_config_uses_defaults() {
+        let config: Config =
+            toml::from_str("[household]\naway_grace_seconds = 60").expect("valid test config");
+        assert_eq!(config.household.away_grace_seconds, 60);
+        assert_eq!(config.server.bind, "0.0.0.0:8080");
+        assert!(config.simulation.enabled);
+    }
+}

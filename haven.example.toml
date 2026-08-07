@@ -1,0 +1,25 @@
+[server]
+bind = "0.0.0.0:8080"
+
+[database]
+url = "postgres://haven:haven@localhost:5432/haven"
+
+[logging]
+filter = "backend=info,tower_http=info"
+
+[simulation]
+enabled = true
+
+[household]
+# Time without presence before Haven enters Away mode.
+away_grace_seconds = 900
+# UTC quiet hours used by automatic Night mode.
+quiet_hours_start = 22
+quiet_hours_end = 6
+
+[mqtt]
+enabled = false
+broker = "mqtt://localhost:1883"
+username = ""
+password = ""
+zigbee2mqtt_topic = "zigbee2mqtt"
