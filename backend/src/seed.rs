@@ -209,20 +209,53 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             id: Uuid::new_v4(),
             name: "Good Morning".into(),
             icon: "sun".into(),
-            actions: vec![],
+            actions: vec![
+                SceneAction {
+                    device_id: ceil,
+                    capability_id: ceil_s,
+                    value: CapabilityValue::Boolean(true),
+                },
+                SceneAction {
+                    device_id: floor,
+                    capability_id: floor_b,
+                    value: CapabilityValue::Number(70.0),
+                },
+            ],
         },
         movie,
         Scene {
             id: Uuid::new_v4(),
             name: "Away".into(),
             icon: "house".into(),
-            actions: vec![],
+            actions: vec![
+                SceneAction {
+                    device_id: ceil,
+                    capability_id: ceil_s,
+                    value: CapabilityValue::Boolean(false),
+                },
+                SceneAction {
+                    device_id: floor,
+                    capability_id: floor_b,
+                    value: CapabilityValue::Number(0.0),
+                },
+            ],
         },
         Scene {
             id: Uuid::new_v4(),
             name: "Good Night".into(),
             icon: "moon".into(),
-            actions: vec![],
+            actions: vec![
+                SceneAction {
+                    device_id: ceil,
+                    capability_id: ceil_s,
+                    value: CapabilityValue::Boolean(false),
+                },
+                SceneAction {
+                    device_id: floor,
+                    capability_id: floor_b,
+                    value: CapabilityValue::Number(0.0),
+                },
+            ],
         },
     ];
     let automations = vec![Automation {

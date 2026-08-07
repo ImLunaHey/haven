@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BrowserRouter,
+  Link,
   NavLink,
   Route,
   Routes,
@@ -383,7 +384,7 @@ function Dashboard({
         <Metric icon={<Activity />} label="Air quality" value="Excellent" />
         <Metric icon={<Check />} label="Alerts" value="None" />
       </section>
-      <Title title="Favourite scenes" action="View all" />
+      <Title title="Favourite scenes" action="View all" actionTo="/scenes" />
       <div className="scenes">
         {data.scenes.map((s, i) => (
           <button key={s.id} onClick={() => api.activateScene(s.id)}>
@@ -397,7 +398,7 @@ function Dashboard({
           </button>
         ))}
       </div>
-      <Title title="Your home" action="All rooms" />
+      <Title title="Your home" action="All rooms" actionTo="/rooms" />
       <div className="room-grid">
         {data.home.rooms
           .filter((r) => r.name !== "Outside")
@@ -438,15 +439,23 @@ function Metric({
     </div>
   );
 }
-function Title({ title, action }: { title: string; action?: string }) {
+function Title({
+  title,
+  action,
+  actionTo,
+}: {
+  title: string;
+  action?: string;
+  actionTo?: string;
+}) {
   return (
     <div className="title">
       <h2>{title}</h2>
-      {action && (
-        <button>
+      {action && actionTo && (
+        <Link to={actionTo}>
           {action}
           <ChevronRight size={15} />
-        </button>
+        </Link>
       )}
     </div>
   );
@@ -542,7 +551,7 @@ function RoomDetail({ data }: { data: Data }) {
           <MiniChart capability={temp} />
         </section>
         <section className="panel">
-          <Title title="Devices" action="View all" />
+          <Title title="Devices" action="View all" actionTo="/devices" />
           <div className="device-list">
             {room.devices
               .filter((d) =>
@@ -560,7 +569,10 @@ function RoomDetail({ data }: { data: Data }) {
   );
 }
 function DeviceRow({ device }: { device: Device }) {
-  const control = device.capabilities.find((c) => c.writable);
+  const control = device.capabilities.find(
+    (c) => c.writable && ["switch", "fan", "brightness"].includes(c.kind),
+  );
+  const reading = device.capabilities[0];
   const on =
     control?.kind === "brightness"
       ? numeric(control) > 0
@@ -579,11 +591,25 @@ function DeviceRow({ device }: { device: Device }) {
       </span>
       <div>
         <b>{device.name}</b>
-        <small>{device.available ? (on ? "On" : "Off") : "Unavailable"}</small>
+        <small>
+          {!device.available
+            ? "Unavailable"
+            : control
+              ? on
+                ? "On"
+                : "Off"
+              : display(reading)}
+        </small>
       </div>
-      <button className={on ? "on" : ""} onClick={toggle}>
-        <Power />
-      </button>
+      {control && (
+        <button
+          className={on ? "on" : ""}
+          onClick={toggle}
+          aria-label={`${on ? "Turn off" : "Turn on"} ${device.name}`}
+        >
+          <Power />
+        </button>
+      )}
     </div>
   );
 }

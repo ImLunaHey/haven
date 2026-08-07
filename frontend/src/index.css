@@ -703,7 +703,8 @@ header p {
   letter-spacing: -0.25px;
   margin: 0;
 }
-.title button {
+.title button,
+.title a {
   display: flex;
   align-items: center;
   border: 0;
