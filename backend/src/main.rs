@@ -483,6 +483,11 @@ async fn simulator(s: AppState) {
                                     47.0
                                 };
                                 Some((d.id, c.id, base + (n / 11.0).sin() * 2.0))
+                            } else if matches!(c.kind, CapabilityKind::Power) {
+                                let value = 1.75 + (n / 9.0).sin() * 0.32 + (n / 3.7).sin() * 0.12;
+                                Some((d.id, c.id, value.max(0.3)))
+                            } else if matches!(c.kind, CapabilityKind::Energy) {
+                                Some((d.id, c.id, 4.82 + n * 0.0008))
                             } else {
                                 None
                             }

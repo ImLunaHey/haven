@@ -96,10 +96,45 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 },
             ));
             devices.push(presence(id));
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
+                name: "Climate".into(),
+                available: true,
+                capabilities: vec![cap(
+                    CapabilityKind::TargetTemperature,
+                    "Target temperature",
+                    CapabilityValue::Number(if name == "Bedroom" { 19.0 } else { 21.0 }),
+                    Some("°C"),
+                    true,
+                )],
+            });
         }
         if name == "Lounge" {
             devices.push(light(id, "Floor Lamp"));
             devices.push(light(id, "TV Backlight"));
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
+                name: "Energy Monitor".into(),
+                available: true,
+                capabilities: vec![
+                    cap(
+                        CapabilityKind::Power,
+                        "Live power",
+                        CapabilityValue::Number(2.4),
+                        Some("kW"),
+                        false,
+                    ),
+                    cap(
+                        CapabilityKind::Energy,
+                        "Energy today",
+                        CapabilityValue::Number(4.82),
+                        Some("kWh"),
+                        false,
+                    ),
+                ],
+            });
         }
         if name == "Bathroom" || name == "Lounge" {
             devices.push(Device {
