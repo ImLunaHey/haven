@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import Shell from "./Shell";
 import "./index.css";
+import ThemeProvider from "./ThemeProvider";
+import "./i18n";
 export default function App() {
   const [queryClient] = useState(
     () =>
@@ -12,9 +14,11 @@ export default function App() {
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Shell />
-      </BrowserRouter>
+      <ThemeProvider>
+        <BrowserRouter>
+          <Shell />
+        </BrowserRouter>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

@@ -19,6 +19,7 @@ import SectionTitle from "../components/SectionTitle";
 import RoomCard from "../components/RoomCard";
 import ActivityFeed from "../components/ActivityFeed";
 import HouseholdContextCard from "../components/HouseholdContextCard";
+import { useTranslation } from "react-i18next";
 export default function Dashboard({
   data,
   onNotifications,
@@ -26,6 +27,7 @@ export default function Dashboard({
   data: AppData;
   onNotifications: () => void;
 }) {
+  const { t } = useTranslation();
   const { data: activity = [], isLoading: activityLoading } = useQuery({
     queryKey: ["activity"],
     queryFn: api.activity,
@@ -46,9 +48,9 @@ export default function Dashboard({
         <div>
           <p className="eyebrow">FRIDAY, 7 AUGUST</p>
           <h1>
-            Good morning <span>☀️</span>
+            {t("home.greeting")} <span>☀️</span>
           </h1>
-          <p>Haven is quietly looking after things.</p>
+          <p>{t("home.subtitle")}</p>
         </div>
         <button
           className="round"
@@ -62,33 +64,33 @@ export default function Dashboard({
       <section className="metrics">
         <Metric
           icon={<Thermometer />}
-          label="Inside"
+          label={t("home.inside")}
           value={displayValue(roomCapability(lounge, "temperature"))}
         />
         <Metric
           icon={<Wind />}
-          label="Outside"
+          label={t("home.outside")}
           value={displayValue(roomCapability(outside, "temperature"))}
         />
-        <Metric icon={<Activity />} label="Air quality" value="Excellent" />
-        <Metric icon={<Check />} label="Alerts" value="None" />
+        <Metric icon={<Activity />} label={t("home.airQuality")} value={t("home.excellent")} />
+        <Metric icon={<Check />} label={t("home.alerts")} value={t("home.none")} />
       </section>
       <HouseholdContextCard context={context} loading={contextLoading} />
-      <SectionTitle title="What Haven has done" action="Automations" actionTo="/automations" />
+      <SectionTitle title={t("home.activity")} action={t("nav.automations")} actionTo="/automations" />
       <section className="panel autonomy-panel">
         <div className="autonomy-status">
           <span><Check /></span>
           <div>
-            <b>Your home is running normally</b>
+            <b>{t("home.normal")}</b>
             <small>
-              {enabledAutomations} {enabledAutomations === 1 ? "automation is" : "automations are"} watching for changes
+              {t("home.watching", { count: enabledAutomations })}
             </small>
           </div>
         </div>
         <ActivityFeed entries={activity} loading={activityLoading} />
       </section>
       <SectionTitle
-        title="Household routines"
+        title={t("home.routines")}
         action="View all"
         actionTo="/scenes"
       />
@@ -105,7 +107,7 @@ export default function Dashboard({
           </button>
         ))}
       </div>
-      <SectionTitle title="Room context" action="All rooms" actionTo="/rooms" />
+      <SectionTitle title={t("home.roomContext")} action={t("home.allRooms")} actionTo="/rooms" />
       <div className="room-grid">
         {data.home.rooms
           .filter((r) => r.name !== "Outside")
@@ -113,7 +115,7 @@ export default function Dashboard({
             <RoomCard key={r.id} room={r} index={i} />
           ))}
       </div>
-      <SectionTitle title="At a glance" />
+      <SectionTitle title={t("home.atGlance")} />
       <div className="glance">
         <Metric
           icon={<Lightbulb />}

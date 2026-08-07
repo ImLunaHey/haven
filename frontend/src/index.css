@@ -610,6 +610,55 @@
 .rule-line.then strong {
   color: #8d55d8;
 }
+.rule-stack {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+.rule-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rule-choice select {
+  flex: 1;
+  min-width: 0;
+}
+.rule-choice span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.rule-add,
+.rule-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  color: var(--accent);
+  background: none;
+  font-size: 10px;
+}
+.rule-add {
+  justify-self: start;
+  padding: 7px 2px;
+}
+.rule-add.standalone {
+  margin: 9px 0 0 63px;
+}
+.rule-add svg,
+.rule-remove svg {
+  width: 13px;
+}
+.rule-remove {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #a36a70;
+  background: #f5e9ea;
+}
 .save-rule {
   margin: 18px 0 0 auto;
 }
@@ -691,9 +740,18 @@
     "SF Pro Display",
     "Segoe UI",
     sans-serif;
-  color: #111827;
-  background: #f2f4f9;
+  color: var(--text);
+  background: var(--canvas);
   font-synthesis: none;
+  --canvas: #f2f4f9;
+  --surface: #ffffffdb;
+  --surface-solid: #fff;
+  --surface-muted: #f4f7fb;
+  --text: #111827;
+  --text-muted: #7b8799;
+  --separator: #e7eaf0;
+  --sidebar: #f9fafdEB;
+  --accent: #3478f6;
 }
 * {
   box-sizing: border-box;
@@ -701,6 +759,174 @@
 body {
   margin: 0;
   min-width: 320px;
+  color: var(--text);
+  background: var(--canvas);
+}
+.setting-description {
+  margin: -4px 0 16px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.appearance-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.appearance-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border: 1px solid var(--separator);
+  border-radius: 11px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  font-size: 10px;
+}
+.appearance-picker button.selected {
+  color: var(--accent);
+  border-color: #3478f65c;
+  background: #e8f0ff;
+}
+.appearance-picker svg {
+  width: 14px;
+}
+.locale-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.locale-picker button {
+  padding: 11px;
+  border: 1px solid var(--separator);
+  border-radius: 11px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  font-size: 10px;
+}
+.locale-picker button.selected {
+  color: var(--accent);
+  border-color: #3478f65c;
+  background: #e8f0ff;
+}
+
+html[data-theme="dark"] {
+  --canvas: #0d0e10;
+  --surface: #191a1ddd;
+  --surface-solid: #1a1b1f;
+  --surface-muted: #232429;
+  --text: #f4f4f5;
+  --text-muted: #a2a3a8;
+  --separator: #323338;
+  --sidebar: #131417ed;
+  --accent: #6699f8;
+}
+html[data-theme="dark"] aside {
+  color: var(--text);
+  border-color: var(--separator);
+  background: var(--sidebar);
+}
+html[data-theme="dark"] nav a {
+  color: #aab5c6;
+}
+html[data-theme="dark"] nav a:hover,
+html[data-theme="dark"] .profile {
+  background: #232429;
+}
+html[data-theme="dark"] nav a.active {
+  color: #f0f3f8;
+  background: #2b2d32;
+}
+html[data-theme="dark"] header p,
+html[data-theme="dark"] small,
+html[data-theme="dark"] .setting-description {
+  color: var(--text-muted);
+}
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .metrics,
+html[data-theme="dark"] .scenes > button,
+html[data-theme="dark"] .room-card,
+html[data-theme="dark"] .energy-metrics,
+html[data-theme="dark"] .history-panel,
+html[data-theme="dark"] .notification-item {
+  color: var(--text);
+  border-color: #292a2f;
+  background: var(--surface);
+  box-shadow: 0 10px 30px #0003;
+}
+html[data-theme="dark"] .metric + .metric,
+html[data-theme="dark"] .device,
+html[data-theme="dark"] .automation-row,
+html[data-theme="dark"] .automation-block + .automation-block,
+html[data-theme="dark"] .setting-row,
+html[data-theme="dark"] .history-stats,
+html[data-theme="dark"] .history-stats div + div {
+  border-color: var(--separator);
+}
+html[data-theme="dark"] .metric > span,
+html[data-theme="dark"] .automation-row > span,
+html[data-theme="dark"] .device button,
+html[data-theme="dark"] .target-control,
+html[data-theme="dark"] .rule-line,
+html[data-theme="dark"] .run-history {
+  background: var(--surface-muted);
+}
+html[data-theme="dark"] .rule-editor input,
+html[data-theme="dark"] .rule-editor select,
+html[data-theme="dark"] .target-control button {
+  color: var(--text);
+  border-color: var(--separator);
+  background: #121316;
+}
+html[data-theme="dark"] .autonomy-status {
+  border-color: #29483c;
+  background: #1b3029;
+}
+html[data-theme="dark"] .activity-item,
+html[data-theme="dark"] .automation-controls {
+  border-color: var(--separator);
+}
+html[data-theme="dark"] .context-card.home {
+  color: var(--text);
+  border-color: #29483c;
+  background: linear-gradient(105deg, #1a2a25, #192620);
+}
+html[data-theme="dark"] .context-card.away {
+  color: var(--text);
+  border-color: #2b3d59;
+  background: linear-gradient(105deg, #192536, #182231);
+}
+html[data-theme="dark"] .context-card.holiday {
+  color: var(--text);
+  border-color: #403452;
+  background: linear-gradient(105deg, #292234, #211d2b);
+}
+html[data-theme="dark"] .notification-drawer {
+  color: var(--text);
+  border-color: var(--separator);
+  background: #131417;
+}
+html[data-theme="dark"] .mobile-tabs {
+  border-color: var(--separator);
+  background: #131417ed;
+}
+html[data-theme="dark"] .mobile-tabs a,
+html[data-theme="dark"] .mobile-tabs button {
+  color: #8491a6;
+}
+html[data-theme="dark"] .mobile-tabs a.active {
+  color: #79a8ff;
+}
+html[data-theme="dark"] .appearance-picker button.selected {
+  color: #f4f4f5;
+  border-color: #73757d;
+  background: #303136;
+}
+html[data-theme="dark"] .locale-picker button.selected {
+  color: #f4f4f5;
+  border-color: #73757d;
+  background: #303136;
 }
 button,
 a {
@@ -1612,6 +1838,21 @@ header p {
   .rule-line input {
     min-width: 0;
     max-width: 100%;
+  }
+  .rule-line {
+    align-items: flex-start;
+  }
+  .rule-line > strong {
+    padding-top: 11px;
+  }
+  .rule-choice {
+    flex-wrap: wrap;
+  }
+  .rule-choice select {
+    flex: 1 1 180px;
+  }
+  .rule-add.standalone {
+    margin-left: 0;
   }
 }
 @media (max-width: 450px) {

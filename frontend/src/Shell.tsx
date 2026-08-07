@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api } from "./api";
 import type { Notification as HomeNotification } from "./types";
 import useData from "./hooks/useData";
@@ -30,16 +31,17 @@ import HistoryPage from "./pages/HistoryPage";
 import SettingsPage from "./pages/SettingsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 const nav = [
-  [HomeIcon, "Home", "/"],
-  [HousePlug, "Rooms", "/rooms"],
-  [Radio, "Devices", "/devices"],
-  [Workflow, "Automations", "/automations"],
-  [Film, "Scenes", "/scenes"],
-  [BatteryCharging, "Energy", "/energy"],
-  [HistoryIcon, "History", "/history"],
-  [Cog, "Settings", "/settings"],
+  [HomeIcon, "home", "/"],
+  [HousePlug, "rooms", "/rooms"],
+  [Radio, "devices", "/devices"],
+  [Workflow, "automations", "/automations"],
+  [Film, "scenes", "/scenes"],
+  [BatteryCharging, "energy", "/energy"],
+  [HistoryIcon, "history", "/history"],
+  [Cog, "settings", "/settings"],
 ] as const;
 export default function Shell() {
+  const { t } = useTranslation();
   const location = useLocation();
   const { data, error, connected, notice, load } = useData();
   const [menu, setMenu] = useState(false);
@@ -53,10 +55,13 @@ export default function Shell() {
   const openNotifications = () => {
     setNotificationOpen(true);
   };
-  const mobileTitle =
+  const mobileKey =
     nav.find(([, , to]) =>
       to === "/" ? location.pathname === "/" : location.pathname.startsWith(to),
-    )?.[1] ?? "Haven";
+    )?.[1];
+  const mobileTitle = mobileKey
+    ? t(`nav.${mobileKey}`)
+    : "Haven";
   const markRead = async (item: HomeNotification) => {
     if (!item.read) await api.readNotification(item.id);
     queryClient.setQueryData<HomeNotification[]>(
@@ -86,7 +91,7 @@ export default function Shell() {
               onClick={() => setMenu(false)}
             >
               <Icon size={18} />
-              <span>{label}</span>
+              <span>{t(`nav.${label}`)}</span>
             </NavLink>
           ))}
         </nav>
@@ -172,12 +177,12 @@ export default function Shell() {
           {nav.slice(0, 4).map(([Icon, label, to]) => (
             <NavLink key={label} to={to} end={to === "/"}>
               <Icon />
-              <span>{label}</span>
+              <span>{t(`nav.${label}`)}</span>
             </NavLink>
           ))}
           <button onClick={() => setMenu(true)} aria-label="More navigation">
             <MoreHorizontal />
-            <span>More</span>
+            <span>{t("nav.more")}</span>
           </button>
         </nav>
       </main>

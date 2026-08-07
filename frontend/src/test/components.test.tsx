@@ -15,6 +15,9 @@ import SectionTitle from "../components/SectionTitle";
 import SettingRow from "../components/SettingRow";
 import ActivityFeed from "../components/ActivityFeed";
 import HouseholdContextCard from "../components/HouseholdContextCard";
+import AppearancePicker from "../components/AppearancePicker";
+import ThemeProvider from "../ThemeProvider";
+import LocalePicker from "../components/LocalePicker";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -186,6 +189,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("changes appearance preference", async () => {
+    wrap(
+      <ThemeProvider>
+        <AppearancePicker />
+      </ThemeProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(localStorage.getItem("haven-theme")).toBe("dark");
+  });
+  it("changes locale", async () => {
+    wrap(<LocalePicker />);
+    await userEvent.click(screen.getByRole("button", { name: "Deutsch" }));
+    expect(localStorage.getItem("haven-locale")).toBe("de");
+    await userEvent.click(screen.getByRole("button", { name: "English (UK)" }));
+  });
   it("renders household context evidence", () => {
     wrap(
       <HouseholdContextCard
