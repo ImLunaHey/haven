@@ -1,0 +1,9 @@
+export type Value = number | boolean | string
+export type Capability = { id:string; kind:string; name:string; writable:boolean; unit?:string; value:Value }
+export type Device = { id:string; room_id:string; name:string; available:boolean; capabilities:Capability[] }
+export type Room = { id:string; name:string; devices:Device[] }
+export type Home = { id:string; name:string; rooms:Room[] }
+export type Scene = { id:string; name:string; icon:string; actions:unknown[] }
+export type Automation = { id:string; name:string; enabled:boolean; last_run?:string }
+export type HistoryPoint = { capability_id:string; timestamp:string; value:number }
+export type RealtimeEvent = { type:'state_changed'; event:{ device_id:string; capability_id:string; value:Value } } | { type:string; name?:string }
