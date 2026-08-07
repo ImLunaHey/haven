@@ -352,6 +352,7 @@ async fn run_automation(
         automation_id: id,
         name: a.name.clone(),
     });
+    create_notification(&s, format!("{} completed.", a.name)).await;
     record_run(&s, &a, "manual", started).await;
     Ok(StatusCode::ACCEPTED)
 }
