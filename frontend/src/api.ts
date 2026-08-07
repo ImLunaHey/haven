@@ -5,6 +5,7 @@ import type {
   ActivityEntry,
   HistoryPoint,
   Home,
+  HouseholdContext,
   Notification,
   Scene,
   Value,
@@ -47,6 +48,15 @@ export const api = {
   runs: (id: string) => request<AutomationRun[]>(`/api/automations/${id}/runs`),
   notifications: () => request<Notification[]>("/api/notifications"),
   activity: () => request<ActivityEntry[]>("/api/activity"),
+  context: () => request<HouseholdContext>("/api/context"),
+  setMode: (mode: HouseholdContext["mode"], durationMinutes?: number) =>
+    request<HouseholdContext>("/api/context/mode", {
+      method: "POST",
+      body: JSON.stringify({
+        mode,
+        duration_minutes: durationMinutes,
+      }),
+    }),
   readNotification: (id: string) =>
     fetch(`/api/notifications/${id}/read`, { method: "PUT" }),
 };

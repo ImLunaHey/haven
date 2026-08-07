@@ -14,6 +14,7 @@ import DeviceRow from "../components/DeviceRow";
 import SectionTitle from "../components/SectionTitle";
 import SettingRow from "../components/SettingRow";
 import ActivityFeed from "../components/ActivityFeed";
+import HouseholdContextCard from "../components/HouseholdContextCard";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -42,6 +43,8 @@ vi.mock("../api", () => ({
     runs: vi.fn(),
     notifications: vi.fn(),
     activity: vi.fn(),
+    context: vi.fn(),
+    setMode: vi.fn(),
     readNotification: vi.fn(),
   },
 }));
@@ -159,6 +162,13 @@ beforeEach(() => {
       created_at: new Date().toISOString(),
     },
   ]);
+  vi.mocked(api.context).mockResolvedValue({
+    mode: "home",
+    occupied_rooms: ["Lounge"],
+    evidence: "Presence is active in Lounge.",
+    next_action: "Haven will adapt as presence moves between rooms.",
+    since: new Date().toISOString(),
+  });
   vi.mocked(api.runs).mockResolvedValue([]);
   vi.mocked(api.command).mockResolvedValue({});
   globalThis.fetch = vi
@@ -176,6 +186,22 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("renders household context evidence", () => {
+    wrap(
+      <HouseholdContextCard
+        loading={false}
+        context={{
+          mode: "away",
+          occupied_rooms: [],
+          evidence: "No room has reported presence for 15 minutes.",
+          next_action: "Haven is watching for your return.",
+          since: new Date().toISOString(),
+        }}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Away" })).toBeInTheDocument();
+    expect(screen.getByText(/15 minutes/)).toBeInTheDocument();
+  });
   it("explains ActivityFeed decisions", () => {
     wrap(
       <ActivityFeed

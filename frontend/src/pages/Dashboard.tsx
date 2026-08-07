@@ -18,6 +18,7 @@ import Metric from "../components/Metric";
 import SectionTitle from "../components/SectionTitle";
 import RoomCard from "../components/RoomCard";
 import ActivityFeed from "../components/ActivityFeed";
+import HouseholdContextCard from "../components/HouseholdContextCard";
 export default function Dashboard({
   data,
   onNotifications,
@@ -29,6 +30,10 @@ export default function Dashboard({
     queryKey: ["activity"],
     queryFn: api.activity,
     refetchInterval: 15_000,
+  });
+  const { data: context, isLoading: contextLoading } = useQuery({
+    queryKey: ["household-context"],
+    queryFn: api.context,
   });
   const lounge = data.home.rooms.find((r) => r.name === "Lounge")!,
     outside = data.home.rooms.find((r) => r.name === "Outside")!;
@@ -68,6 +73,7 @@ export default function Dashboard({
         <Metric icon={<Activity />} label="Air quality" value="Excellent" />
         <Metric icon={<Check />} label="Alerts" value="None" />
       </section>
+      <HouseholdContextCard context={context} loading={contextLoading} />
       <SectionTitle title="What Haven has done" action="Automations" actionTo="/automations" />
       <section className="panel autonomy-panel">
         <div className="autonomy-status">

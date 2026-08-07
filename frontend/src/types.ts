@@ -56,11 +56,19 @@ export type Notification = {
 };
 export type ActivityEntry = {
   id: string;
-  kind: "automation" | "scene" | "system";
+  kind: "automation" | "scene" | "system" | "context";
   title: string;
   reason: string;
   outcome: string;
   created_at: string;
+};
+export type HouseholdContext = {
+  mode: "home" | "away" | "night" | "holiday";
+  occupied_rooms: string[];
+  evidence: string;
+  next_action: string;
+  since: string;
+  manual_until?: string;
 };
 export type Health = {
   status: string;

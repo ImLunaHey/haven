@@ -557,13 +557,11 @@ async fn context_engine(s: AppState) {
             let since = *empty_since.get_or_insert(now);
             let elapsed = (now - since).num_seconds();
             if elapsed >= grace_seconds {
+                let quiet_period = quiet_period_label(grace_seconds);
                 transition_mode(
                     &s,
                     HouseholdMode::Away,
-                    format!(
-                        "No room has reported presence for {} minutes.",
-                        (grace_seconds / 60).max(1)
-                    ),
+                    format!("No room has reported presence for {quiet_period}."),
                     None,
                 )
                 .await;
@@ -598,6 +596,17 @@ async fn context_engine(s: AppState) {
                 "Haven will adapt as presence moves between rooms.".into()
             };
         }
+    }
+}
+fn quiet_period_label(seconds: i64) -> String {
+    if seconds < 60 {
+        format!("{seconds} seconds")
+    } else {
+        let minutes = seconds / 60;
+        format!(
+            "{minutes} {}",
+            if minutes == 1 { "minute" } else { "minutes" }
+        )
     }
 }
 async fn transition_mode(
@@ -851,6 +860,12 @@ fn trigger_matches(a: &Automation, capability_id: Uuid, value: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn context_grace_period_is_human_readable() {
+        assert_eq!(quiet_period_label(10), "10 seconds");
+        assert_eq!(quiet_period_label(60), "1 minute");
+        assert_eq!(quiet_period_label(900), "15 minutes");
+    }
     fn automation(enabled: bool) -> Automation {
         let id = Uuid::new_v4();
         Automation {

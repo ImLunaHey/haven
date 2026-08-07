@@ -54,6 +54,112 @@
   padding: 0;
   overflow: hidden;
 }
+.context-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 20px 22px;
+  border: 1px solid #dcece5;
+  border-radius: 20px;
+  background: linear-gradient(105deg, #f3faf7, #edf7f3);
+  box-shadow: 0 10px 30px #27364f0a;
+}
+.context-card.away {
+  border-color: #dce6f5;
+  background: linear-gradient(105deg, #f3f7fd, #edf3fc);
+}
+.context-card.night {
+  color: #f6f8ff;
+  border-color: #313c54;
+  background: linear-gradient(105deg, #202a3d, #172033);
+}
+.context-card.holiday {
+  border-color: #e7e0f4;
+  background: linear-gradient(105deg, #f8f5fc, #f2eef9);
+}
+.context-loading {
+  display: block;
+  color: #78869a;
+  font-size: 11px;
+}
+.mode-mark {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  color: #278d66;
+  background: #dcefe7;
+}
+.away .mode-mark {
+  color: #3478f6;
+  background: #dce8fa;
+}
+.night .mode-mark {
+  color: #b9cfff;
+  background: #33405a;
+}
+.holiday .mode-mark {
+  color: #795fb4;
+  background: #e9e1f6;
+}
+.mode-mark svg {
+  width: 23px;
+}
+.mode-copy {
+  min-width: 0;
+}
+.mode-copy p {
+  margin: 0 0 2px;
+  color: #5b947c;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+.mode-copy h2 {
+  margin: 0 0 5px;
+  font-size: 21px;
+}
+.mode-copy strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.mode-copy small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: #728093;
+  font-size: 9px;
+}
+.night .mode-copy small,
+.night .mode-copy p {
+  color: #9eabc0;
+}
+.mode-copy small svg {
+  width: 12px;
+}
+.mode-evidence {
+  min-width: 90px;
+  padding-left: 18px;
+  border-left: 1px solid #d6e7df;
+  text-align: center;
+}
+.night .mode-evidence {
+  border-color: #3a465d;
+}
+.mode-evidence span {
+  display: block;
+  font-size: 22px;
+  font-weight: 650;
+}
+.mode-evidence small {
+  color: #798799;
+  font-size: 9px;
+}
 .autonomy-status {
   display: flex;
   align-items: center;
@@ -1364,6 +1470,27 @@ header p {
   .history-head {
     gap: 20px;
     flex-direction: column;
+  }
+  .context-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: 17px;
+  }
+  .mode-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
+  .mode-evidence {
+    grid-column: 2;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .mode-evidence span {
+    font-size: 13px;
   }
   .ranges {
     display: grid;

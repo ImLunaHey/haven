@@ -77,6 +77,10 @@ export default function useAppData() {
           e.type === "activity_created"
         )
           void queryClient.invalidateQueries({ queryKey: ["activity"] });
+        if (e.type === "context_changed")
+          void queryClient.invalidateQueries({
+            queryKey: ["household-context"],
+          });
       }
     };
     return () => ws.close();
