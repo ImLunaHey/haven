@@ -180,6 +180,9 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     let (floor, floor_b) = find("Lounge", "Floor Lamp", |k| {
         matches!(k, CapabilityKind::Brightness)
     });
+    let (_, floor_s) = find("Lounge", "Floor Lamp", |k| {
+        matches!(k, CapabilityKind::Switch)
+    });
     let (ceil, ceil_s) = find("Lounge", "Ceiling Lights", |k| {
         matches!(k, CapabilityKind::Switch)
     });
@@ -202,6 +205,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 capability_id: floor_b,
                 value: CapabilityValue::Number(20.0),
             },
+            SceneAction {
+                device_id: floor,
+                capability_id: floor_s,
+                value: CapabilityValue::Boolean(true),
+            },
         ],
     };
     let scenes = vec![
@@ -219,6 +227,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     device_id: floor,
                     capability_id: floor_b,
                     value: CapabilityValue::Number(70.0),
+                },
+                SceneAction {
+                    device_id: floor,
+                    capability_id: floor_s,
+                    value: CapabilityValue::Boolean(true),
                 },
             ],
         },
@@ -238,6 +251,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     capability_id: floor_b,
                     value: CapabilityValue::Number(0.0),
                 },
+                SceneAction {
+                    device_id: floor,
+                    capability_id: floor_s,
+                    value: CapabilityValue::Boolean(false),
+                },
             ],
         },
         Scene {
@@ -254,6 +272,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     device_id: floor,
                     capability_id: floor_b,
                     value: CapabilityValue::Number(0.0),
+                },
+                SceneAction {
+                    device_id: floor,
+                    capability_id: floor_s,
+                    value: CapabilityValue::Boolean(false),
                 },
             ],
         },

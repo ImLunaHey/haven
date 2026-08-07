@@ -149,7 +149,7 @@ beforeEach(() => {
   vi.mocked(api.notifications).mockResolvedValue([]);
   vi.mocked(api.runs).mockResolvedValue([]);
   vi.mocked(api.command).mockResolvedValue({});
-  global.fetch = vi
+  globalThis.fetch = vi
     .fn()
     .mockResolvedValue({
       ok: true,
