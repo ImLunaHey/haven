@@ -15,6 +15,7 @@ import type {
   AutomationRun,
 } from "../types";
 import Page from "../components/Page";
+import { useTranslation } from "react-i18next";
 export default function AutomationsPage({
   data,
   reload,
@@ -22,6 +23,7 @@ export default function AutomationsPage({
   data: AppData;
   reload: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState<string>();
   const [runs, setRuns] = useState<Record<string, AutomationRun[]>>({});
@@ -44,10 +46,26 @@ export default function AutomationsPage({
   const [name, setName] = useState("Comfort automation");
   const [trigger, setTrigger] = useState(firstSensor?.cap.id ?? "");
   const [threshold, setThreshold] = useState(24);
-  const [action, setAction] = useState(firstControl?.cap.id ?? "");
+  const [actions, setActions] = useState([firstControl?.cap.id ?? ""]);
+  const [conditionEnabled, setConditionEnabled] = useState(false);
+  const [conditionCapability, setConditionCapability] = useState(
+    firstSensor?.cap.id ?? "",
+  );
+  const [conditionOperator, setConditionOperator] = useState<
+    "greater_than" | "less_than"
+  >("greater_than");
+  const [conditionValue, setConditionValue] = useState(20);
   const save = async () => {
-    const target = controls.find((c) => c.cap.id === action);
+    const target = controls.find((c) => c.cap.id === actions[0]);
     if (!target) return;
+    const mappedActions = actions
+      .map((id) => controls.find((control) => control.cap.id === id))
+      .filter((control) => control !== undefined)
+      .map((control) => ({
+        device_id: control.device.id,
+        capability_id: control.cap.id,
+        value: typeof control.cap.value === "boolean" ? true : 70,
+      }));
     const input: AutomationInput = {
       name,
       enabled: true,
@@ -58,6 +76,16 @@ export default function AutomationsPage({
         capability_id: target.cap.id,
         value: typeof target.cap.value === "boolean" ? true : 70,
       },
+      actions: mappedActions,
+      conditions: conditionEnabled
+        ? [
+            {
+              capability_id: conditionCapability,
+              operator: conditionOperator,
+              value: conditionValue,
+            },
+          ]
+        : [],
     };
     await api.createAutomation(input);
     setEditing(false);
@@ -71,6 +99,8 @@ export default function AutomationsPage({
       above: a.above,
       below: a.below,
       action: a.action,
+      conditions: a.conditions ?? [],
+      actions: a.actions ?? [],
     });
     await reload();
   };
@@ -86,11 +116,11 @@ export default function AutomationsPage({
     setRuns((current) => ({ ...current, [id]: items }));
   };
   return (
-    <Page title="Automations" sub="Your home, quietly taking care of itself">
+    <Page title={t("automation.title")} sub={t("automation.subtitle")}>
       <div className="page-actions">
         <button className="primary" onClick={() => setEditing((v) => !v)}>
           {editing ? <X /> : <Plus />}
-          {editing ? "Cancel" : "New automation"}
+          {editing ? t("automation.cancel") : t("automation.new")}
         </button>
       </div>
       {editing && (
@@ -100,8 +130,8 @@ export default function AutomationsPage({
               <Workflow />
             </span>
             <div>
-              <h2>Create an automation</h2>
-              <p>Build a rule using the language of your home.</p>
+              <h2>{t("automation.create")}</h2>
+              <p>{t("automation.createHelp")}</p>
             </div>
           </div>
           <label>
@@ -130,18 +160,107 @@ export default function AutomationsPage({
           </div>
           <div className="rule-line then">
             <strong>THEN</strong>
-            <span>Set</span>
-            <select value={action} onChange={(e) => setAction(e.target.value)}>
-              {controls.map((c) => (
-                <option value={c.cap.id} key={c.cap.id}>
-                  {c.room} {c.device.name} · {c.cap.name}
-                </option>
+            <div className="rule-stack">
+              {actions.map((selected, index) => (
+                <div className="rule-choice" key={index}>
+                  <span>{index ? "AND" : "Set"}</span>
+                  <select
+                    value={selected}
+                    onChange={(event) =>
+                      setActions((current) =>
+                        current.map((value, item) =>
+                          item === index ? event.target.value : value,
+                        ),
+                      )
+                    }
+                  >
+                    {controls.map((control) => (
+                      <option value={control.cap.id} key={control.cap.id}>
+                        {control.room} {control.device.name} · {control.cap.name}
+                      </option>
+                    ))}
+                  </select>
+                  {index > 0 && (
+                    <button
+                      className="rule-remove"
+                      onClick={() =>
+                        setActions((current) =>
+                          current.filter((_, item) => item !== index),
+                        )
+                      }
+                      aria-label={`Remove action ${index + 1}`}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </div>
               ))}
-            </select>
-            <span>on</span>
+              <button
+                className="rule-add"
+                onClick={() =>
+                  setActions((current) => [
+                    ...current,
+                    firstControl?.cap.id ?? "",
+                  ])
+                }
+              >
+                <Plus /> Add action
+              </button>
+            </div>
           </div>
+          {conditionEnabled ? (
+            <div className="rule-line condition">
+              <strong>AND</strong>
+              <div className="rule-choice">
+                <select
+                  value={conditionCapability}
+                  onChange={(event) =>
+                    setConditionCapability(event.target.value)
+                  }
+                >
+                  {sensors.map((sensor) => (
+                    <option value={sensor.cap.id} key={sensor.cap.id}>
+                      {sensor.room} {sensor.device.toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={conditionOperator}
+                  onChange={(event) =>
+                    setConditionOperator(
+                      event.target.value as "greater_than" | "less_than",
+                    )
+                  }
+                >
+                  <option value="greater_than">is above</option>
+                  <option value="less_than">is below</option>
+                </select>
+                <input
+                  type="number"
+                  value={conditionValue}
+                  onChange={(event) =>
+                    setConditionValue(Number(event.target.value))
+                  }
+                />
+                <button
+                  className="rule-remove"
+                  onClick={() => setConditionEnabled(false)}
+                  aria-label="Remove condition"
+                >
+                  <X />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              className="rule-add standalone"
+              onClick={() => setConditionEnabled(true)}
+            >
+              <Plus /> Add condition
+            </button>
+          )}
           <button className="primary save-rule" onClick={save}>
-            Save automation
+            {t("automation.save")}
           </button>
         </section>
       )}
@@ -155,12 +274,12 @@ export default function AutomationsPage({
               <div className="automation-copy">
                 <b>{a.name}</b>
                 <small>
-                  {a.enabled ? "Active" : "Paused"} · WHEN a sensor changes →
+                  {a.enabled ? t("automation.active") : t("automation.paused")} · WHEN a sensor changes →
                   THEN control a device
                 </small>
               </div>
               <div className="automation-controls">
-                <button onClick={() => api.runAutomation(a.id)}>Run now</button>
+                <button onClick={() => api.runAutomation(a.id)}>{t("automation.runNow")}</button>
                 <button
                   className="icon-action"
                   onClick={() => showRuns(a.id)}

@@ -23,7 +23,13 @@ impl CapabilityValue {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CapabilityKind {
+    AbsoluteHumidity,
+    ApparentPower,
+    Aqi,
+    Area,
+    AtmosphericPressure,
     Temperature,
+    TemperatureDelta,
     Humidity,
     Switch,
     Brightness,
@@ -39,6 +45,89 @@ pub enum CapabilityKind {
     Fan,
     Media,
     TargetTemperature,
+    BloodGlucoseConcentration,
+    CarbonDioxide,
+    CarbonMonoxide,
+    Conductivity,
+    Current,
+    DataRate,
+    DataSize,
+    Date,
+    Distance,
+    Duration,
+    EnergyDistance,
+    EnergyStorage,
+    Enumeration,
+    Frequency,
+    Gas,
+    Irradiance,
+    Moisture,
+    Monetary,
+    NitrogenDioxide,
+    NitrogenMonoxide,
+    NitrousOxide,
+    Ozone,
+    Ph,
+    Pm1,
+    Pm25,
+    Pm4,
+    Pm10,
+    PowerFactor,
+    Precipitation,
+    PrecipitationIntensity,
+    Pressure,
+    Radon,
+    ReactiveEnergy,
+    ReactivePower,
+    SignalStrength,
+    SoundPressure,
+    Speed,
+    SulphurDioxide,
+    Timestamp,
+    Uptime,
+    VolatileOrganicCompounds,
+    VolatileOrganicCompoundsParts,
+    Voltage,
+    Volume,
+    VolumeFlowRate,
+    VolumeStorage,
+    Water,
+    Weight,
+    WindDirection,
+    WindSpeed,
+    BatteryLow,
+    BatteryCharging,
+    Cold,
+    Connectivity,
+    Door,
+    GarageDoor,
+    GasDetected,
+    Heat,
+    LightDetected,
+    MoistureDetected,
+    Moving,
+    Opening,
+    Plug,
+    PowerDetected,
+    Presence,
+    Problem,
+    Running,
+    Safety,
+    Smoke,
+    Sound,
+    Tamper,
+    UpdateAvailable,
+    Vibration,
+    Window,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CapabilityStateClass {
+    Measurement,
+    MeasurementAngle,
+    Total,
+    TotalIncreasing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,6 +138,10 @@ pub struct Capability {
     pub writable: bool,
     pub unit: Option<String>,
     pub value: CapabilityValue,
+    #[serde(default)]
+    pub state_class: Option<CapabilityStateClass>,
+    #[serde(default)]
+    pub options: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,7 +228,27 @@ pub struct Automation {
     pub above: Option<f64>,
     pub below: Option<f64>,
     pub action: SceneAction,
+    #[serde(default)]
+    pub conditions: Vec<AutomationCondition>,
+    #[serde(default)]
+    pub actions: Vec<SceneAction>,
     pub last_run: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ComparisonOperator {
+    Equal,
+    NotEqual,
+    GreaterThan,
+    LessThan,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AutomationCondition {
+    pub capability_id: Uuid,
+    pub operator: ComparisonOperator,
+    pub value: CapabilityValue,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -15,6 +15,8 @@ fn cap(
         writable,
         unit: unit.map(str::to_string),
         value,
+        state_class: None,
+        options: vec![],
     }
 }
 fn sensor(room: Uuid, name: &str, kind: CapabilityKind, value: f64, unit: &str) -> Device {
@@ -293,6 +295,8 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             capability_id: fan_c,
             value: CapabilityValue::Boolean(true),
         },
+        conditions: vec![],
+        actions: vec![],
         last_run: None,
     }];
     (home, scenes, automations)

@@ -6,6 +6,8 @@ export type Capability = {
   writable: boolean;
   unit?: string;
   value: Value;
+  state_class?: "measurement" | "measurement_angle" | "total" | "total_increasing";
+  options?: string[];
 };
 export type Device = {
   id: string;
@@ -35,7 +37,14 @@ export type Automation = {
   above?: number;
   below?: number;
   action: SceneAction;
+  conditions?: AutomationCondition[];
+  actions?: SceneAction[];
   last_run?: string;
+};
+export type AutomationCondition = {
+  capability_id: string;
+  operator: "equal" | "not_equal" | "greater_than" | "less_than";
+  value: Value;
 };
 export type AutomationInput = Omit<Automation, "id" | "last_run">;
 export type AutomationRun = {

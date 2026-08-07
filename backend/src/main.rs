@@ -1,5 +1,6 @@
 mod config;
 mod domain;
+pub mod integrations;
 mod seed;
 mod storage;
 use arc_swap::ArcSwap;
@@ -71,6 +72,10 @@ struct AutomationInput {
     above: Option<f64>,
     below: Option<f64>,
     action: SceneAction,
+    #[serde(default)]
+    conditions: Vec<AutomationCondition>,
+    #[serde(default)]
+    actions: Vec<SceneAction>,
 }
 
 #[tokio::main]
@@ -187,7 +192,7 @@ async fn main() -> anyhow::Result<()> {
 async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let config = s.config.load();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":if config.mqtt.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":if config.mqtt.enabled{"configured"}else{"disabled"},"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":if config.bluetooth.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -321,6 +326,8 @@ async fn create_automation(
         above: input.above,
         below: input.below,
         action: input.action,
+        conditions: input.conditions,
+        actions: input.actions,
         last_run: None,
     };
     s.automations.write().await.push(automation.clone());
@@ -345,6 +352,8 @@ async fn update_automation(
         above: input.above,
         below: input.below,
         action: input.action,
+        conditions: input.conditions,
+        actions: input.actions,
         last_run: current.last_run,
     };
     *current = updated.clone();
@@ -432,7 +441,14 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
         .flat_map(|r| &r.devices)
         .flat_map(|d| &d.capabilities);
     let ids: Vec<Uuid> = capabilities.map(|c| c.id).collect();
-    if ids.contains(&input.trigger_capability_id) && ids.contains(&input.action.capability_id) {
+    let action_ids = std::iter::once(&input.action)
+        .chain(input.actions.iter())
+        .all(|action| ids.contains(&action.capability_id));
+    let condition_ids = input
+        .conditions
+        .iter()
+        .all(|condition| ids.contains(&condition.capability_id));
+    if ids.contains(&input.trigger_capability_id) && action_ids && condition_ids {
         Ok(())
     } else {
         Err(StatusCode::UNPROCESSABLE_ENTITY)
@@ -484,14 +500,17 @@ async fn run_automation(
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
     let started = Utc::now();
-    apply_event(
-        &s,
-        a.action.device_id,
-        a.action.capability_id,
-        a.action.value.clone(),
-        "automation",
-    )
-    .await?;
+    let actions = automation_actions(&a);
+    for action in &actions {
+        apply_event(
+            &s,
+            action.device_id,
+            action.capability_id,
+            action.value.clone(),
+            "automation",
+        )
+        .await?;
+    }
     let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
         automation_id: id,
         name: a.name.clone(),
@@ -502,13 +521,19 @@ async fn run_automation(
         "automation",
         format!("{} ran", a.name),
         "You asked Haven to run it now.".into(),
-        "The configured action completed.".into(),
+        format!("Haven completed {} configured actions.", actions.len()),
     )
     .await;
-    record_run(&s, &a, "manual", started).await;
+    record_run(&s, &a, "manual", started, actions.len()).await;
     Ok(StatusCode::ACCEPTED)
 }
-async fn record_run(s: &AppState, a: &Automation, trigger: &str, started: chrono::DateTime<Utc>) {
+async fn record_run(
+    s: &AppState,
+    a: &Automation,
+    trigger: &str,
+    started: chrono::DateTime<Utc>,
+    actions_executed: usize,
+) {
     let run = AutomationRun {
         id: Uuid::new_v4(),
         automation_id: a.id,
@@ -516,7 +541,7 @@ async fn record_run(s: &AppState, a: &Automation, trigger: &str, started: chrono
         trigger: trigger.into(),
         started_at: started,
         finished_at: Utc::now(),
-        actions_executed: 1,
+        actions_executed,
         error: None,
     };
     let mut runs = s.runs.write().await;
@@ -925,19 +950,25 @@ async fn simulator(s: AppState) {
 async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
     let autos = s.automations.read().await.clone();
     for a in autos.into_iter().filter(|a| trigger_matches(a, cap, value)) {
+        if !conditions_match(&*s.home.read().await, &a.conditions) {
+            continue;
+        }
         let recently = a
             .last_run
             .is_some_and(|v| Utc::now() - v < Duration::minutes(5));
         if !recently {
             let started = Utc::now();
-            let _ = apply_event(
-                s,
-                a.action.device_id,
-                a.action.capability_id,
-                a.action.value.clone(),
-                "automation",
-            )
-            .await;
+            let actions = automation_actions(&a);
+            for action in &actions {
+                let _ = apply_event(
+                    s,
+                    action.device_id,
+                    action.capability_id,
+                    action.value.clone(),
+                    "automation",
+                )
+                .await;
+            }
             let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
                 automation_id: a.id,
                 name: a.name.clone(),
@@ -956,10 +987,10 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
                 "automation",
                 format!("{} ran automatically", a.name),
                 format!("Its monitored value {comparison}."),
-                "Haven applied the configured action.".into(),
+                format!("Haven applied {} configured actions.", actions.len()),
             )
             .await;
-            record_run(s, &a, "capability_changed", started).await;
+            record_run(s, &a, "capability_changed", started, actions.len()).await;
             if let Some(x) = s
                 .automations
                 .write()
@@ -971,6 +1002,41 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
             }
         }
     }
+}
+
+fn automation_actions(a: &Automation) -> Vec<SceneAction> {
+    if a.actions.is_empty() {
+        vec![a.action.clone()]
+    } else {
+        a.actions.clone()
+    }
+}
+
+fn conditions_match(home: &Home, conditions: &[AutomationCondition]) -> bool {
+    conditions.iter().all(|condition| {
+        let current = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|device| &device.capabilities)
+            .find(|capability| capability.id == condition.capability_id)
+            .map(|capability| &capability.value);
+        match (current, &condition.operator, &condition.value) {
+            (
+                Some(CapabilityValue::Number(left)),
+                ComparisonOperator::GreaterThan,
+                CapabilityValue::Number(right),
+            ) => left > right,
+            (
+                Some(CapabilityValue::Number(left)),
+                ComparisonOperator::LessThan,
+                CapabilityValue::Number(right),
+            ) => left < right,
+            (Some(left), ComparisonOperator::Equal, right) => left == right,
+            (Some(left), ComparisonOperator::NotEqual, right) => left != right,
+            _ => false,
+        }
+    })
 }
 
 fn trigger_matches(a: &Automation, capability_id: Uuid, value: f64) -> bool {
@@ -1003,6 +1069,8 @@ mod tests {
                 capability_id: Uuid::new_v4(),
                 value: CapabilityValue::Boolean(true),
             },
+            conditions: vec![],
+            actions: vec![],
             last_run: None,
         }
     }
@@ -1021,6 +1089,35 @@ mod tests {
     fn conditions_prevent_unrelated_execution() {
         let a = automation(true);
         assert!(!trigger_matches(&a, Uuid::new_v4(), 80.0));
+    }
+    #[test]
+    fn multiple_conditions_must_all_match() {
+        let home = seed::seed().0;
+        let capabilities = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|device| &device.capabilities)
+            .filter_map(|capability| {
+                capability
+                    .value
+                    .number()
+                    .map(|value| (capability.id, value))
+            })
+            .take(2)
+            .collect::<Vec<_>>();
+        let matching = capabilities
+            .iter()
+            .map(|(id, value)| AutomationCondition {
+                capability_id: *id,
+                operator: ComparisonOperator::GreaterThan,
+                value: CapabilityValue::Number(value - 1.0),
+            })
+            .collect::<Vec<_>>();
+        assert!(conditions_match(&home, &matching));
+        let mut blocked = matching;
+        blocked[1].value = CapabilityValue::Number(f64::MAX);
+        assert!(!conditions_match(&home, &blocked));
     }
     #[test]
     fn recent_run_provides_loop_protection() {
