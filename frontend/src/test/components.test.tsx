@@ -236,9 +236,15 @@ describe("page components", () => {
       screen.queryByRole("button", { name: /Temperature/ }),
     ).not.toBeInTheDocument();
   });
-  it("renders AutomationsPage", () => {
+  it("operates AutomationsPage controls", async () => {
     wrap(<AutomationsPage data={data} reload={vi.fn()} />);
     expect(screen.getByText("Lamp rule")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(api.runAutomation).toHaveBeenCalledWith("automation");
+    await userEvent.click(screen.getByRole("button", { name: /Disable Lamp rule/ }));
+    expect(api.updateAutomation).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Delete Lamp rule/ }));
+    expect(api.deleteAutomation).toHaveBeenCalledWith("automation");
   });
   it("activates ScenesPage", async () => {
     wrap(<ScenesPage scenes={data.scenes} />);
