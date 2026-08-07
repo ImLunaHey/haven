@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   BatteryCharging,
   Bell,
@@ -40,6 +40,7 @@ const nav = [
   [Cog, "Settings", "/settings"],
 ] as const;
 export default function Shell() {
+  const location = useLocation();
   const { data, error, connected, notice, load } = useData();
   const [menu, setMenu] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -52,6 +53,10 @@ export default function Shell() {
   const openNotifications = () => {
     setNotificationOpen(true);
   };
+  const mobileTitle =
+    nav.find(([, , to]) =>
+      to === "/" ? location.pathname === "/" : location.pathname.startsWith(to),
+    )?.[1] ?? "Haven";
   const markRead = async (item: HomeNotification) => {
     if (!item.read) await api.readNotification(item.id);
     queryClient.setQueryData<HomeNotification[]>(
@@ -99,7 +104,7 @@ export default function Shell() {
           <button onClick={() => setMenu(true)}>
             <Menu />
           </button>
-          <b>Haven</b>
+          <b>{mobileTitle}</b>
           <span className={connected ? "live" : "offline"} />
         </div>
         {notice && (

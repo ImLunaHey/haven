@@ -1427,7 +1427,17 @@ header p {
     margin-left: auto;
   }
   main {
-    padding: 20px 16px 90px;
+    padding: 16px 12px 80px;
+  }
+  .mobile-head {
+    margin-bottom: 16px;
+    padding: 0 4px;
+  }
+  .page-header {
+    display: none;
+  }
+  .panel {
+    padding: 16px;
   }
   header h1 {
     font-size: 28px;
@@ -1456,7 +1466,7 @@ header p {
     min-width: 0;
   }
   .hero {
-    margin: -20px -16px 20px;
+    margin: -16px -12px 18px;
     padding: 28px 20px;
     height: 220px;
   }

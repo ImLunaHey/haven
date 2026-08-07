@@ -10,7 +10,7 @@ export default function Page({
 }) {
   return (
     <>
-      <header>
+      <header className="page-header">
         <div>
           <h1>{title}</h1>
           <p>{sub}</p>
