@@ -1194,7 +1194,8 @@ header p {
   padding: 8px 18px;
 }
 .automation-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
   gap: 13px;
   padding: 16px 7px;
@@ -1209,9 +1210,9 @@ header p {
   background: #edf3ff;
   color: #3478f6;
 }
-.automation-row div {
+.automation-copy {
   display: flex;
-  flex: 1;
+  min-width: 0;
   flex-direction: column;
 }
 .automation-row b {
@@ -1228,6 +1229,11 @@ header p {
   background: #edf3ff;
   border-radius: 9px;
   padding: 7px 12px;
+}
+.automation-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .toggle {
   width: 36px;
@@ -1508,8 +1514,33 @@ header p {
     border-left: 0;
     border-top: 1px solid #eaedf2;
   }
-  .automation-row > div {
-    min-width: 0;
+  .page-actions {
+    margin: 0 0 18px;
+  }
+  .page-actions .primary {
+    justify-content: center;
+    width: 100%;
+  }
+  .automation-list {
+    padding: 6px 14px;
+  }
+  .automation-row {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 11px;
+    padding: 16px 2px 12px;
+  }
+  .automation-controls {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    margin-top: 2px;
+    padding-top: 11px;
+    border-top: 1px solid #edf0f4;
+  }
+  .automation-controls > button:first-child {
+    margin-right: auto;
+  }
+  .run-history {
+    margin: 0 0 12px;
   }
   .automation-row b,
   .automation-row small {

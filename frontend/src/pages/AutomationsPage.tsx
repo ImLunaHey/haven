@@ -152,35 +152,37 @@ export default function AutomationsPage({
               <span>
                 <Workflow />
               </span>
-              <div>
+              <div className="automation-copy">
                 <b>{a.name}</b>
                 <small>
                   {a.enabled ? "Active" : "Paused"} · WHEN a sensor changes →
                   THEN control a device
                 </small>
               </div>
-              <button onClick={() => api.runAutomation(a.id)}>Run</button>
-              <button
-                className="icon-action"
-                onClick={() => showRuns(a.id)}
-                aria-label={`Recent runs for ${a.name}`}
-              >
-                <HistoryIcon />
-              </button>
-              <button
-                className="icon-action"
-                onClick={() => remove(a.id)}
-                aria-label={`Delete ${a.name}`}
-              >
-                <Trash2 />
-              </button>
-              <button
-                className={a.enabled ? "switch on" : "switch"}
-                onClick={() => toggle(a)}
-                aria-label={`${a.enabled ? "Disable" : "Enable"} ${a.name}`}
-              >
-                <i />
-              </button>
+              <div className="automation-controls">
+                <button onClick={() => api.runAutomation(a.id)}>Run now</button>
+                <button
+                  className="icon-action"
+                  onClick={() => showRuns(a.id)}
+                  aria-label={`Recent runs for ${a.name}`}
+                >
+                  <HistoryIcon />
+                </button>
+                <button
+                  className="icon-action"
+                  onClick={() => remove(a.id)}
+                  aria-label={`Delete ${a.name}`}
+                >
+                  <Trash2 />
+                </button>
+                <button
+                  className={a.enabled ? "switch on" : "switch"}
+                  onClick={() => toggle(a)}
+                  aria-label={`${a.enabled ? "Disable" : "Enable"} ${a.name}`}
+                >
+                  <i />
+                </button>
+              </div>
             </div>
             {expanded === a.id && (
               <div className="run-history">

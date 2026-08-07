@@ -296,7 +296,7 @@ describe("page components", () => {
   it("operates AutomationsPage controls", async () => {
     wrap(<AutomationsPage data={data} reload={vi.fn()} />);
     expect(screen.getByText("Lamp rule")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Run now" }));
     expect(api.runAutomation).toHaveBeenCalledWith("automation");
     await userEvent.click(screen.getByRole("button", { name: /Disable Lamp rule/ }));
     expect(api.updateAutomation).toHaveBeenCalled();
