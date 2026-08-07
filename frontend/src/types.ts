@@ -1,13 +1,73 @@
-export type Value = number | boolean | string
-export type Capability = { id:string; kind:string; name:string; writable:boolean; unit?:string; value:Value }
-export type Device = { id:string; room_id:string; name:string; available:boolean; capabilities:Capability[] }
-export type Room = { id:string; name:string; devices:Device[] }
-export type Home = { id:string; name:string; rooms:Room[] }
-export type Scene = { id:string; name:string; icon:string; actions:unknown[] }
-export type SceneAction = { device_id:string; capability_id:string; value:Value }
-export type Automation = { id:string; name:string; enabled:boolean; trigger_capability_id:string; above?:number; below?:number; action:SceneAction; last_run?:string }
-export type AutomationInput = Omit<Automation,'id'|'last_run'>
-export type AutomationRun = { id:string; automation_id:string; status:string; trigger:string; started_at:string; finished_at:string; actions_executed:number; error?:string }
-export type Notification = { id:string; message:string; read:boolean; created_at:string }
-export type HistoryPoint = { capability_id:string; timestamp:string; value:number }
-export type RealtimeEvent = { type:'state_changed'; event:{ device_id:string; capability_id:string; value:Value } } | { type:string; name?:string; message?:string }
+export type Value = number | boolean | string;
+export type Capability = {
+  id: string;
+  kind: string;
+  name: string;
+  writable: boolean;
+  unit?: string;
+  value: Value;
+};
+export type Device = {
+  id: string;
+  room_id: string;
+  name: string;
+  available: boolean;
+  capabilities: Capability[];
+};
+export type Room = { id: string; name: string; devices: Device[] };
+export type Home = { id: string; name: string; rooms: Room[] };
+export type Scene = {
+  id: string;
+  name: string;
+  icon: string;
+  actions: unknown[];
+};
+export type SceneAction = {
+  device_id: string;
+  capability_id: string;
+  value: Value;
+};
+export type Automation = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger_capability_id: string;
+  above?: number;
+  below?: number;
+  action: SceneAction;
+  last_run?: string;
+};
+export type AutomationInput = Omit<Automation, "id" | "last_run">;
+export type AutomationRun = {
+  id: string;
+  automation_id: string;
+  status: string;
+  trigger: string;
+  started_at: string;
+  finished_at: string;
+  actions_executed: number;
+  error?: string;
+};
+export type Notification = {
+  id: string;
+  message: string;
+  read: boolean;
+  created_at: string;
+};
+export type Health = {
+  status: string;
+  database: string;
+  uptime_seconds: number;
+  integrations: Record<string, string>;
+};
+export type HistoryPoint = {
+  capability_id: string;
+  timestamp: string;
+  value: number;
+};
+export type RealtimeEvent =
+  | {
+      type: "state_changed";
+      event: { device_id: string; capability_id: string; value: Value };
+    }
+  | { type: string; name?: string; message?: string };
