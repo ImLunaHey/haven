@@ -14,6 +14,10 @@ use axum::{
     response::IntoResponse,
     routing::{get, post, put},
 };
+use btleplug::{
+    api::{Central, CentralEvent, Manager as _, Peripheral as _, ScanFilter},
+    platform::Manager,
+};
 use chrono::{Datelike, Duration, NaiveTime, Timelike, Utc};
 use config::Config;
 use domain::*;
@@ -43,6 +47,8 @@ struct AppState {
     pool: Option<PgPool>,
     started: Instant,
     config: Arc<ArcSwap<Config>>,
+    discoveries: Arc<RwLock<VecDeque<integrations::DiscoveredDevice>>>,
+    bluetooth_status: Arc<RwLock<String>>,
 }
 #[derive(Clone, Serialize)]
 struct HistoryPoint {
@@ -146,6 +152,8 @@ async fn main() -> anyhow::Result<()> {
         pool,
         started: Instant::now(),
         config: Arc::new(ArcSwap::from_pointee(config)),
+        discoveries: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
+        bluetooth_status: Arc::new(RwLock::new("disabled".into())),
     };
     tokio::spawn(simulator(state.clone()));
     if let Some(path) = config_path {
@@ -154,6 +162,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(checkpoint_platform(state.clone()));
     tokio::spawn(context_engine(state.clone()));
     tokio::spawn(schedule_engine(state.clone()));
+    tokio::spawn(bluetooth_scanner(state.clone()));
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/home", get(home))
@@ -177,6 +186,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/context", get(context))
         .route("/api/context/mode", post(set_mode))
         .route("/api/schedules", get(schedules))
+        .route("/api/integrations/discovered", get(discovered_devices))
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
@@ -191,8 +201,9 @@ async fn main() -> anyhow::Result<()> {
 
 async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let config = s.config.load();
+    let bluetooth = s.bluetooth_status.read().await.clone();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":if config.mqtt.enabled{"configured"}else{"disabled"},"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":if config.bluetooth.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":if config.mqtt.enabled{"configured"}else{"disabled"},"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -397,6 +408,11 @@ async fn context(State(s): State<AppState>) -> Json<HouseholdContext> {
 }
 async fn schedules(State(s): State<AppState>) -> Json<Vec<config::ScheduleConfig>> {
     Json(s.config.load().schedules.clone())
+}
+async fn discovered_devices(
+    State(s): State<AppState>,
+) -> Json<Vec<integrations::DiscoveredDevice>> {
+    Json(s.discoveries.read().await.iter().cloned().collect())
 }
 async fn set_mode(
     State(s): State<AppState>,
@@ -889,6 +905,91 @@ async fn apply_event(
     });
     Ok(event)
 }
+async fn bluetooth_scanner(s: AppState) {
+    loop {
+        if !s.config.load().bluetooth.enabled {
+            *s.bluetooth_status.write().await = "disabled".into();
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            continue;
+        }
+        *s.bluetooth_status.write().await = "starting".into();
+        if let Err(error) = run_bluetooth_scan(&s).await {
+            tracing::warn!(%error, "native Bluetooth scan stopped");
+            *s.bluetooth_status.write().await = "unavailable".into();
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        }
+    }
+}
+
+async fn run_bluetooth_scan(s: &AppState) -> anyhow::Result<()> {
+    let manager = Manager::new().await?;
+    let adapters = manager.adapters().await?;
+    let adapter = adapters
+        .into_iter()
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("no Bluetooth adapter found"))?;
+    let mut events = adapter.events().await?;
+    adapter.start_scan(ScanFilter::default()).await?;
+    *s.bluetooth_status.write().await = "scanning".into();
+    let bthome_uuid = Uuid::from_u128(0x0000fcd2_0000_1000_8000_00805f9b34fb);
+    let mut config_tick = tokio::time::interval(std::time::Duration::from_secs(2));
+    loop {
+        tokio::select! {
+            _ = config_tick.tick() => {
+                if !s.config.load().bluetooth.enabled {
+                    adapter.stop_scan().await?;
+                    return Ok(());
+                }
+            }
+            Some(event) = events.next() => {
+                if let CentralEvent::ServiceDataAdvertisement { id, service_data } = event
+                    && let Some(data) = service_data.get(&bthome_uuid)
+                {
+                    let observations = integrations::decode_bthome_v2(data);
+                    if observations.is_empty() {
+                        continue;
+                    }
+                    let peripheral = adapter.peripheral(&id).await?;
+                    let properties = peripheral.properties().await?;
+                    let address = properties
+                        .as_ref()
+                        .map(|value| value.address.to_string())
+                        .unwrap_or_else(|| format!("{id:?}"));
+                    let name = properties
+                        .as_ref()
+                        .and_then(|value| value.local_name.clone())
+                        .unwrap_or_else(|| "BTHome sensor".into());
+                    let rssi = properties.as_ref().and_then(|value| value.rssi);
+                    record_discovery(s, integrations::DiscoveredDevice {
+                        address,
+                        name,
+                        protocol: "bthome_v2".into(),
+                        last_seen: Utc::now(),
+                        rssi,
+                        observations,
+                    }).await;
+                }
+            }
+            else => return Err(anyhow::anyhow!("Bluetooth event stream ended")),
+        }
+    }
+}
+
+async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevice) {
+    let mut items = s.discoveries.write().await;
+    if let Some(existing) = items
+        .iter_mut()
+        .find(|item| item.address == discovery.address)
+    {
+        *existing = discovery;
+        return;
+    }
+    if items.len() >= 200 {
+        items.pop_back();
+    }
+    items.push_front(discovery);
+}
+
 async fn simulator(s: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(4));
     let mut n = 0f64;
