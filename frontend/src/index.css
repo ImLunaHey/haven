@@ -321,6 +321,92 @@
 .automation-block + .automation-block {
   border-top: 1px solid #ebedf2;
 }
+.schedule-panel {
+  margin-bottom: 18px;
+  padding: 18px 22px;
+}
+.schedule-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.schedule-heading h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.schedule-heading p {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.schedule-heading > span {
+  color: #278d66;
+  font-size: 9px;
+}
+.schedule-list article {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--separator);
+}
+.schedule-list article > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #795fb4;
+  background: #eee8f8;
+}
+.schedule-list svg {
+  width: 15px;
+}
+.schedule-list article > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.schedule-list b {
+  font-size: 11px;
+}
+.schedule-list small {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+.schedule-list time {
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-list i {
+  padding: 5px 7px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  font-size: 8px;
+  font-style: normal;
+}
+.schedule-list i.enabled {
+  color: #278d66;
+  background: #e5f6ee;
+}
+.schedule-empty {
+  padding: 18px 2px 8px;
+  border-top: 1px solid var(--separator);
+  color: var(--text-muted);
+  font-size: 10px;
+}
+html[data-theme="dark"] .schedule-list article > span {
+  color: #c4a8f3;
+  background: #342b40;
+}
+html[data-theme="dark"] .schedule-list i.enabled {
+  color: #72d3a6;
+  background: #1d3028;
+}
 .automation-block .automation-row {
   border: 0;
 }
@@ -920,8 +1006,10 @@ html[data-theme="dark"] .rule-remove {
 }
 html[data-theme="dark"] .automation-controls > button:first-child,
 html[data-theme="dark"] .ranges {
-  color: var(--text-muted);
   background: var(--surface-muted);
+}
+html[data-theme="dark"] .automation-controls > button:first-child {
+  color: var(--accent);
 }
 html[data-theme="dark"] .ranges button {
   color: var(--text-muted);
@@ -1897,6 +1985,16 @@ header p {
   }
   .automation-list {
     padding: 6px 14px;
+  }
+  .schedule-panel {
+    padding: 15px 17px;
+  }
+  .schedule-list article {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .schedule-list i {
+    grid-column: 2;
+    justify-self: start;
   }
   .automation-row {
     grid-template-columns: 38px minmax(0, 1fr);

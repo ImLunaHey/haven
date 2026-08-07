@@ -16,6 +16,8 @@ import type {
 } from "../types";
 import Page from "../components/Page";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
+import ScheduleList from "../components/ScheduleList";
 export default function AutomationsPage({
   data,
   reload,
@@ -24,6 +26,11 @@ export default function AutomationsPage({
   reload: () => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { data: schedules = [], isLoading: schedulesLoading } = useQuery({
+    queryKey: ["schedules"],
+    queryFn: api.schedules,
+    refetchInterval: 15_000,
+  });
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState<string>();
   const [runs, setRuns] = useState<Record<string, AutomationRun[]>>({});
@@ -264,6 +271,16 @@ export default function AutomationsPage({
           </button>
         </section>
       )}
+      <section className="panel schedule-panel">
+        <div className="schedule-heading">
+          <div>
+            <h2>Scheduled routines</h2>
+            <p>Loaded live from your Haven configuration.</p>
+          </div>
+          <span>{schedules.filter((schedule) => schedule.enabled).length} active</span>
+        </div>
+        <ScheduleList schedules={schedules} loading={schedulesLoading} />
+      </section>
       <section className="panel automation-list">
         {data.automations.map((a) => (
           <div className="automation-block" key={a.id}>

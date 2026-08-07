@@ -18,6 +18,7 @@ import HouseholdContextCard from "../components/HouseholdContextCard";
 import AppearancePicker from "../components/AppearancePicker";
 import ThemeProvider from "../ThemeProvider";
 import LocalePicker from "../components/LocalePicker";
+import ScheduleList from "../components/ScheduleList";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -36,6 +37,7 @@ vi.mock("../api", () => ({
     home: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
+    schedules: vi.fn(),
     history: vi.fn(),
     command: vi.fn(),
     activateScene: vi.fn(),
@@ -147,6 +149,7 @@ beforeEach(() => {
   vi.mocked(api.home).mockResolvedValue(data.home);
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
+  vi.mocked(api.schedules).mockResolvedValue([]);
   vi.mocked(api.history).mockResolvedValue([
     {
       capability_id: "temperature",
@@ -189,6 +192,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("renders scheduled routines", () => {
+    wrap(
+      <ScheduleList
+        loading={false}
+        schedules={[
+          {
+            id: "night",
+            name: "Good Night",
+            time: "22:30",
+            scene: "Good Night",
+            enabled: true,
+            days: ["mon"],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("22:30")).toBeInTheDocument();
+    expect(screen.getByText("Activates Good Night")).toBeInTheDocument();
+  });
   it("changes appearance preference", async () => {
     wrap(
       <ThemeProvider>

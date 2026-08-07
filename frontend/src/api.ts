@@ -8,6 +8,7 @@ import type {
   HouseholdContext,
   Notification,
   Scene,
+  ScheduledRoutine,
   Value,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -22,6 +23,7 @@ export const api = {
   home: () => request<Home>("/api/home"),
   scenes: () => request<Scene[]>("/api/scenes"),
   automations: () => request<Automation[]>("/api/automations"),
+  schedules: () => request<ScheduledRoutine[]>("/api/schedules"),
   history: (id: string, range = "24h") =>
     request<HistoryPoint[]>(`/api/history?capability_id=${id}&range=${range}`),
   command: (device: string, capability: string, value: Value) =>

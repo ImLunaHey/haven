@@ -85,6 +85,14 @@ export type Health = {
   uptime_seconds: number;
   integrations: Record<string, string>;
 };
+export type ScheduledRoutine = {
+  id: string;
+  name: string;
+  time: string;
+  scene: string;
+  enabled: boolean;
+  days: string[];
+};
 export type HistoryPoint = {
   capability_id: string;
   timestamp: string;
