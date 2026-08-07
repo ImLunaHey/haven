@@ -596,14 +596,16 @@ function MiniChart({
   range?: string;
   onData?: (points: HistoryPoint[]) => void;
 }) {
-  const [points, setPoints] = useState<HistoryPoint[]>([]);
+  const { data: points = [] } = useQuery({
+    queryKey: ["history", capability?.id, range],
+    queryFn: () => api.history(capability!.id, range),
+    enabled: Boolean(capability),
+    staleTime: 3_000,
+    refetchInterval: 8_000,
+  });
   useEffect(() => {
-    if (capability)
-      void api.history(capability.id, range).then((items) => {
-        setPoints(items);
-        onData?.(items);
-      });
-  }, [capability, range, onData]);
+    onData?.(points);
+  }, [points, onData]);
   const data = points.slice(-180).map((p) => ({
     time: new Date(p.timestamp).toLocaleTimeString([], {
       hour: "2-digit",
@@ -993,12 +995,14 @@ function HistoryPage({ rooms }: { rooms: Room[] }) {
   );
 }
 function SettingsPage({ connected }: { connected: boolean }) {
-  const [health, setHealth] = useState<Health>();
-  useEffect(() => {
-    void fetch("/api/health")
-      .then((response) => response.json() as Promise<Health>)
-      .then(setHealth);
-  }, []);
+  const { data: health } = useQuery({
+    queryKey: ["health"],
+    queryFn: () =>
+      fetch("/api/health").then(
+        (response) => response.json() as Promise<Health>,
+      ),
+    refetchInterval: 10_000,
+  });
   const uptime = health
     ? `${Math.floor(health.uptime_seconds / 60)} minutes`
     : "Checking…";
