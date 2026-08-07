@@ -1,5 +1,6 @@
 mod domain;
 mod seed;
+mod storage;
 use axum::{
     Json, Router,
     extract::{
@@ -76,12 +77,27 @@ async fn main() -> anyhow::Result<()> {
         },
         Err(_) => None,
     };
-    let (seed_home, seed_scenes, seed_automations) = seed::seed();
+    let seeded = seed::seed();
+    let snapshot = if let Some(database) = &pool {
+        storage::load(database)
+            .await?
+            .unwrap_or(storage::PlatformSnapshot {
+                home: seeded.0,
+                scenes: seeded.1,
+                automations: seeded.2,
+            })
+    } else {
+        storage::PlatformSnapshot {
+            home: seeded.0,
+            scenes: seeded.1,
+            automations: seeded.2,
+        }
+    };
     let (tx, _) = broadcast::channel(256);
     let state = AppState {
-        home: Arc::new(RwLock::new(seed_home)),
-        scenes: Arc::new(RwLock::new(seed_scenes)),
-        automations: Arc::new(RwLock::new(seed_automations)),
+        home: Arc::new(RwLock::new(snapshot.home)),
+        scenes: Arc::new(RwLock::new(snapshot.scenes)),
+        automations: Arc::new(RwLock::new(snapshot.automations)),
         runs: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
         notifications: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
@@ -90,6 +106,7 @@ async fn main() -> anyhow::Result<()> {
         started: Instant::now(),
     };
     tokio::spawn(simulator(state.clone()));
+    tokio::spawn(checkpoint_platform(state.clone()));
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/home", get(home))
@@ -125,6 +142,23 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     Json(
         serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":"connected","mqtt":"not_configured"}}),
     )
+}
+async fn checkpoint_platform(state: AppState) {
+    let Some(pool) = state.pool.clone() else {
+        return;
+    };
+    let mut interval = tokio::time::interval(std::time::Duration::from_secs(10));
+    loop {
+        interval.tick().await;
+        let snapshot = storage::PlatformSnapshot {
+            home: state.home.read().await.clone(),
+            scenes: state.scenes.read().await.clone(),
+            automations: state.automations.read().await.clone(),
+        };
+        if let Err(error) = storage::save(&pool, &snapshot).await {
+            tracing::warn!(%error, "platform checkpoint failed");
+        }
+    }
 }
 async fn home(State(s): State<AppState>) -> Json<Home> {
     Json(s.home.read().await.clone())
