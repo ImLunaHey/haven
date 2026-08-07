@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
-import { api } from "../api";
 import type { Capability, HistoryPoint } from "../types";
+import { useHistoryQuery } from "../queries/useHistoryQuery";
 const EMPTY_POINTS: HistoryPoint[] = [];
 export default function MiniChart({
   capability,
@@ -13,13 +12,7 @@ export default function MiniChart({
   range?: string;
   onData?: (points: HistoryPoint[]) => void;
 }) {
-  const { data: points = EMPTY_POINTS } = useQuery({
-    queryKey: ["history", capability?.id, range],
-    queryFn: () => api.history(capability!.id, range),
-    enabled: Boolean(capability),
-    staleTime: 3000,
-    refetchInterval: 8000,
-  });
+  const { data: points = EMPTY_POINTS } = useHistoryQuery(capability?.id, range);
   useEffect(() => onData?.(points), [points, onData]);
   const data = points.slice(-180).map((p) => ({
     time: new Date(p.timestamp).toLocaleTimeString([], {

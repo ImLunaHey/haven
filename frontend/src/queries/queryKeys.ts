@@ -1,0 +1,11 @@
+export const queryKeys = {
+  homeShell: ["home-shell"] as const,
+  notifications: ["notifications"] as const,
+  activity: ["activity"] as const,
+  householdContext: ["household-context"] as const,
+  schedules: ["schedules"] as const,
+  health: ["health"] as const,
+  nativeDiscovery: ["native-discovery"] as const,
+  history: (capabilityId?: string, range = "24h") =>
+    ["history", capabilityId, range] as const,
+};

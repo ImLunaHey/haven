@@ -16,7 +16,9 @@ const resources = {
         more: "More",
       },
       home: {
-        greeting: "Good morning",
+        morning: "Good morning",
+        afternoon: "Good afternoon",
+        evening: "Good evening",
         subtitle: "Haven is quietly looking after things.",
         inside: "Inside",
         outside: "Outside",
@@ -73,7 +75,9 @@ const resources = {
         more: "Mehr",
       },
       home: {
-        greeting: "Guten Morgen",
+        morning: "Guten Morgen",
+        afternoon: "Guten Tag",
+        evening: "Guten Abend",
         subtitle: "Haven kümmert sich leise um dein Zuhause.",
         inside: "Innen",
         outside: "Draußen",

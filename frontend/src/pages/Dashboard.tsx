@@ -11,7 +11,9 @@ import {
   Wind,
 } from "lucide-react";
 import { api } from "../api";
-import { useQuery } from "@tanstack/react-query";
+import { useActivityQuery } from "../queries/useActivityQuery";
+import { useHouseholdContextQuery } from "../queries/useHouseholdContextQuery";
+import { useNotificationsQuery } from "../queries/useNotificationsQuery";
 import { countActiveLights, displayValue, roomCapability } from "../domain";
 import type { AppData } from "../appTypes";
 import Metric from "../components/Metric";
@@ -27,18 +29,33 @@ export default function Dashboard({
   data: AppData;
   onNotifications: () => void;
 }) {
-  const { t } = useTranslation();
-  const { data: activity = [], isLoading: activityLoading } = useQuery({
-    queryKey: ["activity"],
-    queryFn: api.activity,
-    refetchInterval: 15_000,
-  });
-  const { data: context, isLoading: contextLoading } = useQuery({
-    queryKey: ["household-context"],
-    queryFn: api.context,
-  });
+  const { t, i18n } = useTranslation();
+  const { data: activity = [], isLoading: activityLoading } = useActivityQuery();
+  const { data: context, isLoading: contextLoading } = useHouseholdContextQuery();
+  const { data: notifications = [] } = useNotificationsQuery(true);
   const lounge = data.home.rooms.find((r) => r.name === "Lounge")!,
     outside = data.home.rooms.find((r) => r.name === "Outside")!;
+  const now = new Date();
+  const locale = i18n.resolvedLanguage ?? "en-GB";
+  const greeting = now.getHours() < 12
+    ? "morning"
+    : now.getHours() < 18
+      ? "afternoon"
+      : "evening";
+  const allCapabilities = data.home.rooms.flatMap((room) =>
+    room.devices.flatMap((device) => device.capabilities),
+  );
+  const airQuality = allCapabilities.find((capability) => capability.kind === "air_quality");
+  const activeFans = data.home.rooms
+    .flatMap((room) => room.devices)
+    .filter((device) =>
+      device.name.toLowerCase().includes("fan") &&
+      device.capabilities.some((capability) => capability.kind === "switch" && capability.value === true),
+    ).length;
+  const locks = data.home.rooms
+    .flatMap((room) => room.devices)
+    .flatMap((device) => device.capabilities)
+    .filter((capability) => capability.kind === "lock");
   const enabledAutomations = data.automations.filter(
     (automation) => automation.enabled,
   ).length;
@@ -46,9 +63,15 @@ export default function Dashboard({
     <>
       <header>
         <div>
-          <p className="eyebrow">FRIDAY, 7 AUGUST</p>
+          <p className="eyebrow">
+            {new Intl.DateTimeFormat(locale, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            }).format(now).toLocaleUpperCase(locale)}
+          </p>
           <h1>
-            {t("home.greeting")} <span>☀️</span>
+            {t(`home.${greeting}`)} <span>{greeting === "evening" ? "🌙" : "☀️"}</span>
           </h1>
           <p>{t("home.subtitle")}</p>
         </div>
@@ -72,8 +95,12 @@ export default function Dashboard({
           label={t("home.outside")}
           value={displayValue(roomCapability(outside, "temperature"))}
         />
-        <Metric icon={<Activity />} label={t("home.airQuality")} value={t("home.excellent")} />
-        <Metric icon={<Check />} label={t("home.alerts")} value={t("home.none")} />
+        <Metric icon={<Activity />} label={t("home.airQuality")} value={displayValue(airQuality)} />
+        <Metric
+          icon={<Check />}
+          label={t("home.alerts")}
+          value={String(notifications.filter((notification) => !notification.read).length)}
+        />
       </section>
       <HouseholdContextCard context={context} loading={contextLoading} />
       <SectionTitle title={t("home.activity")} action={t("nav.automations")} actionTo="/automations" />
@@ -122,9 +149,17 @@ export default function Dashboard({
           label="Lights"
           value={`${countActiveLights(data.home)} on`}
         />
-        <Metric icon={<Lock />} label="Security" value="All secure" />
-        <Metric icon={<Users />} label="Presence" value="Home" />
-        <Metric icon={<AirVent />} label="Fans" value="1 on" />
+        <Metric
+          icon={<Lock />}
+          label="Security"
+          value={locks.length ? (locks.every((lock) => lock.value === true) ? "All secure" : "Unlocked") : "—"}
+        />
+        <Metric
+          icon={<Users />}
+          label="Presence"
+          value={context?.mode === "away" ? "Away" : `${context?.occupied_rooms.length ?? 0} rooms`}
+        />
+        <Metric icon={<AirVent />} label="Fans" value={`${activeFans} on`} />
       </div>
     </>
   );

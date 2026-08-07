@@ -19,6 +19,7 @@ import AppearancePicker from "../components/AppearancePicker";
 import ThemeProvider from "../ThemeProvider";
 import LocalePicker from "../components/LocalePicker";
 import ScheduleList from "../components/ScheduleList";
+import NativeDiscovery from "../components/NativeDiscovery";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -34,10 +35,12 @@ import type { AppData } from "../appTypes";
 import type { Capability, Device, Room } from "../types";
 vi.mock("../api", () => ({
   api: {
+    health: vi.fn(),
     home: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
     schedules: vi.fn(),
+    discoveredDevices: vi.fn(),
     history: vi.fn(),
     command: vi.fn(),
     activateScene: vi.fn(),
@@ -146,10 +149,17 @@ const wrap = (ui: ReactNode, path = "/") =>
     </QueryClientProvider>,
   );
 beforeEach(() => {
+  vi.mocked(api.health).mockResolvedValue({
+    status: "ok",
+    database: "connected",
+    uptime_seconds: 60,
+    integrations: { simulation: "connected" },
+  });
   vi.mocked(api.home).mockResolvedValue(data.home);
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
   vi.mocked(api.schedules).mockResolvedValue([]);
+  vi.mocked(api.discoveredDevices).mockResolvedValue([]);
   vi.mocked(api.history).mockResolvedValue([
     {
       capability_id: "temperature",
@@ -192,6 +202,23 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("renders native discoveries", async () => {
+    vi.mocked(api.discoveredDevices).mockResolvedValueOnce([
+      {
+        address: "sensor-1",
+        name: "Ruuvi sensor",
+        protocol: "bthome_v2",
+        last_seen: new Date().toISOString(),
+        rssi: -62,
+        observations: [
+          { kind: "temperature", value: 21.4, unit: "°C" },
+        ],
+      },
+    ]);
+    wrap(<NativeDiscovery />);
+    expect(await screen.findByText("Ruuvi sensor")).toBeInTheDocument();
+    expect(screen.getByText(/21.4°C/)).toBeInTheDocument();
+  });
   it("renders scheduled routines", () => {
     wrap(
       <ScheduleList
@@ -367,10 +394,10 @@ describe("page components", () => {
 describe("application components", () => {
   it("renders Shell from query data", async () => {
     wrap(<Shell />);
-    expect(await screen.findByText(/Good morning/)).toBeInTheDocument();
+    expect(await screen.findByText(/Good (morning|afternoon|evening)/)).toBeInTheDocument();
   });
   it("renders App", async () => {
     render(<App />);
-    expect(await screen.findByText(/Good morning/)).toBeInTheDocument();
+    expect(await screen.findByText(/Good (morning|afternoon|evening)/)).toBeInTheDocument();
   });
 });

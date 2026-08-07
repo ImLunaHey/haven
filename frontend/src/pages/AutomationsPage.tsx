@@ -16,7 +16,7 @@ import type {
 } from "../types";
 import Page from "../components/Page";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useSchedulesQuery } from "../queries/useSchedulesQuery";
 import ScheduleList from "../components/ScheduleList";
 export default function AutomationsPage({
   data,
@@ -26,11 +26,7 @@ export default function AutomationsPage({
   reload: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const { data: schedules = [], isLoading: schedulesLoading } = useQuery({
-    queryKey: ["schedules"],
-    queryFn: api.schedules,
-    refetchInterval: 15_000,
-  });
+  const { data: schedules = [], isLoading: schedulesLoading } = useSchedulesQuery();
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState<string>();
   const [runs, setRuns] = useState<Record<string, AutomationRun[]>>({});

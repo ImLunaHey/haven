@@ -1,21 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import type { Health } from "../types";
+import { useHealthQuery } from "../queries/useHealthQuery";
 import Page from "../components/Page";
 import SectionTitle from "../components/SectionTitle";
 import SettingRow from "../components/SettingRow";
 import AppearancePicker from "../components/AppearancePicker";
 import LocalePicker from "../components/LocalePicker";
 import { useTranslation } from "react-i18next";
+import NativeDiscovery from "../components/NativeDiscovery";
 export default function SettingsPage({ connected }: { connected: boolean }) {
   const { t } = useTranslation();
-  const { data: health } = useQuery({
-    queryKey: ["health"],
-    queryFn: () =>
-      fetch("/api/health").then(
-        (response) => response.json() as Promise<Health>,
-      ),
-    refetchInterval: 10_000,
-  });
+  const { data: health } = useHealthQuery();
   const uptime = health
     ? `${Math.floor(health.uptime_seconds / 60)} minutes`
     : "Checking…";
@@ -57,11 +50,12 @@ export default function SettingsPage({ connected }: { connected: boolean }) {
           {Object.entries(health?.integrations ?? {}).map(([name, status]) => (
             <SettingRow
               key={name}
-              label={name === "mqtt" ? "MQTT" : "Simulation"}
+              label={name === "mqtt" ? "MQTT" : name.charAt(0).toUpperCase() + name.slice(1)}
               value={status.replaceAll("_", " ")}
               good={status === "connected"}
             />
           ))}
+          <NativeDiscovery />
         </section>
         <section className="panel settings-section">
           <SectionTitle title={t("settings.network")} />
@@ -73,7 +67,11 @@ export default function SettingsPage({ connected }: { connected: boolean }) {
           <SectionTitle title={t("settings.privacy")} />
           <SettingRow label="Cloud dependency" value="None" good />
           <SettingRow label="Telemetry" value="Stored locally" good />
-          <SettingRow label="Simulation mode" value="Enabled" good />
+          <SettingRow
+            label="Simulation mode"
+            value={health?.integrations.simulation ?? "Checking…"}
+            good={health?.integrations.simulation === "connected"}
+          />
         </section>
       </div>
     </Page>

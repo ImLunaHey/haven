@@ -93,6 +93,18 @@ export type ScheduledRoutine = {
   enabled: boolean;
   days: string[];
 };
+export type DiscoveredDevice = {
+  address: string;
+  name: string;
+  protocol: string;
+  last_seen: string;
+  rssi?: number;
+  observations: {
+    kind: string;
+    value: Value;
+    unit?: string;
+  }[];
+};
 export type HistoryPoint = {
   capability_id: string;
   timestamp: string;

@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../api";
+import { useQueryClient } from "@tanstack/react-query";
 import type { AppData } from "../appTypes";
 import type { RealtimeEvent } from "../types";
+import { queryKeys } from "../queries/queryKeys";
+import { useHomeShellQuery } from "../queries/useHomeShellQuery";
 export default function useAppData() {
   const queryClient = useQueryClient();
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["home-shell"],
-    queryFn: async (): Promise<AppData> => {
-      const [home, scenes, automations] = await Promise.all([
-        api.home(),
-        api.scenes(),
-        api.automations(),
-      ]);
-      return { home, scenes, automations };
-    },
-    staleTime: 30_000,
-    retry: 3,
-  });
+  const { data, isError, refetch } = useHomeShellQuery();
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const load = useCallback(async () => {
@@ -33,7 +22,7 @@ export default function useAppData() {
       const e = JSON.parse(m.data) as RealtimeEvent;
       if (e.type === "state_changed" && "event" in e) {
         const event = e.event;
-        queryClient.setQueryData<AppData>(["home-shell"], (old) =>
+        queryClient.setQueryData<AppData>(queryKeys.homeShell, (old) =>
           old
             ? {
                 ...old,
@@ -67,19 +56,19 @@ export default function useAppData() {
           setNotice(e.message);
           window.setTimeout(() => setNotice(""), 4500);
         }
-        void queryClient.invalidateQueries({ queryKey: ["home-shell"] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
         if (e.type === "alert_created")
-          void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
         if (
           e.type === "alert_created" ||
           e.type === "automation_triggered" ||
           e.type === "scene_activated" ||
           e.type === "activity_created"
         )
-          void queryClient.invalidateQueries({ queryKey: ["activity"] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.activity });
         if (e.type === "context_changed")
           void queryClient.invalidateQueries({
-            queryKey: ["household-context"],
+            queryKey: queryKeys.householdContext,
           });
       }
     };

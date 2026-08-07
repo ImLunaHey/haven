@@ -15,10 +15,10 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api } from "./api";
 import type { Notification as HomeNotification } from "./types";
+import { useNotificationsQuery } from "./queries/useNotificationsQuery";
+import { useMarkNotificationRead } from "./queries/useMarkNotificationRead";
 import useData from "./hooks/useData";
 import Dashboard from "./pages/Dashboard";
 import Rooms from "./pages/Rooms";
@@ -46,12 +46,8 @@ export default function Shell() {
   const { data, error, connected, notice, load } = useData();
   const [menu, setMenu] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const queryClient = useQueryClient();
-  const { data: notifications = [] } = useQuery({
-    queryKey: ["notifications"],
-    queryFn: api.notifications,
-    enabled: notificationOpen,
-  });
+  const { data: notifications = [] } = useNotificationsQuery(notificationOpen);
+  const markReadMutation = useMarkNotificationRead();
   const openNotifications = () => {
     setNotificationOpen(true);
   };
@@ -63,12 +59,7 @@ export default function Shell() {
     ? t(`nav.${mobileKey}`)
     : "Haven";
   const markRead = async (item: HomeNotification) => {
-    if (!item.read) await api.readNotification(item.id);
-    queryClient.setQueryData<HomeNotification[]>(
-      ["notifications"],
-      (items = []) =>
-        items.map((n) => (n.id === item.id ? { ...n, read: true } : n)),
-    );
+    await markReadMutation.mutateAsync(item);
   };
   return (
     <div className="app">

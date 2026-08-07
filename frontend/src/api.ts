@@ -9,6 +9,8 @@ import type {
   Notification,
   Scene,
   ScheduledRoutine,
+  DiscoveredDevice,
+  Health,
   Value,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -20,10 +22,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return r.json() as Promise<T>;
 }
 export const api = {
+  health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   scenes: () => request<Scene[]>("/api/scenes"),
   automations: () => request<Automation[]>("/api/automations"),
   schedules: () => request<ScheduledRoutine[]>("/api/schedules"),
+  discoveredDevices: () =>
+    request<DiscoveredDevice[]>("/api/integrations/discovered"),
   history: (id: string, range = "24h") =>
     request<HistoryPoint[]>(`/api/history?capability_id=${id}&range=${range}`),
   command: (device: string, capability: string, value: Value) =>
