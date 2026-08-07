@@ -8,7 +8,7 @@ use axum::{
     },
     http::StatusCode,
     response::IntoResponse,
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use chrono::{Duration, Utc};
 use domain::*;
@@ -25,6 +25,8 @@ struct AppState {
     home: Arc<RwLock<Home>>,
     scenes: Arc<RwLock<Vec<Scene>>>,
     automations: Arc<RwLock<Vec<Automation>>>,
+    runs: Arc<RwLock<VecDeque<AutomationRun>>>,
+    notifications: Arc<RwLock<VecDeque<Notification>>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     pool: Option<PgPool>,
@@ -44,6 +46,15 @@ struct HistoryQuery {
 #[derive(Deserialize)]
 struct Command {
     value: CapabilityValue,
+}
+#[derive(Deserialize)]
+struct AutomationInput {
+    name: String,
+    enabled: bool,
+    trigger_capability_id: Uuid,
+    above: Option<f64>,
+    below: Option<f64>,
+    action: SceneAction,
 }
 
 #[tokio::main]
@@ -71,6 +82,8 @@ async fn main() -> anyhow::Result<()> {
         home: Arc::new(RwLock::new(seed_home)),
         scenes: Arc::new(RwLock::new(seed_scenes)),
         automations: Arc::new(RwLock::new(seed_automations)),
+        runs: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
+        notifications: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         tx,
         pool,
@@ -88,8 +101,15 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/history", get(history))
         .route("/api/scenes", get(scenes))
         .route("/api/scenes/{id}/activate", post(activate_scene))
-        .route("/api/automations", get(automations))
+        .route("/api/automations", get(automations).post(create_automation))
+        .route(
+            "/api/automations/{id}",
+            put(update_automation).delete(delete_automation),
+        )
         .route("/api/automations/{id}/run", post(run_automation))
+        .route("/api/automations/{id}/runs", get(automation_runs))
+        .route("/api/notifications", get(notifications))
+        .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -185,6 +205,107 @@ async fn scenes(State(s): State<AppState>) -> Json<Vec<Scene>> {
 async fn automations(State(s): State<AppState>) -> Json<Vec<Automation>> {
     Json(s.automations.read().await.clone())
 }
+async fn create_automation(
+    State(s): State<AppState>,
+    Json(input): Json<AutomationInput>,
+) -> Result<(StatusCode, Json<Automation>), StatusCode> {
+    validate_automation(&s, &input).await?;
+    let automation = Automation {
+        id: Uuid::new_v4(),
+        name: input.name,
+        enabled: input.enabled,
+        trigger_capability_id: input.trigger_capability_id,
+        above: input.above,
+        below: input.below,
+        action: input.action,
+        last_run: None,
+    };
+    s.automations.write().await.push(automation.clone());
+    Ok((StatusCode::CREATED, Json(automation)))
+}
+async fn update_automation(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<AutomationInput>,
+) -> Result<Json<Automation>, StatusCode> {
+    validate_automation(&s, &input).await?;
+    let mut automations = s.automations.write().await;
+    let current = automations
+        .iter_mut()
+        .find(|a| a.id == id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let updated = Automation {
+        id,
+        name: input.name,
+        enabled: input.enabled,
+        trigger_capability_id: input.trigger_capability_id,
+        above: input.above,
+        below: input.below,
+        action: input.action,
+        last_run: current.last_run,
+    };
+    *current = updated.clone();
+    Ok(Json(updated))
+}
+async fn delete_automation(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, StatusCode> {
+    let mut items = s.automations.write().await;
+    let before = items.len();
+    items.retain(|a| a.id != id);
+    if items.len() == before {
+        Err(StatusCode::NOT_FOUND)
+    } else {
+        Ok(StatusCode::NO_CONTENT)
+    }
+}
+async fn automation_runs(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Json<Vec<AutomationRun>> {
+    Json(
+        s.runs
+            .read()
+            .await
+            .iter()
+            .filter(|r| r.automation_id == id)
+            .cloned()
+            .collect(),
+    )
+}
+async fn notifications(State(s): State<AppState>) -> Json<Vec<Notification>> {
+    Json(s.notifications.read().await.iter().cloned().collect())
+}
+async fn read_notification(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, StatusCode> {
+    let mut items = s.notifications.write().await;
+    let item = items
+        .iter_mut()
+        .find(|n| n.id == id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    item.read = true;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<(), StatusCode> {
+    if input.name.trim().is_empty() || input.above.is_some() == input.below.is_some() {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let home = s.home.read().await;
+    let capabilities = home
+        .rooms
+        .iter()
+        .flat_map(|r| &r.devices)
+        .flat_map(|d| &d.capabilities);
+    let ids: Vec<Uuid> = capabilities.map(|c| c.id).collect();
+    if ids.contains(&input.trigger_capability_id) && ids.contains(&input.action.capability_id) {
+        Ok(())
+    } else {
+        Err(StatusCode::UNPROCESSABLE_ENTITY)
+    }
+}
 async fn activate_scene(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
@@ -218,19 +339,58 @@ async fn run_automation(
         .find(|a| a.id == id)
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
+    let started = Utc::now();
     apply_event(
         &s,
         a.action.device_id,
         a.action.capability_id,
-        a.action.value,
+        a.action.value.clone(),
         "automation",
     )
     .await?;
     let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
         automation_id: id,
-        name: a.name,
+        name: a.name.clone(),
     });
+    record_run(&s, &a, "manual", started).await;
     Ok(StatusCode::ACCEPTED)
+}
+async fn record_run(s: &AppState, a: &Automation, trigger: &str, started: chrono::DateTime<Utc>) {
+    let run = AutomationRun {
+        id: Uuid::new_v4(),
+        automation_id: a.id,
+        status: "succeeded".into(),
+        trigger: trigger.into(),
+        started_at: started,
+        finished_at: Utc::now(),
+        actions_executed: 1,
+        error: None,
+    };
+    let mut runs = s.runs.write().await;
+    if runs.len() >= 500 {
+        runs.pop_back();
+    }
+    runs.push_front(run);
+}
+async fn create_notification(s: &AppState, message: String) {
+    let item = Notification {
+        id: Uuid::new_v4(),
+        message: message.clone(),
+        read: false,
+        created_at: Utc::now(),
+    };
+    let id = item.id;
+    let timestamp = item.created_at;
+    let mut items = s.notifications.write().await;
+    if items.len() >= 200 {
+        items.pop_back();
+    }
+    items.push_front(item);
+    let _ = s.tx.send(RealtimeEvent::AlertCreated {
+        id,
+        message,
+        timestamp,
+    });
 }
 async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))
@@ -350,6 +510,7 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
             .last_run
             .is_some_and(|v| Utc::now() - v < Duration::minutes(5));
         if !recently {
+            let started = Utc::now();
             let _ = apply_event(
                 s,
                 a.action.device_id,
@@ -362,11 +523,8 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
                 automation_id: a.id,
                 name: a.name.clone(),
             });
-            let _ = s.tx.send(RealtimeEvent::AlertCreated {
-                id: Uuid::new_v4(),
-                message: format!("{} ran successfully.", a.name),
-                timestamp: Utc::now(),
-            });
+            create_notification(s, format!("{} ran successfully.", a.name)).await;
+            record_run(s, &a, "capability_changed", started).await;
             if let Some(x) = s
                 .automations
                 .write()
