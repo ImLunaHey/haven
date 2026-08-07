@@ -23,3 +23,11 @@ broker = "mqtt://localhost:1883"
 username = ""
 password = ""
 zigbee2mqtt_topic = "zigbee2mqtt"
+
+[[schedules]]
+id = "good-night"
+name = "Good Night"
+time = "22:30"
+scene = "Good Night"
+enabled = true
+days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]

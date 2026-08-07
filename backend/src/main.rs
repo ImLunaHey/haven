@@ -13,13 +13,17 @@ use axum::{
     response::IntoResponse,
     routing::{get, post, put},
 };
-use chrono::{Duration, Timelike, Utc};
+use chrono::{Datelike, Duration, NaiveTime, Timelike, Utc};
 use config::Config;
 use domain::*;
 use futures::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use std::{collections::VecDeque, sync::Arc, time::Instant};
+use std::{
+    collections::{HashSet, VecDeque},
+    sync::Arc,
+    time::Instant,
+};
 use tokio::sync::{RwLock, broadcast};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
@@ -144,6 +148,7 @@ async fn main() -> anyhow::Result<()> {
     }
     tokio::spawn(checkpoint_platform(state.clone()));
     tokio::spawn(context_engine(state.clone()));
+    tokio::spawn(schedule_engine(state.clone()));
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/home", get(home))
@@ -166,6 +171,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/activity", get(activity))
         .route("/api/context", get(context))
         .route("/api/context/mode", post(set_mode))
+        .route("/api/schedules", get(schedules))
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
@@ -380,6 +386,9 @@ async fn activity(State(s): State<AppState>) -> Json<Vec<ActivityEntry>> {
 async fn context(State(s): State<AppState>) -> Json<HouseholdContext> {
     Json(s.context.read().await.clone())
 }
+async fn schedules(State(s): State<AppState>) -> Json<Vec<config::ScheduleConfig>> {
+    Json(s.config.load().schedules.clone())
+}
 async fn set_mode(
     State(s): State<AppState>,
     Json(command): Json<ModeCommand>,
@@ -433,6 +442,10 @@ async fn activate_scene(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
+    execute_scene(&s, id, "A household scene was requested.").await?;
+    Ok(StatusCode::ACCEPTED)
+}
+async fn execute_scene(s: &AppState, id: Uuid, reason: &str) -> Result<(), StatusCode> {
     let scene = s
         .scenes
         .read()
@@ -442,21 +455,21 @@ async fn activate_scene(
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
     for a in &scene.actions {
-        apply_event(&s, a.device_id, a.capability_id, a.value.clone(), "scene").await?;
+        apply_event(s, a.device_id, a.capability_id, a.value.clone(), "scene").await?;
     }
     let _ = s.tx.send(RealtimeEvent::SceneActivated {
         scene_id: id,
         name: scene.name.clone(),
     });
     record_activity(
-        &s,
+        s,
         "scene",
         format!("{} scene activated", scene.name),
-        "A household scene was requested.".into(),
+        reason.into(),
         format!("Haven applied {} coordinated actions.", scene.actions.len()),
     )
     .await;
-    Ok(StatusCode::ACCEPTED)
+    Ok(())
 }
 async fn run_automation(
     State(s): State<AppState>,
@@ -641,6 +654,79 @@ fn quiet_period_label(seconds: i64) -> String {
             "{minutes} {}",
             if minutes == 1 { "minute" } else { "minutes" }
         )
+    }
+}
+async fn schedule_engine(s: AppState) {
+    let mut fired = HashSet::<(String, chrono::NaiveDate)>::new();
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(15));
+    loop {
+        tick.tick().await;
+        let now = Utc::now();
+        let today = now.date_naive();
+        let weekday = now.weekday().to_string().to_lowercase();
+        let weekday = &weekday[..3];
+        let schedules = s.config.load().schedules.clone();
+        for schedule in schedules.into_iter().filter(|schedule| schedule.enabled) {
+            let Ok(time) = NaiveTime::parse_from_str(&schedule.time, "%H:%M") else {
+                continue;
+            };
+            if time.hour() != now.hour()
+                || time.minute() != now.minute()
+                || (!schedule.days.is_empty()
+                    && !schedule
+                        .days
+                        .iter()
+                        .any(|day| day.eq_ignore_ascii_case(weekday)))
+            {
+                continue;
+            }
+            let key = (schedule.id.clone(), today);
+            if fired.contains(&key) {
+                continue;
+            }
+            if let Some(pool) = &s.pool {
+                match sqlx::query(
+                    "INSERT INTO scheduled_runs (schedule_id,local_date) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+                )
+                .bind(&schedule.id)
+                .bind(today)
+                .execute(pool)
+                .await
+                {
+                    Ok(result) if result.rows_affected() == 0 => {
+                        fired.insert(key);
+                        continue;
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, schedule = %schedule.id, "could not reserve scheduled run");
+                        continue;
+                    }
+                    Ok(_) => {}
+                }
+            }
+            let scene = s
+                .scenes
+                .read()
+                .await
+                .iter()
+                .find(|scene| scene.name.eq_ignore_ascii_case(&schedule.scene))
+                .map(|scene| scene.id);
+            if let Some(scene_id) = scene {
+                let reason = format!(
+                    "The {} schedule reached {} UTC.",
+                    schedule.name, schedule.time
+                );
+                if execute_scene(&s, scene_id, &reason).await.is_ok() {
+                    fired.insert(key);
+                }
+            } else {
+                tracing::warn!(
+                    schedule = %schedule.id,
+                    scene = %schedule.scene,
+                    "scheduled scene was not found"
+                );
+            }
+        }
     }
 }
 async fn transition_mode(

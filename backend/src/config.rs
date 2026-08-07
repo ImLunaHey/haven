@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -11,6 +11,7 @@ pub struct Config {
     pub simulation: SimulationConfig,
     pub household: HouseholdConfig,
     pub mqtt: MqttConfig,
+    pub schedules: Vec<ScheduleConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -53,6 +54,30 @@ pub struct MqttConfig {
     pub username: String,
     pub password: String,
     pub zigbee2mqtt_topic: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct ScheduleConfig {
+    pub id: String,
+    pub name: String,
+    pub time: String,
+    pub scene: String,
+    pub enabled: bool,
+    pub days: Vec<String>,
+}
+
+impl Default for ScheduleConfig {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            time: "22:30".into(),
+            scene: String::new(),
+            enabled: true,
+            days: vec![],
+        }
+    }
 }
 
 impl Default for ServerConfig {
@@ -134,6 +159,18 @@ impl Config {
             "{}: quiet hours must be between 0 and 23",
             path.display()
         );
+        for schedule in &self.schedules {
+            anyhow::ensure!(
+                !schedule.id.trim().is_empty(),
+                "schedule id cannot be empty"
+            );
+            anyhow::ensure!(
+                !schedule.scene.trim().is_empty(),
+                "schedule scene cannot be empty"
+            );
+            chrono::NaiveTime::parse_from_str(&schedule.time, "%H:%M")
+                .with_context(|| format!("schedule {} has invalid time", schedule.id))?;
+        }
         Ok(())
     }
 }
