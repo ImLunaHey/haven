@@ -106,6 +106,9 @@ pub enum RealtimeEvent {
     ActivityCreated {
         entry: ActivityEntry,
     },
+    ContextChanged {
+        context: HouseholdContext,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,6 +166,25 @@ pub struct ActivityEntry {
     pub reason: String,
     pub outcome: String,
     pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum HouseholdMode {
+    Home,
+    Away,
+    Night,
+    Holiday,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HouseholdContext {
+    pub mode: HouseholdMode,
+    pub occupied_rooms: Vec<String>,
+    pub evidence: String,
+    pub next_action: String,
+    pub since: DateTime<Utc>,
+    pub manual_until: Option<DateTime<Utc>>,
 }
 
 #[cfg(test)]

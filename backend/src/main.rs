@@ -11,7 +11,7 @@ use axum::{
     response::IntoResponse,
     routing::{get, post, put},
 };
-use chrono::{Duration, Utc};
+use chrono::{Duration, Timelike, Utc};
 use domain::*;
 use futures::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,7 @@ struct AppState {
     runs: Arc<RwLock<VecDeque<AutomationRun>>>,
     notifications: Arc<RwLock<VecDeque<Notification>>>,
     activity: Arc<RwLock<VecDeque<ActivityEntry>>>,
+    context: Arc<RwLock<HouseholdContext>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     pool: Option<PgPool>,
@@ -48,6 +49,11 @@ struct HistoryQuery {
 #[derive(Deserialize)]
 struct Command {
     value: CapabilityValue,
+}
+#[derive(Deserialize)]
+struct ModeCommand {
+    mode: HouseholdMode,
+    duration_minutes: Option<i64>,
 }
 #[derive(Deserialize)]
 struct AutomationInput {
@@ -109,6 +115,14 @@ async fn main() -> anyhow::Result<()> {
             outcome: "Monitoring climate, presence, and energy".into(),
             created_at: Utc::now(),
         }]))),
+        context: Arc::new(RwLock::new(HouseholdContext {
+            mode: HouseholdMode::Home,
+            occupied_rooms: vec![],
+            evidence: "Presence sensors are warming up.".into(),
+            next_action: "Haven will switch to Away after 15 quiet minutes.".into(),
+            since: Utc::now(),
+            manual_until: None,
+        })),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         tx,
         pool,
@@ -116,6 +130,7 @@ async fn main() -> anyhow::Result<()> {
     };
     tokio::spawn(simulator(state.clone()));
     tokio::spawn(checkpoint_platform(state.clone()));
+    tokio::spawn(context_engine(state.clone()));
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/home", get(home))
@@ -136,6 +151,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/automations/{id}/runs", get(automation_runs))
         .route("/api/notifications", get(notifications))
         .route("/api/activity", get(activity))
+        .route("/api/context", get(context))
+        .route("/api/context/mode", post(set_mode))
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
@@ -324,6 +341,29 @@ async fn notifications(State(s): State<AppState>) -> Json<Vec<Notification>> {
 async fn activity(State(s): State<AppState>) -> Json<Vec<ActivityEntry>> {
     Json(s.activity.read().await.iter().cloned().collect())
 }
+async fn context(State(s): State<AppState>) -> Json<HouseholdContext> {
+    Json(s.context.read().await.clone())
+}
+async fn set_mode(
+    State(s): State<AppState>,
+    Json(command): Json<ModeCommand>,
+) -> Result<Json<HouseholdContext>, StatusCode> {
+    let minutes = command.duration_minutes.unwrap_or(match command.mode {
+        HouseholdMode::Holiday => 10_080,
+        _ => 120,
+    });
+    if !(1..=43_200).contains(&minutes) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    transition_mode(
+        &s,
+        command.mode,
+        "You set a temporary household mode.".into(),
+        Some(Utc::now() + Duration::minutes(minutes)),
+    )
+    .await;
+    Ok(Json(s.context.read().await.clone()))
+}
 async fn read_notification(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
@@ -472,6 +512,167 @@ async fn record_activity(s: &AppState, kind: &str, title: String, reason: String
     activity.push_front(entry.clone());
     drop(activity);
     let _ = s.tx.send(RealtimeEvent::ActivityCreated { entry });
+}
+async fn context_engine(s: AppState) {
+    let grace_seconds = std::env::var("AWAY_GRACE_SECONDS")
+        .ok()
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(900)
+        .max(5);
+    let mut empty_since = Some(Utc::now());
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(5));
+    loop {
+        tick.tick().await;
+        let occupied_rooms = {
+            let home = s.home.read().await;
+            home.rooms
+                .iter()
+                .filter(|room| {
+                    room.devices
+                        .iter()
+                        .flat_map(|device| &device.capabilities)
+                        .any(|capability| {
+                            matches!(capability.kind, CapabilityKind::Occupancy)
+                                && capability.value == CapabilityValue::Boolean(true)
+                        })
+                })
+                .map(|room| room.name.clone())
+                .collect::<Vec<_>>()
+        };
+        let now = Utc::now();
+        let current = s.context.read().await.clone();
+        if current.manual_until.is_some_and(|until| until > now) {
+            let mut context = s.context.write().await;
+            context.occupied_rooms = occupied_rooms;
+            context.next_action = format!(
+                "Automatic mode selection resumes at {}.",
+                current
+                    .manual_until
+                    .map(|until| until.format("%H:%M UTC").to_string())
+                    .unwrap_or_default()
+            );
+            continue;
+        }
+        if occupied_rooms.is_empty() {
+            let since = *empty_since.get_or_insert(now);
+            let elapsed = (now - since).num_seconds();
+            if elapsed >= grace_seconds {
+                transition_mode(
+                    &s,
+                    HouseholdMode::Away,
+                    format!(
+                        "No room has reported presence for {} minutes.",
+                        (grace_seconds / 60).max(1)
+                    ),
+                    None,
+                )
+                .await;
+            } else {
+                let mut context = s.context.write().await;
+                context.occupied_rooms.clear();
+                context.evidence = "No presence is currently detected.".into();
+                context.next_action = format!(
+                    "Away mode in {} minutes if the home stays quiet.",
+                    ((grace_seconds - elapsed + 59) / 60).max(1)
+                );
+            }
+        } else {
+            empty_since = None;
+            let night = now.hour() >= 22 || now.hour() < 6;
+            transition_mode(
+                &s,
+                if night {
+                    HouseholdMode::Night
+                } else {
+                    HouseholdMode::Home
+                },
+                format!("Presence is active in {}.", occupied_rooms.join(", ")),
+                None,
+            )
+            .await;
+            let mut context = s.context.write().await;
+            context.occupied_rooms = occupied_rooms;
+            context.next_action = if night {
+                "Quiet-hour routines remain active until 06:00 UTC.".into()
+            } else {
+                "Haven will adapt as presence moves between rooms.".into()
+            };
+        }
+    }
+}
+async fn transition_mode(
+    s: &AppState,
+    mode: HouseholdMode,
+    evidence: String,
+    manual_until: Option<chrono::DateTime<Utc>>,
+) {
+    let previous = s.context.read().await.mode.clone();
+    if previous == mode && manual_until.is_none() {
+        let mut context = s.context.write().await;
+        context.evidence = evidence;
+        return;
+    }
+    let actions = if matches!(mode, HouseholdMode::Away) {
+        let targets = {
+            let home = s.home.read().await;
+            home.rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .filter(|device| device.name.contains("Light") || device.name.contains("Lamp"))
+                .flat_map(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .filter_map(move |capability| match capability.kind {
+                            CapabilityKind::Switch => {
+                                Some((device.id, capability.id, CapabilityValue::Boolean(false)))
+                            }
+                            CapabilityKind::Brightness => {
+                                Some((device.id, capability.id, CapabilityValue::Number(0.0)))
+                            }
+                            _ => None,
+                        })
+                })
+                .collect::<Vec<_>>()
+        };
+        let count = targets.len();
+        for (device, capability, value) in targets {
+            let _ = apply_event(s, device, capability, value, "household_context").await;
+        }
+        count
+    } else {
+        0
+    };
+    let next_action = match mode {
+        HouseholdMode::Home => "Haven will adapt as presence moves between rooms.",
+        HouseholdMode::Away => "Haven is watching for unexpected activity and your return.",
+        HouseholdMode::Night => "Quiet-hour routines remain active until 06:00 UTC.",
+        HouseholdMode::Holiday => "Holiday mode remains active until its override expires.",
+    }
+    .to_string();
+    let context = HouseholdContext {
+        mode: mode.clone(),
+        occupied_rooms: vec![],
+        evidence: evidence.clone(),
+        next_action,
+        since: Utc::now(),
+        manual_until,
+    };
+    *s.context.write().await = context.clone();
+    let label = format!("{:?}", mode);
+    record_activity(
+        s,
+        "context",
+        format!("{label} mode activated"),
+        evidence,
+        if actions > 0 {
+            format!("Haven applied {actions} away actions.")
+        } else {
+            "Household behavior was adjusted automatically.".into()
+        },
+    )
+    .await;
+    let _ = s.tx.send(RealtimeEvent::ContextChanged { context });
 }
 async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))
