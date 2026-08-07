@@ -855,6 +855,37 @@ html[data-theme="dark"] .notification-item {
   background: var(--surface);
   box-shadow: 0 10px 30px #0003;
 }
+html[data-theme="dark"] .glance,
+html[data-theme="dark"] .scene-page > button {
+  color: var(--text);
+  border-color: #292a2f;
+  background: var(--surface);
+}
+html[data-theme="dark"] .round {
+  color: var(--text);
+  background: #242529;
+  box-shadow: 0 5px 18px #0005;
+}
+html[data-theme="dark"] .scene-icon.s0,
+html[data-theme="dark"] .scene-icon.s1,
+html[data-theme="dark"] .scene-icon.s2,
+html[data-theme="dark"] .scene-icon.s3,
+html[data-theme="dark"] .device > span,
+html[data-theme="dark"] .activity-item > span,
+html[data-theme="dark"] .autonomy-status > span {
+  background: #292a2f;
+}
+html[data-theme="dark"] .scene-icon.s0,
+html[data-theme="dark"] .device > span {
+  color: #e8a64c;
+}
+html[data-theme="dark"] .scene-icon.s1 {
+  color: #af8df0;
+}
+html[data-theme="dark"] .scene-icon.s2,
+html[data-theme="dark"] .scene-icon.s3 {
+  color: #79a8ff;
+}
 html[data-theme="dark"] .metric + .metric,
 html[data-theme="dark"] .device,
 html[data-theme="dark"] .automation-row,
@@ -879,6 +910,45 @@ html[data-theme="dark"] .target-control button {
   border-color: var(--separator);
   background: #121316;
 }
+html[data-theme="dark"] .rule-heading > span {
+  color: #79a8ff;
+  background: #292a2f;
+}
+html[data-theme="dark"] .rule-remove {
+  color: #e0979d;
+  background: #3a282b;
+}
+html[data-theme="dark"] .automation-controls > button:first-child,
+html[data-theme="dark"] .ranges {
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+html[data-theme="dark"] .ranges button {
+  color: var(--text-muted);
+}
+html[data-theme="dark"] .ranges button.active {
+  color: var(--text);
+  background: #3a3b40;
+  box-shadow: none;
+}
+html[data-theme="dark"] .energy-status,
+html[data-theme="dark"] .status-good {
+  color: #72d3a6;
+  background: #1d3028;
+}
+html[data-theme="dark"] .status-neutral {
+  color: #a2a3a8;
+  background: #28292d;
+}
+html[data-theme="dark"] .recharts-default-tooltip {
+  color: var(--text) !important;
+  border-color: var(--separator) !important;
+  background: #222327 !important;
+}
+html[data-theme="dark"] .recharts-tooltip-label,
+html[data-theme="dark"] .recharts-tooltip-item {
+  color: var(--text) !important;
+}
 html[data-theme="dark"] .autonomy-status {
   border-color: #29483c;
   background: #1b3029;
@@ -897,6 +967,21 @@ html[data-theme="dark"] .context-card.away {
   border-color: #2b3d59;
   background: linear-gradient(105deg, #192536, #182231);
 }
+html[data-theme="dark"] .away .mode-mark {
+  color: #84afff;
+  background: #283750;
+}
+html[data-theme="dark"] .home .mode-mark {
+  color: #72d3a6;
+  background: #23372f;
+}
+html[data-theme="dark"] .holiday .mode-mark {
+  color: #c4a8f3;
+  background: #382e46;
+}
+html[data-theme="dark"] .automation-row .switch i {
+  background: #a8a9ad;
+}
 html[data-theme="dark"] .context-card.holiday {
   color: var(--text);
   border-color: #403452;
@@ -906,6 +991,10 @@ html[data-theme="dark"] .notification-drawer {
   color: var(--text);
   border-color: var(--separator);
   background: #131417;
+}
+html[data-theme="dark"] .drawer-head button {
+  color: var(--text-muted);
+  background: #292a2f;
 }
 html[data-theme="dark"] .mobile-tabs {
   border-color: var(--separator);
