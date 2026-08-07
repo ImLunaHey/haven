@@ -34,15 +34,23 @@ import {
   X,
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   Automation as AutomationType,
   AutomationInput,
+  AutomationRun,
   Capability,
   Device,
   Health,
   HistoryPoint,
   Home,
+  Notification as HomeNotification,
   RealtimeEvent,
   Room,
   Scene,
@@ -74,22 +82,26 @@ function display(c?: Capability) {
   return `${typeof c.value === "number" ? c.value.toFixed(1) : c.value}${c.unit ?? ""}`;
 }
 function useData() {
-  const [data, setData] = useState<Data>();
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["home-shell"],
+    queryFn: async (): Promise<Data> => {
+      const [home, scenes, automations] = await Promise.all([
+        api.home(),
+        api.scenes(),
+        api.automations(),
+      ]);
+      return { home, scenes, automations };
+    },
+    staleTime: 30_000,
+    retry: 3,
+  });
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState("");
-  const load = useCallback(
-    () =>
-      Promise.all([api.home(), api.scenes(), api.automations()])
-        .then(([home, scenes, automations]) => {
-          setData({ home, scenes, automations });
-          setError("");
-        })
-        .catch(() => setError("Haven is reconnecting to your home…")),
-    [],
-  );
+  const load = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
   useEffect(() => {
-    void load();
     const ws = new WebSocket(
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`,
     );
@@ -99,7 +111,7 @@ function useData() {
       const e = JSON.parse(m.data) as RealtimeEvent;
       if (e.type === "state_changed" && "event" in e) {
         const event = e.event;
-        setData((old) =>
+        queryClient.setQueryData<Data>(["home-shell"], (old) =>
           old
             ? {
                 ...old,
@@ -133,16 +145,42 @@ function useData() {
           setNotice(e.message);
           window.setTimeout(() => setNotice(""), 4500);
         }
-        void load();
+        void queryClient.invalidateQueries({ queryKey: ["home-shell"] });
+        if (e.type === "alert_created")
+          void queryClient.invalidateQueries({ queryKey: ["notifications"] });
       }
     };
     return () => ws.close();
-  }, [load]);
-  return { data, error, connected, notice, load };
+  }, [queryClient]);
+  return {
+    data,
+    error: isError ? "Haven is reconnecting to your home…" : "",
+    connected,
+    notice,
+    load,
+  };
 }
 function Shell() {
   const { data, error, connected, notice, load } = useData();
   const [menu, setMenu] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const { data: notifications = [] } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: api.notifications,
+    enabled: notificationOpen,
+  });
+  const openNotifications = () => {
+    setNotificationOpen(true);
+  };
+  const markRead = async (item: HomeNotification) => {
+    if (!item.read) await api.readNotification(item.id);
+    queryClient.setQueryData<HomeNotification[]>(
+      ["notifications"],
+      (items = []) =>
+        items.map((n) => (n.id === item.id ? { ...n, read: true } : n)),
+    );
+  };
   return (
     <div className="app">
       <aside className={menu ? "open" : ""}>
@@ -205,7 +243,12 @@ function Shell() {
           </div>
         ) : data ? (
           <Routes>
-            <Route path="/" element={<Dashboard data={data} />} />
+            <Route
+              path="/"
+              element={
+                <Dashboard data={data} onNotifications={openNotifications} />
+              }
+            />
             <Route path="/rooms" element={<Rooms rooms={data.home.rooms} />} />
             <Route path="/rooms/:id" element={<RoomDetail data={data} />} />
             <Route
@@ -242,10 +285,69 @@ function Shell() {
           </div>
         )}
       </main>
+      {notificationOpen && (
+        <>
+          <button
+            className="drawer-scrim"
+            aria-label="Close notifications"
+            onClick={() => setNotificationOpen(false)}
+          />
+          <aside className="notification-drawer">
+            <div className="drawer-head">
+              <div>
+                <h2>Notifications</h2>
+                <p>Recent moments from your home</p>
+              </div>
+              <button onClick={() => setNotificationOpen(false)}>
+                <X />
+              </button>
+            </div>
+            <div className="notification-list">
+              {notifications.length ? (
+                notifications.map((item) => (
+                  <button
+                    key={item.id}
+                    className={
+                      item.read ? "notification-item read" : "notification-item"
+                    }
+                    onClick={() => markRead(item)}
+                  >
+                    <span>
+                      <Bell />
+                    </span>
+                    <div>
+                      <b>{item.message}</b>
+                      <small>
+                        {new Date(item.created_at).toLocaleString([], {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </small>
+                    </div>
+                    {!item.read && <i />}
+                  </button>
+                ))
+              ) : (
+                <div className="drawer-empty">
+                  <Check />
+                  <b>All quiet</b>
+                  <p>There are no notifications yet.</p>
+                </div>
+              )}
+            </div>
+          </aside>
+        </>
+      )}
     </div>
   );
 }
-function Dashboard({ data }: { data: Data }) {
+function Dashboard({
+  data,
+  onNotifications,
+}: {
+  data: Data;
+  onNotifications: () => void;
+}) {
   const lounge = data.home.rooms.find((r) => r.name === "Lounge")!,
     outside = data.home.rooms.find((r) => r.name === "Outside")!;
   return (
@@ -258,7 +360,11 @@ function Dashboard({ data }: { data: Data }) {
           </h1>
           <p>Everything looks good at home.</p>
         </div>
-        <button className="round">
+        <button
+          className="round"
+          onClick={onNotifications}
+          aria-label="Open notifications"
+        >
           <Bell size={19} />
           <i />
         </button>
@@ -498,15 +604,13 @@ function MiniChart({
         onData?.(items);
       });
   }, [capability, range, onData]);
-  const data = points
-    .slice(-180)
-    .map((p) => ({
-      time: new Date(p.timestamp).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      value: p.value,
-    }));
+  const data = points.slice(-180).map((p) => ({
+    time: new Date(p.timestamp).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    value: p.value,
+  }));
   return (
     <div className="chart">
       <ResponsiveContainer>
@@ -567,6 +671,8 @@ function AutomationsPage({
   reload: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState<string>();
+  const [runs, setRuns] = useState<Record<string, AutomationRun[]>>({});
   const sensors = data.home.rooms.flatMap((r) =>
     r.devices.flatMap((d) =>
       d.capabilities
@@ -619,6 +725,13 @@ function AutomationsPage({
   const remove = async (id: string) => {
     await api.deleteAutomation(id);
     await reload();
+  };
+  const showRuns = async (id: string) => {
+    if (expanded === id) return setExpanded(undefined);
+    setRuns((current) => ({ ...current, [id]: current[id] ?? [] }));
+    setExpanded(id);
+    const items = await api.runs(id);
+    setRuns((current) => ({ ...current, [id]: items }));
   };
   return (
     <Page title="Automations" sub="Your home, quietly taking care of itself">
@@ -682,32 +795,70 @@ function AutomationsPage({
       )}
       <section className="panel automation-list">
         {data.automations.map((a) => (
-          <div className="automation-row" key={a.id}>
-            <span>
-              <Workflow />
-            </span>
-            <div>
-              <b>{a.name}</b>
-              <small>
-                {a.enabled ? "Active" : "Paused"} · WHEN a sensor changes → THEN
-                control a device
-              </small>
+          <div className="automation-block" key={a.id}>
+            <div className="automation-row">
+              <span>
+                <Workflow />
+              </span>
+              <div>
+                <b>{a.name}</b>
+                <small>
+                  {a.enabled ? "Active" : "Paused"} · WHEN a sensor changes →
+                  THEN control a device
+                </small>
+              </div>
+              <button onClick={() => api.runAutomation(a.id)}>Run</button>
+              <button
+                className="icon-action"
+                onClick={() => showRuns(a.id)}
+                aria-label={`Recent runs for ${a.name}`}
+              >
+                <HistoryIcon />
+              </button>
+              <button
+                className="icon-action"
+                onClick={() => remove(a.id)}
+                aria-label={`Delete ${a.name}`}
+              >
+                <Trash2 />
+              </button>
+              <button
+                className={a.enabled ? "switch on" : "switch"}
+                onClick={() => toggle(a)}
+                aria-label={`${a.enabled ? "Disable" : "Enable"} ${a.name}`}
+              >
+                <i />
+              </button>
             </div>
-            <button onClick={() => api.runAutomation(a.id)}>Run</button>
-            <button
-              className="icon-action"
-              onClick={() => remove(a.id)}
-              aria-label={`Delete ${a.name}`}
-            >
-              <Trash2 />
-            </button>
-            <button
-              className={a.enabled ? "switch on" : "switch"}
-              onClick={() => toggle(a)}
-              aria-label={`${a.enabled ? "Disable" : "Enable"} ${a.name}`}
-            >
-              <i />
-            </button>
+            {expanded === a.id && (
+              <div className="run-history">
+                <strong>RECENT RUNS</strong>
+                {runs[a.id]?.length ? (
+                  runs[a.id].map((run) => (
+                    <div className="run-row" key={run.id}>
+                      <span className="run-success">
+                        <Check />
+                      </span>
+                      <div>
+                        <b>{run.status}</b>
+                        <small>
+                          {run.trigger.replaceAll("_", " ")} ·{" "}
+                          {run.actions_executed} action
+                        </small>
+                      </div>
+                      <time>
+                        {new Date(run.finished_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </time>
+                    </div>
+                  ))
+                ) : (
+                  <p>No runs recorded yet. Run this automation to test it.</p>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </section>
@@ -856,15 +1007,32 @@ function SettingsPage({ connected }: { connected: boolean }) {
       <div className="settings-grid">
         <section className="panel settings-section">
           <Title title="System" />
-          <SettingRow label="Haven service" value={health?.status === "ok" ? "Operational" : "Checking…"} good={health?.status === "ok"} />
-          <SettingRow label="Realtime connection" value={connected ? "Connected" : "Reconnecting"} good={connected} />
+          <SettingRow
+            label="Haven service"
+            value={health?.status === "ok" ? "Operational" : "Checking…"}
+            good={health?.status === "ok"}
+          />
+          <SettingRow
+            label="Realtime connection"
+            value={connected ? "Connected" : "Reconnecting"}
+            good={connected}
+          />
           <SettingRow label="Service uptime" value={uptime} />
-          <SettingRow label="Database" value={health?.database ?? "Checking…"} good={health?.database === "connected"} />
+          <SettingRow
+            label="Database"
+            value={health?.database ?? "Checking…"}
+            good={health?.database === "connected"}
+          />
         </section>
         <section className="panel settings-section">
           <Title title="Integrations" />
           {Object.entries(health?.integrations ?? {}).map(([name, status]) => (
-            <SettingRow key={name} label={name === "mqtt" ? "MQTT" : "Simulation"} value={status.replaceAll("_", " ")} good={status === "connected"} />
+            <SettingRow
+              key={name}
+              label={name === "mqtt" ? "MQTT" : "Simulation"}
+              value={status.replaceAll("_", " ")}
+              good={status === "connected"}
+            />
           ))}
         </section>
         <section className="panel settings-section">
@@ -883,8 +1051,26 @@ function SettingsPage({ connected }: { connected: boolean }) {
     </Page>
   );
 }
-function SettingRow({ label, value, good }: { label: string; value: string; good?: boolean }) {
-  return <div className="setting-row"><div><b>{label}</b><small>{value}</small></div><span className={good ? "status-good" : "status-neutral"}>{good ? <Check /> : <Activity />}</span></div>;
+function SettingRow({
+  label,
+  value,
+  good,
+}: {
+  label: string;
+  value: string;
+  good?: boolean;
+}) {
+  return (
+    <div className="setting-row">
+      <div>
+        <b>{label}</b>
+        <small>{value}</small>
+      </div>
+      <span className={good ? "status-good" : "status-neutral"}>
+        {good ? <Check /> : <Activity />}
+      </span>
+    </div>
+  );
 }
 function Page({
   title,
@@ -917,9 +1103,17 @@ function ComingSoon() {
   );
 }
 export default function App() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { refetchOnWindowFocus: false } },
+      }),
+  );
   return (
-    <BrowserRouter>
-      <Shell />
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Shell />
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
