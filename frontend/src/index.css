@@ -809,6 +809,9 @@ main {
 .mobile-head {
   display: none;
 }
+.mobile-tabs {
+  display: none;
+}
 header {
   display: flex;
   justify-content: space-between;
@@ -1397,6 +1400,19 @@ header p {
     justify-content: space-between;
     margin-bottom: 22px;
   }
+  .mobile-brand {
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 8px;
+    color: white;
+    background: #3478f6;
+    box-shadow: 0 4px 12px #3478f638;
+  }
+  .mobile-brand svg {
+    width: 14px;
+  }
   .mobile-head button,
   .brand button {
     display: grid;
@@ -1428,6 +1444,39 @@ header p {
   }
   main {
     padding: 16px 12px 80px;
+  }
+  .mobile-tabs {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    border-top: 1px solid #e2e6ed;
+    background: #f9fafced;
+    box-shadow: 0 -8px 30px #17243a0b;
+    backdrop-filter: blur(18px);
+  }
+  .mobile-tabs a,
+  .mobile-tabs button {
+    display: flex;
+    min-width: 0;
+    padding: 3px 1px;
+    border: 0;
+    background: none;
+    color: #7a879a;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 8px;
+    text-decoration: none;
+  }
+  .mobile-tabs a.active {
+    color: #3478f6;
+  }
+  .mobile-tabs svg {
+    width: 20px;
+    height: 20px;
   }
   .mobile-head {
     margin-bottom: 16px;

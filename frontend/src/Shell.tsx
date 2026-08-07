@@ -10,7 +10,7 @@ import {
   History as HistoryIcon,
   Home as HomeIcon,
   HousePlug,
-  Menu,
+  MoreHorizontal,
   Radio,
   Workflow,
   X,
@@ -101,9 +101,9 @@ export default function Shell() {
       </aside>
       <main>
         <div className="mobile-head">
-          <button onClick={() => setMenu(true)}>
-            <Menu />
-          </button>
+          <span className="mobile-brand">
+            <HomeIcon />
+          </span>
           <b>{mobileTitle}</b>
           <span className={connected ? "live" : "offline"} />
         </div>
@@ -168,6 +168,18 @@ export default function Shell() {
             <span />
           </div>
         )}
+        <nav className="mobile-tabs" aria-label="Primary navigation">
+          {nav.slice(0, 4).map(([Icon, label, to]) => (
+            <NavLink key={label} to={to} end={to === "/"}>
+              <Icon />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+          <button onClick={() => setMenu(true)} aria-label="More navigation">
+            <MoreHorizontal />
+            <span>More</span>
+          </button>
+        </nav>
       </main>
       {notificationOpen && (
         <>
