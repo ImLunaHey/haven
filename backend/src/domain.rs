@@ -1,0 +1,143 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum CapabilityValue {
+    Number(f64),
+    Boolean(bool),
+    Text(String),
+}
+
+impl CapabilityValue {
+    pub fn number(&self) -> Option<f64> {
+        if let Self::Number(v) = self {
+            Some(*v)
+        } else {
+            None
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CapabilityKind {
+    Temperature,
+    Humidity,
+    Switch,
+    Brightness,
+    Occupancy,
+    Motion,
+    Illuminance,
+    Battery,
+    AirQuality,
+    Power,
+    Energy,
+    Lock,
+    Contact,
+    Fan,
+    Media,
+    TargetTemperature,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Capability {
+    pub id: Uuid,
+    pub kind: CapabilityKind,
+    pub name: String,
+    pub writable: bool,
+    pub unit: Option<String>,
+    pub value: CapabilityValue,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Device {
+    pub id: Uuid,
+    pub room_id: Uuid,
+    pub name: String,
+    pub available: bool,
+    pub capabilities: Vec<Capability>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Room {
+    pub id: Uuid,
+    pub name: String,
+    pub devices: Vec<Device>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Home {
+    pub id: Uuid,
+    pub name: String,
+    pub rooms: Vec<Room>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeviceEvent {
+    pub event_id: Uuid,
+    pub device_id: Uuid,
+    pub capability_id: Uuid,
+    pub value: CapabilityValue,
+    pub timestamp: DateTime<Utc>,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RealtimeEvent {
+    StateChanged {
+        event: DeviceEvent,
+    },
+    AutomationTriggered {
+        automation_id: Uuid,
+        name: String,
+    },
+    SceneActivated {
+        scene_id: Uuid,
+        name: String,
+    },
+    AlertCreated {
+        id: Uuid,
+        message: String,
+        timestamp: DateTime<Utc>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SceneAction {
+    pub device_id: Uuid,
+    pub capability_id: Uuid,
+    pub value: CapabilityValue,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Scene {
+    pub id: Uuid,
+    pub name: String,
+    pub icon: String,
+    pub actions: Vec<SceneAction>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Automation {
+    pub id: Uuid,
+    pub name: String,
+    pub enabled: bool,
+    pub trigger_capability_id: Uuid,
+    pub above: Option<f64>,
+    pub below: Option<f64>,
+    pub action: SceneAction,
+    pub last_run: Option<DateTime<Utc>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn typed_values_only_expose_matching_kind() {
+        assert_eq!(CapabilityValue::Number(2.0).number(), Some(2.0));
+        assert_eq!(CapabilityValue::Boolean(true).number(), None);
+    }
+}

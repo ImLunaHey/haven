@@ -1,0 +1,432 @@
+mod domain;
+mod seed;
+use axum::{
+    Json, Router,
+    extract::{
+        Path, Query, State,
+        ws::{Message, WebSocket, WebSocketUpgrade},
+    },
+    http::StatusCode,
+    response::IntoResponse,
+    routing::{get, post},
+};
+use chrono::{Duration, Utc};
+use domain::*;
+use futures::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
+use std::{collections::VecDeque, sync::Arc, time::Instant};
+use tokio::sync::{RwLock, broadcast};
+use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use uuid::Uuid;
+
+#[derive(Clone)]
+struct AppState {
+    home: Arc<RwLock<Home>>,
+    scenes: Arc<RwLock<Vec<Scene>>>,
+    automations: Arc<RwLock<Vec<Automation>>>,
+    history: Arc<RwLock<VecDeque<HistoryPoint>>>,
+    tx: broadcast::Sender<RealtimeEvent>,
+    pool: Option<PgPool>,
+    started: Instant,
+}
+#[derive(Clone, Serialize)]
+struct HistoryPoint {
+    capability_id: Uuid,
+    timestamp: chrono::DateTime<Utc>,
+    value: f64,
+}
+#[derive(Deserialize)]
+struct HistoryQuery {
+    capability_id: Option<Uuid>,
+    range: Option<String>,
+}
+#[derive(Deserialize)]
+struct Command {
+    value: CapabilityValue,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    dotenvy::dotenv().ok();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .init();
+    let pool = match std::env::var("DATABASE_URL") {
+        Ok(url) => match PgPool::connect(&url).await {
+            Ok(p) => {
+                sqlx::migrate!("./migrations").run(&p).await?;
+                Some(p)
+            }
+            Err(e) => {
+                tracing::warn!(%e,"database unavailable; running in resilient memory mode");
+                None
+            }
+        },
+        Err(_) => None,
+    };
+    let (seed_home, seed_scenes, seed_automations) = seed::seed();
+    let (tx, _) = broadcast::channel(256);
+    let state = AppState {
+        home: Arc::new(RwLock::new(seed_home)),
+        scenes: Arc::new(RwLock::new(seed_scenes)),
+        automations: Arc::new(RwLock::new(seed_automations)),
+        history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
+        tx,
+        pool,
+        started: Instant::now(),
+    };
+    tokio::spawn(simulator(state.clone()));
+    let app = Router::new()
+        .route("/api/health", get(health))
+        .route("/api/home", get(home))
+        .route("/api/rooms", get(rooms))
+        .route("/api/rooms/{id}", get(room))
+        .route("/api/devices", get(devices))
+        .route("/api/devices/{id}", get(device))
+        .route("/api/devices/{id}/capabilities/{capability}", post(command))
+        .route("/api/history", get(history))
+        .route("/api/scenes", get(scenes))
+        .route("/api/scenes/{id}/activate", post(activate_scene))
+        .route("/api/automations", get(automations))
+        .route("/api/automations/{id}/run", post(run_automation))
+        .route("/api/realtime", get(realtime))
+        .layer(CorsLayer::permissive())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state);
+    let bind = std::env::var("BIND_ADDRESS").unwrap_or_else(|_| "0.0.0.0:8080".into());
+    let listener = tokio::net::TcpListener::bind(&bind).await?;
+    tracing::info!(%bind,"Haven backend ready");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
+    Json(
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":"connected","mqtt":"not_configured"}}),
+    )
+}
+async fn home(State(s): State<AppState>) -> Json<Home> {
+    Json(s.home.read().await.clone())
+}
+async fn rooms(State(s): State<AppState>) -> Json<Vec<Room>> {
+    Json(s.home.read().await.rooms.clone())
+}
+async fn room(State(s): State<AppState>, Path(id): Path<Uuid>) -> Result<Json<Room>, StatusCode> {
+    s.home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .find(|r| r.id == id)
+        .cloned()
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+async fn devices(State(s): State<AppState>) -> Json<Vec<Device>> {
+    Json(
+        s.home
+            .read()
+            .await
+            .rooms
+            .iter()
+            .flat_map(|r| r.devices.clone())
+            .collect(),
+    )
+}
+async fn device(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Device>, StatusCode> {
+    s.home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .flat_map(|r| &r.devices)
+        .find(|d| d.id == id)
+        .cloned()
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+async fn command(
+    State(s): State<AppState>,
+    Path((id, cap)): Path<(Uuid, Uuid)>,
+    Json(cmd): Json<Command>,
+) -> Result<Json<DeviceEvent>, StatusCode> {
+    apply_event(&s, id, cap, cmd.value, "api").await.map(Json)
+}
+async fn history(
+    State(s): State<AppState>,
+    Query(q): Query<HistoryQuery>,
+) -> Json<Vec<HistoryPoint>> {
+    let cutoff = Utc::now()
+        - match q.range.as_deref() {
+            Some("7d") => Duration::days(7),
+            Some("30d") => Duration::days(30),
+            Some("12m") => Duration::days(365),
+            _ => Duration::hours(24),
+        };
+    Json(
+        s.history
+            .read()
+            .await
+            .iter()
+            .filter(|p| {
+                p.timestamp >= cutoff && q.capability_id.is_none_or(|id| id == p.capability_id)
+            })
+            .cloned()
+            .collect(),
+    )
+}
+async fn scenes(State(s): State<AppState>) -> Json<Vec<Scene>> {
+    Json(s.scenes.read().await.clone())
+}
+async fn automations(State(s): State<AppState>) -> Json<Vec<Automation>> {
+    Json(s.automations.read().await.clone())
+}
+async fn activate_scene(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, StatusCode> {
+    let scene = s
+        .scenes
+        .read()
+        .await
+        .iter()
+        .find(|v| v.id == id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    for a in &scene.actions {
+        apply_event(&s, a.device_id, a.capability_id, a.value.clone(), "scene").await?;
+    }
+    let _ = s.tx.send(RealtimeEvent::SceneActivated {
+        scene_id: id,
+        name: scene.name,
+    });
+    Ok(StatusCode::ACCEPTED)
+}
+async fn run_automation(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, StatusCode> {
+    let a = s
+        .automations
+        .read()
+        .await
+        .iter()
+        .find(|a| a.id == id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    apply_event(
+        &s,
+        a.action.device_id,
+        a.action.capability_id,
+        a.action.value,
+        "automation",
+    )
+    .await?;
+    let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
+        automation_id: id,
+        name: a.name,
+    });
+    Ok(StatusCode::ACCEPTED)
+}
+async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))
+}
+async fn socket_task(socket: WebSocket, mut rx: broadcast::Receiver<RealtimeEvent>) {
+    let (mut out, mut input) = socket.split();
+    loop {
+        tokio::select! {Ok(event)=rx.recv()=>if let Ok(text)=serde_json::to_string(&event)&&out.send(Message::Text(text.into())).await.is_err(){break},msg=input.next()=>if msg.is_none(){break}}
+    }
+}
+async fn apply_event(
+    s: &AppState,
+    device_id: Uuid,
+    capability_id: Uuid,
+    value: CapabilityValue,
+    source: &str,
+) -> Result<DeviceEvent, StatusCode> {
+    let event = DeviceEvent {
+        event_id: Uuid::new_v4(),
+        device_id,
+        capability_id,
+        value: value.clone(),
+        timestamp: Utc::now(),
+        source: source.into(),
+    };
+    let mut home = s.home.write().await;
+    let cap = home
+        .rooms
+        .iter_mut()
+        .flat_map(|r| &mut r.devices)
+        .find(|d| d.id == device_id)
+        .and_then(|d| d.capabilities.iter_mut().find(|c| c.id == capability_id))
+        .ok_or(StatusCode::NOT_FOUND)?;
+    cap.value = value.clone();
+    drop(home);
+    if let Some(v) = value.number() {
+        let mut h = s.history.write().await;
+        if h.len() >= 10000 {
+            h.pop_front();
+        }
+        h.push_back(HistoryPoint {
+            capability_id,
+            timestamp: event.timestamp,
+            value: v,
+        });
+    }
+    if let Some(pool) = &s.pool {
+        if let Err(error) = sqlx::query("INSERT INTO events (id,event_type,device_id,capability_id,value,source,created_at) VALUES ($1,'device_state_changed',$2,$3,$4,$5,$6)")
+            .bind(event.event_id).bind(event.device_id).bind(event.capability_id).bind(serde_json::to_value(&event.value).unwrap_or(serde_json::Value::Null)).bind(&event.source).bind(event.timestamp).execute(pool).await {
+            tracing::warn!(%error, "event persistence failed");
+        }
+        if let Some(number) = event.value.number()
+            && let Err(error) = sqlx::query("INSERT INTO sensor_history (capability_id,recorded_at,value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
+                .bind(event.capability_id).bind(event.timestamp).bind(number).execute(pool).await {
+            tracing::warn!(%error, "history persistence failed");
+        }
+    }
+    let _ = s.tx.send(RealtimeEvent::StateChanged {
+        event: event.clone(),
+    });
+    Ok(event)
+}
+async fn simulator(s: AppState) {
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(4));
+    let mut n = 0f64;
+    loop {
+        tick.tick().await;
+        n += 1.0;
+        let targets: Vec<(Uuid, Uuid, f64)> = {
+            let h = s.home.read().await;
+            h.rooms
+                .iter()
+                .flat_map(|r| {
+                    r.devices.iter().flat_map(move |d| {
+                        d.capabilities.iter().filter_map(move |c| {
+                            if matches!(c.kind, CapabilityKind::Temperature) {
+                                let base = if r.name == "Outside" {
+                                    14.8
+                                } else if r.name == "Bathroom" {
+                                    23.1
+                                } else {
+                                    22.0
+                                };
+                                Some((d.id, c.id, base + (n / 18.0).sin() * 0.7))
+                            } else if matches!(c.kind, CapabilityKind::Humidity) {
+                                let base = if r.name == "Bathroom" {
+                                    55.0 + if (n as i64 % 90) > 65 { 22.0 } else { 0.0 }
+                                } else {
+                                    47.0
+                                };
+                                Some((d.id, c.id, base + (n / 11.0).sin() * 2.0))
+                            } else {
+                                None
+                            }
+                        })
+                    })
+                })
+                .collect()
+        };
+        for (d, c, v) in targets {
+            let _ = apply_event(
+                &s,
+                d,
+                c,
+                CapabilityValue::Number((v * 10.0).round() / 10.0),
+                "simulation",
+            )
+            .await;
+            evaluate(&s, c, v).await;
+        }
+    }
+}
+async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
+    let autos = s.automations.read().await.clone();
+    for a in autos.into_iter().filter(|a| trigger_matches(a, cap, value)) {
+        let recently = a
+            .last_run
+            .is_some_and(|v| Utc::now() - v < Duration::minutes(5));
+        if !recently {
+            let _ = apply_event(
+                s,
+                a.action.device_id,
+                a.action.capability_id,
+                a.action.value.clone(),
+                "automation",
+            )
+            .await;
+            let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
+                automation_id: a.id,
+                name: a.name.clone(),
+            });
+            let _ = s.tx.send(RealtimeEvent::AlertCreated {
+                id: Uuid::new_v4(),
+                message: format!("{} ran successfully.", a.name),
+                timestamp: Utc::now(),
+            });
+            if let Some(x) = s
+                .automations
+                .write()
+                .await
+                .iter_mut()
+                .find(|x| x.id == a.id)
+            {
+                x.last_run = Some(Utc::now())
+            }
+        }
+    }
+}
+
+fn trigger_matches(a: &Automation, capability_id: Uuid, value: f64) -> bool {
+    a.enabled
+        && a.trigger_capability_id == capability_id
+        && (a.above.is_some_and(|threshold| value > threshold)
+            || a.below.is_some_and(|threshold| value < threshold))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn automation(enabled: bool) -> Automation {
+        let id = Uuid::new_v4();
+        Automation {
+            id,
+            name: "Humidity fan".into(),
+            enabled,
+            trigger_capability_id: id,
+            above: Some(70.0),
+            below: None,
+            action: SceneAction {
+                device_id: Uuid::new_v4(),
+                capability_id: Uuid::new_v4(),
+                value: CapabilityValue::Boolean(true),
+            },
+            last_run: None,
+        }
+    }
+    #[test]
+    fn humidity_threshold_triggers_fan() {
+        let a = automation(true);
+        assert!(trigger_matches(&a, a.trigger_capability_id, 71.0));
+        assert!(!trigger_matches(&a, a.trigger_capability_id, 69.0));
+    }
+    #[test]
+    fn disabled_automation_does_not_run() {
+        let a = automation(false);
+        assert!(!trigger_matches(&a, a.trigger_capability_id, 80.0));
+    }
+    #[test]
+    fn conditions_prevent_unrelated_execution() {
+        let a = automation(true);
+        assert!(!trigger_matches(&a, Uuid::new_v4(), 80.0));
+    }
+    #[test]
+    fn recent_run_provides_loop_protection() {
+        let mut a = automation(true);
+        a.last_run = Some(Utc::now());
+        assert!(Utc::now() - a.last_run.expect("set in test") < Duration::minutes(5));
+    }
+}

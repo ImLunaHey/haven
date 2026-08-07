@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS homes (id UUID PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS areas (id UUID PRIMARY KEY, home_id UUID REFERENCES homes(id), name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rooms (id UUID PRIMARY KEY, home_id UUID REFERENCES homes(id), area_id UUID REFERENCES areas(id), name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS devices (id UUID PRIMARY KEY, room_id UUID REFERENCES rooms(id), name TEXT NOT NULL, available BOOLEAN NOT NULL DEFAULT true, metadata JSONB NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS device_capabilities (id UUID PRIMARY KEY, device_id UUID REFERENCES devices(id), kind TEXT NOT NULL, writable BOOLEAN NOT NULL, unit TEXT, constraints JSONB NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS capability_state (capability_id UUID PRIMARY KEY REFERENCES device_capabilities(id), value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS events (id UUID PRIMARY KEY, event_type TEXT NOT NULL, device_id UUID, capability_id UUID, value JSONB, source TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS sensor_history (capability_id UUID NOT NULL, recorded_at TIMESTAMPTZ NOT NULL, value DOUBLE PRECISION NOT NULL, PRIMARY KEY(capability_id, recorded_at));
+CREATE INDEX IF NOT EXISTS sensor_history_lookup ON sensor_history(capability_id, recorded_at DESC);
+CREATE TABLE IF NOT EXISTS automations (id UUID PRIMARY KEY, name TEXT NOT NULL, enabled BOOLEAN NOT NULL, definition JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS automation_runs (id UUID PRIMARY KEY, automation_id UUID REFERENCES automations(id), status TEXT NOT NULL, started_at TIMESTAMPTZ NOT NULL, finished_at TIMESTAMPTZ, log JSONB NOT NULL DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS scenes (id UUID PRIMARY KEY, name TEXT NOT NULL, actions JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS notifications (id UUID PRIMARY KEY, message TEXT NOT NULL, read BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL);

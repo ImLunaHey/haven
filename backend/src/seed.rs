@@ -1,0 +1,208 @@
+use crate::domain::*;
+use uuid::Uuid;
+
+fn cap(
+    kind: CapabilityKind,
+    name: &str,
+    value: CapabilityValue,
+    unit: Option<&str>,
+    writable: bool,
+) -> Capability {
+    Capability {
+        id: Uuid::new_v4(),
+        kind,
+        name: name.into(),
+        writable,
+        unit: unit.map(str::to_string),
+        value,
+    }
+}
+fn sensor(room: Uuid, name: &str, kind: CapabilityKind, value: f64, unit: &str) -> Device {
+    Device {
+        id: Uuid::new_v4(),
+        room_id: room,
+        name: name.into(),
+        available: true,
+        capabilities: vec![cap(
+            kind,
+            name,
+            CapabilityValue::Number(value),
+            Some(unit),
+            false,
+        )],
+    }
+}
+fn light(room: Uuid, name: &str) -> Device {
+    Device {
+        id: Uuid::new_v4(),
+        room_id: room,
+        name: name.into(),
+        available: true,
+        capabilities: vec![
+            cap(
+                CapabilityKind::Switch,
+                "Power",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::Brightness,
+                "Brightness",
+                CapabilityValue::Number(0.0),
+                Some("%"),
+                true,
+            ),
+        ],
+    }
+}
+fn presence(room: Uuid) -> Device {
+    Device {
+        id: Uuid::new_v4(),
+        room_id: room,
+        name: "Presence".into(),
+        available: true,
+        capabilities: vec![cap(
+            CapabilityKind::Occupancy,
+            "Occupancy",
+            CapabilityValue::Boolean(false),
+            None,
+            false,
+        )],
+    }
+}
+pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
+    let mut rooms = vec![];
+    for (name, temp, hum) in [
+        ("Lounge", 22.1, 46.0),
+        ("Kitchen", 21.3, 50.0),
+        ("Bedroom", 20.8, 43.0),
+        ("Office", 22.4, 40.0),
+        ("Bathroom", 23.1, 55.0),
+        ("Outside", 14.8, 64.0),
+    ] {
+        let id = Uuid::new_v4();
+        let mut devices = vec![
+            sensor(id, "Temperature", CapabilityKind::Temperature, temp, "°C"),
+            sensor(id, "Humidity", CapabilityKind::Humidity, hum, "%"),
+        ];
+        if name != "Outside" {
+            devices.push(light(
+                id,
+                if name == "Lounge" {
+                    "Ceiling Lights"
+                } else {
+                    "Lights"
+                },
+            ));
+            devices.push(presence(id));
+        }
+        if name == "Lounge" {
+            devices.push(light(id, "Floor Lamp"));
+            devices.push(light(id, "TV Backlight"));
+        }
+        if name == "Bathroom" || name == "Lounge" {
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
+                name: "Fan".into(),
+                available: true,
+                capabilities: vec![cap(
+                    CapabilityKind::Fan,
+                    "Fan",
+                    CapabilityValue::Boolean(false),
+                    None,
+                    true,
+                )],
+            });
+        }
+        rooms.push(Room {
+            id,
+            name: name.into(),
+            devices,
+        });
+    }
+    let home = Home {
+        id: Uuid::new_v4(),
+        name: "My Home".into(),
+        rooms,
+    };
+    let find = |room: &str, device: &str, kind: fn(&CapabilityKind) -> bool| {
+        let d = home
+            .rooms
+            .iter()
+            .find(|r| r.name == room)
+            .unwrap()
+            .devices
+            .iter()
+            .find(|d| d.name == device)
+            .unwrap();
+        (
+            d.id,
+            d.capabilities.iter().find(|c| kind(&c.kind)).unwrap().id,
+        )
+    };
+    let (floor, floor_b) = find("Lounge", "Floor Lamp", |k| {
+        matches!(k, CapabilityKind::Brightness)
+    });
+    let (ceil, ceil_s) = find("Lounge", "Ceiling Lights", |k| {
+        matches!(k, CapabilityKind::Switch)
+    });
+    let (fan, fan_c) = find("Bathroom", "Fan", |k| matches!(k, CapabilityKind::Fan));
+    let (_, humidity) = find("Bathroom", "Humidity", |k| {
+        matches!(k, CapabilityKind::Humidity)
+    });
+    let movie = Scene {
+        id: Uuid::new_v4(),
+        name: "Movie Night".into(),
+        icon: "film".into(),
+        actions: vec![
+            SceneAction {
+                device_id: ceil,
+                capability_id: ceil_s,
+                value: CapabilityValue::Boolean(false),
+            },
+            SceneAction {
+                device_id: floor,
+                capability_id: floor_b,
+                value: CapabilityValue::Number(20.0),
+            },
+        ],
+    };
+    let scenes = vec![
+        Scene {
+            id: Uuid::new_v4(),
+            name: "Good Morning".into(),
+            icon: "sun".into(),
+            actions: vec![],
+        },
+        movie,
+        Scene {
+            id: Uuid::new_v4(),
+            name: "Away".into(),
+            icon: "house".into(),
+            actions: vec![],
+        },
+        Scene {
+            id: Uuid::new_v4(),
+            name: "Good Night".into(),
+            icon: "moon".into(),
+            actions: vec![],
+        },
+    ];
+    let automations = vec![Automation {
+        id: Uuid::new_v4(),
+        name: "Bathroom fan on high humidity".into(),
+        enabled: true,
+        trigger_capability_id: humidity,
+        above: Some(70.0),
+        below: None,
+        action: SceneAction {
+            device_id: fan,
+            capability_id: fan_c,
+            value: CapabilityValue::Boolean(true),
+        },
+        last_run: None,
+    }];
+    (home, scenes, automations)
+}
