@@ -239,13 +239,18 @@
   font-size: 15px;
 }
 .target-control button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
   width: 34px;
   height: 34px;
+  padding: 0;
   border: 0;
   border-radius: 50%;
   background: white;
   color: #3478f6;
   font-size: 20px;
+  line-height: 1;
   box-shadow: 0 2px 8px #22304a0d;
 }
 .energy-metrics {
@@ -929,6 +934,7 @@ header p {
   border: 0;
 }
 .device > span {
+  flex: 0 0 35px;
   width: 35px;
   height: 35px;
   border-radius: 10px;
@@ -943,6 +949,7 @@ header p {
 .device div {
   display: flex;
   flex: 1;
+  min-width: 0;
   flex-direction: column;
 }
 .device b {
@@ -953,12 +960,20 @@ header p {
   color: #8b96a7;
 }
 .device button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 31px;
   border: 0;
   background: #edf2fa;
   color: #98a5b8;
   width: 31px;
   height: 31px;
+  padding: 0;
   border-radius: 50%;
+  line-height: 0;
+}
+.device button svg {
+  display: block;
 }
 .device button.on {
   color: #3478f6;
@@ -1173,6 +1188,8 @@ header p {
   .mobile-head button,
   .brand button {
     display: grid;
+    place-items: center;
+    padding: 0;
     border: 0;
     background: none;
   }
@@ -1217,13 +1234,14 @@ header p {
   .detail-grid {
     grid-template-columns: 1fr 1fr;
   }
-  .room-grid {
-    display: flex;
-    overflow: auto;
-    padding-bottom: 8px;
+  .room-grid,
+  .room-grid.large {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
   }
   .room-card {
-    min-width: 210px;
+    min-width: 0;
   }
   .hero {
     margin: -20px -16px 20px;
@@ -1248,12 +1266,42 @@ header p {
     flex-direction: column;
   }
   .ranges {
-    width: max-content;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  .ranges button {
+    padding-inline: 8px;
+  }
+  .settings-grid,
+  .energy-metrics {
+    grid-template-columns: 1fr;
+  }
+  .energy-metrics .metric + .metric {
+    border-left: 0;
+    border-top: 1px solid #eaedf2;
+  }
+  .automation-row > div {
+    min-width: 0;
+  }
+  .automation-row b,
+  .automation-row small {
+    overflow-wrap: anywhere;
+  }
+  .rule-line {
+    flex-wrap: wrap;
+  }
+  .rule-line select,
+  .rule-line input {
+    min-width: 0;
+    max-width: 100%;
   }
 }
 @media (max-width: 450px) {
   .scenes,
-  .scene-page {
+  .scene-page,
+  .room-grid,
+  .room-grid.large {
     grid-template-columns: 1fr;
   }
   .metrics .metric b {
