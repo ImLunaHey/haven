@@ -461,14 +461,17 @@ async fn record_activity(s: &AppState, kind: &str, title: String, reason: String
     if activity.len() >= 200 {
         activity.pop_back();
     }
-    activity.push_front(ActivityEntry {
+    let entry = ActivityEntry {
         id: Uuid::new_v4(),
         kind: kind.into(),
         title,
         reason,
         outcome,
         created_at: Utc::now(),
-    });
+    };
+    activity.push_front(entry.clone());
+    drop(activity);
+    let _ = s.tx.send(RealtimeEvent::ActivityCreated { entry });
 }
 async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))

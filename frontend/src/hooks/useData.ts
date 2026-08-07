@@ -70,6 +70,13 @@ export default function useAppData() {
         void queryClient.invalidateQueries({ queryKey: ["home-shell"] });
         if (e.type === "alert_created")
           void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        if (
+          e.type === "alert_created" ||
+          e.type === "automation_triggered" ||
+          e.type === "scene_activated" ||
+          e.type === "activity_created"
+        )
+          void queryClient.invalidateQueries({ queryKey: ["activity"] });
       }
     };
     return () => ws.close();

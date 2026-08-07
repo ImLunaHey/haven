@@ -13,6 +13,7 @@ import RoomCard from "../components/RoomCard";
 import DeviceRow from "../components/DeviceRow";
 import SectionTitle from "../components/SectionTitle";
 import SettingRow from "../components/SettingRow";
+import ActivityFeed from "../components/ActivityFeed";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -40,6 +41,7 @@ vi.mock("../api", () => ({
     deleteAutomation: vi.fn(),
     runs: vi.fn(),
     notifications: vi.fn(),
+    activity: vi.fn(),
     readNotification: vi.fn(),
   },
 }));
@@ -147,6 +149,16 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(api.notifications).mockResolvedValue([]);
+  vi.mocked(api.activity).mockResolvedValue([
+    {
+      id: "activity",
+      kind: "automation",
+      title: "Bathroom fan ran automatically",
+      reason: "Humidity rose above 70%.",
+      outcome: "Haven turned on the fan.",
+      created_at: new Date().toISOString(),
+    },
+  ]);
   vi.mocked(api.runs).mockResolvedValue([]);
   vi.mocked(api.command).mockResolvedValue({});
   globalThis.fetch = vi
@@ -164,6 +176,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("explains ActivityFeed decisions", () => {
+    wrap(
+      <ActivityFeed
+        loading={false}
+        entries={[
+          {
+            id: "activity",
+            kind: "automation",
+            title: "Bathroom fan ran automatically",
+            reason: "Humidity rose above 70%.",
+            outcome: "Haven turned on the fan.",
+            created_at: new Date().toISOString(),
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/Humidity rose above/)).toBeInTheDocument();
+    expect(screen.getByText(/turned on the fan/)).toBeInTheDocument();
+  });
   it("renders Metric", () => {
     wrap(<Metric icon={<span>i</span>} label="Inside" value="22°" />);
     expect(screen.getByText("Inside")).toBeInTheDocument();

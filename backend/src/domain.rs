@@ -103,6 +103,9 @@ pub enum RealtimeEvent {
         message: String,
         timestamp: DateTime<Utc>,
     },
+    ActivityCreated {
+        entry: ActivityEntry,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

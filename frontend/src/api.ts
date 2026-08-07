@@ -2,6 +2,7 @@ import type {
   Automation,
   AutomationInput,
   AutomationRun,
+  ActivityEntry,
   HistoryPoint,
   Home,
   Notification,
@@ -45,6 +46,7 @@ export const api = {
     fetch(`/api/automations/${id}`, { method: "DELETE" }),
   runs: (id: string) => request<AutomationRun[]>(`/api/automations/${id}/runs`),
   notifications: () => request<Notification[]>("/api/notifications"),
+  activity: () => request<ActivityEntry[]>("/api/activity"),
   readNotification: (id: string) =>
     fetch(`/api/notifications/${id}/read`, { method: "PUT" }),
 };

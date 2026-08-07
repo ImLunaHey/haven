@@ -11,11 +11,13 @@ import {
   Wind,
 } from "lucide-react";
 import { api } from "../api";
+import { useQuery } from "@tanstack/react-query";
 import { countActiveLights, displayValue, roomCapability } from "../domain";
 import type { AppData } from "../appTypes";
 import Metric from "../components/Metric";
 import SectionTitle from "../components/SectionTitle";
 import RoomCard from "../components/RoomCard";
+import ActivityFeed from "../components/ActivityFeed";
 export default function Dashboard({
   data,
   onNotifications,
@@ -23,8 +25,16 @@ export default function Dashboard({
   data: AppData;
   onNotifications: () => void;
 }) {
+  const { data: activity = [], isLoading: activityLoading } = useQuery({
+    queryKey: ["activity"],
+    queryFn: api.activity,
+    refetchInterval: 15_000,
+  });
   const lounge = data.home.rooms.find((r) => r.name === "Lounge")!,
     outside = data.home.rooms.find((r) => r.name === "Outside")!;
+  const enabledAutomations = data.automations.filter(
+    (automation) => automation.enabled,
+  ).length;
   return (
     <>
       <header>
@@ -33,7 +43,7 @@ export default function Dashboard({
           <h1>
             Good morning <span>☀️</span>
           </h1>
-          <p>Everything looks good at home.</p>
+          <p>Haven is quietly looking after things.</p>
         </div>
         <button
           className="round"
@@ -58,8 +68,21 @@ export default function Dashboard({
         <Metric icon={<Activity />} label="Air quality" value="Excellent" />
         <Metric icon={<Check />} label="Alerts" value="None" />
       </section>
+      <SectionTitle title="What Haven has done" action="Automations" actionTo="/automations" />
+      <section className="panel autonomy-panel">
+        <div className="autonomy-status">
+          <span><Check /></span>
+          <div>
+            <b>Your home is running normally</b>
+            <small>
+              {enabledAutomations} {enabledAutomations === 1 ? "automation is" : "automations are"} watching for changes
+            </small>
+          </div>
+        </div>
+        <ActivityFeed entries={activity} loading={activityLoading} />
+      </section>
       <SectionTitle
-        title="Favourite scenes"
+        title="Household routines"
         action="View all"
         actionTo="/scenes"
       />
@@ -76,7 +99,7 @@ export default function Dashboard({
           </button>
         ))}
       </div>
-      <SectionTitle title="Your home" action="All rooms" actionTo="/rooms" />
+      <SectionTitle title="Room context" action="All rooms" actionTo="/rooms" />
       <div className="room-grid">
         {data.home.rooms
           .filter((r) => r.name !== "Outside")

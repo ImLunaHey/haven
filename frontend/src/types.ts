@@ -54,6 +54,14 @@ export type Notification = {
   read: boolean;
   created_at: string;
 };
+export type ActivityEntry = {
+  id: string;
+  kind: "automation" | "scene" | "system";
+  title: string;
+  reason: string;
+  outcome: string;
+  created_at: string;
+};
 export type Health = {
   status: string;
   database: string;
