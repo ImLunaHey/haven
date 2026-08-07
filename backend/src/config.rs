@@ -11,6 +11,9 @@ pub struct Config {
     pub simulation: SimulationConfig,
     pub household: HouseholdConfig,
     pub mqtt: MqttConfig,
+    pub zigbee: ZigbeeConfig,
+    pub matter: MatterConfig,
+    pub bluetooth: BluetoothConfig,
     pub schedules: Vec<ScheduleConfig>,
 }
 
@@ -54,6 +57,60 @@ pub struct MqttConfig {
     pub username: String,
     pub password: String,
     pub zigbee2mqtt_topic: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ZigbeeConfig {
+    pub enabled: bool,
+    pub coordinator: String,
+    pub baud_rate: u32,
+    pub channel: u8,
+}
+
+impl Default for ZigbeeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            coordinator: "/dev/ttyUSB0".into(),
+            baud_rate: 115_200,
+            channel: 15,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct MatterConfig {
+    pub enabled: bool,
+    pub fabric_storage: String,
+}
+
+impl Default for MatterConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            fabric_storage: "data/matter".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct BluetoothConfig {
+    pub enabled: bool,
+    pub adapter: String,
+    pub active_scan: bool,
+}
+
+impl Default for BluetoothConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            adapter: "auto".into(),
+            active_scan: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -153,6 +210,10 @@ impl Config {
             self.household.away_grace_seconds >= 5,
             "{}: household.away_grace_seconds must be at least 5",
             path.display()
+        );
+        anyhow::ensure!(
+            (11..=26).contains(&self.zigbee.channel),
+            "zigbee.channel must be between 11 and 26"
         );
         anyhow::ensure!(
             self.household.quiet_hours_start < 24 && self.household.quiet_hours_end < 24,

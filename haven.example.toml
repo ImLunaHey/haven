@@ -24,6 +24,22 @@ username = ""
 password = ""
 zigbee2mqtt_topic = "zigbee2mqtt"
 
+[zigbee]
+# Direct coordinator access; Zigbee2MQTT is not required.
+enabled = false
+coordinator = "/dev/ttyUSB0"
+baud_rate = 115200
+channel = 15
+
+[matter]
+enabled = false
+fabric_storage = "data/matter"
+
+[bluetooth]
+enabled = false
+adapter = "auto"
+active_scan = false
+
 [[schedules]]
 id = "good-night"
 name = "Good Night"
