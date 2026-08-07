@@ -28,6 +28,7 @@ struct AppState {
     automations: Arc<RwLock<Vec<Automation>>>,
     runs: Arc<RwLock<VecDeque<AutomationRun>>>,
     notifications: Arc<RwLock<VecDeque<Notification>>>,
+    activity: Arc<RwLock<VecDeque<ActivityEntry>>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     pool: Option<PgPool>,
@@ -100,6 +101,14 @@ async fn main() -> anyhow::Result<()> {
         automations: Arc::new(RwLock::new(snapshot.automations)),
         runs: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
         notifications: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
+        activity: Arc::new(RwLock::new(VecDeque::from([ActivityEntry {
+            id: Uuid::new_v4(),
+            kind: "system".into(),
+            title: "Haven is looking after your home".into(),
+            reason: "Simulation and automation monitoring are active.".into(),
+            outcome: "Monitoring climate, presence, and energy".into(),
+            created_at: Utc::now(),
+        }]))),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         tx,
         pool,
@@ -126,6 +135,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/automations/{id}/run", post(run_automation))
         .route("/api/automations/{id}/runs", get(automation_runs))
         .route("/api/notifications", get(notifications))
+        .route("/api/activity", get(activity))
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
@@ -311,6 +321,9 @@ async fn automation_runs(
 async fn notifications(State(s): State<AppState>) -> Json<Vec<Notification>> {
     Json(s.notifications.read().await.iter().cloned().collect())
 }
+async fn activity(State(s): State<AppState>) -> Json<Vec<ActivityEntry>> {
+    Json(s.activity.read().await.iter().cloned().collect())
+}
 async fn read_notification(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
@@ -357,8 +370,16 @@ async fn activate_scene(
     }
     let _ = s.tx.send(RealtimeEvent::SceneActivated {
         scene_id: id,
-        name: scene.name,
+        name: scene.name.clone(),
     });
+    record_activity(
+        &s,
+        "scene",
+        format!("{} scene activated", scene.name),
+        "A household scene was requested.".into(),
+        format!("Haven applied {} coordinated actions.", scene.actions.len()),
+    )
+    .await;
     Ok(StatusCode::ACCEPTED)
 }
 async fn run_automation(
@@ -387,6 +408,14 @@ async fn run_automation(
         name: a.name.clone(),
     });
     create_notification(&s, format!("{} completed.", a.name)).await;
+    record_activity(
+        &s,
+        "automation",
+        format!("{} ran", a.name),
+        "You asked Haven to run it now.".into(),
+        "The configured action completed.".into(),
+    )
+    .await;
     record_run(&s, &a, "manual", started).await;
     Ok(StatusCode::ACCEPTED)
 }
@@ -425,6 +454,20 @@ async fn create_notification(s: &AppState, message: String) {
         id,
         message,
         timestamp,
+    });
+}
+async fn record_activity(s: &AppState, kind: &str, title: String, reason: String, outcome: String) {
+    let mut activity = s.activity.write().await;
+    if activity.len() >= 200 {
+        activity.pop_back();
+    }
+    activity.push_front(ActivityEntry {
+        id: Uuid::new_v4(),
+        kind: kind.into(),
+        title,
+        reason,
+        outcome,
+        created_at: Utc::now(),
     });
 }
 async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
@@ -564,6 +607,22 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
                 name: a.name.clone(),
             });
             create_notification(s, format!("{} ran successfully.", a.name)).await;
+            let comparison = a
+                .above
+                .map(|threshold| format!("rose to {value:.1}, above {threshold:.1}"))
+                .or_else(|| {
+                    a.below
+                        .map(|threshold| format!("fell to {value:.1}, below {threshold:.1}"))
+                })
+                .unwrap_or_else(|| "changed".into());
+            record_activity(
+                s,
+                "automation",
+                format!("{} ran automatically", a.name),
+                format!("Its monitored value {comparison}."),
+                "Haven applied the configured action.".into(),
+            )
+            .await;
             record_run(s, &a, "capability_changed", started).await;
             if let Some(x) = s
                 .automations

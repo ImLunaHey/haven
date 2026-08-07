@@ -152,6 +152,16 @@ pub struct Notification {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivityEntry {
+    pub id: Uuid,
+    pub kind: String,
+    pub title: String,
+    pub reason: String,
+    pub outcome: String,
+    pub created_at: DateTime<Utc>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
