@@ -1041,7 +1041,7 @@ html[data-theme="dark"] {
   --sidebar: #131417ed;
   --accent: #6699f8;
 }
-html[data-theme="dark"] aside {
+html[data-theme="dark"] .sidebar {
   color: var(--text);
   border-color: var(--separator);
   background: var(--sidebar);
@@ -1247,7 +1247,7 @@ a {
   grid-template-columns: 228px 1fr;
   min-height: 100vh;
 }
-aside {
+.sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   width: 228px;
@@ -1995,16 +1995,8 @@ header p {
   .offline {
     background: #f4a340;
   }
-  aside {
-    transform: translateX(-105%);
-    transition: 0.25s;
-    box-shadow: 15px 0 50px #0002;
-  }
-  aside.open {
-    transform: none;
-  }
-  .brand button {
-    margin-left: auto;
+  .sidebar {
+    display: none;
   }
   main {
     padding: 16px 12px 80px;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   BatteryCharging,
@@ -10,7 +10,6 @@ import {
   History as HistoryIcon,
   Home as HomeIcon,
   HousePlug,
-  MoreHorizontal,
   Radio,
   Workflow,
   X,
@@ -20,16 +19,16 @@ import type { Notification as HomeNotification } from "./types";
 import { useNotificationsQuery } from "./queries/useNotificationsQuery";
 import { useMarkNotificationRead } from "./queries/useMarkNotificationRead";
 import useData from "./hooks/useData";
-import Dashboard from "./pages/Dashboard";
-import Rooms from "./pages/Rooms";
-import RoomDetail from "./pages/RoomDetail";
-import Devices from "./pages/Devices";
-import AutomationsPage from "./pages/AutomationsPage";
-import ScenesPage from "./pages/ScenesPage";
-import EnergyPage from "./pages/EnergyPage";
-import HistoryPage from "./pages/HistoryPage";
-import SettingsPage from "./pages/SettingsPage";
-import NotFoundPage from "./pages/NotFoundPage";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Rooms = lazy(() => import("./pages/Rooms"));
+const RoomDetail = lazy(() => import("./pages/RoomDetail"));
+const Devices = lazy(() => import("./pages/Devices"));
+const AutomationsPage = lazy(() => import("./pages/AutomationsPage"));
+const ScenesPage = lazy(() => import("./pages/ScenesPage"));
+const EnergyPage = lazy(() => import("./pages/EnergyPage"));
+const HistoryPage = lazy(() => import("./pages/HistoryPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 const nav = [
   [HomeIcon, "home", "/"],
   [HousePlug, "rooms", "/rooms"],
@@ -44,7 +43,6 @@ export default function Shell() {
   const { t } = useTranslation();
   const location = useLocation();
   const { data, error, connected, notice, load } = useData();
-  const [menu, setMenu] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const { data: notifications = [] } = useNotificationsQuery(notificationOpen);
   const markReadMutation = useMarkNotificationRead();
@@ -63,15 +61,12 @@ export default function Shell() {
   };
   return (
     <div className="app">
-      <aside className={menu ? "open" : ""}>
+      <aside className="sidebar">
         <div className="brand">
           <span>
             <HomeIcon size={18} />
           </span>
           Haven
-          <button onClick={() => setMenu(false)}>
-            <X />
-          </button>
         </div>
         <nav>
           {nav.map(([Icon, label, to]) => (
@@ -79,7 +74,6 @@ export default function Shell() {
               key={label}
               to={to}
               end={to === "/"}
-              onClick={() => setMenu(false)}
             >
               <Icon size={18} />
               <span>{t(`nav.${label}`)}</span>
@@ -122,7 +116,8 @@ export default function Shell() {
             </button>
           </div>
         ) : data ? (
-          <Routes>
+          <Suspense fallback={<div className="loading" aria-label="Loading page"><span /><span /><span /></div>}>
+            <Routes>
             <Route
               path="/"
               element={
@@ -156,7 +151,8 @@ export default function Shell() {
               element={<SettingsPage connected={connected} rooms={data.home.rooms} />}
             />
             <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         ) : (
           <div className="loading">
             <span />
@@ -165,16 +161,16 @@ export default function Shell() {
           </div>
         )}
         <nav className="mobile-tabs" aria-label="Primary navigation">
-          {nav.slice(0, 4).map(([Icon, label, to]) => (
+          {nav
+            .filter(([, label]) =>
+              ["home", "rooms", "automations", "energy", "settings"].includes(label),
+            )
+            .map(([Icon, label, to]) => (
             <NavLink key={label} to={to} end={to === "/"}>
               <Icon />
               <span>{t(`nav.${label}`)}</span>
             </NavLink>
           ))}
-          <button onClick={() => setMenu(true)} aria-label="More navigation">
-            <MoreHorizontal />
-            <span>{t("nav.more")}</span>
-          </button>
         </nav>
       </main>
       {notificationOpen && (
