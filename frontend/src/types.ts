@@ -125,6 +125,7 @@ export type DiscoveredDevice = {
     kind: string;
     value: Value;
     unit?: string;
+    writable?: boolean;
   }[];
 };
 export type ClaimDeviceInput = {

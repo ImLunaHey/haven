@@ -44,6 +44,7 @@ pub struct ObservedCapability {
     pub kind: CapabilityKind,
     pub value: CapabilityValue,
     pub unit: Option<String>,
+    pub writable: bool,
 }
 
 pub trait IntegrationAdapter: Send + Sync {
@@ -59,58 +60,224 @@ pub fn zigbee2mqtt_observations(payload: &serde_json::Value) -> Vec<ObservedCapa
     object
         .iter()
         .filter_map(|(key, value)| {
-            let (kind, unit, boolean) = match key.as_str() {
-                "temperature" => (CapabilityKind::Temperature, Some("°C"), false),
-                "humidity" => (CapabilityKind::Humidity, Some("%"), false),
-                "pressure" => (CapabilityKind::Pressure, Some("hPa"), false),
-                "illuminance" | "illuminance_lux" => {
-                    (CapabilityKind::Illuminance, Some("lx"), false)
-                }
-                "battery" => (CapabilityKind::Battery, Some("%"), false),
-                "voltage" => (CapabilityKind::Voltage, Some("V"), false),
-                "current" => (CapabilityKind::Current, Some("A"), false),
-                "power" => (CapabilityKind::Power, Some("W"), false),
-                "energy" => (CapabilityKind::Energy, Some("kWh"), false),
-                "linkquality" => (CapabilityKind::SignalStrength, Some("lqi"), false),
-                "co2" => (CapabilityKind::CarbonDioxide, Some("ppm"), false),
+            let (kind, unit, value, writable) = match key.as_str() {
+                "temperature" | "local_temperature" => (
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "humidity" => (
+                    CapabilityKind::Humidity,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "pressure" => (
+                    CapabilityKind::Pressure,
+                    Some("hPa"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "illuminance" | "illuminance_lux" => (
+                    CapabilityKind::Illuminance,
+                    Some("lx"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "battery" => (
+                    CapabilityKind::Battery,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "voltage" => (
+                    CapabilityKind::Voltage,
+                    Some("V"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "current" => (
+                    CapabilityKind::Current,
+                    Some("A"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "power" => (
+                    CapabilityKind::Power,
+                    Some("W"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "energy" => (
+                    CapabilityKind::Energy,
+                    Some("kWh"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "linkquality" => (
+                    CapabilityKind::SignalStrength,
+                    Some("lqi"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "co2" => (
+                    CapabilityKind::CarbonDioxide,
+                    Some("ppm"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
                 "voc" | "voc_index" => (
                     CapabilityKind::VolatileOrganicCompoundsParts,
                     Some("ppb"),
+                    CapabilityValue::Number(value.as_f64()?),
                     false,
                 ),
-                "pm25" => (CapabilityKind::Pm25, Some("µg/m³"), false),
-                "pm10" => (CapabilityKind::Pm10, Some("µg/m³"), false),
-                "occupancy" => (CapabilityKind::Occupancy, None, true),
-                "presence" => (CapabilityKind::Presence, None, true),
-                "contact" => (CapabilityKind::Contact, None, true),
-                "water_leak" => (CapabilityKind::MoistureDetected, None, true),
-                "smoke" => (CapabilityKind::Smoke, None, true),
-                "gas" => (CapabilityKind::GasDetected, None, true),
-                "carbon_monoxide" => (CapabilityKind::CarbonMonoxide, None, true),
-                "tamper" => (CapabilityKind::Tamper, None, true),
-                "state" => (CapabilityKind::Switch, None, true),
-                "brightness" => (CapabilityKind::Brightness, Some("%"), false),
+                "pm25" => (
+                    CapabilityKind::Pm25,
+                    Some("µg/m³"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "pm10" => (
+                    CapabilityKind::Pm10,
+                    Some("µg/m³"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "occupancy" => (CapabilityKind::Occupancy, None, mqtt_boolean(value)?, false),
+                "presence" => (CapabilityKind::Presence, None, mqtt_boolean(value)?, false),
+                "contact" => (CapabilityKind::Contact, None, mqtt_boolean(value)?, false),
+                "water_leak" => (
+                    CapabilityKind::MoistureDetected,
+                    None,
+                    mqtt_boolean(value)?,
+                    false,
+                ),
+                "smoke" => (CapabilityKind::Smoke, None, mqtt_boolean(value)?, false),
+                "gas" => (
+                    CapabilityKind::GasDetected,
+                    None,
+                    mqtt_boolean(value)?,
+                    false,
+                ),
+                "carbon_monoxide" => (
+                    CapabilityKind::CarbonMonoxide,
+                    None,
+                    mqtt_boolean(value)?,
+                    false,
+                ),
+                "tamper" => (CapabilityKind::Tamper, None, mqtt_boolean(value)?, false),
+                "state" => (CapabilityKind::Switch, None, mqtt_boolean(value)?, true),
+                "brightness" => (
+                    CapabilityKind::Brightness,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()? / 2.54),
+                    true,
+                ),
+                "position" => (
+                    CapabilityKind::CoverPosition,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    true,
+                ),
+                "tilt" => (
+                    CapabilityKind::CoverTilt,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    true,
+                ),
+                "color_temp" => (
+                    CapabilityKind::ColorTemperature,
+                    Some("mired"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    true,
+                ),
+                "color_hue" => (
+                    CapabilityKind::ColorHue,
+                    Some("°"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    true,
+                ),
+                "color_saturation" => (
+                    CapabilityKind::ColorSaturation,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    true,
+                ),
+                "occupied_heating_setpoint" => (
+                    CapabilityKind::TargetTemperature,
+                    Some("°C"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    true,
+                ),
+                "pi_heating_demand" => (
+                    CapabilityKind::ValvePosition,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?),
+                    false,
+                ),
+                "system_mode" => (
+                    CapabilityKind::HvacMode,
+                    None,
+                    CapabilityValue::Text(value.as_str()?.into()),
+                    true,
+                ),
+                "running_state" => (
+                    CapabilityKind::HvacAction,
+                    None,
+                    CapabilityValue::Text(value.as_str()?.into()),
+                    false,
+                ),
+                "fan_mode" => (
+                    CapabilityKind::FanPresetMode,
+                    None,
+                    CapabilityValue::Text(value.as_str()?.into()),
+                    true,
+                ),
+                "effect" => (
+                    CapabilityKind::Effect,
+                    None,
+                    CapabilityValue::Text(value.as_str()?.into()),
+                    true,
+                ),
+                "action" => (
+                    CapabilityKind::ButtonEvent,
+                    None,
+                    CapabilityValue::Text(value.as_str()?.into()),
+                    false,
+                ),
+                "lock" => (
+                    CapabilityKind::Lock,
+                    None,
+                    CapabilityValue::Boolean(matches!(
+                        value.as_str()?.to_ascii_lowercase().as_str(),
+                        "lock" | "locked"
+                    )),
+                    true,
+                ),
                 _ => return None,
-            };
-            let value = if boolean {
-                CapabilityValue::Boolean(match value {
-                    serde_json::Value::Bool(value) => *value,
-                    serde_json::Value::String(value) => {
-                        matches!(value.to_ascii_lowercase().as_str(), "on" | "true" | "open")
-                    }
-                    serde_json::Value::Number(value) => value.as_f64().is_some_and(|v| v != 0.0),
-                    _ => return None,
-                })
-            } else {
-                CapabilityValue::Number(value.as_f64()?)
             };
             Some(ObservedCapability {
                 kind,
                 value,
                 unit: unit.map(str::to_owned),
+                writable,
             })
         })
         .collect()
+}
+
+fn mqtt_boolean(value: &serde_json::Value) -> Option<CapabilityValue> {
+    Some(CapabilityValue::Boolean(match value {
+        serde_json::Value::Bool(value) => *value,
+        serde_json::Value::String(value) => matches!(
+            value.to_ascii_lowercase().as_str(),
+            "on" | "true" | "open" | "occupied" | "detected"
+        ),
+        serde_json::Value::Number(value) => value.as_f64().is_some_and(|value| value != 0.0),
+        _ => return None,
+    }))
 }
 
 /// Maps standard Zigbee Cluster Library attributes without an MQTT bridge.
@@ -385,6 +552,7 @@ fn boolean_observation(kind: CapabilityKind, value: bool) -> ObservedCapability 
         kind,
         value: CapabilityValue::Boolean(value),
         unit: None,
+        writable: false,
     }
 }
 
@@ -393,6 +561,7 @@ fn text_observation(kind: CapabilityKind, value: impl Into<String>) -> ObservedC
         kind,
         value: CapabilityValue::Text(value.into()),
         unit: None,
+        writable: false,
     }
 }
 
@@ -463,6 +632,7 @@ fn observation(kind: CapabilityKind, value: f64, unit: &str) -> ObservedCapabili
         kind,
         value: CapabilityValue::Number(value),
         unit: Some(unit.into()),
+        writable: false,
     }
 }
 
@@ -609,6 +779,36 @@ mod tests {
             values
                 .iter()
                 .any(|value| value.value == CapabilityValue::Boolean(true))
+        );
+    }
+
+    #[test]
+    fn normalises_zigbee2mqtt_cover_climate_lock_and_events() {
+        let values = zigbee2mqtt_observations(&serde_json::json!({
+            "position": 72,
+            "occupied_heating_setpoint": 20.5,
+            "system_mode": "heat",
+            "lock": "LOCK",
+            "action": "double"
+        }));
+        assert_eq!(values.len(), 5);
+        assert!(
+            values
+                .iter()
+                .any(|value| { value.kind == CapabilityKind::CoverPosition && value.writable })
+        );
+        assert!(
+            values
+                .iter()
+                .any(|value| { value.kind == CapabilityKind::TargetTemperature && value.writable })
+        );
+        assert!(values.iter().any(|value| {
+            value.kind == CapabilityKind::Lock && value.value == CapabilityValue::Boolean(true)
+        }));
+        assert!(
+            values
+                .iter()
+                .any(|value| { value.kind == CapabilityKind::ButtonEvent && !value.writable })
         );
     }
 }

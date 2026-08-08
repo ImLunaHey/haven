@@ -466,6 +466,31 @@ fn zigbee2mqtt_command(
             let brightness = value.number()?.clamp(0.0, 100.0);
             Some(("brightness", serde_json::json!((brightness * 2.54).round())))
         }
+        CapabilityKind::CoverPosition => Some((
+            "position",
+            serde_json::json!(value.number()?.clamp(0.0, 100.0)),
+        )),
+        CapabilityKind::CoverTilt => {
+            Some(("tilt", serde_json::json!(value.number()?.clamp(0.0, 100.0))))
+        }
+        CapabilityKind::Lock => Some((
+            "state",
+            serde_json::json!(if value.boolean()? { "LOCK" } else { "UNLOCK" }),
+        )),
+        CapabilityKind::TargetTemperature => Some((
+            "occupied_heating_setpoint",
+            serde_json::json!(value.number()?),
+        )),
+        CapabilityKind::ColorTemperature => {
+            Some(("color_temp", serde_json::json!(value.number()?)))
+        }
+        CapabilityKind::ColorHue => Some(("color_hue", serde_json::json!(value.number()?))),
+        CapabilityKind::ColorSaturation => {
+            Some(("color_saturation", serde_json::json!(value.number()?)))
+        }
+        CapabilityKind::HvacMode => Some(("system_mode", serde_json::json!(value))),
+        CapabilityKind::FanPresetMode => Some(("fan_mode", serde_json::json!(value))),
+        CapabilityKind::Effect => Some(("effect", serde_json::json!(value))),
         _ => None,
     }
 }
@@ -666,11 +691,6 @@ async fn claim_discovered_device(
             .observations
             .into_iter()
             .map(|observation| {
-                let writable = protocol == "zigbee2mqtt"
-                    && matches!(
-                        observation.kind,
-                        CapabilityKind::Switch | CapabilityKind::Brightness
-                    );
                 let state_class = observation
                     .value
                     .number()
@@ -679,7 +699,7 @@ async fn claim_discovered_device(
                     id: Uuid::new_v4(),
                     name: capability_display_name(&observation.kind),
                     kind: observation.kind,
-                    writable,
+                    writable: protocol == "zigbee2mqtt" && observation.writable,
                     unit: observation.unit,
                     value: observation.value,
                     state_class,
@@ -2134,6 +2154,17 @@ mod tests {
         assert!(
             zigbee2mqtt_command(&CapabilityKind::Temperature, &CapabilityValue::Number(20.0))
                 .is_none()
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::CoverPosition,
+                &CapabilityValue::Number(75.0)
+            ),
+            Some(("position", serde_json::json!(75.0)))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(&CapabilityKind::Lock, &CapabilityValue::Boolean(true)),
+            Some(("state", serde_json::json!("LOCK")))
         );
     }
 }
