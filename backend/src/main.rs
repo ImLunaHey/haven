@@ -22,6 +22,7 @@ use chrono::{Datelike, Duration, NaiveTime, Timelike, Utc};
 use config::Config;
 use domain::*;
 use futures::{SinkExt, StreamExt};
+use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use std::{
@@ -49,6 +50,13 @@ struct AppState {
     config: Arc<ArcSwap<Config>>,
     discoveries: Arc<RwLock<VecDeque<integrations::DiscoveredDevice>>>,
     bluetooth_status: Arc<RwLock<String>>,
+    mqtt_status: Arc<RwLock<String>>,
+    mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
+}
+#[derive(Clone)]
+struct MqttPublisher {
+    client: AsyncClient,
+    topic_prefix: String,
 }
 #[derive(Clone, Serialize)]
 struct HistoryPoint {
@@ -167,6 +175,8 @@ async fn main() -> anyhow::Result<()> {
         config: Arc::new(ArcSwap::from_pointee(config)),
         discoveries: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
         bluetooth_status: Arc::new(RwLock::new("disabled".into())),
+        mqtt_status: Arc::new(RwLock::new("disabled".into())),
+        mqtt_client: Arc::new(RwLock::new(None)),
     };
     tokio::spawn(simulator(state.clone()));
     if let Some(path) = config_path {
@@ -176,6 +186,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(context_engine(state.clone()));
     tokio::spawn(schedule_engine(state.clone()));
     tokio::spawn(bluetooth_scanner(state.clone()));
+    tokio::spawn(mqtt_adapter(state.clone()));
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/home", get(home))
@@ -220,8 +231,9 @@ async fn main() -> anyhow::Result<()> {
 async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let config = s.config.load();
     let bluetooth = s.bluetooth_status.read().await.clone();
+    let mqtt = s.mqtt_status.read().await.clone();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":if config.mqtt.enabled{"configured"}else{"disabled"},"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -344,8 +356,84 @@ async fn command(
     State(s): State<AppState>,
     Path((id, cap)): Path<(Uuid, Uuid)>,
     Json(cmd): Json<Command>,
-) -> Result<Json<DeviceEvent>, StatusCode> {
-    apply_event(&s, id, cap, cmd.value, "api").await.map(Json)
+) -> Result<axum::response::Response, StatusCode> {
+    let integration = {
+        let home = s.home.read().await;
+        home.rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| device.id == id)
+            .and_then(|device| {
+                device
+                    .capabilities
+                    .iter()
+                    .find(|capability| capability.id == cap && capability.writable)
+                    .map(|capability| {
+                        (
+                            device.metadata.protocol.clone(),
+                            device.metadata.address.clone(),
+                            capability.kind.clone(),
+                        )
+                    })
+            })
+            .ok_or(StatusCode::NOT_FOUND)?
+    };
+    if integration.0.as_deref() == Some("zigbee2mqtt") {
+        let publisher = s
+            .mqtt_client
+            .read()
+            .await
+            .clone()
+            .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        let name = integration
+            .1
+            .as_deref()
+            .and_then(|address| address.strip_prefix("zigbee2mqtt:"))
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        let (property, value) = zigbee2mqtt_command(&integration.2, &cmd.value)
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        publisher
+            .client
+            .publish(
+                format!("{}/{name}/set", publisher.topic_prefix),
+                QoS::AtLeastOnce,
+                false,
+                serde_json::to_vec(&serde_json::Value::Object(
+                    [(property.to_owned(), value)].into_iter().collect(),
+                ))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+            )
+            .await
+            .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        return Ok((
+            StatusCode::ACCEPTED,
+            Json(serde_json::json!({"status":"sent"})),
+        )
+            .into_response());
+    }
+    apply_event(&s, id, cap, cmd.value, "api")
+        .await
+        .map(|event| Json(event).into_response())
+}
+fn zigbee2mqtt_command(
+    kind: &CapabilityKind,
+    value: &CapabilityValue,
+) -> Option<(&'static str, serde_json::Value)> {
+    match kind {
+        CapabilityKind::Switch => Some((
+            "state",
+            serde_json::Value::String(if *value == CapabilityValue::Boolean(true) {
+                "ON".into()
+            } else {
+                "OFF".into()
+            }),
+        )),
+        CapabilityKind::Brightness => {
+            let brightness = value.number()?.clamp(0.0, 100.0);
+            Some(("brightness", serde_json::json!((brightness * 2.54).round())))
+        }
+        _ => None,
+    }
 }
 async fn history(
     State(s): State<AppState>,
@@ -493,6 +581,7 @@ async fn claim_discovered_device(
         .find(|room| room.id == input.room_id)
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     let device_id = Uuid::new_v4();
+    let protocol = discovery.protocol.clone();
     let device = Device {
         id: device_id,
         room_id: room.id,
@@ -504,20 +593,31 @@ async fn claim_discovered_device(
         capabilities: discovery
             .observations
             .into_iter()
-            .map(|observation| Capability {
-                id: Uuid::new_v4(),
-                name: capability_display_name(&observation.kind),
-                kind: observation.kind,
-                writable: false,
-                unit: observation.unit,
-                value: observation.value,
-                state_class: Some(CapabilityStateClass::Measurement),
-                options: vec![],
+            .map(|observation| {
+                let writable = protocol == "zigbee2mqtt"
+                    && matches!(
+                        observation.kind,
+                        CapabilityKind::Switch | CapabilityKind::Brightness
+                    );
+                let state_class = observation
+                    .value
+                    .number()
+                    .map(|_| CapabilityStateClass::Measurement);
+                Capability {
+                    id: Uuid::new_v4(),
+                    name: capability_display_name(&observation.kind),
+                    kind: observation.kind,
+                    writable,
+                    unit: observation.unit,
+                    value: observation.value,
+                    state_class,
+                    options: vec![],
+                }
             })
             .collect(),
         metadata: DeviceMetadata {
-            protocol: Some(discovery.protocol),
-            integration: Some("native_bluetooth".into()),
+            protocol: Some(protocol.clone()),
+            integration: Some(protocol),
             address: Some(input.address),
             last_seen: Some(discovery.last_seen),
             ..DeviceMetadata::default()
@@ -1134,6 +1234,131 @@ async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevic
     items.push_front(discovery);
 }
 
+async fn mqtt_adapter(s: AppState) {
+    loop {
+        let config = s.config.load().mqtt.clone();
+        if !config.enabled {
+            *s.mqtt_status.write().await = "disabled".into();
+            *s.mqtt_client.write().await = None;
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            continue;
+        }
+        *s.mqtt_status.write().await = "connecting".into();
+        if let Err(error) = run_mqtt_adapter(&s, &config).await {
+            tracing::warn!(%error, "MQTT adapter stopped");
+            *s.mqtt_status.write().await = "unavailable".into();
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        }
+        *s.mqtt_client.write().await = None;
+    }
+}
+
+async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::Result<()> {
+    let authority = config
+        .broker
+        .strip_prefix("mqtt://")
+        .unwrap_or(&config.broker);
+    let (host, port) = authority
+        .rsplit_once(':')
+        .map(|(host, port)| (host, port.parse::<u16>().unwrap_or(1883)))
+        .unwrap_or((authority, 1883));
+    let mut options = MqttOptions::new(format!("haven-{}", Uuid::new_v4()), host, port);
+    options.set_keep_alive(std::time::Duration::from_secs(20));
+    if !config.username.is_empty() {
+        options.set_credentials(&config.username, &config.password);
+    }
+    let (client, mut eventloop) = AsyncClient::new(options, 64);
+    client
+        .subscribe(format!("{}/#", config.zigbee2mqtt_topic), QoS::AtLeastOnce)
+        .await?;
+    *s.mqtt_client.write().await = Some(MqttPublisher {
+        client: client.clone(),
+        topic_prefix: config.zigbee2mqtt_topic.clone(),
+    });
+    *s.mqtt_status.write().await = "connected".into();
+    loop {
+        if s.config.load().mqtt != *config {
+            return Ok(());
+        }
+        let event = tokio::time::timeout(std::time::Duration::from_secs(2), eventloop.poll()).await;
+        let Ok(event) = event else {
+            continue;
+        };
+        if let Event::Incoming(Incoming::Publish(message)) = event? {
+            let prefix = format!("{}/", config.zigbee2mqtt_topic);
+            let Some(device_name) = message.topic.strip_prefix(&prefix) else {
+                continue;
+            };
+            if device_name.is_empty() || device_name.contains('/') || device_name == "bridge" {
+                continue;
+            }
+            let Ok(payload) = serde_json::from_slice::<serde_json::Value>(&message.payload) else {
+                continue;
+            };
+            let observations = integrations::zigbee2mqtt_observations(&payload);
+            if observations.is_empty() {
+                continue;
+            }
+            ingest_observations(
+                s,
+                &format!("zigbee2mqtt:{device_name}"),
+                device_name,
+                "zigbee2mqtt",
+                observations,
+            )
+            .await;
+        }
+    }
+}
+
+async fn ingest_observations(
+    s: &AppState,
+    address: &str,
+    name: &str,
+    protocol: &str,
+    observations: Vec<integrations::ObservedCapability>,
+) {
+    let target = {
+        let mut home = s.home.write().await;
+        home.rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.address.as_deref() == Some(address))
+            .map(|device| {
+                device.available = true;
+                device.metadata.last_seen = Some(Utc::now());
+                observations
+                    .iter()
+                    .filter_map(|observation| {
+                        device
+                            .capabilities
+                            .iter()
+                            .find(|capability| capability.kind == observation.kind)
+                            .map(|capability| (device.id, capability.id, observation.value.clone()))
+                    })
+                    .collect::<Vec<_>>()
+            })
+    };
+    if let Some(targets) = target {
+        for (device, capability, value) in targets {
+            let _ = apply_event(s, device, capability, value, protocol).await;
+        }
+    } else {
+        record_discovery(
+            s,
+            integrations::DiscoveredDevice {
+                address: address.into(),
+                name: name.replace('_', " "),
+                protocol: protocol.into(),
+                last_seen: Utc::now(),
+                rssi: None,
+                observations,
+            },
+        )
+        .await;
+    }
+}
+
 async fn simulator(s: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(4));
     let mut n = 0f64;
@@ -1369,5 +1594,20 @@ mod tests {
         let mut a = automation(true);
         a.last_run = Some(Utc::now());
         assert!(Utc::now() - a.last_run.expect("set in test") < Duration::minutes(5));
+    }
+    #[test]
+    fn maps_haven_commands_to_zigbee2mqtt_payload_values() {
+        assert_eq!(
+            zigbee2mqtt_command(&CapabilityKind::Switch, &CapabilityValue::Boolean(true)),
+            Some(("state", serde_json::json!("ON")))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(&CapabilityKind::Brightness, &CapabilityValue::Number(50.0)),
+            Some(("brightness", serde_json::json!(127.0)))
+        );
+        assert!(
+            zigbee2mqtt_command(&CapabilityKind::Temperature, &CapabilityValue::Number(20.0))
+                .is_none()
+        );
     }
 }

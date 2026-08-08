@@ -45,6 +45,68 @@ pub trait IntegrationAdapter: Send + Sync {
     fn protocol(&self) -> NativeProtocol;
 }
 
+/// Converts common Zigbee2MQTT state keys into Haven's protocol-independent model.
+pub fn zigbee2mqtt_observations(payload: &serde_json::Value) -> Vec<ObservedCapability> {
+    let Some(object) = payload.as_object() else {
+        return vec![];
+    };
+    object
+        .iter()
+        .filter_map(|(key, value)| {
+            let (kind, unit, boolean) = match key.as_str() {
+                "temperature" => (CapabilityKind::Temperature, Some("°C"), false),
+                "humidity" => (CapabilityKind::Humidity, Some("%"), false),
+                "pressure" => (CapabilityKind::Pressure, Some("hPa"), false),
+                "illuminance" | "illuminance_lux" => {
+                    (CapabilityKind::Illuminance, Some("lx"), false)
+                }
+                "battery" => (CapabilityKind::Battery, Some("%"), false),
+                "voltage" => (CapabilityKind::Voltage, Some("V"), false),
+                "current" => (CapabilityKind::Current, Some("A"), false),
+                "power" => (CapabilityKind::Power, Some("W"), false),
+                "energy" => (CapabilityKind::Energy, Some("kWh"), false),
+                "linkquality" => (CapabilityKind::SignalStrength, Some("lqi"), false),
+                "co2" => (CapabilityKind::CarbonDioxide, Some("ppm"), false),
+                "voc" | "voc_index" => (
+                    CapabilityKind::VolatileOrganicCompoundsParts,
+                    Some("ppb"),
+                    false,
+                ),
+                "pm25" => (CapabilityKind::Pm25, Some("µg/m³"), false),
+                "pm10" => (CapabilityKind::Pm10, Some("µg/m³"), false),
+                "occupancy" => (CapabilityKind::Occupancy, None, true),
+                "presence" => (CapabilityKind::Presence, None, true),
+                "contact" => (CapabilityKind::Contact, None, true),
+                "water_leak" => (CapabilityKind::MoistureDetected, None, true),
+                "smoke" => (CapabilityKind::Smoke, None, true),
+                "gas" => (CapabilityKind::GasDetected, None, true),
+                "carbon_monoxide" => (CapabilityKind::CarbonMonoxide, None, true),
+                "tamper" => (CapabilityKind::Tamper, None, true),
+                "state" => (CapabilityKind::Switch, None, true),
+                "brightness" => (CapabilityKind::Brightness, Some("%"), false),
+                _ => return None,
+            };
+            let value = if boolean {
+                CapabilityValue::Boolean(match value {
+                    serde_json::Value::Bool(value) => *value,
+                    serde_json::Value::String(value) => {
+                        matches!(value.to_ascii_lowercase().as_str(), "on" | "true" | "open")
+                    }
+                    serde_json::Value::Number(value) => value.as_f64().is_some_and(|v| v != 0.0),
+                    _ => return None,
+                })
+            } else {
+                CapabilityValue::Number(value.as_f64()?)
+            };
+            Some(ObservedCapability {
+                kind,
+                value,
+                unit: unit.map(str::to_owned),
+            })
+        })
+        .collect()
+}
+
 /// Maps standard Zigbee Cluster Library attributes without an MQTT bridge.
 pub fn zigbee_cluster_capability(cluster: u16, attribute: u16) -> Option<CapabilityKind> {
     match (cluster, attribute) {
@@ -436,5 +498,29 @@ mod tests {
         );
         assert!(matches!(decoded[1].kind, CapabilityKind::Timestamp));
         assert_eq!(decoded[2].value, CapabilityValue::Text("Hello".into()));
+    }
+
+    #[test]
+    fn normalises_zigbee2mqtt_sensor_and_binary_state() {
+        let values = zigbee2mqtt_observations(&serde_json::json!({
+            "temperature": 21.7,
+            "humidity": 48.0,
+            "occupancy": true,
+            "state": "ON",
+            "unknown_vendor_value": 42
+        }));
+        assert_eq!(values.len(), 4);
+        assert!(matches!(
+            values[0].kind,
+            CapabilityKind::Humidity
+                | CapabilityKind::Occupancy
+                | CapabilityKind::Switch
+                | CapabilityKind::Temperature
+        ));
+        assert!(
+            values
+                .iter()
+                .any(|value| value.value == CapabilityValue::Boolean(true))
+        );
     }
 }
