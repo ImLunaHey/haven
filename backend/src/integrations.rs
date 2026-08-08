@@ -1220,6 +1220,36 @@ pub fn zigbee2mqtt_observations(payload: &serde_json::Value) -> Vec<ObservedCapa
                     CapabilityValue::Text(value.as_str()?.into()),
                     true,
                 ),
+                "percentage" => (
+                    CapabilityKind::FanPercentage,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?.clamp(0.0, 100.0)),
+                    true,
+                ),
+                "oscillation" => (
+                    CapabilityKind::FanOscillating,
+                    None,
+                    mqtt_boolean(value)?,
+                    true,
+                ),
+                "direction" => (
+                    CapabilityKind::FanDirection,
+                    None,
+                    CapabilityValue::Text(value.as_str()?.into()),
+                    true,
+                ),
+                "target_humidity" | "humidity_setpoint" => (
+                    CapabilityKind::TargetHumidity,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?.clamp(0.0, 100.0)),
+                    true,
+                ),
+                "valve_position" => (
+                    CapabilityKind::ValvePosition,
+                    Some("%"),
+                    CapabilityValue::Number(value.as_f64()?.clamp(0.0, 100.0)),
+                    true,
+                ),
                 "effect" => (
                     CapabilityKind::Effect,
                     None,
@@ -2158,6 +2188,39 @@ mod tests {
             values
                 .iter()
                 .any(|value| { value.kind == CapabilityKind::ButtonEvent && !value.writable })
+        );
+    }
+
+    #[test]
+    fn normalises_zigbee2mqtt_fan_humidity_and_valve_controls() {
+        let values = zigbee2mqtt_observations(&serde_json::json!({
+            "percentage": 65,
+            "oscillation": "ON",
+            "direction": "reverse",
+            "target_humidity": 55,
+            "valve_position": 42
+        }));
+
+        assert_eq!(values.len(), 5);
+        assert!(values.iter().all(|value| value.writable));
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::FanPercentage)
+        );
+        assert!(values.iter().any(|value| {
+            value.kind == CapabilityKind::FanOscillating
+                && value.value == CapabilityValue::Boolean(true)
+        }));
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::TargetHumidity)
+        );
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::ValvePosition)
         );
     }
 }

@@ -1355,6 +1355,23 @@ fn zigbee2mqtt_command(
         }
         CapabilityKind::HvacMode => Some(("system_mode", serde_json::json!(value))),
         CapabilityKind::FanPresetMode => Some(("fan_mode", serde_json::json!(value))),
+        CapabilityKind::FanPercentage => Some((
+            "percentage",
+            serde_json::json!(value.number()?.clamp(0.0, 100.0)),
+        )),
+        CapabilityKind::FanOscillating => Some((
+            "oscillation",
+            serde_json::json!(if value.boolean()? { "ON" } else { "OFF" }),
+        )),
+        CapabilityKind::FanDirection => Some(("direction", serde_json::json!(value))),
+        CapabilityKind::TargetHumidity => Some((
+            "target_humidity",
+            serde_json::json!(value.number()?.clamp(0.0, 100.0)),
+        )),
+        CapabilityKind::ValvePosition => Some((
+            "valve_position",
+            serde_json::json!(value.number()?.clamp(0.0, 100.0)),
+        )),
         CapabilityKind::Effect => Some(("effect", serde_json::json!(value))),
         _ => None,
     }
@@ -3950,6 +3967,27 @@ mod tests {
         assert_eq!(
             zigbee2mqtt_command(&CapabilityKind::Lock, &CapabilityValue::Boolean(true)),
             Some(("state", serde_json::json!("LOCK")))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::FanOscillating,
+                &CapabilityValue::Boolean(true)
+            ),
+            Some(("oscillation", serde_json::json!("ON")))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::FanPercentage,
+                &CapabilityValue::Number(65.0)
+            ),
+            Some(("percentage", serde_json::json!(65.0)))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::TargetHumidity,
+                &CapabilityValue::Number(55.0)
+            ),
+            Some(("target_humidity", serde_json::json!(55.0)))
         );
     }
 }
