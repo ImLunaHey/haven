@@ -23,6 +23,11 @@ import NativeDiscovery from "../components/NativeDiscovery";
 import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
 import AutomationEditor from "../components/AutomationEditor";
 import DeviceCapabilityControl from "../components/DeviceCapabilityControl";
+import CapabilityNumberControl from "../components/CapabilityNumberControl";
+import CapabilityRangeControl from "../components/CapabilityRangeControl";
+import CapabilitySelectControl from "../components/CapabilitySelectControl";
+import CapabilityTextControl from "../components/CapabilityTextControl";
+import CapabilityToggleControl from "../components/CapabilityToggleControl";
 import BackupControls from "../components/BackupControls";
 import SceneEditor from "../components/SceneEditor";
 import Dashboard from "../pages/Dashboard";
@@ -581,9 +586,14 @@ describe("shared components", () => {
   it("commands DeviceRow", async () => {
     wrap(<DeviceRow device={light} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Turn on Floor Lamp" }),
+      screen.getByRole("button", { name: "Turn on Floor Lamp switch" }),
     );
     expect(api.command).toHaveBeenCalled();
+  });
+  it("renders every writable DeviceRow capability", () => {
+    wrap(<DeviceRow device={light} />);
+    expect(screen.getByRole("button", { name: /Turn on Floor Lamp switch/ })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Floor Lamp brightness" })).toBeInTheDocument();
   });
   it("controls cover positions through the backend", async () => {
     const blinds: Device = {
@@ -606,6 +616,42 @@ describe("shared components", () => {
     await waitFor(() =>
       expect(api.command).toHaveBeenLastCalledWith("blinds", "position", 75),
     );
+  });
+  it("toggles boolean capabilities", async () => {
+    const onChange = vi.fn();
+    wrap(<CapabilityToggleControl capability={cap("power", "switch", false, undefined, true)} deviceName="Lamp" disabled={false} onChange={onChange} />);
+    await userEvent.click(screen.getByRole("button", { name: "Turn on Lamp switch" }));
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+  it("changes bounded numeric capabilities", () => {
+    const onChange = vi.fn();
+    const capability = cap("brightness", "brightness", 20, "%", true);
+    wrap(<CapabilityRangeControl capability={capability} deviceName="Lamp" disabled={false} spec={{ min: 0, max: 100, step: 1 }} onChange={onChange} />);
+    fireEvent.change(screen.getByRole("slider", { name: "Lamp brightness" }), { target: { value: "45" } });
+    expect(onChange).toHaveBeenCalledWith(45);
+  });
+  it("submits unbounded numeric capabilities", async () => {
+    const onChange = vi.fn();
+    wrap(<CapabilityNumberControl capability={cap("power", "power", 10, "W", true)} deviceName="Plug" disabled={false} onChange={onChange} />);
+    const input = screen.getByRole("spinbutton", { name: "Plug power" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "25");
+    await userEvent.click(screen.getByRole("button", { name: "Set" }));
+    expect(onChange).toHaveBeenCalledWith(25);
+  });
+  it("changes select capabilities", async () => {
+    const onChange = vi.fn();
+    const capability = { ...cap("mode", "hvac_mode", "heat", undefined, true), options: ["heat", "cool"] };
+    wrap(<CapabilitySelectControl capability={capability} deviceName="Thermostat" disabled={false} onChange={onChange} />);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Thermostat hvac_mode" }), "cool");
+    expect(onChange).toHaveBeenCalledWith("cool");
+  });
+  it("submits text and remote commands", async () => {
+    const onChange = vi.fn();
+    wrap(<CapabilityTextControl capability={cap("command", "remote_command", "", undefined, true)} deviceName="Remote" disabled={false} onChange={onChange} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Remote remote_command" }), "play");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onChange).toHaveBeenCalledWith("play");
   });
   it("renders MiniChart", async () => {
     wrap(<MiniChart capability={lounge.devices[0].capabilities[0]} />);

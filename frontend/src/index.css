@@ -1698,7 +1698,7 @@ header p {
 .device svg {
   width: 17px;
 }
-.device div {
+.device > div:not(.device-controls) {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -1731,6 +1731,14 @@ header p {
   color: #3478f6;
   background: #e7f0ff;
 }
+.device-controls {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
 .position-control {
   display: flex;
   align-items: center;
@@ -1758,6 +1766,51 @@ header p {
   color: var(--text);
   padding: 7px 9px;
   text-transform: capitalize;
+}
+.inline-capability-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.inline-capability-form input {
+  width: 84px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--separator);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--surface-muted);
+}
+.inline-capability-form span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.device .inline-capability-form button {
+  width: auto;
+  padding: 0 9px;
+  border-radius: var(--control-radius);
+  font-size: 10px;
+  line-height: normal;
+}
+@media (max-width: 620px) {
+  .device {
+    flex-wrap: wrap;
+  }
+  .device-controls {
+    flex: 1 0 100%;
+    justify-content: stretch;
+    padding-left: 42px;
+  }
+  .position-control,
+  .device-select,
+  .inline-capability-form {
+    width: 100%;
+    max-width: none;
+  }
+  .inline-capability-form input {
+    flex: 1;
+    width: auto;
+  }
 }
 .panels {
   display: grid;
