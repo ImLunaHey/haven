@@ -95,9 +95,12 @@ export default function Shell() {
           <span>
             <HomeIcon size={18} />
           </span>
-          Haven
+          <div className="brand-copy">
+            <b>Haven</b>
+            <small>Home control</small>
+          </div>
         </div>
-        <nav>
+        <nav aria-label="Desktop navigation">
           {nav.map(([Icon, label, to]) => (
             <NavLink
               key={label}
