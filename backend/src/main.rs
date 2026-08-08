@@ -24,7 +24,7 @@ use domain::*;
 use futures::{SinkExt, StreamExt};
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
@@ -128,7 +128,12 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!("haven.toml not found; using safe defaults");
     }
     let pool = match config.database.url.as_deref() {
-        Some(url) => match PgPool::connect(url).await {
+        Some(url) => match PgPoolOptions::new()
+            .max_connections(8)
+            .acquire_timeout(std::time::Duration::from_secs(3))
+            .connect(url)
+            .await
+        {
             Ok(p) => {
                 sqlx::migrate!("./migrations").run(&p).await?;
                 Some(p)
