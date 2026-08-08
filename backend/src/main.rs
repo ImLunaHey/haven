@@ -84,6 +84,19 @@ struct AutomationInput {
     actions: Vec<SceneAction>,
 }
 
+#[derive(Deserialize)]
+struct ClaimDeviceInput {
+    address: String,
+    room_id: Uuid,
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct UpdateDeviceInput {
+    name: String,
+    room_id: Uuid,
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let (config, config_path) = Config::load()?;
@@ -170,6 +183,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/rooms/{id}", get(room))
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}", get(device))
+        .route("/api/devices/{id}", put(update_device))
         .route("/api/devices/{id}/capabilities/{capability}", post(command))
         .route("/api/history", get(history))
         .route("/api/scenes", get(scenes))
@@ -187,6 +201,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/context/mode", post(set_mode))
         .route("/api/schedules", get(schedules))
         .route("/api/integrations/discovered", get(discovered_devices))
+        .route(
+            "/api/integrations/discovered/claim",
+            post(claim_discovered_device),
+        )
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
         .layer(CorsLayer::permissive())
@@ -287,6 +305,40 @@ async fn device(
         .cloned()
         .map(Json)
         .ok_or(StatusCode::NOT_FOUND)
+}
+async fn update_device(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<UpdateDeviceInput>,
+) -> Result<Json<Device>, StatusCode> {
+    let name = input.name.trim();
+    if name.is_empty() || name.len() > 80 {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let mut home = s.home.write().await;
+    if !home.rooms.iter().any(|room| room.id == input.room_id) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let source_index = home
+        .rooms
+        .iter()
+        .position(|room| room.devices.iter().any(|device| device.id == id))
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let device_index = home.rooms[source_index]
+        .devices
+        .iter()
+        .position(|device| device.id == id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let mut device = home.rooms[source_index].devices.remove(device_index);
+    device.name = name.into();
+    device.room_id = input.room_id;
+    let target = home
+        .rooms
+        .iter_mut()
+        .find(|room| room.id == input.room_id)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    target.devices.push(device.clone());
+    Ok(Json(device))
 }
 async fn command(
     State(s): State<AppState>,
@@ -413,6 +465,88 @@ async fn discovered_devices(
     State(s): State<AppState>,
 ) -> Json<Vec<integrations::DiscoveredDevice>> {
     Json(s.discoveries.read().await.iter().cloned().collect())
+}
+async fn claim_discovered_device(
+    State(s): State<AppState>,
+    Json(input): Json<ClaimDeviceInput>,
+) -> Result<(StatusCode, Json<Device>), StatusCode> {
+    let discovery = {
+        let mut discoveries = s.discoveries.write().await;
+        let index = discoveries
+            .iter()
+            .position(|device| device.address == input.address)
+            .ok_or(StatusCode::NOT_FOUND)?;
+        discoveries.remove(index).ok_or(StatusCode::NOT_FOUND)?
+    };
+    let mut home = s.home.write().await;
+    if home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .any(|device| device.metadata.address.as_deref() == Some(&input.address))
+    {
+        return Err(StatusCode::CONFLICT);
+    }
+    let room = home
+        .rooms
+        .iter_mut()
+        .find(|room| room.id == input.room_id)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let device_id = Uuid::new_v4();
+    let device = Device {
+        id: device_id,
+        room_id: room.id,
+        name: input
+            .name
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(discovery.name),
+        available: true,
+        capabilities: discovery
+            .observations
+            .into_iter()
+            .map(|observation| Capability {
+                id: Uuid::new_v4(),
+                name: capability_display_name(&observation.kind),
+                kind: observation.kind,
+                writable: false,
+                unit: observation.unit,
+                value: observation.value,
+                state_class: Some(CapabilityStateClass::Measurement),
+                options: vec![],
+            })
+            .collect(),
+        metadata: DeviceMetadata {
+            protocol: Some(discovery.protocol),
+            integration: Some("native_bluetooth".into()),
+            address: Some(input.address),
+            last_seen: Some(discovery.last_seen),
+            ..DeviceMetadata::default()
+        },
+    };
+    room.devices.push(device.clone());
+    drop(home);
+    let _ = s.tx.send(RealtimeEvent::DeviceAdded {
+        device: device.clone(),
+    });
+    Ok((StatusCode::CREATED, Json(device)))
+}
+
+fn capability_display_name(kind: &CapabilityKind) -> String {
+    let value = serde_json::to_value(kind)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "sensor".into());
+    value
+        .split('_')
+        .map(|part| {
+            let mut chars = part.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().collect::<String>() + chars.as_str())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 async fn set_mode(
     State(s): State<AppState>,
@@ -976,6 +1110,16 @@ async fn run_bluetooth_scan(s: &AppState) -> anyhow::Result<()> {
 }
 
 async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevice) {
+    if s.home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .any(|device| device.metadata.address.as_deref() == Some(&discovery.address))
+    {
+        return;
+    }
     let mut items = s.discoveries.write().await;
     if let Some(existing) = items
         .iter_mut()

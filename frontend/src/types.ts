@@ -15,6 +15,14 @@ export type Device = {
   name: string;
   available: boolean;
   capabilities: Capability[];
+  metadata?: {
+    protocol?: string;
+    integration?: string;
+    address?: string;
+    manufacturer?: string;
+    model?: string;
+    last_seen?: string;
+  };
 };
 export type Room = { id: string; name: string; devices: Device[] };
 export type Home = { id: string; name: string; rooms: Room[] };
@@ -104,6 +112,11 @@ export type DiscoveredDevice = {
     value: Value;
     unit?: string;
   }[];
+};
+export type ClaimDeviceInput = {
+  address: string;
+  room_id: string;
+  name?: string;
 };
 export type HistoryPoint = {
   capability_id: string;

@@ -153,7 +153,7 @@ export default function Shell() {
             />
             <Route
               path="/settings"
-              element={<SettingsPage connected={connected} />}
+              element={<SettingsPage connected={connected} rooms={data.home.rooms} />}
             />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

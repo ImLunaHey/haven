@@ -6,7 +6,8 @@ import AppearancePicker from "../components/AppearancePicker";
 import LocalePicker from "../components/LocalePicker";
 import { useTranslation } from "react-i18next";
 import NativeDiscovery from "../components/NativeDiscovery";
-export default function SettingsPage({ connected }: { connected: boolean }) {
+import type { Room } from "../types";
+export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
   const uptime = health
@@ -55,7 +56,7 @@ export default function SettingsPage({ connected }: { connected: boolean }) {
               good={status === "connected"}
             />
           ))}
-          <NativeDiscovery />
+          <NativeDiscovery rooms={rooms} />
         </section>
         <section className="panel settings-section">
           <SectionTitle title={t("settings.network")} />

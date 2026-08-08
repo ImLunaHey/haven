@@ -11,6 +11,8 @@ import type {
   ScheduledRoutine,
   DiscoveredDevice,
   Health,
+  ClaimDeviceInput,
+  Device,
   Value,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -29,6 +31,11 @@ export const api = {
   schedules: () => request<ScheduledRoutine[]>("/api/schedules"),
   discoveredDevices: () =>
     request<DiscoveredDevice[]>("/api/integrations/discovered"),
+  claimDiscoveredDevice: (input: ClaimDeviceInput) =>
+    request<Device>("/api/integrations/discovered/claim", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   history: (id: string, range = "24h") =>
     request<HistoryPoint[]>(`/api/history?capability_id=${id}&range=${range}`),
   command: (device: string, capability: string, value: Value) =>

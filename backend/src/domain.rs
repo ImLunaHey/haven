@@ -144,6 +144,22 @@ pub struct Capability {
     pub options: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DeviceMetadata {
+    #[serde(default)]
+    pub protocol: Option<String>,
+    #[serde(default)]
+    pub integration: Option<String>,
+    #[serde(default)]
+    pub address: Option<String>,
+    #[serde(default)]
+    pub manufacturer: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub last_seen: Option<DateTime<Utc>>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Device {
     pub id: Uuid,
@@ -151,6 +167,8 @@ pub struct Device {
     pub name: String,
     pub available: bool,
     pub capabilities: Vec<Capability>,
+    #[serde(default)]
+    pub metadata: DeviceMetadata,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -201,6 +219,9 @@ pub enum RealtimeEvent {
     },
     ContextChanged {
         context: HouseholdContext,
+    },
+    DeviceAdded {
+        device: Device,
     },
 }
 

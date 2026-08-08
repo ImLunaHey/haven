@@ -32,6 +32,7 @@ fn sensor(room: Uuid, name: &str, kind: CapabilityKind, value: f64, unit: &str) 
             Some(unit),
             false,
         )],
+        metadata: DeviceMetadata::default(),
     }
 }
 fn light(room: Uuid, name: &str) -> Device {
@@ -56,6 +57,7 @@ fn light(room: Uuid, name: &str) -> Device {
                 true,
             ),
         ],
+        metadata: DeviceMetadata::default(),
     }
 }
 fn presence(room: Uuid) -> Device {
@@ -71,6 +73,7 @@ fn presence(room: Uuid) -> Device {
             None,
             false,
         )],
+        metadata: DeviceMetadata::default(),
     }
 }
 pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
@@ -110,6 +113,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     Some("°C"),
                     true,
                 )],
+                metadata: DeviceMetadata::default(),
             });
         }
         if name == "Lounge" {
@@ -136,6 +140,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                         false,
                     ),
                 ],
+                metadata: DeviceMetadata::default(),
             });
         }
         if name == "Bathroom" || name == "Lounge" {
@@ -151,6 +156,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     None,
                     true,
                 )],
+                metadata: DeviceMetadata::default(),
             });
         }
         rooms.push(Room {

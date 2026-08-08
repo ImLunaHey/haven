@@ -560,6 +560,41 @@ html[data-theme="dark"] .schedule-list i.enabled {
   padding: 11px 0;
   border-top: 1px solid var(--separator);
 }
+.native-device-list article form {
+  display: flex;
+  grid-column: 2 / -1;
+  gap: 7px;
+}
+.native-device-list article select,
+.native-device-list article button {
+  min-height: 32px;
+  border: 1px solid var(--separator);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface-muted);
+  font-size: 9px;
+}
+.native-device-list article select {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+.native-device-list article button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  color: white;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.native-device-list article button:disabled {
+  opacity: 0.55;
+}
+.native-error {
+  color: #d04b4b;
+  font-size: 9px;
+}
 .native-device-list article > i {
   display: flex;
   align-items: center;

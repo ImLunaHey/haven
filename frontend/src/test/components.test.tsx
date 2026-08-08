@@ -20,6 +20,7 @@ import ThemeProvider from "../ThemeProvider";
 import LocalePicker from "../components/LocalePicker";
 import ScheduleList from "../components/ScheduleList";
 import NativeDiscovery from "../components/NativeDiscovery";
+import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -41,6 +42,7 @@ vi.mock("../api", () => ({
     automations: vi.fn(),
     schedules: vi.fn(),
     discoveredDevices: vi.fn(),
+    claimDiscoveredDevice: vi.fn(),
     history: vi.fn(),
     command: vi.fn(),
     activateScene: vi.fn(),
@@ -160,6 +162,7 @@ beforeEach(() => {
   vi.mocked(api.automations).mockResolvedValue(data.automations);
   vi.mocked(api.schedules).mockResolvedValue([]);
   vi.mocked(api.discoveredDevices).mockResolvedValue([]);
+  vi.mocked(api.claimDiscoveredDevice).mockResolvedValue(light);
   vi.mocked(api.history).mockResolvedValue([
     {
       capability_id: "temperature",
@@ -215,9 +218,31 @@ describe("shared components", () => {
         ],
       },
     ]);
-    wrap(<NativeDiscovery />);
+    wrap(<NativeDiscovery rooms={[lounge]} />);
     expect(await screen.findByText("Ruuvi sensor")).toBeInTheDocument();
     expect(screen.getByText(/21.4°C/)).toBeInTheDocument();
+  });
+  it("claims a discovered device into a selected room", async () => {
+    const discovered = {
+      address: "sensor-2",
+      name: "BTHome sensor",
+      protocol: "bthome_v2",
+      last_seen: new Date().toISOString(),
+      observations: [{ kind: "humidity", value: 48, unit: "%" }],
+    };
+    wrap(
+      <NativeDiscoveryDevice
+        device={discovered}
+        rooms={[lounge]}
+        pending={false}
+        onClaim={(roomId) => api.claimDiscoveredDevice({ address: discovered.address, room_id: roomId })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(api.claimDiscoveredDevice).toHaveBeenCalledWith({
+      address: "sensor-2",
+      room_id: "r1",
+    });
   });
   it("renders scheduled routines", () => {
     wrap(
@@ -387,7 +412,7 @@ describe("page components", () => {
     );
   });
   it("renders SettingsPage health", async () => {
-    wrap(<SettingsPage connected />);
+    wrap(<SettingsPage connected rooms={[lounge]} />);
     expect(await screen.findByText("Operational")).toBeInTheDocument();
   });
 });
