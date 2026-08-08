@@ -55,7 +55,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
-| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, typed sensor/binary classes, command buttons and compound light/cover/climate/fan/humidifier/water-heater entities work; arbitrary Jinja templates and live-broker verification remain |
+| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, base-topic expansion, explicit availability, typed sensor/binary classes, command buttons and compound light/cover/climate/fan/humidifier/water-heater entities work; arbitrary Jinja templates and live-broker verification remain |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan modes, light colour/effects and button events normalize into typed devices; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
 | Matter | 🟡 | ✅ | Cluster mappings/config exist; controller commissioning/session transport pending |
@@ -71,7 +71,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Feature | Haven | Home Assistant | Gap |
 | --- | --- | --- | --- |
 | Homes, areas, rooms, devices, capabilities | ✅ | ✅ | Persisted areas, room assignment and validated management UI/API share the generated contract |
-| Current state/event bus/realtime API | ✅ | ✅ | Commands, native/MQTT observations, automation evaluation, availability expiry/recovery and frontend updates share one pipeline |
+| Current state/event bus/realtime API | ✅ | ✅ | Commands, native/MQTT observations, automation evaluation, explicit integration availability plus expiry/recovery and frontend updates share one pipeline |
 | Generated API contract | ✅ | N/A | Core TypeScript DTOs are generated from Rust during backend tests and consumed directly by the frontend |
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Home state, rules, runs, notifications, activity and household context are checkpointed; full live-Postgres recovery test remains environment-dependent |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |

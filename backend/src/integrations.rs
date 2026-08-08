@@ -129,6 +129,7 @@ pub struct MqttDiscoveryEntity {
     pub name: String,
     pub state_topic: Option<String>,
     pub command_topic: Option<String>,
+    pub availability_topic: Option<String>,
     pub kind: CapabilityKind,
     pub unit: Option<String>,
     pub options: Vec<String>,
@@ -137,10 +138,14 @@ pub struct MqttDiscoveryEntity {
     payload_off: String,
     numeric_multiplier: f64,
     command_payload: Option<String>,
+    payload_available: String,
+    payload_not_available: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 struct MqttDiscoveryPayload {
+    #[serde(rename = "~")]
+    base_topic: Option<String>,
     #[serde(default)]
     name: String,
     #[serde(alias = "uniq_id")]
@@ -161,6 +166,12 @@ struct MqttDiscoveryPayload {
     payload_off: Option<String>,
     #[serde(alias = "pl_prs")]
     payload_press: Option<String>,
+    #[serde(alias = "avty_t")]
+    availability_topic: Option<String>,
+    #[serde(default = "mqtt_available", alias = "pl_avail")]
+    payload_available: String,
+    #[serde(default = "mqtt_not_available", alias = "pl_not_avail")]
+    payload_not_available: String,
     #[serde(default)]
     options: Vec<String>,
     #[serde(alias = "bri_stat_t")]
@@ -233,6 +244,14 @@ struct MqttDiscoveryPayload {
     target_humidity_command_topic: Option<String>,
 }
 
+fn mqtt_available() -> String {
+    "online".into()
+}
+
+fn mqtt_not_available() -> String {
+    "offline".into()
+}
+
 /// Parses a standard Home Assistant MQTT discovery config topic and payload.
 pub fn mqtt_discovery_entity(
     discovery_prefix: &str,
@@ -285,6 +304,14 @@ pub fn mqtt_discovery_entities(
     let address = format!("mqtt:{unique_id}");
     let default_on = if component == "lock" { "LOCK" } else { "ON" };
     let default_off = if component == "lock" { "UNLOCK" } else { "OFF" };
+    let resolve_topic = |topic: Option<String>| {
+        topic.map(|topic| {
+            config
+                .base_topic
+                .as_deref()
+                .map_or(topic.clone(), |base| topic.replace('~', base))
+        })
+    };
     let make = |kind: CapabilityKind,
                 state_topic: Option<String>,
                 command_topic: Option<String>,
@@ -292,12 +319,14 @@ pub fn mqtt_discovery_entities(
                 options: Vec<String>,
                 template: Option<String>,
                 multiplier: f64| {
-        let state_topic = state_topic?.trim().to_string();
+        let state_topic = resolve_topic(state_topic)?.trim().to_string();
         (!state_topic.is_empty()).then_some(MqttDiscoveryEntity {
             address: address.clone(),
             name: name.clone(),
             state_topic: Some(state_topic),
-            command_topic: command_topic.filter(|topic| !topic.trim().is_empty()),
+            command_topic: resolve_topic(command_topic).filter(|topic| !topic.trim().is_empty()),
+            availability_topic: resolve_topic(config.availability_topic.clone())
+                .filter(|topic| !topic.trim().is_empty()),
             kind,
             unit,
             options,
@@ -312,6 +341,8 @@ pub fn mqtt_discovery_entities(
                 .unwrap_or_else(|| default_off.into()),
             numeric_multiplier: multiplier,
             command_payload: None,
+            payload_available: config.payload_available.clone(),
+            payload_not_available: config.payload_not_available.clone(),
         })
     };
     let mut entities = vec![];
@@ -543,16 +574,16 @@ pub fn mqtt_discovery_entities(
     }
     if component == "button"
         && entities.is_empty()
-        && let Some(command_topic) = config
-            .command_topic
-            .clone()
-            .filter(|topic| !topic.trim().is_empty())
+        && let Some(command_topic) =
+            resolve_topic(config.command_topic.clone()).filter(|topic| !topic.trim().is_empty())
     {
         entities.push(MqttDiscoveryEntity {
             address,
             name,
             state_topic: None,
             command_topic: Some(command_topic),
+            availability_topic: resolve_topic(config.availability_topic.clone())
+                .filter(|topic| !topic.trim().is_empty()),
             kind: CapabilityKind::ButtonEvent,
             unit: None,
             options: vec![],
@@ -560,13 +591,31 @@ pub fn mqtt_discovery_entities(
             payload_on: default_on.into(),
             payload_off: default_off.into(),
             numeric_multiplier: 1.0,
-            command_payload: Some(config.payload_press.unwrap_or_else(|| "PRESS".into())),
+            command_payload: Some(
+                config
+                    .payload_press
+                    .clone()
+                    .unwrap_or_else(|| "PRESS".into()),
+            ),
+            payload_available: config.payload_available.clone(),
+            payload_not_available: config.payload_not_available.clone(),
         });
     }
     entities
 }
 
 impl MqttDiscoveryEntity {
+    pub fn availability(&self, payload: &[u8]) -> Option<bool> {
+        let payload = std::str::from_utf8(payload).ok()?.trim();
+        if payload.eq_ignore_ascii_case(&self.payload_available) {
+            Some(true)
+        } else if payload.eq_ignore_ascii_case(&self.payload_not_available) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     pub fn observation(&self, payload: &[u8]) -> Option<ObservedCapability> {
         let raw = mqtt_state_value(payload, self.value_field.as_deref())?;
         let value = match mqtt_kind_value_type(&self.kind) {
@@ -1885,6 +1934,26 @@ mod tests {
             button.command_payload(&CapabilityValue::Text("press".into())),
             Some(b"RING".to_vec())
         );
+    }
+
+    #[test]
+    fn expands_mqtt_base_topics_and_decodes_availability() {
+        let entity = mqtt_discovery_entity(
+            "homeassistant",
+            "homeassistant/switch/pump/config",
+            br#"{"~":"garden/pump","name":"Pump","unique_id":"pump","state_topic":"~/state","command_topic":"~/set","availability_topic":"~/status","payload_available":"ready","payload_not_available":"lost"}"#,
+        )
+        .expect("base-topic discovery");
+
+        assert_eq!(entity.state_topic.as_deref(), Some("garden/pump/state"));
+        assert_eq!(entity.command_topic.as_deref(), Some("garden/pump/set"));
+        assert_eq!(
+            entity.availability_topic.as_deref(),
+            Some("garden/pump/status")
+        );
+        assert_eq!(entity.availability(b"ready"), Some(true));
+        assert_eq!(entity.availability(b"lost"), Some(false));
+        assert_eq!(entity.availability(b"maybe"), None);
     }
 
     #[test]

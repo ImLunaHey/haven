@@ -2850,6 +2850,11 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                     if let Some(state_topic) = &entity.state_topic {
                         client.subscribe(state_topic, QoS::AtLeastOnce).await?;
                     }
+                    if let Some(availability_topic) = &entity.availability_topic {
+                        client
+                            .subscribe(availability_topic, QoS::AtLeastOnce)
+                            .await?;
+                    }
                     let default_value = mqtt_default_observation(&entity);
                     record_discovery(
                         s,
@@ -2867,6 +2872,27 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                         .write()
                         .await
                         .insert(format!("{}:{:?}", entity.address, entity.kind), entity);
+                }
+                continue;
+            }
+            let availability_entities = s
+                .mqtt_discovery
+                .read()
+                .await
+                .values()
+                .filter(|entity| {
+                    entity.availability_topic.as_deref() == Some(message.topic.as_str())
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            if !availability_entities.is_empty() {
+                let mut addresses = std::collections::HashSet::new();
+                for entity in availability_entities {
+                    if addresses.insert(entity.address.clone())
+                        && let Some(available) = entity.availability(&message.payload)
+                    {
+                        set_external_availability(s, &entity.address, available).await;
+                    }
                 }
                 continue;
             }
@@ -2914,6 +2940,55 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
             }
         }
     }
+}
+
+async fn set_external_availability(s: &AppState, address: &str, available: bool) {
+    let changed = {
+        let mut home = s.home.write().await;
+        home.rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.address.as_deref() == Some(address))
+            .and_then(|device| {
+                if device.available == available {
+                    return None;
+                }
+                device.available = available;
+                if available {
+                    device.metadata.last_seen = Some(Utc::now());
+                }
+                Some((device.id, device.name.clone()))
+            })
+    };
+    let Some((device_id, name)) = changed else {
+        return;
+    };
+    let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
+        device_id,
+        available,
+        timestamp: Utc::now(),
+    });
+    record_activity(
+        s,
+        "system",
+        format!(
+            "{name} is {}",
+            if available { "online" } else { "unavailable" }
+        ),
+        if available {
+            "Its integration reported that it is online."
+        } else {
+            "Its integration reported that it is offline."
+        }
+        .into(),
+        if available {
+            "Automations and controls can use it again."
+        } else {
+            "Haven will wait for the device to report online before sending controls."
+        }
+        .into(),
+    )
+    .await;
 }
 
 fn mqtt_default_observation(
