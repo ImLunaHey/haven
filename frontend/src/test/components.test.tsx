@@ -613,6 +613,31 @@ describe("page components", () => {
     await userEvent.click(screen.getByRole("button", { name: /Delete Lamp rule/ }));
     expect(api.deleteAutomation).toHaveBeenCalledWith("automation");
   });
+  it("shows automation condition counts in rule summaries", () => {
+    wrap(
+      <AutomationsPage
+        data={{
+          ...data,
+          automations: [
+            {
+              ...data.automations[0],
+              conditions: [
+                {
+                  type: "capability_comparison",
+                  left_capability_id: "outside-temperature",
+                  operator: "less_than",
+                  right_capability_id: "temperature",
+                  margin: 2,
+                },
+              ],
+            },
+          ],
+        }}
+        reload={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/AND 1 condition/)).toBeInTheDocument();
+  });
   it("activates ScenesPage", async () => {
     wrap(<ScenesPage scenes={data.scenes} />);
     await userEvent.click(screen.getByRole("button", { name: /Movie Night/ }));

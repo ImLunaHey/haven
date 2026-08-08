@@ -109,7 +109,7 @@ export default function AutomationsPage({
               <div className="automation-copy">
                 <b>{automation.name}</b>
                 <small>
-                  {automation.enabled ? t("automation.active") : t("automation.paused")} · WHEN {describeTrigger(automation)} → THEN {automation.actions.length} {automation.actions.length === 1 ? "action" : "actions"}
+                  {automation.enabled ? t("automation.active") : t("automation.paused")} · WHEN {describeTrigger(automation)}{automation.conditions.length ? ` · AND ${automation.conditions.length} ${automation.conditions.length === 1 ? "condition" : "conditions"}` : ""} → THEN {automation.actions.length} {automation.actions.length === 1 ? "action" : "actions"}
                 </small>
               </div>
               <div className="automation-controls">

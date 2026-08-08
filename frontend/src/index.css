@@ -2448,24 +2448,27 @@ html[data-theme="dark"] .setting-action {
     overflow-wrap: anywhere;
   }
   .rule-line {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
   }
   .rule-line select,
   .rule-line input {
+    width: 100%;
     min-width: 0;
     max-width: 100%;
   }
-  .rule-line {
-    align-items: flex-start;
-  }
   .rule-line > strong {
-    padding-top: 11px;
+    width: auto;
+    padding-top: 0;
   }
   .rule-choice {
     flex-wrap: wrap;
   }
-  .rule-choice select {
-    flex: 1 1 180px;
+  .rule-choice > select,
+  .rule-choice > input {
+    flex: 1 1 100%;
+    width: 100%;
   }
   .rule-editor {
     padding: 18px;
