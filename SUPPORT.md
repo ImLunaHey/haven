@@ -34,7 +34,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work in simulation; hardware adapters pending |
 | Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
 | Camera / image | 🟡 | ✅ | Stream/snapshot capabilities are typed; local media pipeline pending |
-| Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and can trigger on every repeated event; command-button hardware adapters pending |
+| Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and repeatedly trigger; MQTT discovery command buttons publish configured press payloads through a dedicated UI control; other hardware adapters remain |
 | Number / select / text | ✅ | ✅ | Typed values, range validation, options, dedicated editors and backend command flow work |
 | Humidifier / water heater | 🟡 | ✅ | Current/target humidity works through multi-property MQTT discovery; modes, water-heater transports and physical-controller verification remain |
 | Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
@@ -55,7 +55,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
-| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, typed sensor/binary classes, command topics and compound light/cover/climate/fan/humidifier entities work; arbitrary Jinja templates, command-only entities and live-broker verification remain |
+| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, typed sensor/binary classes, command buttons and compound light/cover/climate/fan/humidifier entities work; arbitrary Jinja templates and live-broker verification remain |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan modes, light colour/effects and button events normalize into typed devices; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
 | Matter | 🟡 | ✅ | Cluster mappings/config exist; controller commissioning/session transport pending |

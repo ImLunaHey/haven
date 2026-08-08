@@ -28,6 +28,7 @@ import CapabilityRangeControl from "../components/CapabilityRangeControl";
 import CapabilitySelectControl from "../components/CapabilitySelectControl";
 import CapabilityTextControl from "../components/CapabilityTextControl";
 import CapabilityToggleControl from "../components/CapabilityToggleControl";
+import CapabilityActionControl from "../components/CapabilityActionControl";
 import AreaManager from "../components/AreaManager";
 import CalendarPanel from "../components/CalendarPanel";
 import ConversationPanel from "../components/ConversationPanel";
@@ -738,6 +739,12 @@ describe("shared components", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Remote remote_command" }), "play");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onChange).toHaveBeenCalledWith("play");
+  });
+  it("runs command-only action capabilities", async () => {
+    const onChange = vi.fn();
+    wrap(<CapabilityActionControl capability={cap("chime", "button_event", "ready", undefined, true)} deviceName="Doorbell" disabled={false} onChange={onChange} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run Doorbell button_event" }));
+    expect(onChange).toHaveBeenCalledWith("press");
   });
   it("renders MiniChart", async () => {
     wrap(<MiniChart capability={lounge.devices[0].capabilities[0]} />);

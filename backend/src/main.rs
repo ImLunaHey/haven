@@ -2847,9 +2847,9 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                     &message.payload,
                 );
                 for entity in entities {
-                    client
-                        .subscribe(&entity.state_topic, QoS::AtLeastOnce)
-                        .await?;
+                    if let Some(state_topic) = &entity.state_topic {
+                        client.subscribe(state_topic, QoS::AtLeastOnce).await?;
+                    }
                     let default_value = mqtt_default_observation(&entity);
                     record_discovery(
                         s,
@@ -2896,7 +2896,7 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                 .read()
                 .await
                 .values()
-                .filter(|entity| entity.state_topic == message.topic)
+                .filter(|entity| entity.state_topic.as_deref() == Some(message.topic.as_str()))
                 .cloned()
                 .collect::<Vec<_>>();
             for entity in entities {

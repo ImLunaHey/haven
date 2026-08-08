@@ -1,5 +1,6 @@
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import type { Capability, Device } from "../types";
+import CapabilityActionControl from "./CapabilityActionControl";
 import CapabilityNumberControl from "./CapabilityNumberControl";
 import CapabilityRangeControl from "./CapabilityRangeControl";
 import CapabilitySelectControl from "./CapabilitySelectControl";
@@ -22,6 +23,17 @@ export default function DeviceCapabilityControl({
       value,
     });
   const disabled = command.isPending || !device.available;
+
+  if (capability.kind === "button_event") {
+    return (
+      <CapabilityActionControl
+        capability={capability}
+        deviceName={device.name}
+        disabled={disabled}
+        onChange={send}
+      />
+    );
+  }
 
   if (typeof capability.value === "number") {
     const spec = numericControlSpec(capability);

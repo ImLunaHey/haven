@@ -127,7 +127,7 @@ impl AdapterEvent {
 pub struct MqttDiscoveryEntity {
     pub address: String,
     pub name: String,
-    pub state_topic: String,
+    pub state_topic: Option<String>,
     pub command_topic: Option<String>,
     pub kind: CapabilityKind,
     pub unit: Option<String>,
@@ -136,6 +136,7 @@ pub struct MqttDiscoveryEntity {
     payload_on: String,
     payload_off: String,
     numeric_multiplier: f64,
+    command_payload: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -158,6 +159,8 @@ struct MqttDiscoveryPayload {
     payload_on: Option<String>,
     #[serde(alias = "pl_off")]
     payload_off: Option<String>,
+    #[serde(alias = "pl_prs")]
+    payload_press: Option<String>,
     #[serde(default)]
     options: Vec<String>,
     #[serde(alias = "bri_stat_t")]
@@ -271,7 +274,7 @@ pub fn mqtt_discovery_entities(
         (!state_topic.is_empty()).then_some(MqttDiscoveryEntity {
             address: address.clone(),
             name: name.clone(),
-            state_topic,
+            state_topic: Some(state_topic),
             command_topic: command_topic.filter(|topic| !topic.trim().is_empty()),
             kind,
             unit,
@@ -286,6 +289,7 @@ pub fn mqtt_discovery_entities(
                 .clone()
                 .unwrap_or_else(|| default_off.into()),
             numeric_multiplier: multiplier,
+            command_payload: None,
         })
     };
     let mut entities = vec![];
@@ -430,6 +434,28 @@ pub fn mqtt_discovery_entities(
             entities.push(entity);
         }
     }
+    if component == "button"
+        && entities.is_empty()
+        && let Some(command_topic) = config
+            .command_topic
+            .clone()
+            .filter(|topic| !topic.trim().is_empty())
+    {
+        entities.push(MqttDiscoveryEntity {
+            address,
+            name,
+            state_topic: None,
+            command_topic: Some(command_topic),
+            kind: CapabilityKind::ButtonEvent,
+            unit: None,
+            options: vec![],
+            value_field: None,
+            payload_on: default_on.into(),
+            payload_off: default_off.into(),
+            numeric_multiplier: 1.0,
+            command_payload: Some(config.payload_press.unwrap_or_else(|| "PRESS".into())),
+        });
+    }
     entities
 }
 
@@ -474,6 +500,9 @@ impl MqttDiscoveryEntity {
     }
 
     pub fn command_payload(&self, value: &CapabilityValue) -> Option<Vec<u8>> {
+        if let Some(payload) = &self.command_payload {
+            return Some(payload.as_bytes().to_vec());
+        }
         let text = match value {
             CapabilityValue::Boolean(value) => {
                 if *value {
@@ -1673,6 +1702,24 @@ mod tests {
         assert_eq!(
             lock.command_payload(&CapabilityValue::Boolean(false)),
             Some(b"UNLOCK".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_command_only_mqtt_button() {
+        let button = mqtt_discovery_entity(
+            "homeassistant",
+            "homeassistant/button/doorbell/chime/config",
+            br#"{"name":"Test chime","unique_id":"test_chime","command_topic":"doorbell/chime","payload_press":"RING"}"#,
+        )
+        .expect("command-only button");
+
+        assert!(button.state_topic.is_none());
+        assert_eq!(button.command_topic.as_deref(), Some("doorbell/chime"));
+        assert!(matches!(button.kind, CapabilityKind::ButtonEvent));
+        assert_eq!(
+            button.command_payload(&CapabilityValue::Text("press".into())),
+            Some(b"RING".to_vec())
         );
     }
 
