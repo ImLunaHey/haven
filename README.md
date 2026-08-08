@@ -2,6 +2,8 @@
 
 Haven is a local-first smart-home platform that models the physical home rather than exposing protocol entities. It is a Rust/Axum service with a typed event and capability model, PostgreSQL persistence schema, smooth simulation, realtime WebSockets, REST controls, automations and scenes, paired with a responsive React interface.
 
+See [SUPPORT.md](SUPPORT.md) for the maintained Haven versus Home Assistant compatibility matrix. It deliberately distinguishes a modelled capability from a working hardware transport.
+
 ## Run locally
 
 ```bash
@@ -22,7 +24,7 @@ The backend starts in resilient in-memory mode when PostgreSQL is unavailable an
 Every change follows one path:
 
 ```text
-Integration (simulator today, MQTT/Zigbee2MQTT next)
+Integration (simulator or native Bluetooth/BTHome today; more adapters next)
   → typed DeviceEvent
   → central state engine
   → history + automation evaluation
@@ -39,4 +41,4 @@ Implemented endpoints include health, home/room/device reads, capability command
 
 ## Current integration boundary
 
-Simulation uses the exact same `apply_event` route as commands and automation actions. MQTT configuration is reserved in `haven.example.toml`; the next adapter should implement message ingestion and normalize Zigbee2MQTT properties to core capability kinds before publishing them. Protocol metadata belongs in the `devices.metadata` JSONB debug field, never in normal UI state.
+Simulation and native BTHome discovery use the same domain boundary as commands and automation actions. A discovered BTHome sensor can be assigned to a room without an MQTT bridge. MQTT, native Zigbee and Matter configuration and capability mappings exist, while their full transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.

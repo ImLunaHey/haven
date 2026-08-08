@@ -86,15 +86,46 @@ pub fn bthome_object_capability(object_id: u8) -> Option<CapabilityKind> {
         0x01 => Some(CapabilityKind::Battery),
         0x02 | 0x45 => Some(CapabilityKind::Temperature),
         0x03 | 0x2E => Some(CapabilityKind::Humidity),
+        0x04 => Some(CapabilityKind::Pressure),
         0x05 => Some(CapabilityKind::Illuminance),
+        0x06 | 0x07 => Some(CapabilityKind::Weight),
+        0x08 => Some(CapabilityKind::DewPoint),
+        0x0A | 0x4D => Some(CapabilityKind::Energy),
+        0x0B | 0x5C => Some(CapabilityKind::Power),
         0x0C => Some(CapabilityKind::Voltage),
-        0x10 => Some(CapabilityKind::Power),
+        0x0D => Some(CapabilityKind::Pm25),
+        0x0E => Some(CapabilityKind::Pm10),
+        0x0F => Some(CapabilityKind::GenericBoolean),
+        0x10 => Some(CapabilityKind::PowerDetected),
+        0x11 => Some(CapabilityKind::Opening),
         0x12 => Some(CapabilityKind::CarbonDioxide),
-        0x13 => Some(CapabilityKind::VolatileOrganicCompoundsParts),
+        0x13 => Some(CapabilityKind::VolatileOrganicCompounds),
         0x14 => Some(CapabilityKind::Moisture),
-        0x15 => Some(CapabilityKind::MoistureDetected),
+        0x15 => Some(CapabilityKind::BatteryLow),
+        0x16 => Some(CapabilityKind::BatteryCharging),
+        0x17 => Some(CapabilityKind::CarbonMonoxide),
+        0x18 => Some(CapabilityKind::Cold),
+        0x19 => Some(CapabilityKind::Connectivity),
+        0x1A => Some(CapabilityKind::Door),
+        0x1B => Some(CapabilityKind::GarageDoor),
+        0x1C => Some(CapabilityKind::GasDetected),
+        0x1D => Some(CapabilityKind::Heat),
+        0x1E => Some(CapabilityKind::LightDetected),
+        0x1F => Some(CapabilityKind::Lock),
+        0x20 => Some(CapabilityKind::MoistureDetected),
         0x21 => Some(CapabilityKind::Motion),
-        0x2D => Some(CapabilityKind::Contact),
+        0x22 => Some(CapabilityKind::Moving),
+        0x23 => Some(CapabilityKind::Occupancy),
+        0x24 => Some(CapabilityKind::Plug),
+        0x25 => Some(CapabilityKind::Presence),
+        0x26 => Some(CapabilityKind::Problem),
+        0x27 => Some(CapabilityKind::Running),
+        0x28 => Some(CapabilityKind::Safety),
+        0x29 => Some(CapabilityKind::Smoke),
+        0x2A => Some(CapabilityKind::Sound),
+        0x2B => Some(CapabilityKind::Tamper),
+        0x2C => Some(CapabilityKind::Vibration),
+        0x2D => Some(CapabilityKind::Window),
         _ => None,
     }
 }
@@ -110,41 +141,160 @@ pub fn decode_bthome_v2(data: &[u8]) -> Vec<ObservedCapability> {
         let id = data[offset];
         offset += 1;
         let decoded = match id {
+            0x00 => {
+                take_unsigned(data, &mut offset, 1);
+                continue;
+            }
             0x01 => take_unsigned(data, &mut offset, 1)
                 .map(|value| observation(CapabilityKind::Battery, value as f64, "%")),
             0x02 => take_signed(data, &mut offset, 2)
                 .map(|value| observation(CapabilityKind::Temperature, value as f64 * 0.01, "°C")),
             0x03 => take_unsigned(data, &mut offset, 2)
                 .map(|value| observation(CapabilityKind::Humidity, value as f64 * 0.01, "%")),
+            0x04 => take_unsigned(data, &mut offset, 3)
+                .map(|value| observation(CapabilityKind::Pressure, value as f64 * 0.01, "hPa")),
             0x05 => take_unsigned(data, &mut offset, 3)
                 .map(|value| observation(CapabilityKind::Illuminance, value as f64 * 0.01, "lx")),
+            0x06 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Weight, value as f64 * 0.01, "kg")),
+            0x07 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Weight, value as f64 * 0.01, "lb")),
+            0x08 => take_signed(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::DewPoint, value as f64 * 0.01, "°C")),
+            0x09 => take_unsigned(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Count, value as f64, "")),
+            0x0a => take_unsigned(data, &mut offset, 3)
+                .map(|value| observation(CapabilityKind::Energy, value as f64 * 0.001, "kWh")),
+            0x0b => take_unsigned(data, &mut offset, 3)
+                .map(|value| observation(CapabilityKind::Power, value as f64 * 0.01, "W")),
             0x0c => take_unsigned(data, &mut offset, 2)
                 .map(|value| observation(CapabilityKind::Voltage, value as f64 * 0.001, "V")),
-            0x10 => take_unsigned(data, &mut offset, 3)
-                .map(|value| observation(CapabilityKind::Power, value as f64 * 0.01, "W")),
+            0x0d => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Pm25, value as f64, "µg/m³")),
+            0x0e => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Pm10, value as f64, "µg/m³")),
+            0x0f..=0x2d if id != 0x12 && id != 0x13 && id != 0x14 => bthome_object_capability(id)
+                .and_then(|kind| {
+                    take_unsigned(data, &mut offset, 1).map(|value| {
+                        boolean_observation(kind, if id == 0x28 { value == 0 } else { value != 0 })
+                    })
+                }),
             0x12 => take_unsigned(data, &mut offset, 2)
                 .map(|value| observation(CapabilityKind::CarbonDioxide, value as f64, "ppm")),
             0x13 => take_unsigned(data, &mut offset, 2).map(|value| {
                 observation(
-                    CapabilityKind::VolatileOrganicCompoundsParts,
+                    CapabilityKind::VolatileOrganicCompounds,
                     value as f64,
-                    "ppb",
+                    "µg/m³",
                 )
             }),
             0x14 => take_unsigned(data, &mut offset, 2)
                 .map(|value| observation(CapabilityKind::Moisture, value as f64 * 0.01, "%")),
-            0x15 | 0x21 | 0x2d => take_unsigned(data, &mut offset, 1).map(|value| {
-                let kind = match id {
-                    0x15 => CapabilityKind::MoistureDetected,
-                    0x21 => CapabilityKind::Motion,
-                    _ => CapabilityKind::Contact,
-                };
-                ObservedCapability {
-                    kind,
-                    value: CapabilityValue::Boolean(value != 0),
-                    unit: None,
-                }
+            0x2e => take_unsigned(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Humidity, value as f64, "%")),
+            0x2f => take_unsigned(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Moisture, value as f64, "%")),
+            0x3a => take_unsigned(data, &mut offset, 1).map(|value| {
+                text_observation(CapabilityKind::ButtonEvent, button_event(value as u8))
             }),
+            0x3d => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Count, value as f64, "")),
+            0x3e => take_unsigned(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Count, value as f64, "")),
+            0x3f => take_signed(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Rotation, value as f64 * 0.1, "°")),
+            0x40 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Distance, value as f64, "mm")),
+            0x41 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Distance, value as f64 * 0.1, "m")),
+            0x42 => take_unsigned(data, &mut offset, 3)
+                .map(|value| observation(CapabilityKind::Duration, value as f64 * 0.001, "s")),
+            0x43 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Current, value as f64 * 0.001, "A")),
+            0x44 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Speed, value as f64 * 0.01, "m/s")),
+            0x45 => take_signed(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Temperature, value as f64 * 0.1, "°C")),
+            0x46 => take_unsigned(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::UvIndex, value as f64 * 0.1, "")),
+            0x47 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Volume, value as f64 * 0.1, "L")),
+            0x48 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Volume, value as f64, "mL")),
+            0x49 => take_unsigned(data, &mut offset, 2).map(|value| {
+                observation(CapabilityKind::VolumeFlowRate, value as f64 * 0.001, "m³/h")
+            }),
+            0x4a => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Voltage, value as f64 * 0.1, "V")),
+            0x4b => take_unsigned(data, &mut offset, 3)
+                .map(|value| observation(CapabilityKind::Gas, value as f64 * 0.001, "m³")),
+            0x4c => take_unsigned(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Gas, value as f64 * 0.001, "m³")),
+            0x4d => take_unsigned(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Energy, value as f64 * 0.001, "kWh")),
+            0x4e => take_unsigned(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Volume, value as f64 * 0.001, "L")),
+            0x4f => take_unsigned(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Water, value as f64 * 0.001, "L")),
+            0x50 => take_unsigned(data, &mut offset, 4)
+                .and_then(|value| DateTime::from_timestamp(value.into(), 0))
+                .map(|value| text_observation(CapabilityKind::Timestamp, value.to_rfc3339())),
+            0x51 => take_unsigned(data, &mut offset, 2).map(|value| {
+                observation(CapabilityKind::Acceleration, value as f64 * 0.001, "m/s²")
+            }),
+            0x52 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Gyroscope, value as f64 * 0.001, "°/s")),
+            0x53 => take_text(data, &mut offset)
+                .map(|value| text_observation(CapabilityKind::Text, value)),
+            0x54 => take_raw(data, &mut offset)
+                .map(|value| text_observation(CapabilityKind::Raw, value)),
+            0x55 => take_unsigned(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::VolumeStorage, value as f64 * 0.001, "L")),
+            0x56 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Conductivity, value as f64, "µS/cm")),
+            0x57 => take_signed(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Temperature, value as f64, "°C")),
+            0x58 => take_signed(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Temperature, value as f64 * 0.35, "°C")),
+            0x59 => take_signed(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Count, value as f64, "")),
+            0x5a => take_signed(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Count, value as f64, "")),
+            0x5b => take_signed(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Count, value as f64, "")),
+            0x5c => take_signed(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Power, value as f64 * 0.01, "W")),
+            0x5d => take_signed(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Current, value as f64 * 0.001, "A")),
+            0x5e => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::WindDirection, value as f64 * 0.01, "°")),
+            0x5f => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::Precipitation, value as f64 * 0.1, "mm")),
+            0x60 => take_unsigned(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::Channel, value as f64, "")),
+            0x61 => take_unsigned(data, &mut offset, 2)
+                .map(|value| observation(CapabilityKind::RotationalSpeed, value as f64, "rpm")),
+            0x62 => take_signed(data, &mut offset, 4)
+                .map(|value| observation(CapabilityKind::Speed, value as f64 * 0.000001, "m/s")),
+            0x63 => take_signed(data, &mut offset, 4).map(|value| {
+                observation(
+                    CapabilityKind::Acceleration,
+                    value as f64 * 0.000001,
+                    "m/s²",
+                )
+            }),
+            0x64 => take_unsigned(data, &mut offset, 1).map(|value| {
+                text_observation(
+                    CapabilityKind::LightDetected,
+                    match value {
+                        0 => "dark",
+                        1 => "twilight",
+                        _ => "bright",
+                    },
+                )
+            }),
+            0x65 => take_unsigned(data, &mut offset, 1)
+                .map(|value| observation(CapabilityKind::SettingsRevision, value as f64, "")),
             _ => None,
         };
         let Some(value) = decoded else {
@@ -153,6 +303,49 @@ pub fn decode_bthome_v2(data: &[u8]) -> Vec<ObservedCapability> {
         observations.push(value);
     }
     observations
+}
+
+fn boolean_observation(kind: CapabilityKind, value: bool) -> ObservedCapability {
+    ObservedCapability {
+        kind,
+        value: CapabilityValue::Boolean(value),
+        unit: None,
+    }
+}
+
+fn text_observation(kind: CapabilityKind, value: impl Into<String>) -> ObservedCapability {
+    ObservedCapability {
+        kind,
+        value: CapabilityValue::Text(value.into()),
+        unit: None,
+    }
+}
+
+fn take_text(data: &[u8], offset: &mut usize) -> Option<String> {
+    let length = take_unsigned(data, offset, 1)? as usize;
+    let bytes = data.get(*offset..*offset + length)?;
+    *offset += length;
+    std::str::from_utf8(bytes).ok().map(str::to_owned)
+}
+
+fn take_raw(data: &[u8], offset: &mut usize) -> Option<String> {
+    let length = take_unsigned(data, offset, 1)? as usize;
+    let bytes = data.get(*offset..*offset + length)?;
+    *offset += length;
+    Some(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+fn button_event(value: u8) -> &'static str {
+    match value {
+        1 => "press",
+        2 => "double_press",
+        3 => "triple_press",
+        4 => "long_press",
+        5 => "long_double_press",
+        6 => "long_triple_press",
+        0x80 => "hold_press",
+        _ => "none",
+    }
 }
 
 fn observation(kind: CapabilityKind, value: f64, unit: &str) -> ObservedCapability {
@@ -210,5 +403,38 @@ mod tests {
     fn rejects_encrypted_or_truncated_bthome_data() {
         assert!(decode_bthome_v2(&[0x41, 0x02, 0]).is_empty());
         assert!(decode_bthome_v2(&[0x40, 0x02, 0]).is_empty());
+    }
+
+    #[test]
+    fn decodes_current_bthome_numeric_and_binary_table() {
+        let decoded = decode_bthome_v2(&[
+            0x40, 0x04, 0x13, 0x8a, 0x01, 0x0b, 0x02, 0x1b, 0x00, 0x13, 0x33, 0x01, 0x1a, 0x01,
+            0x28, 0x00, 0x2d, 0x01,
+        ]);
+        assert_eq!(decoded.len(), 6);
+        assert!(matches!(decoded[0].kind, CapabilityKind::Pressure));
+        assert_eq!(decoded[1].value, CapabilityValue::Number(69.14));
+        assert!(matches!(
+            decoded[2].kind,
+            CapabilityKind::VolatileOrganicCompounds
+        ));
+        assert!(matches!(decoded[3].kind, CapabilityKind::Door));
+        assert_eq!(decoded[4].value, CapabilityValue::Boolean(true));
+        assert!(matches!(decoded[5].kind, CapabilityKind::Window));
+    }
+
+    #[test]
+    fn decodes_bthome_text_timestamp_and_button_event() {
+        let decoded = decode_bthome_v2(&[
+            0x40, 0x3a, 0x02, 0x50, 0x5d, 0x39, 0x61, 0x64, 0x53, 0x05, b'H', b'e', b'l', b'l',
+            b'o',
+        ]);
+        assert_eq!(decoded.len(), 3);
+        assert_eq!(
+            decoded[0].value,
+            CapabilityValue::Text("double_press".into())
+        );
+        assert!(matches!(decoded[1].kind, CapabilityKind::Timestamp));
+        assert_eq!(decoded[2].value, CapabilityValue::Text("Hello".into()));
     }
 }
