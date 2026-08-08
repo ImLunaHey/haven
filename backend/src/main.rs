@@ -14,7 +14,7 @@ use axum::{
         Path, Query, Request, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::{HeaderValue, Method, StatusCode, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post, put},
@@ -51,6 +51,7 @@ struct AppState {
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     automation_tx: mpsc::UnboundedSender<StateTransition>,
+    adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
     pool: Option<PgPool>,
     started: Instant,
     config: Arc<ArcSwap<Config>>,
@@ -248,6 +249,7 @@ async fn main() -> anyhow::Result<()> {
     });
     let (tx, _) = broadcast::channel(256);
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();
+    let (adapter_tx, _) = broadcast::channel(256);
     let state = AppState {
         home: Arc::new(RwLock::new(snapshot.home)),
         scenes: Arc::new(RwLock::new(snapshot.scenes)),
@@ -259,6 +261,7 @@ async fn main() -> anyhow::Result<()> {
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         tx,
         automation_tx,
+        adapter_tx,
         pool,
         started: Instant::now(),
         config: Arc::new(ArcSwap::from_pointee(config)),
@@ -326,6 +329,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/auth/status", get(auth_status))
         .route("/api/auth/login", post(login))
         .route("/api/auth/logout", post(logout))
+        .route("/api/integrations/events", post(adapter_event))
+        .route("/api/integrations/commands", get(adapter_commands))
         .merge(protected)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -335,6 +340,76 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(%bind,"Haven backend ready");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+async fn adapter_event(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(event): Json<integrations::AdapterEvent>,
+) -> Result<StatusCode, StatusCode> {
+    let config = s.config.load();
+    if !config.adapters.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let supplied = headers
+        .get("x-haven-adapter-token")
+        .and_then(|value| value.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if !config.adapters.tokens.iter().any(|token| token == supplied) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    if !event.validate() {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let address = format!("{}:{}", event.adapter.trim(), event.address.trim());
+    let name = event.name.trim().to_string();
+    let protocol = event.protocol.trim().to_string();
+    let rssi = event.rssi;
+    let observations = event.into_observations();
+    drop(config);
+    ingest_observations(&s, &address, &name, &protocol, rssi, observations).await;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn adapter_commands(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    ws: WebSocketUpgrade,
+) -> Result<Response, StatusCode> {
+    let supplied = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let config = s.config.load();
+    if !config.adapters.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    if !config.adapters.tokens.iter().any(|token| token == supplied) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let receiver = s.adapter_tx.subscribe();
+    Ok(ws.on_upgrade(move |socket| adapter_command_socket(socket, receiver)))
+}
+
+async fn adapter_command_socket(
+    socket: WebSocket,
+    mut receiver: broadcast::Receiver<integrations::AdapterCommand>,
+) {
+    let (mut output, mut input) = socket.split();
+    loop {
+        tokio::select! {
+            command = receiver.recv() => match command {
+                Ok(command) => {
+                    let Ok(text) = serde_json::to_string(&command) else { continue };
+                    if output.send(Message::Text(text.into())).await.is_err() { break; }
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
+            message = input.next() => if message.is_none() { break },
+        }
+    }
 }
 
 async fn auth_status(State(state): State<AppState>, request: Request) -> Json<AuthStatus> {
@@ -1103,6 +1178,26 @@ async fn command(
         )
             .into_response());
     }
+    if let Some(address) = integration.1.as_deref()
+        && let Some((adapter, adapter_address)) = address.split_once(':')
+    {
+        let command = integrations::AdapterCommand {
+            command_id: Uuid::new_v4(),
+            adapter: adapter.into(),
+            address: adapter_address.into(),
+            capability: integration.2.kind,
+            value: cmd.value,
+            timestamp: Utc::now(),
+        };
+        s.adapter_tx
+            .send(command)
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        return Ok((
+            StatusCode::ACCEPTED,
+            Json(serde_json::json!({"status":"sent"})),
+        )
+            .into_response());
+    }
     apply_event(&s, id, cap, cmd.value, "api")
         .await
         .map(|event| Json(event).into_response())
@@ -1444,8 +1539,7 @@ async fn claim_discovered_device(
                     id: Uuid::new_v4(),
                     name: capability_display_name(&observation.kind),
                     kind: observation.kind,
-                    writable: matches!(protocol.as_str(), "zigbee2mqtt" | "mqtt")
-                        && observation.writable,
+                    writable: observation.writable,
                     unit: observation.unit,
                     value: observation.value,
                     state_class,

@@ -58,6 +58,11 @@ enabled = false
 adapter = "auto"
 active_scan = false
 
+[adapters]
+# Enables the protocol-neutral driver/proxy ingestion API. Generate a long random token.
+enabled = false
+tokens = []
+
 # Optional BTHome v2 encryption keys. Once configured, Haven rejects plaintext
 # advertisements from that address and ignores replayed counters.
 [bluetooth.keys]

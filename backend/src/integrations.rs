@@ -49,6 +49,80 @@ pub struct ObservedCapability {
     pub options: Vec<String>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct AdapterObservation {
+    pub kind: CapabilityKind,
+    pub value: CapabilityValue,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub writable: bool,
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AdapterEvent {
+    pub adapter: String,
+    pub protocol: String,
+    pub address: String,
+    pub name: String,
+    #[serde(default)]
+    pub rssi: Option<i16>,
+    pub observations: Vec<AdapterObservation>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AdapterCommand {
+    pub command_id: uuid::Uuid,
+    pub adapter: String,
+    pub address: String,
+    pub capability: CapabilityKind,
+    pub value: CapabilityValue,
+    pub timestamp: DateTime<Utc>,
+}
+
+impl AdapterEvent {
+    pub fn validate(&self) -> bool {
+        !self.adapter.trim().is_empty()
+            && self.adapter.len() <= 80
+            && !self.protocol.trim().is_empty()
+            && self.protocol.len() <= 40
+            && !self.address.trim().is_empty()
+            && self.address.len() <= 200
+            && !self.name.trim().is_empty()
+            && self.name.len() <= 100
+            && !self.observations.is_empty()
+            && self.observations.len() <= 128
+            && self.observations.iter().all(|observation| {
+                observation
+                    .unit
+                    .as_ref()
+                    .is_none_or(|unit| unit.len() <= 24)
+                    && observation.options.len() <= 128
+                    && observation.options.iter().all(|option| option.len() <= 100)
+                    && match &observation.value {
+                        CapabilityValue::Number(value) => value.is_finite(),
+                        CapabilityValue::Text(value) => value.len() <= 4096,
+                        CapabilityValue::Boolean(_) => true,
+                    }
+            })
+    }
+
+    pub fn into_observations(self) -> Vec<ObservedCapability> {
+        self.observations
+            .into_iter()
+            .map(|observation| ObservedCapability {
+                kind: observation.kind,
+                value: observation.value,
+                unit: observation.unit,
+                writable: observation.writable,
+                options: observation.options,
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct MqttDiscoveryEntity {
     pub address: String,
@@ -1024,6 +1098,43 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn validates_and_normalises_external_adapter_events() {
+        let event: AdapterEvent = serde_json::from_value(serde_json::json!({
+            "adapter": "modbus-local",
+            "protocol": "modbus",
+            "address": "10.0.0.42:1",
+            "name": "Hot water cylinder",
+            "observations": [{"kind": "temperature", "value": 54.2, "unit": "°C"},
+                {"kind": "switch", "value": false, "writable": true}]
+        }))
+        .expect("typed adapter event");
+        assert!(event.validate());
+        let observations = event.into_observations();
+        assert_eq!(observations.len(), 2);
+        assert_eq!(observations[0].value, CapabilityValue::Number(54.2));
+        assert!(observations[1].writable);
+    }
+
+    #[test]
+    fn rejects_unsafe_external_adapter_events() {
+        let event = AdapterEvent {
+            adapter: "driver".into(),
+            protocol: "custom".into(),
+            address: "device".into(),
+            name: "Sensor".into(),
+            rssi: None,
+            observations: vec![AdapterObservation {
+                kind: CapabilityKind::Temperature,
+                value: CapabilityValue::Number(f64::NAN),
+                unit: Some("°C".into()),
+                writable: false,
+                options: vec![],
+            }],
+        };
+        assert!(!event.validate());
     }
 
     #[test]

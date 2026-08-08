@@ -4,6 +4,8 @@ Haven is a local-first smart-home platform that models the physical home rather 
 
 See [SUPPORT.md](SUPPORT.md) for the maintained Haven versus Home Assistant compatibility matrix. It deliberately distinguishes a modelled capability from a working hardware transport.
 
+External drivers and remote scanners use the documented bidirectional [adapter API](docs/ADAPTER_API.md).
+
 For a portable real-device setup, see the
 [apartment hardware test kit](docs/APARTMENT_TEST_KIT.md). It separates devices
 that work through Haven's native BTHome path today from Zigbee hardware that

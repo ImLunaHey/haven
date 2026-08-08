@@ -52,7 +52,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
-| Remote Bluetooth proxies | ❌ | ✅ | Scanner abstraction supports a future network source |
+| Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
 | MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, state templates, options and command topics work for common single-state entities; advanced templates and multi-property entities remain |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan modes, light colour/effects and button events normalize into typed devices; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
@@ -60,7 +60,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Thread | ❌ | ✅ | Border-router discovery and credentials pending |
 | Z-Wave | ❌ | ✅ | No controller adapter yet |
 | HomeKit Controller | ❌ | ✅ | No HAP controller yet |
-| Vendor/cloud integrations | ❌ | ✅, extensive | Haven prioritises local standard protocols; adapters remain pluggable |
+| Vendor/cloud integrations | 🟡 | ✅, extensive | Bidirectional authenticated adapter API is stable; individual vendor drivers remain a catalogue programme |
 
 Home Assistant’s own [Matter documentation](https://www.home-assistant.io/integrations/matter/) uses a separate Matter controller service, while its [ZHA integration](https://www.home-assistant.io/integrations/zha/) builds on zigpy and device-specific quirks. Haven will keep one Rust application where practical, but may use a narrowly scoped controller process when a mature protocol stack makes that safer than reimplementing a security-critical standard.
 
@@ -81,7 +81,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Users/auth/permissions | 🟡 | ✅ | Configured Argon2id accounts, HttpOnly sessions and hot-reloaded owner/member/viewer roles work; account onboarding and password-change UI pending |
 | Backups/restore | 🟡 | ✅ | Versioned, validated home/state/rules export and owner-only restore work; history, config secrets and radio-network backup are intentionally not in the bundle yet |
 | Voice assistants | ❌ | ✅ | Pending |
-| Add-on/plugin ecosystem | ❌ | ✅ | Stable adapter SDK pending |
+| Add-on/plugin ecosystem | 🟡 | ✅ | Documented bidirectional HTTP/WebSocket adapter SDK works; package install, sandbox and lifecycle UI pending |
 
 ## Maintenance rule
 

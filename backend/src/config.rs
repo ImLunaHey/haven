@@ -20,6 +20,7 @@ pub struct Config {
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub bluetooth: BluetoothConfig,
+    pub adapters: AdapterConfig,
     pub devices: DeviceConfig,
     pub schedules: Vec<ScheduleConfig>,
 }
@@ -95,6 +96,13 @@ pub struct MqttConfig {
     pub password: String,
     pub zigbee2mqtt_topic: String,
     pub discovery_topic: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AdapterConfig {
+    pub enabled: bool,
+    pub tokens: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -299,6 +307,14 @@ impl Config {
                     .iter()
                     .any(|user| user.role == UserRole::Owner),
                 "{}: enabled authentication requires at least one owner",
+                path.display()
+            );
+        }
+        if self.adapters.enabled {
+            anyhow::ensure!(
+                !self.adapters.tokens.is_empty()
+                    && self.adapters.tokens.iter().all(|token| token.len() >= 24),
+                "{}: enabled adapters require at least one token of 24 or more characters",
                 path.display()
             );
         }
