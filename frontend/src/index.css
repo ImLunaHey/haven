@@ -766,6 +766,11 @@ html[data-theme="dark"] .native-device-list article > span {
 .rule-heading > button {
   margin-left: auto;
   flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
 .rule-editor > label {
   display: grid;
@@ -1872,6 +1877,11 @@ header p {
   border-top: 1px solid var(--line);
 }
 .scene-controls .icon-action {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   color: var(--text-muted);
   background: transparent;
 }
