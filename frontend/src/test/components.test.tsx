@@ -393,6 +393,25 @@ describe("shared components", () => {
       ),
     );
   });
+  it("builds household-mode automation triggers", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger type" }),
+      "household_mode_changed",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger household mode" }),
+      "night",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: { type: "household_mode_changed", mode: "night" },
+        }),
+      ),
+    );
+  });
   it("renders native discoveries", async () => {
     vi.mocked(api.discoveredDevices).mockResolvedValueOnce([
       {

@@ -371,6 +371,30 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             ],
         },
     ];
+    let away_actions = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter(|device| device.name.contains("Light") || device.name.contains("Lamp"))
+        .flat_map(|device| {
+            device
+                .capabilities
+                .iter()
+                .filter_map(move |capability| match capability.kind {
+                    CapabilityKind::Switch => Some(AutomationAction::SetCapability {
+                        device_id: device.id,
+                        capability_id: capability.id,
+                        value: CapabilityValue::Boolean(false),
+                    }),
+                    CapabilityKind::Brightness => Some(AutomationAction::SetCapability {
+                        device_id: device.id,
+                        capability_id: capability.id,
+                        value: CapabilityValue::Number(0.0),
+                    }),
+                    _ => None,
+                })
+        })
+        .collect();
     let automations = vec![
         Automation {
             id: Uuid::new_v4(),
@@ -439,6 +463,18 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 message: "It's cooler outside. Consider opening the windows.".into(),
             }],
             cooldown_seconds: 1_800,
+            last_run: None,
+        },
+        Automation {
+            id: Uuid::new_v4(),
+            name: "No one home".into(),
+            enabled: true,
+            trigger: AutomationTrigger::HouseholdModeChanged {
+                mode: HouseholdMode::Away,
+            },
+            conditions: vec![],
+            actions: away_actions,
+            cooldown_seconds: 30,
             last_run: None,
         },
     ];

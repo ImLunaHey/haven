@@ -623,6 +623,7 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                 }
                 true
             }
+            AutomationTrigger::HouseholdModeChanged { .. } => true,
             AutomationTrigger::Manual => true,
         };
         if !trigger_valid {
@@ -1322,6 +1323,7 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
                         .contains(&day.to_lowercase().as_str())
                 })
         }
+        AutomationTrigger::HouseholdModeChanged { .. } => true,
         AutomationTrigger::Manual => true,
     };
     let conditions_valid = input.conditions.iter().all(|condition| match condition {
@@ -1802,37 +1804,6 @@ async fn transition_mode(
         context.evidence = evidence;
         return;
     }
-    let actions = if matches!(mode, HouseholdMode::Away) {
-        let targets = {
-            let home = s.home.read().await;
-            home.rooms
-                .iter()
-                .flat_map(|room| &room.devices)
-                .filter(|device| device.name.contains("Light") || device.name.contains("Lamp"))
-                .flat_map(|device| {
-                    device
-                        .capabilities
-                        .iter()
-                        .filter_map(move |capability| match capability.kind {
-                            CapabilityKind::Switch => {
-                                Some((device.id, capability.id, CapabilityValue::Boolean(false)))
-                            }
-                            CapabilityKind::Brightness => {
-                                Some((device.id, capability.id, CapabilityValue::Number(0.0)))
-                            }
-                            _ => None,
-                        })
-                })
-                .collect::<Vec<_>>()
-        };
-        let count = targets.len();
-        for (device, capability, value) in targets {
-            let _ = apply_event(s, device, capability, value, "household_context").await;
-        }
-        count
-    } else {
-        0
-    };
     let next_action = match mode {
         HouseholdMode::Home => "Haven will adapt as presence moves between rooms.",
         HouseholdMode::Away => "Haven is watching for unexpected activity and your return.",
@@ -1855,14 +1826,11 @@ async fn transition_mode(
         "context",
         format!("{label} mode activated"),
         evidence,
-        if actions > 0 {
-            format!("Haven applied {actions} away actions.")
-        } else {
-            "Household behavior was adjusted automatically.".into()
-        },
+        "Household automations are evaluating the new mode.".into(),
     )
     .await;
     let _ = s.tx.send(RealtimeEvent::ContextChanged { context });
+    evaluate_household_mode_transition(s, &previous, &mode).await;
 }
 async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))
@@ -2389,6 +2357,54 @@ async fn evaluate_transition(
     }
 }
 
+async fn evaluate_household_mode_transition(
+    s: &AppState,
+    previous: &HouseholdMode,
+    current: &HouseholdMode,
+) {
+    if previous == current {
+        return;
+    }
+    let automations = s.automations.read().await.clone();
+    for automation in automations.into_iter().filter(|automation| {
+        household_mode_trigger_matches(&automation.trigger, automation.enabled, previous, current)
+    }) {
+        if automation_in_cooldown(&automation, Utc::now())
+            || !conditions_match(s, &automation.conditions).await
+        {
+            continue;
+        }
+        if let Some(stored) = s
+            .automations
+            .write()
+            .await
+            .iter_mut()
+            .find(|stored| stored.id == automation.id)
+        {
+            stored.last_run = Some(Utc::now());
+        }
+        let state = s.clone();
+        let reason = format!("Household mode changed from {previous:?} to {current:?}.");
+        tokio::spawn(async move {
+            execute_automation(&state, &automation, "household_mode", &reason).await;
+        });
+    }
+}
+
+fn household_mode_trigger_matches(
+    trigger: &AutomationTrigger,
+    enabled: bool,
+    previous: &HouseholdMode,
+    current: &HouseholdMode,
+) -> bool {
+    enabled
+        && previous != current
+        && matches!(
+            trigger,
+            AutomationTrigger::HouseholdModeChanged { mode } if mode == current
+        )
+}
+
 fn capability_value_label(value: &CapabilityValue) -> String {
     match value {
         CapabilityValue::Number(value) => format!("{value:.1}"),
@@ -2566,6 +2582,7 @@ fn trigger_matches(
                     .is_none_or(|expected| value == &CapabilityValue::Text(expected.clone()))
         }
         AutomationTrigger::Time { .. } | AutomationTrigger::Manual => false,
+        AutomationTrigger::HouseholdModeChanged { .. } => false,
     }
 }
 
@@ -2850,6 +2867,36 @@ mod tests {
             &ComparisonOperator::LessThan,
             22.0,
             f64::NAN
+        ));
+    }
+    #[test]
+    fn household_mode_triggers_only_fire_on_the_requested_transition() {
+        let trigger = AutomationTrigger::HouseholdModeChanged {
+            mode: HouseholdMode::Away,
+        };
+        assert!(household_mode_trigger_matches(
+            &trigger,
+            true,
+            &HouseholdMode::Home,
+            &HouseholdMode::Away
+        ));
+        assert!(!household_mode_trigger_matches(
+            &trigger,
+            true,
+            &HouseholdMode::Night,
+            &HouseholdMode::Home
+        ));
+        assert!(!household_mode_trigger_matches(
+            &trigger,
+            false,
+            &HouseholdMode::Home,
+            &HouseholdMode::Away
+        ));
+        assert!(!household_mode_trigger_matches(
+            &trigger,
+            true,
+            &HouseholdMode::Away,
+            &HouseholdMode::Away
         ));
     }
     #[test]

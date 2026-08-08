@@ -37,6 +37,8 @@ function describeTrigger(automation: Automation) {
         : "a device event is received";
     case "time":
       return `it is ${automation.trigger.time}`;
+    case "household_mode_changed":
+      return `the household becomes ${automation.trigger.mode}`;
     case "manual":
       return "you run it";
   }

@@ -439,6 +439,9 @@ pub enum AutomationTrigger {
         time: String,
         days: Vec<String>,
     },
+    HouseholdModeChanged {
+        mode: HouseholdMode,
+    },
     Manual,
 }
 

@@ -72,6 +72,13 @@ export default function AutomationEditor({
   const [time, setTime] = useState(
     existingTrigger?.type === "time" ? existingTrigger.time : "22:30",
   );
+  const [triggerMode, setTriggerMode] = useState<
+    "home" | "away" | "night" | "holiday"
+  >(
+    existingTrigger?.type === "household_mode_changed"
+      ? existingTrigger.mode
+      : "away",
+  );
   const [days, setDays] = useState(
     existingTrigger?.type === "time" ? existingTrigger.days : [],
   );
@@ -170,6 +177,8 @@ export default function AutomationEditor({
   const save = async () => {
     const trigger: AutomationTrigger = (() => {
       if (triggerType === "time") return { type: "time", time, days };
+      if (triggerType === "household_mode_changed")
+        return { type: "household_mode_changed", mode: triggerMode };
       if (triggerType === "manual") return { type: "manual" };
       if (triggerType === "event_received")
         return {
@@ -286,6 +295,7 @@ export default function AutomationEditor({
           <option value="boolean_became_false">something becomes inactive</option>
           <option value="event_received">a device event is received</option>
           <option value="time">it is a scheduled time</option>
+          <option value="household_mode_changed">the household mode changes</option>
           <option value="manual">I run it manually</option>
         </select>
         {triggerType === "time" ? (
@@ -303,6 +313,13 @@ export default function AutomationEditor({
               ))}
             </div>
           </div>
+        ) : triggerType === "household_mode_changed" ? (
+          <select aria-label="Trigger household mode" value={triggerMode} onChange={(event) => setTriggerMode(event.target.value as typeof triggerMode)}>
+            <option value="home">Home</option>
+            <option value="away">Away</option>
+            <option value="night">Night</option>
+            <option value="holiday">Holiday</option>
+          </select>
         ) : triggerType !== "manual" ? (
           <>
             <select value={triggerCapability} onChange={(event) => setTriggerCapability(event.target.value)}>
