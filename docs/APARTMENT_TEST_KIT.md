@@ -1,103 +1,90 @@
-# Apartment hardware test kit
+# Apartment hardware plan
 
-This plan is deliberately portable. It exercises Haven in the apartment now,
-but avoids expensive fixed wiring that may be wrong for a house purchased in
-the next 6–12 months.
+This is a portable test installation for the next 6–12 months, not a miniature version of the eventual house. It prioritises automatic behavior, leak/air/climate evidence and reusable radio hardware. It deliberately avoids locks, heating controls and fixed wiring until the new property is surveyed.
 
-## Use what is already there
+## The short answer
 
-- Run Haven, PostgreSQL, Mosquitto and (temporarily) Zigbee2MQTT on the
-  always-on storage or Jellyfin server. Do not buy a dedicated mini PC yet.
-- Keep the Apple TV, PS5 and UniFi gateway/switch/AP on normal power. They need
-  software adapters, not replacement hardware.
-- Put the coordinator on a central UniFi PoE port rather than beside a metal
-  server chassis. Radio placement matters more than server placement.
-- Treat the desk as an Office context even though it shares the bedroom. That
-  lets presence and lighting rules behave differently without pretending the
-  apartment has another physical room.
+Buy the native sensor kit first. Add the Zigbee lane only when you are ready to test physical actions such as lights and a bathroom fan.
 
-## Buy first
+### Phase 1 — works with Haven directly today
 
-| Quantity | Product class | Suggested product | Placement and test |
+| Qty | Buy | Put it here | What it proves |
 | ---: | --- | --- | --- |
-| 1 | PoE Zigbee + Thread coordinator | SMLIGHT SLZB-MR1 | Central ceiling/wall location. Use its Zigbee radio with Zigbee2MQTT now; reserve the second radio for Haven's native Thread work. |
-| 4 | Native Bluetooth temperature/humidity sensor | Shelly BLU H&T | Lounge/kitchen, bedroom/office, bathroom and laundry. These are BTHome devices and exercise Haven's native scanner without MQTT. |
-| 2 | Native Bluetooth motion sensor | Shelly BLU Motion | Combined lounge/kitchen and bathroom. Use motion as an input to automatic lighting and ventilation, not as a manual dashboard control. |
-| 1 | Native Bluetooth contact sensor | Shelly BLU Door/Window | Front door. It also supplies illuminance and tilt data. |
-| 2 | Native Bluetooth scene button | Shelly BLU Button1 | Bedside and desk/entry. Buttons are overrides and scene triggers, not the primary way the home should operate. |
-| 3 | Zigbee energy-monitoring plug | IKEA INSPELNING (UK model) | A floor/desk lamp, a portable fan or dehumidifier, and the washing machine for monitoring only. |
-| 3 | Zigbee leak sensor | Aqara Water Leak Sensor E1/T1 | Behind the washing machine, under the kitchen sink and at the highest-risk bathroom location. |
-| 1 | Zigbee air-quality sensor | IKEA VINDSTYRKA | Lounge/kitchen. Supplies PM2.5, VOC index, temperature and humidity. |
-| 1–2 | Zigbee dimmable bulb | A model explicitly listed by Zigbee2MQTT and matching the lamp fitting | Floor/desk lamps only. Avoid replacing rental ceiling wiring. Check the exact model number: IKEA's newer KAJPLATS range is Matter, not the older Zigbee line. |
+| 5 | Shelly BLU H&T | Lounge/kitchen, bed zone, desk zone, bathroom, laundry | Native encrypted BTHome temperature/humidity, history, room comfort and the bathroom humidity automation |
+| 3 | Shelly BLU Motion | Lounge/kitchen, bathroom, bedroom doorway | Motion-triggered routines and away evidence |
+| 1 | Shelly BLU Door/Window | Front door | Contact, illuminance and tilt events for arrival/away logic |
+| 2 | Shelly BLU Button1 | Bedside and desk/entry | Good Night, work-mode and emergency overrides |
+| 1 optional | Shelly BLU H&T | Sheltered balcony/window exterior | A real outside comparison for ventilation suggestions |
 
-If the Haven host has no working Bluetooth adapter, add one Linux-supported USB
-Bluetooth 5 adapter. Test the host's existing radio first; a central host should
-hear Shelly's advertised indoor range in a typical apartment. Do not buy a
-Shelly Bluetooth gateway for Haven—the current native path listens directly.
+The [Shelly BLU H&T](https://www.shelly.com/products/shelly-blu-h-t-black) publishes BTHome temperature and humidity, supports AES-CCM encryption, uses a CR2032 and is rated IP54. Shelly quotes up to 10 m indoor range depending on construction. The [BLU Door/Window](https://www.shelly.com/products/shelly-blu-door-window-black) also reports illuminance and tilt. These devices need no vendor hub when Haven can hear their advertisements directly.
 
-## Why this mix
+Start with one H&T and one Motion before ordering the rest. Confirm that the Haven host sees both from their intended locations. Bluetooth advertisements are not a mesh; five good sensors are useless if the server is in a metal rack at the far end of the flat.
 
-The BTHome devices work through Haven's native Bluetooth event pipeline today.
-BTHome is an advertisement format for sensor readings and button events, not a
-general actuator-control transport. The Zigbee plugs and bulbs therefore
-provide the real command path needed to test scenes and automation actions.
+### Phase 2 — reusable coordinator and temporary Zigbee driver
 
-Haven's Zigbee2MQTT normalization exists, but the native Zigbee coordinator
-network stack is not complete. Zigbee2MQTT is a temporary radio driver, not a
-permanent architectural dependency: the SLZB-MR1 and end devices can be reused
-when Haven takes over pairing, network state and backups directly.
+| Qty | Buy | Put it here | What it proves |
+| ---: | --- | --- | --- |
+| 1 | SMLIGHT SLZB-MR1 | Central, high, clear of the rack; PoE from the UniFi switch | A reusable dual-radio Zigbee/Thread foundation |
+| 2 | IKEA INSPELNING UK smart/energy plug | Floor/desk lamp and a fan or dehumidifier that safely resumes after power loss | Real command, power and energy flow through automations |
+| 1 | IKEA INSPELNING UK smart/energy plug | Washing machine, monitoring only | Cycle-finished detection; never automate its relay |
+| 3 | Aqara Water Leak Sensor E1/T1, exact Z2M-supported model | Washing machine, kitchen sink, bathroom risk point | Persistent safety alerts and repeated-event handling |
+| 1 | IKEA VINDSTYRKA, exact Zigbee model | Lounge/kitchen | PM2.5/VOC-driven ventilation and air-quality history |
+| 1–2 optional | A bulb whose exact model is listed by Zigbee2MQTT | Floor and desk lamps only | Brightness, scenes and adaptive evening light |
 
-## Apartment automations to prove
+The [SLZB-MR1](https://smlight.tech/global/slzb-mr1) has separate CC2652P7 and EFR32MG21 radios, Ethernet/USB, 802.3af PoE and simultaneous Zigbee/Thread capability. That makes it worth buying even though Haven currently uses Zigbee2MQTT as its radio driver: the coordinator is not tied to that software and moves to the house.
 
-1. **Bathroom ventilation:** humidity rises above 70% → fan/dehumidifier plug
-   on; humidity stays below 60% → off. Add a maximum run time and manual
-   override.
-2. **Laundry finished:** washing-machine power remains below a small threshold
-   after an active cycle → notify. The plug is monitoring-only; never use an
-   automation to interrupt a cycle.
-3. **Adaptive evening:** lounge presence + low illuminance + after sunset →
-   warm lamps on at a restrained brightness. No motion for a grace period →
-   lights off.
-4. **Desk context:** office motion during working hours → desk lamp and a work
-   climate target; prolonged absence → restore the bedroom state.
-5. **Media context:** Apple TV or PS5 activity → Movie Night scene. This starts
-   with a manual event in Haven and becomes automatic when their software
-   adapters land.
-6. **Leak response:** any leak sensor becomes wet → persistent notification,
-   repeat alert and light signal. Do not automate mains isolation without
-   purpose-built rated hardware.
-7. **Away mode:** front door closes and presence clears after a grace period →
-   turn off non-essential lights and notify on unexpected motion.
+IKEA currently lists INSPELNING at a low UK price and documents energy monitoring. Verify the label and model before buying because IKEA is replacing much of its range. Its new [KAJPLATS bulbs use Matter over Thread](https://www.ikea.com/gb/en/p/kajplats-led-bulb-e27-806-lumen-smart-white-spectrum-clear-globe-10611482/), so do not assume a current IKEA bulb is Zigbee. Haven cannot commission those bulbs directly yet.
 
-## Do not buy yet
+## Use the hardware you already own
 
-- Smart wall switches, in-wall relays, radiator valves, locks, blinds or a
-  wired alarm panel. Choose these after the house, circuit layout, heating
-  system and door hardware are known.
-- A DIRIGERA, Aqara, Hue or other vendor hub. The point of this test is direct
-  BTHome plus your own Zigbee coordinator.
-- Matter-over-Thread-only devices for the first hardware test. Haven models
-  Matter clusters but commissioning/session transport is still pending.
-- A smart plug intended to hard-cut the PS5, Apple TV, storage server, Jellyfin
-  server, UniFi gateway/switch/AP or a washing machine mid-cycle. Monitor those
-  loads; shut them down through their own APIs and operating systems.
+- Run Haven, PostgreSQL, Mosquitto and, for Phase 2, Zigbee2MQTT on the storage or Jellyfin server. Do not buy a dedicated mini PC yet.
+- Do not power-cycle the Apple TV, PS5, storage server, Jellyfin server, UniFi gateway, switch or AP with a controllable plug. Their normal shutdown and activity state belong in software adapters.
+- Treat the desk as an Office room inside the Bedroom area. Separate sensors let automations distinguish working at the desk from sleeping without pretending there is another physical wall.
+- Keep the SLZB-MR1 on a normal trusted-infrastructure or dedicated automation VLAN that the Haven host can reach. Zigbee end devices are not IP clients and do not belong on the Wi-Fi IoT VLAN.
+- Give the coordinator and Haven host DHCP reservations. Permit the frontend/API ports only where intended; Tailscale remains the remote-access path.
 
-## Apple TV and Thread
+Your Apple TV may already be useful later. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: the Matter controller is not complete, and the SLZB-MR1 provides an independent open Thread radio.
 
-An Apple TV does not automatically mean the apartment already has the right
-Thread border router. Apple documents Thread support for Apple TV 4K
-(2nd generation) and the Apple TV 4K (3rd generation) Wi-Fi + Ethernet model.
-Keep it for Apple Home interoperability, but do not make Haven's future Thread
-transport depend on Apple's private controller state; the coordinator's second
-radio gives Haven an independent local path.
+## Automations this kit should prove
 
-## House migration
+1. **Bathroom ventilation** — humidity above 70% for a short confirmation period turns on the fan/dehumidifier plug; below 60% turns it off; a maximum runtime prevents a stuck sensor from running it forever.
+2. **Laundry finished** — washing-machine power falls below the learned idle threshold after a sustained active cycle, then Haven notifies you. The relay stays administratively disabled.
+3. **Adaptive evening** — lounge motion, low illuminance and evening context set warm restrained lamp levels; absence after a grace period turns them off.
+4. **Desk routine** — desk-zone activity during work hours prepares lighting and comfort; prolonged absence restores the bedroom state.
+5. **Outside-air suggestion** — when lounge temperature is high and outside is at least 2°C cooler, Haven suggests opening windows instead of blindly running equipment.
+6. **Leak response** — any leak event creates a persistent high-priority alert, repeats until acknowledged and turns on a visible signal. Do not automate mains water isolation with an unrated valve.
+7. **Away confidence** — front door closes, room activity clears and the grace period expires; non-essential lights turn off and unexpected later motion raises an alert.
+8. **Good Night** — the bedside button is only an override; the normal trigger is bedtime context plus inactivity. It turns off living-area lights and reports anything that could not be secured.
 
-Move every sensor, button, plug, bulb, leak detector and the PoE coordinator.
-After surveying the house, add mains-powered Zigbee routers first, then fixed
-switches/relays, heating zones, smoke/CO alarms, locks, blinds and energy
-metering. Build the permanent automations around occupancy, daylight, indoor
-air quality, tariffs and appliance state rather than around dashboard toggles.
+PIR motion is activity evidence, not reliable “someone is still sitting here” presence. Do not make a desk monitor or bathroom fan shut off immediately when a BLU Motion clears. Use grace periods and supporting evidence until Haven has a verified mmWave adapter.
 
-See [the compatibility matrix](../SUPPORT.md) before buying a new device family.
-A capability being modelled is not the same as a working hardware transport.
+## Do not buy for this apartment
+
+- Fixed wall switches, in-wall relays, radiator valves, smart locks, blind motors, a wired alarm panel or a whole-home energy meter. The house wiring, neutral availability, heating system, consumer unit and door hardware determine those choices.
+- DIRIGERA, Hue Bridge, Aqara Hub or a Shelly BLU Gateway solely for Haven. The native BTHome sensors talk directly to the Haven host; Zigbee uses the open coordinator.
+- New Matter-over-Thread bulbs or sensors for Haven testing yet. They are sensible future products, but current Haven support stops before commissioning and secure sessions.
+- A UniFi Protect camera solely for Haven. It can be a good fit if your gateway already runs Protect, but Haven’s local camera pipeline and Protect adapter are still incomplete.
+- Smart power control for the PS5, Apple TV, servers or network. Presence/playback and graceful shutdown are software integration tasks, not relay tasks.
+- Cheap mains relays of uncertain certification. Anything inside a wall or consumer unit should be selected for the final property and installed by a qualified electrician.
+
+## Expected purchase sequence
+
+1. One BLU H&T and one BLU Motion; verify native discovery, room claiming, encrypted updates and range.
+2. Complete the Phase 1 sensor/button set only after that range test.
+3. Buy the SLZB-MR1, one INSPELNING and one leak sensor; run a one-week Zigbee2MQTT soak test.
+4. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
+5. Stop. Learn from the apartment for at least a month before buying another device family.
+
+## Move-to-house plan
+
+Move every battery sensor, button, plug, lamp and the PoE coordinator. Before permanent purchases, record the heating type and zones, every switch back-box and neutral, blind/curtain mechanics, lock and door geometry, alarm wiring, water stopcock, consumer-unit spare ways, camera cable routes and where the network rack will live.
+
+Build the house in this order:
+
+1. UniFi/PoE coverage, UPS and coordinator placement.
+2. Safety and evidence: smoke/CO, leaks, doors, indoor air quality and energy monitoring.
+3. Mains-powered mesh routers and portable lighting.
+4. Heating and hot-water control with manual fallback.
+5. Fixed lighting/blinds and only then locks, gates and water isolation.
+
+Review [SUPPORT.md](../SUPPORT.md) before every new protocol family. A typed capability or adapter SDK is not the same thing as a verified native controller.
