@@ -80,4 +80,5 @@ export type BackupSummary = {
   devices: number;
   automations: number;
   scenes: number;
+  history_points: number;
 };

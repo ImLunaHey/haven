@@ -82,7 +82,7 @@ struct StateTransition {
     previous: CapabilityValue,
     current: CapabilityValue,
 }
-#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, Deserialize, sqlx::FromRow)]
 struct HistoryPoint {
     capability_id: Uuid,
     timestamp: chrono::DateTime<Utc>,
@@ -183,6 +183,8 @@ struct BackupBundle {
     version: u32,
     created_at: chrono::DateTime<Utc>,
     snapshot: storage::PlatformSnapshot,
+    #[serde(default)]
+    history: Vec<HistoryPoint>,
 }
 
 #[derive(Serialize)]
@@ -192,6 +194,7 @@ struct BackupSummary {
     devices: usize,
     automations: usize,
     scenes: usize,
+    history_points: usize,
 }
 
 #[tokio::main]
@@ -603,11 +606,28 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
 }
 
 async fn export_backup(State(state): State<AppState>) -> Response {
+    let history = if let Some(pool) = &state.pool {
+        match sqlx::query_as::<_, HistoryPoint>(
+            "SELECT capability_id,timestamp,value FROM sensor_history ORDER BY timestamp",
+        )
+        .fetch_all(pool)
+        .await
+        {
+            Ok(history) => history,
+            Err(error) => {
+                tracing::warn!(%error, "could not export persisted history; using memory buffer");
+                state.history.read().await.iter().cloned().collect()
+            }
+        }
+    } else {
+        state.history.read().await.iter().cloned().collect()
+    };
     let bundle = BackupBundle {
         format: "haven-backup".into(),
         version: 1,
         created_at: Utc::now(),
         snapshot: platform_snapshot(&state).await,
+        history,
     };
     let mut response = Json(bundle).into_response();
     response.headers_mut().insert(
@@ -629,6 +649,35 @@ async fn restore_backup(
                 tracing::warn!(%error, "backup restore persistence failed");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
+        let mut transaction = pool.begin().await.map_err(|error| {
+            tracing::warn!(%error, "backup history restore transaction failed");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+        sqlx::query("DELETE FROM sensor_history")
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "could not clear history during restore");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+        for point in &bundle.history {
+            sqlx::query(
+                "INSERT INTO sensor_history (capability_id,timestamp,value) VALUES ($1,$2,$3)",
+            )
+            .bind(point.capability_id)
+            .bind(point.timestamp)
+            .bind(point.value)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "could not restore history point");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+        }
+        transaction.commit().await.map_err(|error| {
+            tracing::warn!(%error, "could not commit restored history");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     }
     let snapshot = bundle.snapshot;
     let summary = BackupSummary {
@@ -642,6 +691,7 @@ async fn restore_backup(
             .sum(),
         automations: snapshot.automations.len(),
         scenes: snapshot.scenes.len(),
+        history_points: bundle.history.len(),
     };
     *state.home.write().await = snapshot.home;
     *state.scenes.write().await = snapshot.scenes;
@@ -651,6 +701,7 @@ async fn restore_backup(
     *state.activity.write().await = snapshot.activity;
     *state.calendar.write().await = snapshot.calendar;
     *state.todos.write().await = snapshot.todos;
+    *state.history.write().await = bundle.history.into_iter().collect();
     if let Some(context) = snapshot.context {
         *state.context.write().await = context;
     }
@@ -703,6 +754,13 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                 capability_index.insert(capability.id, (device.id, capability));
             }
         }
+    }
+    if bundle
+        .history
+        .iter()
+        .any(|point| !point.value.is_finite() || !capability_ids.contains(&point.capability_id))
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let mut scene_ids = HashSet::new();
     for scene in &bundle.snapshot.scenes {
@@ -3541,6 +3599,7 @@ mod tests {
                 calendar: vec![],
                 todos: vec![],
             },
+            history: vec![],
         };
         assert_eq!(
             validate_backup(&bundle),

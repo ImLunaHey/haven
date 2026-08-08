@@ -264,6 +264,7 @@ beforeEach(() => {
     devices: 5,
     automations: 1,
     scenes: 1,
+    history_points: 24,
   });
   vi.mocked(api.health).mockResolvedValue({
     status: "ok",
