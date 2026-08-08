@@ -293,16 +293,17 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
         id: Uuid::new_v4(),
         name: "Bathroom fan on high humidity".into(),
         enabled: true,
-        trigger_capability_id: humidity,
-        above: Some(70.0),
-        below: None,
-        action: SceneAction {
+        trigger: AutomationTrigger::NumericAbove {
+            capability_id: humidity,
+            value: 70.0,
+        },
+        actions: vec![AutomationAction::SetCapability {
             device_id: fan,
             capability_id: fan_c,
             value: CapabilityValue::Boolean(true),
-        },
+        }],
         conditions: vec![],
-        actions: vec![],
+        cooldown_seconds: 300,
         last_run: None,
     }];
     (home, scenes, automations)

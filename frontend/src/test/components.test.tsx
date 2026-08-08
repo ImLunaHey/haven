@@ -21,6 +21,7 @@ import LocalePicker from "../components/LocalePicker";
 import ScheduleList from "../components/ScheduleList";
 import NativeDiscovery from "../components/NativeDiscovery";
 import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
+import AutomationEditor from "../components/AutomationEditor";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -134,9 +135,21 @@ const data: AppData = {
       id: "automation",
       name: "Lamp rule",
       enabled: true,
-      trigger_capability_id: "temperature",
-      above: 24,
-      action: { device_id: "light", capability_id: "switch", value: true },
+      trigger: {
+        type: "numeric_above",
+        capability_id: "temperature",
+        value: 24,
+      },
+      conditions: [],
+      actions: [
+        {
+          type: "set_capability",
+          device_id: "light",
+          capability_id: "switch",
+          value: true,
+        },
+      ],
+      cooldown_seconds: 300,
     },
   ],
 };
@@ -190,6 +203,8 @@ beforeEach(() => {
   });
   vi.mocked(api.runs).mockResolvedValue([]);
   vi.mocked(api.command).mockResolvedValue({});
+  vi.mocked(api.createAutomation).mockResolvedValue(data.automations[0]);
+  vi.mocked(api.updateAutomation).mockResolvedValue(data.automations[0]);
   globalThis.fetch = vi
     .fn()
     .mockResolvedValue({
@@ -205,6 +220,31 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("builds typed automation actions", async () => {
+    const close = vi.fn();
+    wrap(<AutomationEditor data={data} onClose={close} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 type" }),
+      "create_notification",
+    );
+    await userEvent.clear(screen.getByRole("textbox", { name: "Action 1 message" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Action 1 message" }),
+      "Open the windows",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: expect.objectContaining({ type: "numeric_above" }),
+          actions: [
+            { type: "create_notification", message: "Open the windows" },
+          ],
+        }),
+      ),
+    );
+    expect(close).toHaveBeenCalled();
+  });
   it("renders native discoveries", async () => {
     vi.mocked(api.discoveredDevices).mockResolvedValueOnce([
       {

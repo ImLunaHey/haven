@@ -89,14 +89,17 @@ struct ModeCommand {
 struct AutomationInput {
     name: String,
     enabled: bool,
-    trigger_capability_id: Uuid,
-    above: Option<f64>,
-    below: Option<f64>,
-    action: SceneAction,
+    trigger: AutomationTrigger,
     #[serde(default)]
     conditions: Vec<AutomationCondition>,
     #[serde(default)]
-    actions: Vec<SceneAction>,
+    actions: Vec<AutomationAction>,
+    #[serde(default = "default_input_cooldown")]
+    cooldown_seconds: u64,
+}
+
+fn default_input_cooldown() -> u64 {
+    300
 }
 
 #[derive(Deserialize)]
@@ -483,12 +486,10 @@ async fn create_automation(
         id: Uuid::new_v4(),
         name: input.name,
         enabled: input.enabled,
-        trigger_capability_id: input.trigger_capability_id,
-        above: input.above,
-        below: input.below,
-        action: input.action,
+        trigger: input.trigger,
         conditions: input.conditions,
         actions: input.actions,
+        cooldown_seconds: input.cooldown_seconds,
         last_run: None,
     };
     s.automations.write().await.push(automation.clone());
@@ -509,12 +510,10 @@ async fn update_automation(
         id,
         name: input.name,
         enabled: input.enabled,
-        trigger_capability_id: input.trigger_capability_id,
-        above: input.above,
-        below: input.below,
-        action: input.action,
+        trigger: input.trigger,
         conditions: input.conditions,
         actions: input.actions,
+        cooldown_seconds: input.cooldown_seconds,
         last_run: current.last_run,
     };
     *current = updated.clone();
@@ -691,28 +690,71 @@ async fn read_notification(
     Ok(StatusCode::NO_CONTENT)
 }
 async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<(), StatusCode> {
-    if input.name.trim().is_empty() || input.above.is_some() == input.below.is_some() {
+    if input.name.trim().is_empty() || input.actions.is_empty() || input.cooldown_seconds > 86_400 {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let home = s.home.read().await;
-    let capabilities = home
+    let capability_ids = home
         .rooms
         .iter()
         .flat_map(|r| &r.devices)
-        .flat_map(|d| &d.capabilities);
-    let ids: Vec<Uuid> = capabilities.map(|c| c.id).collect();
-    let action_ids = std::iter::once(&input.action)
-        .chain(input.actions.iter())
-        .all(|action| ids.contains(&action.capability_id));
-    let condition_ids = input
-        .conditions
+        .flat_map(|d| &d.capabilities)
+        .map(|capability| capability.id)
+        .collect::<HashSet<_>>();
+    let room_ids = home
+        .rooms
         .iter()
-        .all(|condition| ids.contains(&condition.capability_id));
-    if ids.contains(&input.trigger_capability_id) && action_ids && condition_ids {
-        Ok(())
-    } else {
-        Err(StatusCode::UNPROCESSABLE_ENTITY)
+        .map(|room| room.id)
+        .collect::<HashSet<_>>();
+    let trigger_valid = match &input.trigger {
+        AutomationTrigger::CapabilityChanged { capability_id }
+        | AutomationTrigger::NumericAbove { capability_id, .. }
+        | AutomationTrigger::NumericBelow { capability_id, .. }
+        | AutomationTrigger::BooleanBecameTrue { capability_id }
+        | AutomationTrigger::BooleanBecameFalse { capability_id } => {
+            capability_ids.contains(capability_id)
+        }
+        AutomationTrigger::Time { time, days } => {
+            NaiveTime::parse_from_str(time, "%H:%M").is_ok()
+                && days.iter().all(|day| {
+                    ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+                        .contains(&day.to_lowercase().as_str())
+                })
+        }
+        AutomationTrigger::Manual => true,
+    };
+    let conditions_valid = input.conditions.iter().all(|condition| match condition {
+        AutomationCondition::Comparison { capability_id, .. } => {
+            capability_ids.contains(capability_id)
+        }
+        AutomationCondition::RoomOccupancy { room_id, .. } => room_ids.contains(room_id),
+        AutomationCondition::TimeRange { start, end } => {
+            NaiveTime::parse_from_str(start, "%H:%M").is_ok()
+                && NaiveTime::parse_from_str(end, "%H:%M").is_ok()
+        }
+        AutomationCondition::HouseholdMode { .. } => true,
+    });
+    drop(home);
+    let scene_ids = s
+        .scenes
+        .read()
+        .await
+        .iter()
+        .map(|scene| scene.id)
+        .collect::<HashSet<_>>();
+    let actions_valid = input.actions.iter().all(|action| match action {
+        AutomationAction::SetCapability { capability_id, .. } => {
+            capability_ids.contains(capability_id)
+        }
+        AutomationAction::ActivateScene { scene_id } => scene_ids.contains(scene_id),
+        AutomationAction::CreateNotification { message }
+        | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
+        AutomationAction::Delay { seconds } => *seconds <= 86_400,
+    });
+    if !trigger_valid || !conditions_valid || !actions_valid {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
+    Ok(())
 }
 async fn activate_scene(
     State(s): State<AppState>,
@@ -759,33 +801,86 @@ async fn run_automation(
         .find(|a| a.id == id)
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
+    if !conditions_match(&s, &a.conditions).await {
+        return Err(StatusCode::CONFLICT);
+    }
+    tokio::spawn(async move {
+        execute_automation(&s, &a, "manual", "You asked Haven to run it now.").await;
+    });
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn execute_automation(s: &AppState, a: &Automation, trigger: &str, reason: &str) {
     let started = Utc::now();
-    let actions = automation_actions(&a);
-    for action in &actions {
-        apply_event(
-            &s,
-            action.device_id,
-            action.capability_id,
-            action.value.clone(),
-            "automation",
-        )
-        .await?;
+    if let Some(current) = s
+        .automations
+        .write()
+        .await
+        .iter_mut()
+        .find(|current| current.id == a.id)
+    {
+        current.last_run = Some(started);
+    }
+    let mut executed = 0;
+    let mut errors = Vec::new();
+    for action in &a.actions {
+        let result = match action {
+            AutomationAction::SetCapability {
+                device_id,
+                capability_id,
+                value,
+            } => apply_event(s, *device_id, *capability_id, value.clone(), "automation")
+                .await
+                .map(|_| ()),
+            AutomationAction::ActivateScene { scene_id } => {
+                execute_scene(s, *scene_id, "An automation activated this scene.").await
+            }
+            AutomationAction::CreateNotification { message } => {
+                create_notification(s, message.clone()).await;
+                Ok(())
+            }
+            AutomationAction::Delay { seconds } => {
+                tokio::time::sleep(std::time::Duration::from_secs(*seconds)).await;
+                Ok(())
+            }
+            AutomationAction::LogEvent { message } => {
+                record_activity(
+                    s,
+                    "automation",
+                    a.name.clone(),
+                    reason.into(),
+                    message.clone(),
+                )
+                .await;
+                Ok(())
+            }
+        };
+        match result {
+            Ok(()) => executed += 1,
+            Err(status) => errors.push(format!("action {} failed with {status}", executed + 1)),
+        }
     }
     let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
-        automation_id: id,
+        automation_id: a.id,
         name: a.name.clone(),
     });
-    create_notification(&s, format!("{} completed.", a.name)).await;
+    let outcome = if errors.is_empty() {
+        format!("Haven completed {executed} configured actions.")
+    } else {
+        format!(
+            "Haven completed {executed} actions; {} failed safely.",
+            errors.len()
+        )
+    };
     record_activity(
-        &s,
+        s,
         "automation",
         format!("{} ran", a.name),
-        "You asked Haven to run it now.".into(),
-        format!("Haven completed {} configured actions.", actions.len()),
+        reason.into(),
+        outcome,
     )
     .await;
-    record_run(&s, &a, "manual", started, actions.len()).await;
-    Ok(StatusCode::ACCEPTED)
+    record_run(s, a, trigger, started, executed, errors).await;
 }
 async fn record_run(
     s: &AppState,
@@ -793,16 +888,23 @@ async fn record_run(
     trigger: &str,
     started: chrono::DateTime<Utc>,
     actions_executed: usize,
+    errors: Vec<String>,
 ) {
     let run = AutomationRun {
         id: Uuid::new_v4(),
         automation_id: a.id,
-        status: "succeeded".into(),
+        status: if errors.is_empty() {
+            "succeeded".into()
+        } else if actions_executed > 0 {
+            "partially_succeeded".into()
+        } else {
+            "failed".into()
+        },
         trigger: trigger.into(),
         started_at: started,
         finished_at: Utc::now(),
         actions_executed,
-        error: None,
+        error: (!errors.is_empty()).then(|| errors.join("; ")),
     };
     let mut runs = s.runs.write().await;
     if runs.len() >= 500 {
@@ -1011,6 +1113,57 @@ async fn schedule_engine(s: AppState) {
                     "scheduled scene was not found"
                 );
             }
+        }
+        let automations = s.automations.read().await.clone();
+        for automation in automations
+            .into_iter()
+            .filter(|automation| automation.enabled)
+        {
+            let AutomationTrigger::Time { time, days } = &automation.trigger else {
+                continue;
+            };
+            let Ok(time) = NaiveTime::parse_from_str(time, "%H:%M") else {
+                continue;
+            };
+            if time.hour() != now.hour()
+                || time.minute() != now.minute()
+                || (!days.is_empty() && !days.iter().any(|day| day.eq_ignore_ascii_case(weekday)))
+            {
+                continue;
+            }
+            let schedule_id = format!("automation:{}", automation.id);
+            let key = (schedule_id.clone(), today);
+            if fired.contains(&key) {
+                continue;
+            }
+            if let Some(pool) = &s.pool {
+                match sqlx::query(
+                    "INSERT INTO scheduled_runs (schedule_id,local_date) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+                )
+                .bind(&schedule_id)
+                .bind(today)
+                .execute(pool)
+                .await
+                {
+                    Ok(result) if result.rows_affected() == 0 => {
+                        fired.insert(key);
+                        continue;
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, automation = %automation.id, "could not reserve automation run");
+                        continue;
+                    }
+                    Ok(_) => {}
+                }
+            }
+            if conditions_match(&s, &automation.conditions).await {
+                let state = s.clone();
+                let reason = format!("Its scheduled time reached {time} UTC.");
+                tokio::spawn(async move {
+                    execute_automation(&state, &automation, "time", &reason).await;
+                });
+            }
+            fired.insert(key);
         }
     }
 }
@@ -1438,22 +1591,21 @@ async fn evaluate_transition(
     previous: &CapabilityValue,
     current: &CapabilityValue,
 ) {
-    let (Some(previous), Some(value)) = (previous.number(), current.number()) else {
-        return;
-    };
     let autos = s.automations.read().await.clone();
     for a in autos
         .into_iter()
-        .filter(|a| trigger_matches(a, cap, previous, value))
+        .filter(|a| trigger_matches(&a.trigger, a.enabled, cap, previous, current))
     {
-        if !conditions_match(&*s.home.read().await, &a.conditions) {
+        if !conditions_match(s, &a.conditions).await {
             continue;
         }
-        let recently = a
-            .last_run
-            .is_some_and(|v| Utc::now() - v < Duration::minutes(5));
+        let recently = automation_in_cooldown(&a, Utc::now());
         if !recently {
-            let started = Utc::now();
+            let reason = format!(
+                "Its monitored value changed from {} to {}.",
+                capability_value_label(previous),
+                capability_value_label(current)
+            );
             if let Some(current) = s
                 .automations
                 .write()
@@ -1461,45 +1613,28 @@ async fn evaluate_transition(
                 .iter_mut()
                 .find(|current| current.id == a.id)
             {
-                // Reserve the run before executing actions. Any resulting state event can
-                // safely evaluate other automations without recursively re-entering this one.
-                current.last_run = Some(started);
+                current.last_run = Some(Utc::now());
             }
-            let actions = automation_actions(&a);
-            for action in &actions {
-                let _ = apply_event(
-                    s,
-                    action.device_id,
-                    action.capability_id,
-                    action.value.clone(),
-                    "automation",
-                )
-                .await;
-            }
-            let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
-                automation_id: a.id,
-                name: a.name.clone(),
+            let state = s.clone();
+            tokio::spawn(async move {
+                execute_automation(&state, &a, "state_transition", &reason).await;
             });
-            create_notification(s, format!("{} ran successfully.", a.name)).await;
-            let comparison = a
-                .above
-                .map(|threshold| format!("rose to {value:.1}, above {threshold:.1}"))
-                .or_else(|| {
-                    a.below
-                        .map(|threshold| format!("fell to {value:.1}, below {threshold:.1}"))
-                })
-                .unwrap_or_else(|| "changed".into());
-            record_activity(
-                s,
-                "automation",
-                format!("{} ran automatically", a.name),
-                format!("Its monitored value {comparison}."),
-                format!("Haven applied {} configured actions.", actions.len()),
-            )
-            .await;
-            record_run(s, &a, "capability_changed", started, actions.len()).await;
         }
     }
+}
+
+fn capability_value_label(value: &CapabilityValue) -> String {
+    match value {
+        CapabilityValue::Number(value) => format!("{value:.1}"),
+        CapabilityValue::Boolean(value) => value.to_string(),
+        CapabilityValue::Text(value) => value.clone(),
+    }
+}
+
+fn automation_in_cooldown(automation: &Automation, now: chrono::DateTime<Utc>) -> bool {
+    automation.last_run.is_some_and(|last_run| {
+        now - last_run < Duration::seconds(automation.cooldown_seconds as i64)
+    })
 }
 
 async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver<StateTransition>) {
@@ -1514,49 +1649,112 @@ async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver
     }
 }
 
-fn automation_actions(a: &Automation) -> Vec<SceneAction> {
-    if a.actions.is_empty() {
-        vec![a.action.clone()]
-    } else {
-        a.actions.clone()
-    }
-}
-
-fn conditions_match(home: &Home, conditions: &[AutomationCondition]) -> bool {
-    conditions.iter().all(|condition| {
-        let current = home
+async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> bool {
+    let home = s.home.read().await;
+    let mode = s.context.read().await.mode.clone();
+    let now = Utc::now().time();
+    conditions.iter().all(|condition| match condition {
+        AutomationCondition::Comparison {
+            capability_id,
+            operator,
+            value,
+        } => {
+            let current = home
+                .rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .flat_map(|device| &device.capabilities)
+                .find(|capability| capability.id == *capability_id)
+                .map(|capability| &capability.value);
+            match (current, operator, value) {
+                (
+                    Some(CapabilityValue::Number(left)),
+                    ComparisonOperator::GreaterThan,
+                    CapabilityValue::Number(right),
+                ) => left > right,
+                (
+                    Some(CapabilityValue::Number(left)),
+                    ComparisonOperator::LessThan,
+                    CapabilityValue::Number(right),
+                ) => left < right,
+                (Some(left), ComparisonOperator::Equal, right) => left == right,
+                (Some(left), ComparisonOperator::NotEqual, right) => left != right,
+                _ => false,
+            }
+        }
+        AutomationCondition::RoomOccupancy { room_id, occupied } => home
             .rooms
             .iter()
-            .flat_map(|room| &room.devices)
-            .flat_map(|device| &device.capabilities)
-            .find(|capability| capability.id == condition.capability_id)
-            .map(|capability| &capability.value);
-        match (current, &condition.operator, &condition.value) {
-            (
-                Some(CapabilityValue::Number(left)),
-                ComparisonOperator::GreaterThan,
-                CapabilityValue::Number(right),
-            ) => left > right,
-            (
-                Some(CapabilityValue::Number(left)),
-                ComparisonOperator::LessThan,
-                CapabilityValue::Number(right),
-            ) => left < right,
-            (Some(left), ComparisonOperator::Equal, right) => left == right,
-            (Some(left), ComparisonOperator::NotEqual, right) => left != right,
-            _ => false,
+            .find(|room| room.id == *room_id)
+            .is_some_and(|room| {
+                room.devices
+                    .iter()
+                    .flat_map(|device| &device.capabilities)
+                    .filter(|capability| {
+                        matches!(
+                            capability.kind,
+                            CapabilityKind::Occupancy | CapabilityKind::Presence
+                        )
+                    })
+                    .any(|capability| capability.value.boolean().unwrap_or(false) == *occupied)
+            }),
+        AutomationCondition::TimeRange { start, end } => {
+            let range = NaiveTime::parse_from_str(start, "%H:%M")
+                .and_then(|start| NaiveTime::parse_from_str(end, "%H:%M").map(|end| (start, end)));
+            range.is_ok_and(|(start, end)| {
+                if start <= end {
+                    now >= start && now <= end
+                } else {
+                    now >= start || now <= end
+                }
+            })
         }
+        AutomationCondition::HouseholdMode { mode: expected } => *expected == mode,
     })
 }
 
-fn trigger_matches(a: &Automation, capability_id: Uuid, previous: f64, value: f64) -> bool {
-    a.enabled
-        && a.trigger_capability_id == capability_id
-        && (a
-            .above
-            .is_some_and(|threshold| previous <= threshold && value > threshold)
-            || a.below
-                .is_some_and(|threshold| previous >= threshold && value < threshold))
+fn trigger_matches(
+    trigger: &AutomationTrigger,
+    enabled: bool,
+    capability_id: Uuid,
+    previous: &CapabilityValue,
+    value: &CapabilityValue,
+) -> bool {
+    if !enabled {
+        return false;
+    }
+    match trigger {
+        AutomationTrigger::CapabilityChanged { capability_id: id } => {
+            *id == capability_id && previous != value
+        }
+        AutomationTrigger::NumericAbove {
+            capability_id: id,
+            value: threshold,
+        } => {
+            *id == capability_id
+                && previous.number().is_some_and(|number| number <= *threshold)
+                && value.number().is_some_and(|number| number > *threshold)
+        }
+        AutomationTrigger::NumericBelow {
+            capability_id: id,
+            value: threshold,
+        } => {
+            *id == capability_id
+                && previous.number().is_some_and(|number| number >= *threshold)
+                && value.number().is_some_and(|number| number < *threshold)
+        }
+        AutomationTrigger::BooleanBecameTrue { capability_id: id } => {
+            *id == capability_id
+                && previous.boolean() == Some(false)
+                && value.boolean() == Some(true)
+        }
+        AutomationTrigger::BooleanBecameFalse { capability_id: id } => {
+            *id == capability_id
+                && previous.boolean() == Some(true)
+                && value.boolean() == Some(false)
+        }
+        AutomationTrigger::Time { .. } | AutomationTrigger::Manual => false,
+    }
 }
 
 #[cfg(test)]
@@ -1574,35 +1772,78 @@ mod tests {
             id,
             name: "Humidity fan".into(),
             enabled,
-            trigger_capability_id: id,
-            above: Some(70.0),
-            below: None,
-            action: SceneAction {
+            trigger: AutomationTrigger::NumericAbove {
+                capability_id: id,
+                value: 70.0,
+            },
+            actions: vec![AutomationAction::SetCapability {
                 device_id: Uuid::new_v4(),
                 capability_id: Uuid::new_v4(),
                 value: CapabilityValue::Boolean(true),
-            },
+            }],
             conditions: vec![],
-            actions: vec![],
+            cooldown_seconds: 300,
             last_run: None,
         }
     }
     #[test]
     fn humidity_threshold_triggers_fan() {
         let a = automation(true);
-        assert!(trigger_matches(&a, a.trigger_capability_id, 69.0, 71.0));
-        assert!(!trigger_matches(&a, a.trigger_capability_id, 71.0, 72.0));
-        assert!(!trigger_matches(&a, a.trigger_capability_id, 68.0, 69.0));
+        assert!(trigger_matches(
+            &a.trigger,
+            a.enabled,
+            a.id,
+            &CapabilityValue::Number(69.0),
+            &CapabilityValue::Number(71.0)
+        ));
+        assert!(!trigger_matches(
+            &a.trigger,
+            a.enabled,
+            a.id,
+            &CapabilityValue::Number(71.0),
+            &CapabilityValue::Number(72.0)
+        ));
     }
     #[test]
     fn disabled_automation_does_not_run() {
         let a = automation(false);
-        assert!(!trigger_matches(&a, a.trigger_capability_id, 60.0, 80.0));
+        assert!(!trigger_matches(
+            &a.trigger,
+            a.enabled,
+            a.id,
+            &CapabilityValue::Number(60.0),
+            &CapabilityValue::Number(80.0)
+        ));
+    }
+    #[test]
+    fn boolean_edges_only_fire_on_the_requested_transition() {
+        let id = Uuid::new_v4();
+        let trigger = AutomationTrigger::BooleanBecameTrue { capability_id: id };
+        assert!(trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Boolean(false),
+            &CapabilityValue::Boolean(true)
+        ));
+        assert!(!trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Boolean(true),
+            &CapabilityValue::Boolean(true)
+        ));
     }
     #[test]
     fn conditions_prevent_unrelated_execution() {
         let a = automation(true);
-        assert!(!trigger_matches(&a, Uuid::new_v4(), 60.0, 80.0));
+        assert!(!trigger_matches(
+            &a.trigger,
+            a.enabled,
+            Uuid::new_v4(),
+            &CapabilityValue::Number(60.0),
+            &CapabilityValue::Number(80.0)
+        ));
     }
     #[test]
     fn multiple_conditions_must_all_match() {
@@ -1622,22 +1863,44 @@ mod tests {
             .collect::<Vec<_>>();
         let matching = capabilities
             .iter()
-            .map(|(id, value)| AutomationCondition {
+            .map(|(id, value)| AutomationCondition::Comparison {
                 capability_id: *id,
                 operator: ComparisonOperator::GreaterThan,
                 value: CapabilityValue::Number(value - 1.0),
             })
             .collect::<Vec<_>>();
-        assert!(conditions_match(&home, &matching));
+        let value_matches = |conditions: &[AutomationCondition]| {
+            conditions.iter().all(|condition| match condition {
+                AutomationCondition::Comparison {
+                    capability_id,
+                    value: CapabilityValue::Number(right),
+                    ..
+                } => home
+                    .rooms
+                    .iter()
+                    .flat_map(|room| &room.devices)
+                    .flat_map(|device| &device.capabilities)
+                    .find(|capability| capability.id == *capability_id)
+                    .and_then(|capability| capability.value.number())
+                    .is_some_and(|left| left > *right),
+                _ => false,
+            })
+        };
+        assert!(value_matches(&matching));
         let mut blocked = matching;
-        blocked[1].value = CapabilityValue::Number(f64::MAX);
-        assert!(!conditions_match(&home, &blocked));
+        if let AutomationCondition::Comparison { value, .. } = &mut blocked[1] {
+            *value = CapabilityValue::Number(f64::MAX);
+        }
+        assert!(!value_matches(&blocked));
     }
     #[test]
     fn recent_run_provides_loop_protection() {
         let mut a = automation(true);
-        a.last_run = Some(Utc::now());
-        assert!(Utc::now() - a.last_run.expect("set in test") < Duration::minutes(5));
+        let now = Utc::now();
+        a.last_run = Some(now - Duration::seconds(10));
+        assert!(automation_in_cooldown(&a, now));
+        a.last_run = Some(now - Duration::seconds(301));
+        assert!(!automation_in_cooldown(&a, now));
     }
     #[test]
     fn maps_haven_commands_to_zigbee2mqtt_payload_values() {

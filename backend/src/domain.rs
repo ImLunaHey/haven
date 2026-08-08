@@ -18,6 +18,14 @@ impl CapabilityValue {
             None
         }
     }
+
+    pub fn boolean(&self) -> Option<bool> {
+        if let Self::Boolean(value) = self {
+            Some(*value)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -259,15 +267,30 @@ pub struct Automation {
     pub id: Uuid,
     pub name: String,
     pub enabled: bool,
-    pub trigger_capability_id: Uuid,
-    pub above: Option<f64>,
-    pub below: Option<f64>,
-    pub action: SceneAction,
+    pub trigger: AutomationTrigger,
     #[serde(default)]
     pub conditions: Vec<AutomationCondition>,
     #[serde(default)]
-    pub actions: Vec<SceneAction>,
+    pub actions: Vec<AutomationAction>,
+    #[serde(default = "default_automation_cooldown")]
+    pub cooldown_seconds: u64,
     pub last_run: Option<DateTime<Utc>>,
+}
+
+fn default_automation_cooldown() -> u64 {
+    300
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AutomationTrigger {
+    CapabilityChanged { capability_id: Uuid },
+    NumericAbove { capability_id: Uuid, value: f64 },
+    NumericBelow { capability_id: Uuid, value: f64 },
+    BooleanBecameTrue { capability_id: Uuid },
+    BooleanBecameFalse { capability_id: Uuid },
+    Time { time: String, days: Vec<String> },
+    Manual,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -280,10 +303,46 @@ pub enum ComparisonOperator {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AutomationCondition {
-    pub capability_id: Uuid,
-    pub operator: ComparisonOperator,
-    pub value: CapabilityValue,
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AutomationCondition {
+    Comparison {
+        capability_id: Uuid,
+        operator: ComparisonOperator,
+        value: CapabilityValue,
+    },
+    RoomOccupancy {
+        room_id: Uuid,
+        occupied: bool,
+    },
+    TimeRange {
+        start: String,
+        end: String,
+    },
+    HouseholdMode {
+        mode: HouseholdMode,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AutomationAction {
+    SetCapability {
+        device_id: Uuid,
+        capability_id: Uuid,
+        value: CapabilityValue,
+    },
+    ActivateScene {
+        scene_id: Uuid,
+    },
+    CreateNotification {
+        message: String,
+    },
+    Delay {
+        seconds: u64,
+    },
+    LogEvent {
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

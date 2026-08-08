@@ -1,0 +1,328 @@
+import { useMemo, useState } from "react";
+import { Plus, Workflow, X } from "lucide-react";
+import type { AppData } from "../appTypes";
+import type {
+  Automation,
+  AutomationAction,
+  AutomationCondition,
+  AutomationInput,
+  AutomationTrigger,
+  Value,
+} from "../types";
+import { useCreateAutomation } from "../queries/useCreateAutomation";
+import { useUpdateAutomation } from "../queries/useUpdateAutomation";
+
+type ActionDraft = {
+  type: AutomationAction["type"];
+  capabilityId: string;
+  message: string;
+  sceneId: string;
+  seconds: number;
+  value: Value;
+};
+
+export default function AutomationEditor({
+  data,
+  automation,
+  onClose,
+}: {
+  data: AppData;
+  automation?: Automation;
+  onClose: () => void;
+}) {
+  const create = useCreateAutomation();
+  const update = useUpdateAutomation();
+  const sensors = useMemo(
+    () =>
+      data.home.rooms.flatMap((room) =>
+        room.devices.flatMap((device) =>
+          device.capabilities.map((capability) => ({ room, device, capability })),
+        ),
+      ),
+    [data.home.rooms],
+  );
+  const numericSensors = sensors.filter(
+    ({ capability }) => typeof capability.value === "number",
+  );
+  const booleanSensors = sensors.filter(
+    ({ capability }) => typeof capability.value === "boolean",
+  );
+  const controls = sensors.filter(({ capability }) => capability.writable);
+  const existingTrigger = automation?.trigger;
+  const [name, setName] = useState(automation?.name ?? "Comfort automation");
+  const [triggerType, setTriggerType] = useState<AutomationTrigger["type"]>(
+    existingTrigger?.type ?? "numeric_above",
+  );
+  const [triggerCapability, setTriggerCapability] = useState(
+    existingTrigger && "capability_id" in existingTrigger
+      ? existingTrigger.capability_id
+      : numericSensors[0]?.capability.id ?? "",
+  );
+  const [threshold, setThreshold] = useState(
+    existingTrigger && "value" in existingTrigger ? existingTrigger.value : 24,
+  );
+  const [time, setTime] = useState(
+    existingTrigger?.type === "time" ? existingTrigger.time : "22:30",
+  );
+  const [days, setDays] = useState(
+    existingTrigger?.type === "time" ? existingTrigger.days : [],
+  );
+  const [conditionType, setConditionType] = useState<
+    AutomationCondition["type"] | "none"
+  >(automation?.conditions?.[0]?.type ?? "none");
+  const existingCondition = automation?.conditions?.[0];
+  const [conditionCapability, setConditionCapability] = useState(
+    existingCondition?.type === "comparison"
+      ? existingCondition.capability_id
+      : numericSensors[0]?.capability.id ?? "",
+  );
+  const [conditionValue, setConditionValue] = useState(
+    existingCondition?.type === "comparison" &&
+      typeof existingCondition.value === "number"
+      ? existingCondition.value
+      : 20,
+  );
+  const [conditionOperator, setConditionOperator] = useState<
+    "equal" | "not_equal" | "greater_than" | "less_than"
+  >(
+    existingCondition?.type === "comparison"
+      ? existingCondition.operator
+      : "greater_than",
+  );
+  const [conditionRoom, setConditionRoom] = useState(
+    existingCondition?.type === "room_occupancy"
+      ? existingCondition.room_id
+      : data.home.rooms[0]?.id ?? "",
+  );
+  const [conditionOccupied, setConditionOccupied] = useState(
+    existingCondition?.type === "room_occupancy"
+      ? existingCondition.occupied
+      : true,
+  );
+  const [conditionMode, setConditionMode] = useState<
+    "home" | "away" | "night" | "holiday"
+  >(
+    existingCondition?.type === "household_mode"
+      ? existingCondition.mode
+      : "home",
+  );
+  const [conditionStart, setConditionStart] = useState(
+    existingCondition?.type === "time_range" ? existingCondition.start : "18:00",
+  );
+  const [conditionEnd, setConditionEnd] = useState(
+    existingCondition?.type === "time_range" ? existingCondition.end : "23:59",
+  );
+  const initialActions = automation?.actions.map<ActionDraft>((action) => ({
+    type: action.type,
+    capabilityId: action.type === "set_capability" ? action.capability_id : "",
+    message:
+      action.type === "create_notification" || action.type === "log_event"
+        ? action.message
+        : "",
+    sceneId: action.type === "activate_scene" ? action.scene_id : "",
+    seconds: action.type === "delay" ? action.seconds : 30,
+    value: action.type === "set_capability" ? action.value : true,
+  }));
+  const [actions, setActions] = useState<ActionDraft[]>(
+    initialActions?.length
+      ? initialActions
+      : [
+          {
+            type: "set_capability",
+            capabilityId: controls[0]?.capability.id ?? "",
+            message: "Haven took care of it.",
+            sceneId: data.scenes[0]?.id ?? "",
+            seconds: 30,
+            value: true,
+          },
+        ],
+  );
+
+  const updateAction = (index: number, patch: Partial<ActionDraft>) =>
+    setActions((current) =>
+      current.map((action, item) => (item === index ? { ...action, ...patch } : action)),
+    );
+
+  const save = async () => {
+    const trigger: AutomationTrigger = (() => {
+      if (triggerType === "time") return { type: "time", time, days };
+      if (triggerType === "manual") return { type: "manual" };
+      if (triggerType === "numeric_above" || triggerType === "numeric_below")
+        return { type: triggerType, capability_id: triggerCapability, value: threshold };
+      return { type: triggerType, capability_id: triggerCapability };
+    })();
+    const conditions: AutomationCondition[] = (() => {
+      if (conditionType === "comparison")
+        return [
+          {
+            type: "comparison",
+            capability_id: conditionCapability,
+            operator: conditionOperator,
+            value: conditionValue,
+          },
+        ];
+      if (conditionType === "room_occupancy")
+        return [
+          {
+            type: "room_occupancy",
+            room_id: conditionRoom,
+            occupied: conditionOccupied,
+          },
+        ];
+      if (conditionType === "time_range")
+        return [{ type: "time_range", start: conditionStart, end: conditionEnd }];
+      if (conditionType === "household_mode")
+        return [{ type: "household_mode", mode: conditionMode }];
+      return [];
+    })();
+    const mappedActions = actions.flatMap<AutomationAction>((action) => {
+      if (action.type === "set_capability") {
+        const control = controls.find(
+          ({ capability }) => capability.id === action.capabilityId,
+        );
+        if (!control) return [];
+        return [
+          {
+            type: "set_capability",
+            device_id: control.device.id,
+            capability_id: control.capability.id,
+            value: action.value,
+          },
+        ];
+      }
+      if (action.type === "activate_scene")
+        return [{ type: "activate_scene", scene_id: action.sceneId }];
+      if (action.type === "delay") return [{ type: "delay", seconds: action.seconds }];
+      return [{ type: action.type, message: action.message }];
+    });
+    const input: AutomationInput = {
+      name,
+      enabled: automation?.enabled ?? true,
+      trigger,
+      conditions,
+      actions: mappedActions,
+      cooldown_seconds: automation?.cooldown_seconds ?? 300,
+    };
+    if (automation) await update.mutateAsync({ id: automation.id, input });
+    else await create.mutateAsync(input);
+    onClose();
+  };
+  const saving = create.isPending || update.isPending;
+
+  return (
+    <section className="panel rule-editor">
+      <div className="rule-heading">
+        <span><Workflow /></span>
+        <div>
+          <h2>{automation ? "Edit automation" : "Create an automation"}</h2>
+          <p>Describe when Haven should act, not the protocol underneath it.</p>
+        </div>
+        <button className="icon-action" onClick={onClose} aria-label="Close automation editor">
+          <X />
+        </button>
+      </div>
+      <label>
+        Name
+        <input value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <div className="rule-line">
+        <strong>WHEN</strong>
+        <select value={triggerType} onChange={(event) => setTriggerType(event.target.value as AutomationTrigger["type"])}>
+          <option value="numeric_above">a value rises above</option>
+          <option value="numeric_below">a value falls below</option>
+          <option value="capability_changed">a value changes</option>
+          <option value="boolean_became_true">something becomes active</option>
+          <option value="boolean_became_false">something becomes inactive</option>
+          <option value="time">it is a scheduled time</option>
+          <option value="manual">I run it manually</option>
+        </select>
+        {triggerType === "time" ? (
+          <div className="rule-stack">
+            <input aria-label="Scheduled time" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
+            <div className="weekday-picker" aria-label="Scheduled days">
+              {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => (
+                <button
+                  type="button"
+                  className={days.includes(day) ? "selected" : ""}
+                  aria-pressed={days.includes(day)}
+                  onClick={() => setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day])}
+                  key={day}
+                >{day.slice(0, 1).toUpperCase()}</button>
+              ))}
+            </div>
+          </div>
+        ) : triggerType !== "manual" ? (
+          <>
+            <select value={triggerCapability} onChange={(event) => setTriggerCapability(event.target.value)}>
+              {(triggerType.startsWith("boolean") ? booleanSensors : triggerType === "capability_changed" ? sensors : numericSensors).map(({ room, device, capability }) => (
+                <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>
+              ))}
+            </select>
+            {triggerType.startsWith("numeric") && (
+              <input aria-label="Threshold" type="number" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
+            )}
+          </>
+        ) : <span>from Haven</span>}
+      </div>
+      <div className="rule-line condition">
+        <strong>AND</strong>
+        <select value={conditionType} onChange={(event) => setConditionType(event.target.value as AutomationCondition["type"] | "none")}>
+          <option value="none">no extra condition</option>
+          <option value="comparison">a value is above</option>
+          <option value="room_occupancy">a room is occupied</option>
+          <option value="time_range">it is within a time range</option>
+          <option value="household_mode">the household is home</option>
+        </select>
+        {conditionType === "comparison" && <>
+          <select value={conditionCapability} onChange={(event) => setConditionCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name}</option>)}</select>
+          <select aria-label="Condition operator" value={conditionOperator} onChange={(event) => setConditionOperator(event.target.value as typeof conditionOperator)}>
+            <option value="equal">equals</option>
+            <option value="not_equal">does not equal</option>
+            <option value="greater_than">is above</option>
+            <option value="less_than">is below</option>
+          </select>
+          <input aria-label="Condition value" type="number" value={conditionValue} onChange={(event) => setConditionValue(Number(event.target.value))} />
+        </>}
+        {conditionType === "room_occupancy" && <><select value={conditionRoom} onChange={(event) => setConditionRoom(event.target.value)}>{data.home.rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select><select aria-label="Occupancy state" value={conditionOccupied ? "occupied" : "empty"} onChange={(event) => setConditionOccupied(event.target.value === "occupied")}><option value="occupied">is occupied</option><option value="empty">is empty</option></select></>}
+        {conditionType === "time_range" && <><input aria-label="Condition start" type="time" value={conditionStart} onChange={(event) => setConditionStart(event.target.value)} /><input aria-label="Condition end" type="time" value={conditionEnd} onChange={(event) => setConditionEnd(event.target.value)} /></>}
+        {conditionType === "household_mode" && <select aria-label="Household mode" value={conditionMode} onChange={(event) => setConditionMode(event.target.value as typeof conditionMode)}><option value="home">Home</option><option value="away">Away</option><option value="night">Night</option><option value="holiday">Holiday</option></select>}
+      </div>
+      <div className="rule-line then">
+        <strong>THEN</strong>
+        <div className="rule-stack">
+          {actions.map((action, index) => (
+            <div className="rule-choice" key={index}>
+              <select value={action.type} onChange={(event) => updateAction(index, { type: event.target.value as AutomationAction["type"] })} aria-label={`Action ${index + 1} type`}>
+                <option value="set_capability">set a device</option>
+                <option value="activate_scene">activate a scene</option>
+                <option value="create_notification">send a notification</option>
+                <option value="delay">wait</option>
+                <option value="log_event">record an activity</option>
+              </select>
+              {action.type === "set_capability" && <select value={action.capabilityId} onChange={(event) => {
+                const selected = controls.find(({ capability }) => capability.id === event.target.value);
+                updateAction(index, {
+                  capabilityId: event.target.value,
+                  value: typeof selected?.capability.value === "boolean" ? true : 70,
+                });
+              }}>{controls.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>}
+              {action.type === "set_capability" && (() => {
+                const control = controls.find(({ capability }) => capability.id === action.capabilityId);
+                return typeof control?.capability.value === "boolean"
+                  ? <select aria-label={`Action ${index + 1} value`} value={action.value === false ? "off" : "on"} onChange={(event) => updateAction(index, { value: event.target.value === "on" })}><option value="on">On</option><option value="off">Off</option></select>
+                  : <input aria-label={`Action ${index + 1} value`} type="number" value={typeof action.value === "number" ? action.value : 70} onChange={(event) => updateAction(index, { value: Number(event.target.value) })} />;
+              })()}
+              {action.type === "activate_scene" && <select value={action.sceneId} onChange={(event) => updateAction(index, { sceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select>}
+              {(action.type === "create_notification" || action.type === "log_event") && <input aria-label={`Action ${index + 1} message`} value={action.message} onChange={(event) => updateAction(index, { message: event.target.value })} />}
+              {action.type === "delay" && <><input aria-label={`Action ${index + 1} delay`} type="number" min="0" value={action.seconds} onChange={(event) => updateAction(index, { seconds: Number(event.target.value) })} /><span>seconds</span></>}
+              {actions.length > 1 && <button className="rule-remove" onClick={() => setActions((current) => current.filter((_, item) => item !== index))} aria-label={`Remove action ${index + 1}`}><X /></button>}
+            </div>
+          ))}
+          <button className="rule-add" onClick={() => setActions((current) => [...current, { type: "set_capability", capabilityId: controls[0]?.capability.id ?? "", message: "Haven took care of it.", sceneId: data.scenes[0]?.id ?? "", seconds: 30, value: true }])}><Plus /> Add action</button>
+        </div>
+      </div>
+      {(create.error || update.error) && <p role="alert">Haven couldn’t save this automation. Check each step and try again.</p>}
+      <button className="primary save-rule" disabled={saving || !name.trim() || !actions.length} onClick={save}>{saving ? "Saving…" : "Save automation"}</button>
+    </section>
+  );
+}

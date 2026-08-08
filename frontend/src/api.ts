@@ -23,6 +23,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!r.ok) throw new Error(`Request failed (${r.status})`);
   return r.json() as Promise<T>;
 }
+async function requestStatus(path: string, init?: RequestInit): Promise<void> {
+  const response = await fetch(path, init);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+}
 export const api = {
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
@@ -44,9 +48,9 @@ export const api = {
       body: JSON.stringify({ value }),
     }),
   activateScene: (id: string) =>
-    fetch(`/api/scenes/${id}/activate`, { method: "POST" }),
+    requestStatus(`/api/scenes/${id}/activate`, { method: "POST" }),
   runAutomation: (id: string) =>
-    fetch(`/api/automations/${id}/run`, { method: "POST" }),
+    requestStatus(`/api/automations/${id}/run`, { method: "POST" }),
   createAutomation: (input: AutomationInput) =>
     request<Automation>("/api/automations", {
       method: "POST",
@@ -58,7 +62,7 @@ export const api = {
       body: JSON.stringify(input),
     }),
   deleteAutomation: (id: string) =>
-    fetch(`/api/automations/${id}`, { method: "DELETE" }),
+    requestStatus(`/api/automations/${id}`, { method: "DELETE" }),
   runs: (id: string) => request<AutomationRun[]>(`/api/automations/${id}/runs`),
   notifications: () => request<Notification[]>("/api/notifications"),
   activity: () => request<ActivityEntry[]>("/api/activity"),
@@ -72,5 +76,5 @@ export const api = {
       }),
     }),
   readNotification: (id: string) =>
-    fetch(`/api/notifications/${id}/read`, { method: "PUT" }),
+    requestStatus(`/api/notifications/${id}/read`, { method: "PUT" }),
 };

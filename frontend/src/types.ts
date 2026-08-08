@@ -41,19 +41,33 @@ export type Automation = {
   id: string;
   name: string;
   enabled: boolean;
-  trigger_capability_id: string;
-  above?: number;
-  below?: number;
-  action: SceneAction;
+  trigger: AutomationTrigger;
   conditions?: AutomationCondition[];
-  actions?: SceneAction[];
+  actions: AutomationAction[];
+  cooldown_seconds: number;
   last_run?: string;
 };
-export type AutomationCondition = {
-  capability_id: string;
-  operator: "equal" | "not_equal" | "greater_than" | "less_than";
-  value: Value;
-};
+export type AutomationTrigger =
+  | { type: "capability_changed"; capability_id: string }
+  | { type: "numeric_above" | "numeric_below"; capability_id: string; value: number }
+  | { type: "boolean_became_true" | "boolean_became_false"; capability_id: string }
+  | { type: "time"; time: string; days: string[] }
+  | { type: "manual" };
+export type AutomationCondition =
+  | {
+      type: "comparison";
+      capability_id: string;
+      operator: "equal" | "not_equal" | "greater_than" | "less_than";
+      value: Value;
+    }
+  | { type: "room_occupancy"; room_id: string; occupied: boolean }
+  | { type: "time_range"; start: string; end: string }
+  | { type: "household_mode"; mode: HouseholdContext["mode"] };
+export type AutomationAction =
+  | ({ type: "set_capability" } & SceneAction)
+  | { type: "activate_scene"; scene_id: string }
+  | { type: "create_notification" | "log_event"; message: string }
+  | { type: "delay"; seconds: number };
 export type AutomationInput = Omit<Automation, "id" | "last_run">;
 export type AutomationRun = {
   id: string;

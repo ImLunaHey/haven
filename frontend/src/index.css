@@ -763,6 +763,10 @@ html[data-theme="dark"] .native-device-list article > span {
   color: #8792a3;
   font-size: 12px;
 }
+.rule-heading > button {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
 .rule-editor > label {
   display: grid;
   gap: 7px;
@@ -810,6 +814,25 @@ html[data-theme="dark"] .native-device-list article > span {
   display: grid;
   flex: 1;
   gap: 8px;
+}
+.weekday-picker {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.weekday-picker button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.weekday-picker button.selected {
+  background: var(--accent);
+  color: white;
 }
 .rule-choice {
   display: flex;
@@ -2147,6 +2170,17 @@ header p {
   }
   .rule-choice select {
     flex: 1 1 180px;
+  }
+  .rule-editor {
+    padding: 18px;
+    overflow: hidden;
+  }
+  .rule-heading > div {
+    min-width: 0;
+  }
+  .rule-line > .rule-stack,
+  .rule-choice {
+    width: 100%;
   }
   .rule-add.standalone {
     margin-left: 0;
