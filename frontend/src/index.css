@@ -1127,12 +1127,12 @@ html[data-theme="dark"] .context-card.home {
 }
 html[data-theme="dark"] .context-card.away {
   color: var(--text);
-  border-color: #2b3d59;
-  background: linear-gradient(105deg, #192536, #182231);
+  border-color: var(--separator);
+  background: #191a1e;
 }
 html[data-theme="dark"] .away .mode-mark {
-  color: #84afff;
-  background: #283750;
+  color: #b7b9c0;
+  background: #292a2f;
 }
 html[data-theme="dark"] .home .mode-mark {
   color: #72d3a6;
