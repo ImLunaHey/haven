@@ -1,6 +1,9 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 #[serde(default)]
@@ -101,6 +104,7 @@ pub struct BluetoothConfig {
     pub enabled: bool,
     pub adapter: String,
     pub active_scan: bool,
+    pub keys: HashMap<String, String>,
 }
 
 impl Default for BluetoothConfig {
@@ -109,6 +113,7 @@ impl Default for BluetoothConfig {
             enabled: false,
             adapter: "auto".into(),
             active_scan: false,
+            keys: HashMap::new(),
         }
     }
 }
@@ -232,6 +237,12 @@ impl Config {
             chrono::NaiveTime::parse_from_str(&schedule.time, "%H:%M")
                 .with_context(|| format!("schedule {} has invalid time", schedule.id))?;
         }
+        for (address, key) in &self.bluetooth.keys {
+            anyhow::ensure!(
+                hex::decode(key).is_ok_and(|bytes| bytes.len() == 16),
+                "bluetooth key for {address} must contain exactly 32 hexadecimal characters"
+            );
+        }
         Ok(())
     }
 }
@@ -247,5 +258,21 @@ mod tests {
         assert_eq!(config.household.away_grace_seconds, 60);
         assert_eq!(config.server.bind, "0.0.0.0:8080");
         assert!(config.simulation.enabled);
+    }
+
+    #[test]
+    fn bluetooth_keys_are_hot_reloadable_config_values() {
+        let config: Config = toml::from_str(
+            "[bluetooth]\nenabled = true\n[bluetooth.keys]\n\"A5:80:8F:E6:48:54\" = \"231d39c1d7cc1ab1aee224cd096db932\"",
+        )
+        .expect("valid encrypted sensor config");
+        assert_eq!(config.bluetooth.keys.len(), 1);
+        assert!(config.validate(Path::new("test.toml")).is_ok());
+        let mut invalid = config;
+        invalid
+            .bluetooth
+            .keys
+            .insert("sensor".into(), "not-a-key".into());
+        assert!(invalid.validate(Path::new("test.toml")).is_err());
     }
 }

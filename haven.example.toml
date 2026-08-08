@@ -40,6 +40,11 @@ enabled = false
 adapter = "auto"
 active_scan = false
 
+# Optional BTHome v2 encryption keys. Once configured, Haven rejects plaintext
+# advertisements from that address and ignores replayed counters.
+[bluetooth.keys]
+# "A5:80:8F:E6:48:54" = "231d39c1d7cc1ab1aee224cd096db932"
+
 [[schedules]]
 id = "good-night"
 name = "Good Night"

@@ -50,7 +50,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Simulation | ✅ | N/A | Full event/state/history/automation path |
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery and hot-reloaded configuration |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
-| BTHome encryption | ❌ | ✅ | Key storage and AES-CCM decoding pending |
+| BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | ❌ | ✅ | Scanner abstraction supports a future network source |
 | MQTT | 🟡 | ✅ | Hot-reloaded broker session works; general Home Assistant MQTT discovery schema pending |

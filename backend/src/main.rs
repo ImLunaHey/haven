@@ -26,7 +26,7 @@ use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
     time::Instant,
 };
@@ -53,6 +53,7 @@ struct AppState {
     bluetooth_status: Arc<RwLock<String>>,
     mqtt_status: Arc<RwLock<String>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
+    bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
 }
 #[derive(Clone)]
 struct MqttPublisher {
@@ -189,6 +190,7 @@ async fn main() -> anyhow::Result<()> {
         bluetooth_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_client: Arc::new(RwLock::new(None)),
+        bthome_counters: Arc::new(RwLock::new(HashMap::new())),
     };
     tokio::spawn(simulator(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -1348,16 +1350,55 @@ async fn run_bluetooth_scan(s: &AppState) -> anyhow::Result<()> {
                 if let CentralEvent::ServiceDataAdvertisement { id, service_data } = event
                     && let Some(data) = service_data.get(&bthome_uuid)
                 {
-                    let observations = integrations::decode_bthome_v2(data);
-                    if observations.is_empty() {
-                        continue;
-                    }
                     let peripheral = adapter.peripheral(&id).await?;
                     let properties = peripheral.properties().await?;
                     let address = properties
                         .as_ref()
                         .map(|value| value.address.to_string())
                         .unwrap_or_else(|| format!("{id:?}"));
+                    let configured_key = s
+                        .config
+                        .load()
+                        .bluetooth
+                        .keys
+                        .iter()
+                        .find(|(configured, _)| configured.eq_ignore_ascii_case(&address))
+                        .map(|(_, key)| key.clone());
+                    let observations = if data.first().is_some_and(|info| info & 1 == 1) {
+                        let Some(key) = configured_key
+                            .as_deref()
+                            .and_then(parse_hex_array::<16>)
+                        else {
+                            continue;
+                        };
+                        let Some(mac) = parse_bluetooth_mac(&address) else {
+                            continue;
+                        };
+                        let Some((counter, observations)) =
+                            integrations::decode_bthome_v2_encrypted(data, &mac, &key)
+                        else {
+                            continue;
+                        };
+                        let mut counters = s.bthome_counters.write().await;
+                        if counters
+                            .get(&address)
+                            .is_some_and(|previous| counter <= *previous)
+                        {
+                            continue;
+                        }
+                        counters.insert(address.clone(), counter);
+                        observations
+                    } else {
+                        // Once a device has a key, reject plaintext packets from its address
+                        // instead of allowing an attacker to downgrade it to unencrypted data.
+                        if configured_key.is_some() {
+                            continue;
+                        }
+                        integrations::decode_bthome_v2(data)
+                    };
+                    if observations.is_empty() {
+                        continue;
+                    }
                     let name = properties
                         .as_ref()
                         .and_then(|value| value.local_name.clone())
@@ -1376,6 +1417,17 @@ async fn run_bluetooth_scan(s: &AppState) -> anyhow::Result<()> {
             else => return Err(anyhow::anyhow!("Bluetooth event stream ended")),
         }
     }
+}
+
+fn parse_hex_array<const N: usize>(value: &str) -> Option<[u8; N]> {
+    hex::decode(value).ok()?.try_into().ok()
+}
+
+fn parse_bluetooth_mac(address: &str) -> Option<[u8; 6]> {
+    let compact = address.replace([':', '-'], "");
+    let mut mac = parse_hex_array::<6>(&compact)?;
+    mac.reverse();
+    Some(mac)
 }
 
 async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevice) {
