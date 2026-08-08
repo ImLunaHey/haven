@@ -4,6 +4,10 @@ Haven is a local-first smart-home platform that models the physical home rather 
 
 See [SUPPORT.md](SUPPORT.md) for the maintained Haven versus Home Assistant compatibility matrix. It deliberately distinguishes a modelled capability from a working hardware transport.
 
+Core frontend API types are generated from Rust DTOs with `ts-rs` into
+[`shared/generated`](shared/generated). `cargo test` refreshes them, so contract changes are
+reviewed and committed with the backend change rather than maintained twice by hand.
+
 ## Run locally
 
 ```bash
@@ -41,4 +45,4 @@ Implemented endpoints include health, home/room/device reads, capability command
 
 ## Current integration boundary
 
-Simulation and native BTHome discovery use the same domain boundary as commands and automation actions. A discovered BTHome sensor can be assigned to a room without an MQTT bridge. MQTT, native Zigbee and Matter configuration and capability mappings exist, while their full transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.
+Simulation, native BTHome and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. A discovered BTHome sensor can be assigned to a room without an MQTT bridge. Native Zigbee and Matter configuration and capability mappings exist, while their full controller transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.

@@ -62,16 +62,34 @@ vi.mock("../api", () => ({
 }));
 const cap = (
   id: string,
-  kind: string,
+  kind: Capability["kind"],
   value: number | boolean,
   unit?: string,
   writable = false,
-): Capability => ({ id, kind, name: kind, writable, unit, value });
+): Capability => ({
+  id,
+  kind,
+  name: kind,
+  writable,
+  unit: unit ?? null,
+  value,
+  state_class: null,
+  options: [],
+});
+const metadata = {
+  protocol: null,
+  integration: null,
+  address: null,
+  manufacturer: null,
+  model: null,
+  last_seen: null,
+};
 const light: Device = {
   id: "light",
   room_id: "r1",
   name: "Floor Lamp",
   available: true,
+  metadata,
   capabilities: [
     cap("switch", "switch", false, undefined, true),
     cap("bright", "brightness", 0, "%", true),
@@ -86,6 +104,7 @@ const lounge: Room = {
       room_id: "r1",
       name: "Temperature",
       available: true,
+      metadata,
       capabilities: [cap("temperature", "temperature", 22.1, "°C")],
     },
     {
@@ -93,6 +112,7 @@ const lounge: Room = {
       room_id: "r1",
       name: "Humidity",
       available: true,
+      metadata,
       capabilities: [cap("humidity", "humidity", 46, "%")],
     },
     light,
@@ -101,6 +121,7 @@ const lounge: Room = {
       room_id: "r1",
       name: "Climate",
       available: true,
+      metadata,
       capabilities: [cap("target", "target_temperature", 21, "°C", true)],
     },
     {
@@ -108,6 +129,7 @@ const lounge: Room = {
       room_id: "r1",
       name: "Energy Monitor",
       available: true,
+      metadata,
       capabilities: [
         cap("power", "power", 1.8, "kW"),
         cap("energy", "energy", 4.8, "kWh"),
@@ -124,6 +146,7 @@ const outside: Room = {
       room_id: "out",
       name: "Temperature",
       available: true,
+      metadata,
       capabilities: [cap("outside-temperature", "temperature", 15, "°C")],
     },
   ],
@@ -151,6 +174,7 @@ const data: AppData = {
         },
       ],
       cooldown_seconds: 300,
+      last_run: null,
     },
   ],
 };
@@ -201,6 +225,7 @@ beforeEach(() => {
     evidence: "Presence is active in Lounge.",
     next_action: "Haven will adapt as presence moves between rooms.",
     since: new Date().toISOString(),
+    manual_until: null,
   });
   vi.mocked(api.runs).mockResolvedValue([]);
   vi.mocked(api.command).mockResolvedValue({});
@@ -329,6 +354,7 @@ describe("shared components", () => {
           evidence: "No room has reported presence for 15 minutes.",
           next_action: "Haven is watching for your return.",
           since: new Date().toISOString(),
+          manual_until: null,
         }}
       />,
     );
@@ -390,6 +416,7 @@ describe("shared components", () => {
       room_id: "r1",
       name: "Blinds",
       available: true,
+      metadata,
       capabilities: [cap("position", "cover_position", 50, "%", true)],
     };
     wrap(

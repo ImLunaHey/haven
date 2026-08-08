@@ -1,8 +1,10 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
 #[serde(untagged)]
 pub enum CapabilityValue {
     Number(f64),
@@ -28,7 +30,8 @@ impl CapabilityValue {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum CapabilityKind {
     AbsoluteHumidity,
@@ -187,7 +190,8 @@ pub enum CapabilityKind {
     RemoteCommand,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum CapabilityStateClass {
     Measurement,
@@ -196,7 +200,8 @@ pub enum CapabilityStateClass {
     TotalIncreasing,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Capability {
     pub id: Uuid,
     pub kind: CapabilityKind,
@@ -248,7 +253,8 @@ impl Capability {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
+#[ts(export)]
 pub struct DeviceMetadata {
     #[serde(default)]
     pub protocol: Option<String>,
@@ -264,7 +270,8 @@ pub struct DeviceMetadata {
     pub last_seen: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Device {
     pub id: Uuid,
     pub room_id: Uuid,
@@ -275,21 +282,24 @@ pub struct Device {
     pub metadata: DeviceMetadata,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Room {
     pub id: Uuid,
     pub name: String,
     pub devices: Vec<Device>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Home {
     pub id: Uuid,
     pub name: String,
     pub rooms: Vec<Room>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct DeviceEvent {
     pub event_id: Uuid,
     pub device_id: Uuid,
@@ -299,7 +309,8 @@ pub struct DeviceEvent {
     pub source: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RealtimeEvent {
     StateChanged {
@@ -334,14 +345,16 @@ pub enum RealtimeEvent {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct SceneAction {
     pub device_id: Uuid,
     pub capability_id: Uuid,
     pub value: CapabilityValue,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Scene {
     pub id: Uuid,
     pub name: String,
@@ -349,7 +362,8 @@ pub struct Scene {
     pub actions: Vec<SceneAction>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Automation {
     pub id: Uuid,
     pub name: String,
@@ -368,7 +382,8 @@ fn default_automation_cooldown() -> u64 {
     300
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AutomationTrigger {
     CapabilityChanged { capability_id: Uuid },
@@ -380,7 +395,8 @@ pub enum AutomationTrigger {
     Manual,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum ComparisonOperator {
     Equal,
@@ -389,7 +405,8 @@ pub enum ComparisonOperator {
     LessThan,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AutomationCondition {
     Comparison {
@@ -410,7 +427,8 @@ pub enum AutomationCondition {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AutomationAction {
     SetCapability {
@@ -432,7 +450,8 @@ pub enum AutomationAction {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct AutomationRun {
     pub id: Uuid,
     pub automation_id: Uuid,
@@ -444,7 +463,8 @@ pub struct AutomationRun {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Notification {
     pub id: Uuid,
     pub message: String,
@@ -452,7 +472,8 @@ pub struct Notification {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct ActivityEntry {
     pub id: Uuid,
     pub kind: String,
@@ -462,7 +483,8 @@ pub struct ActivityEntry {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum HouseholdMode {
     Home,
@@ -471,7 +493,8 @@ pub enum HouseholdMode {
     Holiday,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct HouseholdContext {
     pub mode: HouseholdMode,
     pub occupied_rooms: Vec<String>,
