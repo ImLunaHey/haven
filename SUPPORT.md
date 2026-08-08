@@ -40,7 +40,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
 | Device tracker / person / zone | 🟡 | ✅ | Location/coordinates and household presence are typed; geofencing and identity pending |
 | Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
-| Weather | 🟡 | ✅ | Weather condition and individual sensors are typed; structured forecast series pending |
+| Weather | ✅ | ✅ | Typed current conditions plus bounded hourly temperature, low, precipitation, wind and condition forecast series with responsive UI |
 | Calendar / todo | ✅ | ✅ | Persisted CRUD APIs, realtime updates, responsive Planner UI and backup/restore work locally |
 | Conversation | ✅ | ✅ | Local typed intents query state and calendars, create to-dos, activate scenes and command devices through the normal backend path |
 | Voice assist | 🟡 | ✅ | Conversation/intent API works; wake-word, speech-to-text and text-to-speech audio pipeline pending |

@@ -1835,6 +1835,41 @@ header p {
 .calendar-panel {
   grid-column: 1 / -1;
 }
+.weather-panel {
+  grid-column: 1 / -1;
+}
+.forecast-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 7px;
+  padding: 10px 0 2px;
+}
+.forecast-strip > div {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 6px;
+  border: 1px solid var(--separator);
+  border-radius: var(--control-radius);
+  background: var(--surface-muted);
+}
+.forecast-strip time,
+.forecast-strip small {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+.forecast-strip > div > svg {
+  width: 18px;
+  color: var(--accent);
+}
+.forecast-strip small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.forecast-strip small svg {
+  width: 10px;
+}
 .planner-panel .panel-head > svg {
   width: 18px;
   color: var(--accent);
@@ -1931,6 +1966,9 @@ header p {
     grid-template-columns: 1fr;
   }
   .calendar-panel {
+    grid-column: auto;
+  }
+  .weather-panel {
     grid-column: auto;
   }
   .calendar-create {

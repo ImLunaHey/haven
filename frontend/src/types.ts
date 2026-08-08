@@ -22,6 +22,7 @@ export type { UserRole } from "../../shared/generated/UserRole";
 export type { CalendarEvent } from "../../shared/generated/CalendarEvent";
 export type { TodoItem } from "../../shared/generated/TodoItem";
 export type { ConversationResponse } from "../../shared/generated/ConversationResponse";
+export type { WeatherForecast } from "../../shared/generated/WeatherForecast";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

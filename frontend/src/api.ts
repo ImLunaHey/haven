@@ -26,6 +26,7 @@ import type {
   TodoItem,
   TodoInput,
   ConversationResponse,
+  WeatherForecast,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -84,6 +85,7 @@ export const api = {
   deleteTodo: (id: string) => requestStatus(`/api/todos/${id}`, { method: "DELETE" }),
   conversation: (text: string) =>
     request<ConversationResponse>("/api/conversation", { method: "POST", body: JSON.stringify({ text }) }),
+  weather: (hours = 48) => request<WeatherForecast>(`/api/weather?hours=${hours}`),
   scenes: () => request<Scene[]>("/api/scenes"),
   automations: () => request<Automation[]>("/api/automations"),
   schedules: () => request<ScheduledRoutine[]>("/api/schedules"),

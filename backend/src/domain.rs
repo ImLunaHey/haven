@@ -363,6 +363,26 @@ pub struct ConversationResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
+pub struct WeatherForecastPoint {
+    pub timestamp: DateTime<Utc>,
+    pub condition: String,
+    pub temperature: f64,
+    pub temperature_low: f64,
+    pub precipitation_probability: f64,
+    pub wind_speed: f64,
+    pub wind_bearing: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WeatherForecast {
+    pub generated_at: DateTime<Utc>,
+    pub unit: String,
+    pub points: Vec<WeatherForecastPoint>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct DeviceEvent {
     pub event_id: Uuid,
     pub device_id: Uuid,

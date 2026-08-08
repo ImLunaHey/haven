@@ -167,6 +167,11 @@ struct ConversationInput {
 }
 
 #[derive(Deserialize)]
+struct WeatherQuery {
+    hours: Option<usize>,
+}
+
+#[derive(Deserialize)]
 struct LoginInput {
     username: String,
     password: String,
@@ -349,6 +354,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/todos", get(todos).post(create_todo))
         .route("/api/todos/{id}", put(update_todo).delete(delete_todo))
         .route("/api/conversation", post(conversation))
+        .route("/api/weather", get(weather))
         .route("/api/schedules", get(schedules))
         .route("/api/integrations/discovered", get(discovered_devices))
         .route(
@@ -1793,6 +1799,67 @@ async fn conversation(
         speech: "I couldn't match that to a home, scene, device, calendar, or to-do action yet."
             .into(),
         action: None,
+    }))
+}
+async fn weather(
+    State(s): State<AppState>,
+    Query(query): Query<WeatherQuery>,
+) -> Result<Json<WeatherForecast>, StatusCode> {
+    let hours = query.hours.unwrap_or(48);
+    if !(1..=168).contains(&hours) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let outside = s
+        .home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .find(|room| room.name.eq_ignore_ascii_case("outside"))
+        .and_then(|room| {
+            room.devices
+                .iter()
+                .flat_map(|device| &device.capabilities)
+                .find(|capability| matches!(capability.kind, CapabilityKind::Temperature))
+                .and_then(|capability| capability.value.number())
+        })
+        .unwrap_or(14.0);
+    let generated_at = Utc::now();
+    let points = (0..hours)
+        .map(|offset| {
+            let timestamp = generated_at + Duration::hours(offset as i64);
+            let phase = (f64::from(timestamp.hour()) - 14.0) / 24.0 * std::f64::consts::TAU;
+            let day_wave = phase.cos() * 3.2;
+            let slow_wave = ((offset as f64) / 18.0).sin() * 1.1;
+            let precipitation_probability = if offset % 17 > 12 {
+                68.0
+            } else {
+                12.0 + (offset % 5) as f64 * 4.0
+            };
+            WeatherForecastPoint {
+                timestamp,
+                condition: if precipitation_probability > 50.0 {
+                    "rainy"
+                } else if !(7..=19).contains(&timestamp.hour()) {
+                    "clear_night"
+                } else if offset % 7 < 3 {
+                    "partly_cloudy"
+                } else {
+                    "sunny"
+                }
+                .into(),
+                temperature: ((outside + day_wave + slow_wave) * 10.0).round() / 10.0,
+                temperature_low: ((outside + day_wave + slow_wave - 2.4) * 10.0).round() / 10.0,
+                precipitation_probability,
+                wind_speed: (9.0 + ((offset as f64) / 5.0).sin() * 4.0).max(0.0),
+                wind_bearing: (215.0 + offset as f64 * 7.0) % 360.0,
+            }
+        })
+        .collect();
+    Ok(Json(WeatherForecast {
+        generated_at,
+        unit: "°C".into(),
+        points,
     }))
 }
 async fn discovered_devices(

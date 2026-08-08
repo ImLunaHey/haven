@@ -32,6 +32,7 @@ import AreaManager from "../components/AreaManager";
 import CalendarPanel from "../components/CalendarPanel";
 import ConversationPanel from "../components/ConversationPanel";
 import TodoPanel from "../components/TodoPanel";
+import WeatherPanel from "../components/WeatherPanel";
 import BackupControls from "../components/BackupControls";
 import SceneEditor from "../components/SceneEditor";
 import Dashboard from "../pages/Dashboard";
@@ -72,6 +73,7 @@ vi.mock("../api", () => ({
     updateTodo: vi.fn(),
     deleteTodo: vi.fn(),
     conversation: vi.fn(),
+    weather: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
     schedules: vi.fn(),
@@ -282,6 +284,11 @@ beforeEach(() => {
   vi.mocked(api.updateTodo).mockImplementation(async (id, input) => ({ id, ...input }));
   vi.mocked(api.deleteTodo).mockResolvedValue();
   vi.mocked(api.conversation).mockResolvedValue({ speech: "Lounge is 22.1°C.", action: "state_queried" });
+  vi.mocked(api.weather).mockResolvedValue({
+    generated_at: new Date().toISOString(),
+    unit: "°C",
+    points: [{ timestamp: new Date().toISOString(), condition: "partly_cloudy", temperature: 15.2, temperature_low: 12.8, precipitation_probability: 20, wind_speed: 9, wind_bearing: 215 }],
+  });
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
   vi.mocked(api.schedules).mockResolvedValue([]);
@@ -656,6 +663,11 @@ describe("shared components", () => {
     expect(screen.getByText("Ask Haven")).toBeInTheDocument();
     expect(screen.getByText("To-do")).toBeInTheDocument();
     expect(screen.getByText("Calendar")).toBeInTheDocument();
+  });
+  it("renders structured weather forecasts", async () => {
+    wrap(<WeatherPanel />);
+    expect(await screen.findByText("15.2°C")).toBeInTheDocument();
+    expect(api.weather).toHaveBeenCalledWith(48);
   });
   it("commands DeviceRow", async () => {
     wrap(<DeviceRow device={light} />);
