@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -22,6 +22,7 @@ import ScheduleList from "../components/ScheduleList";
 import NativeDiscovery from "../components/NativeDiscovery";
 import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
 import AutomationEditor from "../components/AutomationEditor";
+import DeviceCapabilityControl from "../components/DeviceCapabilityControl";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -382,6 +383,27 @@ describe("shared components", () => {
       screen.getByRole("button", { name: "Turn on Floor Lamp" }),
     );
     expect(api.command).toHaveBeenCalled();
+  });
+  it("controls cover positions through the backend", async () => {
+    const blinds: Device = {
+      id: "blinds",
+      room_id: "r1",
+      name: "Blinds",
+      available: true,
+      capabilities: [cap("position", "cover_position", 50, "%", true)],
+    };
+    wrap(
+      <DeviceCapabilityControl
+        device={blinds}
+        capability={blinds.capabilities[0]}
+      />,
+    );
+    fireEvent.change(screen.getByRole("slider", { name: "Blinds cover_position" }), {
+      target: { value: "75" },
+    });
+    await waitFor(() =>
+      expect(api.command).toHaveBeenLastCalledWith("blinds", "position", 75),
+    );
   });
   it("renders MiniChart", async () => {
     wrap(<MiniChart capability={lounge.devices[0].capabilities[0]} />);

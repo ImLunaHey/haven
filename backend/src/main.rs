@@ -756,13 +756,14 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let home = s.home.read().await;
-    let capability_ids = home
+    let capabilities = home
         .rooms
         .iter()
         .flat_map(|r| &r.devices)
         .flat_map(|d| &d.capabilities)
-        .map(|capability| capability.id)
-        .collect::<HashSet<_>>();
+        .map(|capability| (capability.id, capability.clone()))
+        .collect::<HashMap<_, _>>();
+    let capability_ids = capabilities.keys().copied().collect::<HashSet<_>>();
     let room_ids = home
         .rooms
         .iter()
@@ -805,9 +806,13 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
         .map(|scene| scene.id)
         .collect::<HashSet<_>>();
     let actions_valid = input.actions.iter().all(|action| match action {
-        AutomationAction::SetCapability { capability_id, .. } => {
-            capability_ids.contains(capability_id)
-        }
+        AutomationAction::SetCapability {
+            capability_id,
+            value,
+            ..
+        } => capabilities
+            .get(capability_id)
+            .is_some_and(|capability| capability.writable && capability.accepts(value)),
         AutomationAction::ActivateScene { scene_id } => scene_ids.contains(scene_id),
         AutomationAction::CreateNotification { message }
         | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
@@ -1335,6 +1340,9 @@ async fn apply_event(
         .find(|d| d.id == device_id)
         .and_then(|d| d.capabilities.iter_mut().find(|c| c.id == capability_id))
         .ok_or(StatusCode::NOT_FOUND)?;
+    if !cap.accepts(&value) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
     let previous = cap.value.clone();
     cap.value = value.clone();
     drop(home);

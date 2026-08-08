@@ -244,7 +244,14 @@ pub fn decode_bthome_v2(data: &[u8]) -> Vec<ObservedCapability> {
             0x0f..=0x2d if id != 0x12 && id != 0x13 && id != 0x14 => bthome_object_capability(id)
                 .and_then(|kind| {
                     take_unsigned(data, &mut offset, 1).map(|value| {
-                        boolean_observation(kind, if id == 0x28 { value == 0 } else { value != 0 })
+                        boolean_observation(
+                            kind,
+                            if matches!(id, 0x1f | 0x28) {
+                                value == 0
+                            } else {
+                                value != 0
+                            },
+                        )
                     })
                 }),
             0x12 => take_unsigned(data, &mut offset, 2)
@@ -539,6 +546,13 @@ mod tests {
         );
         assert!(matches!(decoded[1].kind, CapabilityKind::Timestamp));
         assert_eq!(decoded[2].value, CapabilityValue::Text("Hello".into()));
+    }
+
+    #[test]
+    fn normalises_bthome_lock_to_true_when_locked() {
+        let decoded = decode_bthome_v2(&[0x40, 0x1f, 0x00, 0x1f, 0x01]);
+        assert_eq!(decoded[0].value, CapabilityValue::Boolean(true));
+        assert_eq!(decoded[1].value, CapabilityValue::Boolean(false));
     }
 
     #[test]

@@ -28,19 +28,19 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | --- | --- | --- | --- |
 | Sensor / binary sensor | ✅ | ✅ | Typed values, history and realtime state |
 | Switch / light / fan | ✅ | ✅ | Power and brightness controls; advanced colour/effects/fan modes pending |
-| Lock | 🟡 | ✅ | State model exists; lock-code management and a dedicated UI are pending |
+| Lock | 🟡 | ✅ | Typed state, simulator control, scene/automation actions and BTHome readings work; credentials and hardware command adapters pending |
 | Climate | 🟡 | ✅ | Current/target temperature works; HVAC modes, presets and humidity control pending |
-| Media player | 🟡 | ✅ | Model placeholder only; playback, source and volume controls pending |
-| Cover / valve | ❌ | ✅ | Position, tilt and open/close model pending |
-| Alarm control panel / siren | ❌ | ✅ | Pending security domain |
-| Camera / image | ❌ | ✅ | Pending local stream and snapshot pipeline |
+| Media player | 🟡 | ✅ | Playback state, source, volume, mute and position are typed; transport-specific commands pending |
+| Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work in simulation; hardware adapters pending |
+| Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
+| Camera / image | 🟡 | ✅ | Stream/snapshot capabilities are typed; local media pipeline pending |
 | Button / event | 🟡 | ✅ | BTHome button events decode; automation trigger/editor integration pending |
-| Number / select / text | 🟡 | ✅ | Values/options are modelled; generic controls pending |
-| Humidifier / water heater | ❌ | ✅ | Pending dedicated operating modes |
-| Vacuum / lawn mower | ❌ | ✅ | Pending activity, dock and job state models |
-| Device tracker / person / zone | 🟡 | ✅ | Household presence context exists; geofencing and identity pending |
-| Remote / update | ❌ | ✅ | Pending command and firmware-update models |
-| Weather | 🟡 | ✅ | Individual weather sensors work; forecast entity model pending |
+| Number / select / text | 🟡 | ✅ | Typed values, constraints/options and select controls work; dedicated editors are still expanding |
+| Humidifier / water heater | 🟡 | ✅ | Mode, target humidity and temperature ranges are typed; hardware adapters pending |
+| Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
+| Device tracker / person / zone | 🟡 | ✅ | Location/coordinates and household presence are typed; geofencing and identity pending |
+| Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
+| Weather | 🟡 | ✅ | Weather condition and individual sensors are typed; structured forecast series pending |
 | Calendar / todo / conversation / voice assist | ❌ | ✅ | Outside the current device-control vertical slice |
 
 ## Integrations and transports

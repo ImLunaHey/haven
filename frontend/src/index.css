@@ -1724,6 +1724,34 @@ header p {
   color: #3478f6;
   background: #e7f0ff;
 }
+.position-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(190px, 34vw);
+}
+.position-control input {
+  width: 100%;
+  min-width: 70px;
+  accent-color: var(--accent);
+}
+.position-control output {
+  min-width: 32px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.device-select {
+  max-width: 180px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 7px 9px;
+  text-transform: capitalize;
+}
 .panels {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

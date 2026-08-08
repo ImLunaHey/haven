@@ -141,6 +141,50 @@ pub enum CapabilityKind {
     UpdateAvailable,
     Vibration,
     Window,
+    ColorTemperature,
+    ColorHue,
+    ColorSaturation,
+    ColorX,
+    ColorY,
+    Effect,
+    FanPercentage,
+    FanPresetMode,
+    FanOscillating,
+    FanDirection,
+    CoverPosition,
+    CoverTilt,
+    CoverState,
+    ValvePosition,
+    HvacMode,
+    HvacAction,
+    ClimatePreset,
+    TargetHumidity,
+    MediaState,
+    MediaVolume,
+    MediaMuted,
+    MediaSource,
+    MediaPosition,
+    AlarmState,
+    Siren,
+    SirenTone,
+    SirenDuration,
+    CameraStream,
+    Snapshot,
+    HumidifierMode,
+    WaterHeaterMode,
+    TargetTemperatureHigh,
+    TargetTemperatureLow,
+    VacuumState,
+    VacuumFanSpeed,
+    LawnMowerState,
+    Latitude,
+    Longitude,
+    Location,
+    WeatherCondition,
+    UpdateVersion,
+    UpdateProgress,
+    UpdateInstalling,
+    RemoteCommand,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -164,6 +208,44 @@ pub struct Capability {
     pub state_class: Option<CapabilityStateClass>,
     #[serde(default)]
     pub options: Vec<String>,
+}
+
+impl Capability {
+    pub fn accepts(&self, value: &CapabilityValue) -> bool {
+        let same_type = matches!(
+            (&self.value, value),
+            (CapabilityValue::Number(_), CapabilityValue::Number(_))
+                | (CapabilityValue::Boolean(_), CapabilityValue::Boolean(_))
+                | (CapabilityValue::Text(_), CapabilityValue::Text(_))
+        );
+        if !same_type {
+            return false;
+        }
+        match value {
+            CapabilityValue::Number(number) if !number.is_finite() => false,
+            CapabilityValue::Number(number)
+                if matches!(
+                    self.kind,
+                    CapabilityKind::Brightness
+                        | CapabilityKind::Battery
+                        | CapabilityKind::Humidity
+                        | CapabilityKind::CoverPosition
+                        | CapabilityKind::CoverTilt
+                        | CapabilityKind::ValvePosition
+                        | CapabilityKind::FanPercentage
+                        | CapabilityKind::TargetHumidity
+                        | CapabilityKind::MediaVolume
+                        | CapabilityKind::UpdateProgress
+                ) =>
+            {
+                (0.0..=100.0).contains(number)
+            }
+            CapabilityValue::Text(value) if !self.options.is_empty() => {
+                self.options.iter().any(|option| option == value)
+            }
+            _ => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -401,5 +483,22 @@ mod tests {
     fn typed_values_only_expose_matching_kind() {
         assert_eq!(CapabilityValue::Number(2.0).number(), Some(2.0));
         assert_eq!(CapabilityValue::Boolean(true).number(), None);
+    }
+
+    #[test]
+    fn capability_constraints_reject_wrong_types_and_ranges() {
+        let capability = Capability {
+            id: Uuid::new_v4(),
+            kind: CapabilityKind::CoverPosition,
+            name: "Position".into(),
+            writable: true,
+            unit: Some("%".into()),
+            value: CapabilityValue::Number(50.0),
+            state_class: None,
+            options: vec![],
+        };
+        assert!(capability.accepts(&CapabilityValue::Number(100.0)));
+        assert!(!capability.accepts(&CapabilityValue::Number(101.0)));
+        assert!(!capability.accepts(&CapabilityValue::Boolean(true)));
     }
 }

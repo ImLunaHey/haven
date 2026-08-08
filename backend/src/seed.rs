@@ -76,6 +76,22 @@ fn presence(room: Uuid) -> Device {
         metadata: DeviceMetadata::default(),
     }
 }
+fn position_device(room: Uuid, name: &str, kind: CapabilityKind, value: f64) -> Device {
+    Device {
+        id: Uuid::new_v4(),
+        room_id: room,
+        name: name.into(),
+        available: true,
+        capabilities: vec![cap(
+            kind,
+            "Position",
+            CapabilityValue::Number(value),
+            Some("%"),
+            true,
+        )],
+        metadata: DeviceMetadata::default(),
+    }
+}
 pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     let mut rooms = vec![];
     for (name, temp, hum) in [
@@ -142,6 +158,36 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 ],
                 metadata: DeviceMetadata::default(),
             });
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
+                name: "Front Door".into(),
+                available: true,
+                capabilities: vec![cap(
+                    CapabilityKind::Lock,
+                    "Locked",
+                    CapabilityValue::Boolean(true),
+                    None,
+                    true,
+                )],
+                metadata: DeviceMetadata::default(),
+            });
+        }
+        if name == "Bedroom" {
+            devices.push(position_device(
+                id,
+                "Blinds",
+                CapabilityKind::CoverPosition,
+                100.0,
+            ));
+        }
+        if name == "Kitchen" {
+            devices.push(position_device(
+                id,
+                "Water Valve",
+                CapabilityKind::ValvePosition,
+                100.0,
+            ));
         }
         if name == "Bathroom" || name == "Lounge" {
             devices.push(Device {
@@ -197,6 +243,9 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     let (fan, fan_c) = find("Bathroom", "Fan", |k| matches!(k, CapabilityKind::Fan));
     let (_, humidity) = find("Bathroom", "Humidity", |k| {
         matches!(k, CapabilityKind::Humidity)
+    });
+    let (front_door, front_door_lock) = find("Lounge", "Front Door", |kind| {
+        matches!(kind, CapabilityKind::Lock)
     });
     let movie = Scene {
         id: Uuid::new_v4(),
@@ -264,6 +313,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     capability_id: floor_s,
                     value: CapabilityValue::Boolean(false),
                 },
+                SceneAction {
+                    device_id: front_door,
+                    capability_id: front_door_lock,
+                    value: CapabilityValue::Boolean(true),
+                },
             ],
         },
         Scene {
@@ -285,6 +339,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                     device_id: floor,
                     capability_id: floor_s,
                     value: CapabilityValue::Boolean(false),
+                },
+                SceneAction {
+                    device_id: front_door,
+                    capability_id: front_door_lock,
+                    value: CapabilityValue::Boolean(true),
                 },
             ],
         },
