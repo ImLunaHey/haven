@@ -134,6 +134,23 @@ struct LoginInput {
     password: String,
 }
 
+#[derive(Serialize, Deserialize)]
+struct BackupBundle {
+    format: String,
+    version: u32,
+    created_at: chrono::DateTime<Utc>,
+    snapshot: storage::PlatformSnapshot,
+}
+
+#[derive(Serialize)]
+struct BackupSummary {
+    restored_at: chrono::DateTime<Utc>,
+    rooms: usize,
+    devices: usize,
+    automations: usize,
+    scenes: usize,
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     if std::env::args().any(|argument| argument == "--hash-password") {
@@ -282,6 +299,8 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
+        .route("/api/backups/export", get(export_backup))
+        .route("/api/backups/restore", post(restore_backup))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             authorize_request,
@@ -433,18 +452,223 @@ async fn authorize_request(
     let Some(user) = authenticated_user(&state, token).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    if !role_allows(&user.role, request.method()) {
+    if !role_allows(&user.role, request.method(), request.uri().path()) {
         return StatusCode::FORBIDDEN.into_response();
     }
     next.run(request).await
 }
 
-fn role_allows(role: &UserRole, method: &Method) -> bool {
+fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
     match role {
         UserRole::Owner => true,
-        UserRole::Member => method != Method::DELETE,
+        UserRole::Member => method != Method::DELETE && path != "/api/backups/restore",
         UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
     }
+}
+
+async fn export_backup(State(state): State<AppState>) -> Response {
+    let bundle = BackupBundle {
+        format: "haven-backup".into(),
+        version: 1,
+        created_at: Utc::now(),
+        snapshot: platform_snapshot(&state).await,
+    };
+    let mut response = Json(bundle).into_response();
+    response.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=haven-backup.json"),
+    );
+    response
+}
+
+async fn restore_backup(
+    State(state): State<AppState>,
+    Json(bundle): Json<BackupBundle>,
+) -> Result<Json<BackupSummary>, StatusCode> {
+    validate_backup(&bundle)?;
+    if let Some(pool) = &state.pool {
+        storage::save(pool, &bundle.snapshot)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "backup restore persistence failed");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+    }
+    let snapshot = bundle.snapshot;
+    let summary = BackupSummary {
+        restored_at: Utc::now(),
+        rooms: snapshot.home.rooms.len(),
+        devices: snapshot
+            .home
+            .rooms
+            .iter()
+            .map(|room| room.devices.len())
+            .sum(),
+        automations: snapshot.automations.len(),
+        scenes: snapshot.scenes.len(),
+    };
+    *state.home.write().await = snapshot.home;
+    *state.scenes.write().await = snapshot.scenes;
+    *state.automations.write().await = snapshot.automations;
+    *state.runs.write().await = snapshot.runs;
+    *state.notifications.write().await = snapshot.notifications;
+    *state.activity.write().await = snapshot.activity;
+    if let Some(context) = snapshot.context {
+        *state.context.write().await = context;
+    }
+    let _ = state.tx.send(RealtimeEvent::PlatformRestored {
+        timestamp: summary.restored_at,
+    });
+    Ok(Json(summary))
+}
+
+async fn platform_snapshot(state: &AppState) -> storage::PlatformSnapshot {
+    storage::PlatformSnapshot {
+        home: state.home.read().await.clone(),
+        scenes: state.scenes.read().await.clone(),
+        automations: state.automations.read().await.clone(),
+        runs: state.runs.read().await.clone(),
+        notifications: state.notifications.read().await.clone(),
+        activity: state.activity.read().await.clone(),
+        context: Some(state.context.read().await.clone()),
+    }
+}
+
+fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
+    if bundle.format != "haven-backup" || bundle.version != 1 {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    if bundle.snapshot.home.name.trim().is_empty() {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let mut room_ids = HashSet::new();
+    let mut device_ids = HashSet::new();
+    let mut capability_ids = HashSet::new();
+    let mut capability_index = HashMap::new();
+    for room in &bundle.snapshot.home.rooms {
+        if !room_ids.insert(room.id) || room.name.trim().is_empty() {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        for device in &room.devices {
+            if device.room_id != room.id
+                || !device_ids.insert(device.id)
+                || device.name.trim().is_empty()
+            {
+                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            }
+            for capability in &device.capabilities {
+                if !capability_ids.insert(capability.id) || !capability.accepts(&capability.value) {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                capability_index.insert(capability.id, (device.id, capability));
+            }
+        }
+    }
+    let mut scene_ids = HashSet::new();
+    for scene in &bundle.snapshot.scenes {
+        if !scene_ids.insert(scene.id) || scene.name.trim().is_empty() {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        for action in &scene.actions {
+            let Some((device_id, capability)) = capability_index.get(&action.capability_id) else {
+                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            };
+            if *device_id != action.device_id
+                || !capability.writable
+                || !capability.accepts(&action.value)
+            {
+                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            }
+        }
+    }
+    let mut automation_ids = HashSet::new();
+    for automation in &bundle.snapshot.automations {
+        if !automation_ids.insert(automation.id) || automation.name.trim().is_empty() {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        let trigger_capability = match &automation.trigger {
+            AutomationTrigger::CapabilityChanged { capability_id }
+            | AutomationTrigger::NumericAbove { capability_id, .. }
+            | AutomationTrigger::NumericBelow { capability_id, .. }
+            | AutomationTrigger::BooleanBecameTrue { capability_id }
+            | AutomationTrigger::BooleanBecameFalse { capability_id } => Some(capability_id),
+            AutomationTrigger::Time { time, .. } => {
+                if NaiveTime::parse_from_str(time, "%H:%M").is_err() {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                None
+            }
+            AutomationTrigger::Manual => None,
+        };
+        if trigger_capability.is_some_and(|id| !capability_ids.contains(id)) {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        for condition in &automation.conditions {
+            match condition {
+                AutomationCondition::Comparison {
+                    capability_id,
+                    value,
+                    ..
+                } if capability_index
+                    .get(capability_id)
+                    .is_none_or(|(_, capability)| !capability.accepts(value)) =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                AutomationCondition::RoomOccupancy { room_id, .. }
+                    if !room_ids.contains(room_id) =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                AutomationCondition::TimeRange { start, end }
+                    if NaiveTime::parse_from_str(start, "%H:%M").is_err()
+                        || NaiveTime::parse_from_str(end, "%H:%M").is_err() =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                _ => {}
+            }
+        }
+        for action in &automation.actions {
+            match action {
+                AutomationAction::SetCapability {
+                    device_id,
+                    capability_id,
+                    value,
+                } => {
+                    let Some((expected_device, capability)) = capability_index.get(capability_id)
+                    else {
+                        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                    };
+                    if expected_device != device_id
+                        || !capability.writable
+                        || !capability.accepts(value)
+                    {
+                        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                    }
+                }
+                AutomationAction::ActivateScene { scene_id } if !scene_ids.contains(scene_id) => {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                AutomationAction::CreateNotification { message }
+                | AutomationAction::LogEvent { message }
+                    if message.trim().is_empty() =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                _ => {}
+            }
+        }
+    }
+    if bundle
+        .snapshot
+        .runs
+        .iter()
+        .any(|run| !automation_ids.contains(&run.automation_id))
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    Ok(())
 }
 
 fn trim_login_failures(
@@ -2203,11 +2427,32 @@ mod tests {
 
     #[test]
     fn auth_roles_enforce_mutation_boundaries() {
-        assert!(role_allows(&UserRole::Owner, &Method::DELETE));
-        assert!(role_allows(&UserRole::Member, &Method::POST));
-        assert!(!role_allows(&UserRole::Member, &Method::DELETE));
-        assert!(role_allows(&UserRole::Viewer, &Method::GET));
-        assert!(!role_allows(&UserRole::Viewer, &Method::POST));
+        assert!(role_allows(
+            &UserRole::Owner,
+            &Method::DELETE,
+            "/api/automations/1"
+        ));
+        assert!(role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/scenes/1/activate"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::DELETE,
+            "/api/automations/1"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/backups/restore"
+        ));
+        assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
+        assert!(!role_allows(
+            &UserRole::Viewer,
+            &Method::POST,
+            "/api/context/mode"
+        ));
     }
 
     #[test]
@@ -2220,6 +2465,30 @@ mod tests {
         ]);
         trim_login_failures(&mut failures, now, 300);
         assert_eq!(failures.len(), 2);
+    }
+
+    #[test]
+    fn backup_validation_rejects_dangling_scene_actions() {
+        let (home, mut scenes, automations) = seed::seed();
+        scenes[0].actions[0].device_id = Uuid::new_v4();
+        let bundle = BackupBundle {
+            format: "haven-backup".into(),
+            version: 1,
+            created_at: Utc::now(),
+            snapshot: storage::PlatformSnapshot {
+                home,
+                scenes,
+                automations,
+                runs: VecDeque::new(),
+                notifications: VecDeque::new(),
+                activity: VecDeque::new(),
+                context: None,
+            },
+        };
+        assert_eq!(
+            validate_backup(&bundle),
+            Err(StatusCode::UNPROCESSABLE_ENTITY)
+        );
     }
 
     #[test]

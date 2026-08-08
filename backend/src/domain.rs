@@ -368,6 +368,9 @@ pub enum RealtimeEvent {
         available: bool,
         timestamp: DateTime<Utc>,
     },
+    PlatformRestored {
+        timestamp: DateTime<Utc>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

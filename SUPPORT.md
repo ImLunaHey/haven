@@ -79,7 +79,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
 | Users/auth/permissions | 🟡 | ✅ | Configured Argon2id accounts, HttpOnly sessions and hot-reloaded owner/member/viewer roles work; account onboarding and password-change UI pending |
-| Backups/restore | ❌ | ✅ | PostgreSQL/config/radio backup bundle pending |
+| Backups/restore | 🟡 | ✅ | Versioned, validated home/state/rules export and owner-only restore work; history, config secrets and radio-network backup are intentionally not in the bundle yet |
 | Voice assistants | ❌ | ✅ | Pending |
 | Add-on/plugin ecosystem | ❌ | ✅ | Stable adapter SDK pending |
 

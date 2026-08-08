@@ -43,7 +43,7 @@ The UI never branches on Zigbee, Matter, BLE, or MQTT. An adapter only needs to 
 
 ## API
 
-Implemented endpoints include health, authentication, home/room/device reads, capability commands, range-filtered history, automations/manual runs, scenes/activation, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
+Implemented endpoints include health, authentication, versioned backup/restore, home/room/device reads, capability commands, range-filtered history, automations/manual runs, scenes/activation, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
 
 ## Current integration boundary
 
