@@ -4,6 +4,11 @@ Haven is a local-first smart-home platform that models the physical home rather 
 
 See [SUPPORT.md](SUPPORT.md) for the maintained Haven versus Home Assistant compatibility matrix. It deliberately distinguishes a modelled capability from a working hardware transport.
 
+For a portable real-device setup, see the
+[apartment hardware test kit](docs/APARTMENT_TEST_KIT.md). It separates devices
+that work through Haven's native BTHome path today from Zigbee hardware that
+still uses Zigbee2MQTT as a temporary radio driver.
+
 Core frontend API types are generated from Rust DTOs with `ts-rs` into
 [`shared/generated`](shared/generated). `cargo test` refreshes them, so contract changes are
 reviewed and committed with the backend change rather than maintained twice by hand.
