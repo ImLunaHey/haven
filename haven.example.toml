@@ -39,6 +39,8 @@ broker = "mqtt://localhost:1883"
 username = ""
 password = ""
 zigbee2mqtt_topic = "zigbee2mqtt"
+# Standard Home Assistant MQTT discovery prefix.
+discovery_topic = "homeassistant"
 
 [zigbee]
 # Direct coordinator access; Zigbee2MQTT is not required.

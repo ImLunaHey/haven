@@ -7,7 +7,7 @@ use ccm::{
     consts::{U4, U13},
 };
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeProtocol {
@@ -45,6 +45,298 @@ pub struct ObservedCapability {
     pub value: CapabilityValue,
     pub unit: Option<String>,
     pub writable: bool,
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MqttDiscoveryEntity {
+    pub address: String,
+    pub name: String,
+    pub state_topic: String,
+    pub command_topic: Option<String>,
+    pub kind: CapabilityKind,
+    pub unit: Option<String>,
+    pub options: Vec<String>,
+    value_field: Option<String>,
+    payload_on: String,
+    payload_off: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct MqttDiscoveryPayload {
+    #[serde(default)]
+    name: String,
+    #[serde(alias = "uniq_id")]
+    unique_id: Option<String>,
+    #[serde(alias = "stat_t")]
+    state_topic: Option<String>,
+    #[serde(alias = "cmd_t")]
+    command_topic: Option<String>,
+    #[serde(alias = "dev_cla")]
+    device_class: Option<String>,
+    #[serde(alias = "unit_of_meas")]
+    unit_of_measurement: Option<String>,
+    #[serde(alias = "val_tpl")]
+    value_template: Option<String>,
+    #[serde(default = "mqtt_on", alias = "pl_on")]
+    payload_on: String,
+    #[serde(default = "mqtt_off", alias = "pl_off")]
+    payload_off: String,
+    #[serde(default)]
+    options: Vec<String>,
+}
+
+fn mqtt_on() -> String {
+    "ON".into()
+}
+fn mqtt_off() -> String {
+    "OFF".into()
+}
+
+/// Parses a standard Home Assistant MQTT discovery config topic and payload.
+pub fn mqtt_discovery_entity(
+    discovery_prefix: &str,
+    topic: &str,
+    payload: &[u8],
+) -> Option<MqttDiscoveryEntity> {
+    let relative = topic.strip_prefix(&format!("{}/", discovery_prefix.trim_end_matches('/')))?;
+    let mut parts = relative.split('/');
+    let component = parts.next()?;
+    let path = parts.collect::<Vec<_>>();
+    if path.last().copied() != Some("config") || path.len() < 2 || payload.is_empty() {
+        return None;
+    }
+    let object_id = path.get(path.len().saturating_sub(2))?.to_string();
+    let config: MqttDiscoveryPayload = serde_json::from_slice(payload).ok()?;
+    let state_topic = config.state_topic?.trim().to_string();
+    if state_topic.is_empty() {
+        return None;
+    }
+    let kind = mqtt_component_kind(component, config.device_class.as_deref())?;
+    let unique_id = config
+        .unique_id
+        .unwrap_or_else(|| format!("{component}:{object_id}"));
+    let name = if config.name.trim().is_empty() {
+        object_id.replace('_', " ")
+    } else {
+        config.name.trim().to_string()
+    };
+    Some(MqttDiscoveryEntity {
+        address: format!("mqtt:{unique_id}"),
+        name,
+        state_topic,
+        command_topic: config
+            .command_topic
+            .filter(|topic| !topic.trim().is_empty()),
+        kind,
+        unit: config.unit_of_measurement,
+        options: config.options,
+        value_field: config.value_template.as_deref().and_then(mqtt_value_field),
+        payload_on: config.payload_on,
+        payload_off: config.payload_off,
+    })
+}
+
+impl MqttDiscoveryEntity {
+    pub fn observation(&self, payload: &[u8]) -> Option<ObservedCapability> {
+        let raw = mqtt_state_value(payload, self.value_field.as_deref())?;
+        let value = match mqtt_kind_value_type(&self.kind) {
+            MqttValueType::Boolean => CapabilityValue::Boolean(mqtt_state_boolean(
+                &raw,
+                &self.payload_on,
+                &self.payload_off,
+                &self.kind,
+            )?),
+            MqttValueType::Number => CapabilityValue::Number(match raw {
+                serde_json::Value::Number(value) => value.as_f64()?,
+                serde_json::Value::String(value) => value.parse().ok()?,
+                _ => return None,
+            }),
+            MqttValueType::Text => CapabilityValue::Text(match raw {
+                serde_json::Value::String(value) => value,
+                value => value.to_string(),
+            }),
+        };
+        Some(ObservedCapability {
+            kind: self.kind.clone(),
+            value,
+            unit: self.unit.clone(),
+            writable: self.command_topic.is_some(),
+            options: self.options.clone(),
+        })
+    }
+
+    pub fn command_payload(&self, value: &CapabilityValue) -> Option<Vec<u8>> {
+        let text = match value {
+            CapabilityValue::Boolean(value) => {
+                if *value {
+                    &self.payload_on
+                } else {
+                    &self.payload_off
+                }
+            }
+            CapabilityValue::Number(value) if value.is_finite() => {
+                return Some(value.to_string().into_bytes());
+            }
+            CapabilityValue::Text(value) => value,
+            _ => return None,
+        };
+        Some(text.as_bytes().to_vec())
+    }
+}
+
+#[derive(Clone, Copy)]
+enum MqttValueType {
+    Boolean,
+    Number,
+    Text,
+}
+
+fn mqtt_component_kind(component: &str, device_class: Option<&str>) -> Option<CapabilityKind> {
+    if let Some(device_class) = device_class
+        && let Ok(kind) = serde_json::from_value::<CapabilityKind>(serde_json::Value::String(
+            device_class.to_string(),
+        ))
+    {
+        return Some(kind);
+    }
+    Some(match component {
+        "binary_sensor" | "input_boolean" => CapabilityKind::GenericBoolean,
+        "switch" | "light" => CapabilityKind::Switch,
+        "fan" => CapabilityKind::Fan,
+        "lock" => CapabilityKind::Lock,
+        "sensor" | "number" | "input_number" => CapabilityKind::Raw,
+        "select" | "input_select" => CapabilityKind::Enumeration,
+        "text" | "input_text" => CapabilityKind::Text,
+        "button" | "device_trigger" | "event" => CapabilityKind::ButtonEvent,
+        "cover" => CapabilityKind::CoverState,
+        "valve" => CapabilityKind::ValvePosition,
+        "climate" => CapabilityKind::TargetTemperature,
+        "humidifier" => CapabilityKind::TargetHumidity,
+        "water_heater" => CapabilityKind::TargetTemperature,
+        "siren" => CapabilityKind::Siren,
+        "alarm_control_panel" => CapabilityKind::AlarmState,
+        "camera" => CapabilityKind::CameraStream,
+        "image" => CapabilityKind::Snapshot,
+        "device_tracker" => CapabilityKind::Location,
+        "update" => CapabilityKind::UpdateVersion,
+        "vacuum" => CapabilityKind::VacuumState,
+        "lawn_mower" => CapabilityKind::LawnMowerState,
+        "remote" => CapabilityKind::RemoteCommand,
+        _ => return None,
+    })
+}
+
+fn mqtt_kind_value_type(kind: &CapabilityKind) -> MqttValueType {
+    if matches!(
+        kind,
+        CapabilityKind::Switch
+            | CapabilityKind::Fan
+            | CapabilityKind::Lock
+            | CapabilityKind::Siren
+            | CapabilityKind::GenericBoolean
+            | CapabilityKind::UpdateInstalling
+            | CapabilityKind::Occupancy
+            | CapabilityKind::Motion
+            | CapabilityKind::Contact
+            | CapabilityKind::Presence
+            | CapabilityKind::Smoke
+            | CapabilityKind::Tamper
+            | CapabilityKind::MoistureDetected
+            | CapabilityKind::Connectivity
+    ) {
+        MqttValueType::Boolean
+    } else if matches!(
+        kind,
+        CapabilityKind::Raw
+            | CapabilityKind::Temperature
+            | CapabilityKind::Humidity
+            | CapabilityKind::Pressure
+            | CapabilityKind::Illuminance
+            | CapabilityKind::Battery
+            | CapabilityKind::Power
+            | CapabilityKind::Energy
+            | CapabilityKind::Current
+            | CapabilityKind::Voltage
+            | CapabilityKind::Frequency
+            | CapabilityKind::Aqi
+            | CapabilityKind::CarbonDioxide
+            | CapabilityKind::CarbonMonoxide
+            | CapabilityKind::Pm1
+            | CapabilityKind::Pm25
+            | CapabilityKind::Pm4
+            | CapabilityKind::Pm10
+            | CapabilityKind::TargetTemperature
+            | CapabilityKind::TargetHumidity
+            | CapabilityKind::ValvePosition
+            | CapabilityKind::UpdateProgress
+    ) {
+        MqttValueType::Number
+    } else {
+        MqttValueType::Text
+    }
+}
+
+fn mqtt_value_field(template: &str) -> Option<String> {
+    let start = template.find("value_json.")? + "value_json.".len();
+    let field = template[start..]
+        .chars()
+        .take_while(|character| character.is_ascii_alphanumeric() || *character == '_')
+        .collect::<String>();
+    (!field.is_empty()).then_some(field)
+}
+
+fn mqtt_state_value(payload: &[u8], field: Option<&str>) -> Option<serde_json::Value> {
+    let text = std::str::from_utf8(payload).ok()?.trim();
+    let parsed = serde_json::from_str::<serde_json::Value>(text)
+        .unwrap_or_else(|_| serde_json::Value::String(text.to_string()));
+    if let Some(field) = field {
+        return parsed.get(field).cloned();
+    }
+    if let serde_json::Value::Object(object) = &parsed {
+        object.get("state").or_else(|| object.get("value")).cloned()
+    } else {
+        Some(parsed)
+    }
+}
+
+fn mqtt_state_boolean(
+    value: &serde_json::Value,
+    payload_on: &str,
+    payload_off: &str,
+    kind: &CapabilityKind,
+) -> Option<bool> {
+    if let Some(value) = value.as_bool() {
+        return Some(value);
+    }
+    if let Some(value) = value.as_f64() {
+        return match value {
+            1.0 => Some(true),
+            0.0 => Some(false),
+            _ => None,
+        };
+    }
+    let value = value.as_str()?.trim();
+    if value.eq_ignore_ascii_case(payload_on) {
+        return Some(true);
+    }
+    if value.eq_ignore_ascii_case(payload_off) {
+        return Some(false);
+    }
+    let normalised = value.to_ascii_lowercase();
+    if matches!(kind, CapabilityKind::Lock) {
+        return match normalised.as_str() {
+            "locked" => Some(true),
+            "unlocked" => Some(false),
+            _ => None,
+        };
+    }
+    match normalised.as_str() {
+        "true" | "on" | "open" | "home" | "detected" => Some(true),
+        "false" | "off" | "closed" | "not_home" | "clear" => Some(false),
+        _ => None,
+    }
 }
 
 pub trait IntegrationAdapter: Send + Sync {
@@ -263,6 +555,7 @@ pub fn zigbee2mqtt_observations(payload: &serde_json::Value) -> Vec<ObservedCapa
                 value,
                 unit: unit.map(str::to_owned),
                 writable,
+                options: vec![],
             })
         })
         .collect()
@@ -553,6 +846,7 @@ fn boolean_observation(kind: CapabilityKind, value: bool) -> ObservedCapability 
         value: CapabilityValue::Boolean(value),
         unit: None,
         writable: false,
+        options: vec![],
     }
 }
 
@@ -562,6 +856,7 @@ fn text_observation(kind: CapabilityKind, value: impl Into<String>) -> ObservedC
         value: CapabilityValue::Text(value.into()),
         unit: None,
         writable: false,
+        options: vec![],
     }
 }
 
@@ -633,6 +928,7 @@ fn observation(kind: CapabilityKind, value: f64, unit: &str) -> ObservedCapabili
         value: CapabilityValue::Number(value),
         unit: Some(unit.into()),
         writable: false,
+        options: vec![],
     }
 }
 
@@ -668,6 +964,66 @@ mod tests {
             bthome_object_capability(0x12),
             Some(CapabilityKind::CarbonDioxide)
         ));
+    }
+
+    #[test]
+    fn parses_home_assistant_mqtt_sensor_discovery_and_json_state() {
+        let entity = mqtt_discovery_entity(
+            "homeassistant",
+            "homeassistant/sensor/lounge/temperature/config",
+            r#"{"name":"Lounge temperature","unique_id":"lounge_temp","state_topic":"flat/lounge","device_class":"temperature","unit_of_measurement":"°C","value_template":"{{ value_json.temperature }}"}"#.as_bytes(),
+        )
+        .expect("valid discovery config");
+        assert_eq!(entity.address, "mqtt:lounge_temp");
+        assert!(matches!(entity.kind, CapabilityKind::Temperature));
+        let observed = entity
+            .observation(br#"{"temperature":22.4}"#)
+            .expect("numeric observation");
+        assert_eq!(observed.value, CapabilityValue::Number(22.4));
+        assert_eq!(observed.unit.as_deref(), Some("°C"));
+    }
+
+    #[test]
+    fn parses_home_assistant_mqtt_switch_and_encodes_commands() {
+        let entity = mqtt_discovery_entity(
+            "homeassistant",
+            "homeassistant/switch/floor_lamp/config",
+            br#"{"name":"Floor lamp","uniq_id":"floor_lamp","stat_t":"flat/lamp/state","cmd_t":"flat/lamp/set","pl_on":"1","pl_off":"0"}"#,
+        )
+        .expect("valid switch discovery");
+        let on = entity.observation(b"1").expect("on observation");
+        assert_eq!(on.value, CapabilityValue::Boolean(true));
+        assert!(on.writable);
+        assert_eq!(
+            entity.command_payload(&CapabilityValue::Boolean(false)),
+            Some(b"0".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_mqtt_select_options() {
+        let entity = mqtt_discovery_entity(
+            "homeassistant",
+            "homeassistant/select/aircon_mode/config",
+            br#"{"name":"Aircon mode","unique_id":"aircon_mode","state_topic":"flat/aircon/mode","command_topic":"flat/aircon/mode/set","options":["auto","cool","heat"]}"#,
+        )
+        .expect("valid select discovery");
+        let observed = entity.observation(b"cool").expect("select observation");
+        assert_eq!(observed.value, CapabilityValue::Text("cool".into()));
+        assert_eq!(observed.options, vec!["auto", "cool", "heat"]);
+    }
+
+    #[test]
+    fn rejects_unknown_or_malformed_mqtt_discovery() {
+        assert!(mqtt_discovery_entity("homeassistant", "wrong/sensor/a/config", b"{}").is_none());
+        assert!(
+            mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/unknown/a/config",
+                br#"{"state_topic":"a"}"#
+            )
+            .is_none()
+        );
     }
 
     #[test]

@@ -94,6 +94,7 @@ pub struct MqttConfig {
     pub username: String,
     pub password: String,
     pub zigbee2mqtt_topic: String,
+    pub discovery_topic: String,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -230,6 +231,7 @@ impl Default for MqttConfig {
             username: String::new(),
             password: String::new(),
             zigbee2mqtt_topic: "zigbee2mqtt".into(),
+            discovery_topic: "homeassistant".into(),
         }
     }
 }

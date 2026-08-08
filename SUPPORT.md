@@ -53,7 +53,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | ❌ | ✅ | Scanner abstraction supports a future network source |
-| MQTT | 🟡 | ✅ | Hot-reloaded broker session works; general Home Assistant MQTT discovery schema pending |
+| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, state templates, options and command topics work for common single-state entities; advanced templates and multi-property entities remain |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan modes, light colour/effects and button events normalize into typed devices; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
 | Matter | 🟡 | ✅ | Cluster mappings/config exist; controller commissioning/session transport pending |
