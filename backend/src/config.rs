@@ -29,6 +29,8 @@ pub struct Config {
 pub struct AuthConfig {
     pub enabled: bool,
     pub session_hours: i64,
+    pub max_attempts: usize,
+    pub lockout_seconds: i64,
     pub users: Vec<AuthUserConfig>,
 }
 
@@ -45,6 +47,8 @@ impl Default for AuthConfig {
         Self {
             enabled: false,
             session_hours: 24,
+            max_attempts: 5,
+            lockout_seconds: 300,
             users: Vec::new(),
         }
     }
@@ -258,6 +262,16 @@ impl Config {
         anyhow::ensure!(
             (1..=24 * 30).contains(&self.auth.session_hours),
             "{}: auth.session_hours must be between 1 and 720",
+            path.display()
+        );
+        anyhow::ensure!(
+            (3..=20).contains(&self.auth.max_attempts),
+            "{}: auth.max_attempts must be between 3 and 20",
+            path.display()
+        );
+        anyhow::ensure!(
+            (30..=86_400).contains(&self.auth.lockout_seconds),
+            "{}: auth.lockout_seconds must be between 30 and 86400",
             path.display()
         );
         let mut usernames = std::collections::HashSet::new();

@@ -6,6 +6,8 @@ bind = "0.0.0.0:8080"
 # Haven to a shared LAN or tailnet, then add at least one owner below.
 enabled = false
 session_hours = 24
+max_attempts = 5
+lockout_seconds = 300
 
 # Generate a password hash without putting the password in shell history:
 #   cd backend && cargo run -- --hash-password

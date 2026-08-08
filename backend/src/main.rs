@@ -60,6 +60,7 @@ struct AppState {
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
     bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
     sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
+    login_failures: Arc<RwLock<HashMap<String, VecDeque<chrono::DateTime<Utc>>>>>,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -238,6 +239,7 @@ async fn main() -> anyhow::Result<()> {
         mqtt_client: Arc::new(RwLock::new(None)),
         bthome_counters: Arc::new(RwLock::new(HashMap::new())),
         sessions: Arc::new(RwLock::new(HashMap::new())),
+        login_failures: Arc::new(RwLock::new(HashMap::new())),
     };
     tokio::spawn(simulator(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -323,16 +325,35 @@ async fn login(
         })
         .into_response());
     }
-    let Some(configured_user) = config
+    let username_key = input.username.trim().to_lowercase();
+    let now = Utc::now();
+    {
+        let mut failures = state.login_failures.write().await;
+        let attempts = failures.entry(username_key.clone()).or_default();
+        trim_login_failures(attempts, now, config.auth.lockout_seconds);
+        if attempts.len() >= config.auth.max_attempts {
+            return Err(StatusCode::TOO_MANY_REQUESTS);
+        }
+    }
+    let configured_user = config
         .auth
         .users
         .iter()
-        .find(|user| user.username.eq_ignore_ascii_case(input.username.trim()))
-        .cloned()
-    else {
-        return Err(StatusCode::UNAUTHORIZED);
-    };
-    let hash = configured_user.password_hash.clone();
+        .find(|user| user.username.eq_ignore_ascii_case(&username_key))
+        .cloned();
+    // Unknown users verify against a real configured hash too, keeping failure
+    // timing close enough that account names are not disclosed over the LAN.
+    let hash = configured_user
+        .as_ref()
+        .map(|user| user.password_hash.clone())
+        .or_else(|| {
+            config
+                .auth
+                .users
+                .first()
+                .map(|user| user.password_hash.clone())
+        })
+        .ok_or(StatusCode::UNAUTHORIZED)?;
     let password = input.password;
     let valid = tokio::task::spawn_blocking(move || {
         PasswordHash::new(&hash).ok().is_some_and(|parsed| {
@@ -343,19 +364,31 @@ async fn login(
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    if !valid {
+    let Some(configured_user) = configured_user.filter(|_| valid) else {
+        state
+            .login_failures
+            .write()
+            .await
+            .entry(username_key)
+            .or_default()
+            .push_back(now);
         return Err(StatusCode::UNAUTHORIZED);
-    }
+    };
+    state.login_failures.write().await.remove(&username_key);
 
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let max_age = config.auth.session_hours * 60 * 60;
-    state.sessions.write().await.insert(
-        token.clone(),
-        AuthSession {
-            username: configured_user.username.clone(),
-            expires_at: Utc::now() + Duration::hours(config.auth.session_hours),
-        },
-    );
+    {
+        let mut sessions = state.sessions.write().await;
+        sessions.retain(|_, session| session.expires_at > now);
+        sessions.insert(
+            token.clone(),
+            AuthSession {
+                username: configured_user.username.clone(),
+                expires_at: now + Duration::hours(config.auth.session_hours),
+            },
+        );
+    }
     let user = AuthenticatedUser {
         username: configured_user.username,
         name: configured_user.name,
@@ -411,6 +444,17 @@ fn role_allows(role: &UserRole, method: &Method) -> bool {
         UserRole::Owner => true,
         UserRole::Member => method != Method::DELETE,
         UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
+    }
+}
+
+fn trim_login_failures(
+    failures: &mut VecDeque<chrono::DateTime<Utc>>,
+    now: chrono::DateTime<Utc>,
+    lockout_seconds: i64,
+) {
+    let cutoff = now - Duration::seconds(lockout_seconds);
+    while failures.front().is_some_and(|failure| *failure <= cutoff) {
+        failures.pop_front();
     }
 }
 
@@ -2164,6 +2208,18 @@ mod tests {
         assert!(!role_allows(&UserRole::Member, &Method::DELETE));
         assert!(role_allows(&UserRole::Viewer, &Method::GET));
         assert!(!role_allows(&UserRole::Viewer, &Method::POST));
+    }
+
+    #[test]
+    fn login_failure_window_discards_expired_attempts() {
+        let now = Utc::now();
+        let mut failures = VecDeque::from([
+            now - Duration::seconds(301),
+            now - Duration::seconds(20),
+            now - Duration::seconds(10),
+        ]);
+        trim_login_failures(&mut failures, now, 300);
+        assert_eq!(failures.len(), 2);
     }
 
     #[test]
