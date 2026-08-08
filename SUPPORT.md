@@ -29,14 +29,14 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Sensor / binary sensor | ✅ | ✅ | Typed values, history and realtime state |
 | Switch / light / fan | ✅ | ✅ | Power, scaled brightness, fan percentage and oscillation work through simulation and multi-property MQTT discovery; colour/effect hardware schemas remain transport-specific |
 | Lock | 🟡 | ✅ | Typed state, simulator control, scene/automation actions and BTHome readings work; credentials and hardware command adapters pending |
-| Climate | 🟡 | ✅ | Current/target temperature and HVAC modes work through simulation and multi-property MQTT discovery; presets and physical-controller verification remain |
+| Climate | 🟡 | ✅ | Current/target temperature, HVAC action/mode, fan mode and presets work through simulation and multi-property MQTT discovery; swing controls and physical-controller verification remain |
 | Media player | 🟡 | ✅ | Playback state, source, volume, mute and position are typed; transport-specific commands pending |
 | Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work in simulation; hardware adapters pending |
 | Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
 | Camera / image | 🟡 | ✅ | Stream/snapshot capabilities are typed; local media pipeline pending |
 | Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and repeatedly trigger; MQTT discovery command buttons publish configured press payloads through a dedicated UI control; other hardware adapters remain |
 | Number / select / text | ✅ | ✅ | Typed values, range validation, options, dedicated editors and backend command flow work |
-| Humidifier / water heater | 🟡 | ✅ | Current/target humidity works through multi-property MQTT discovery; modes, water-heater transports and physical-controller verification remain |
+| Humidifier / water heater | 🟡 | ✅ | Power, current/target humidity or temperature, and operating modes work through multi-property MQTT discovery; physical-controller verification remains |
 | Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
 | Device tracker / person / zone | 🟡 | ✅ | Location/coordinates and household presence are typed; geofencing and identity pending |
 | Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
@@ -55,7 +55,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
-| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, typed sensor/binary classes, command buttons and compound light/cover/climate/fan/humidifier entities work; arbitrary Jinja templates and live-broker verification remain |
+| MQTT | 🟡 | ✅ | Hot-reloaded broker session plus Home Assistant discovery/config, typed sensor/binary classes, command buttons and compound light/cover/climate/fan/humidifier/water-heater entities work; arbitrary Jinja templates and live-broker verification remain |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan modes, light colour/effects and button events normalize into typed devices; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
 | Matter | 🟡 | ✅ | Cluster mappings/config exist; controller commissioning/session transport pending |

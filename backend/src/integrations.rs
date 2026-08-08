@@ -193,8 +193,30 @@ struct MqttDiscoveryPayload {
     mode_state_topic: Option<String>,
     #[serde(alias = "mode_cmd_t")]
     mode_command_topic: Option<String>,
+    #[serde(alias = "mode_stat_tpl")]
+    mode_state_template: Option<String>,
     #[serde(default)]
     modes: Vec<String>,
+    #[serde(alias = "act_t")]
+    action_topic: Option<String>,
+    #[serde(alias = "act_tpl")]
+    action_template: Option<String>,
+    #[serde(alias = "fan_mode_stat_t")]
+    fan_mode_state_topic: Option<String>,
+    #[serde(alias = "fan_mode_cmd_t")]
+    fan_mode_command_topic: Option<String>,
+    #[serde(alias = "fan_mode_stat_tpl")]
+    fan_mode_state_template: Option<String>,
+    #[serde(default)]
+    fan_modes: Vec<String>,
+    #[serde(alias = "pr_mode_stat_t")]
+    preset_mode_state_topic: Option<String>,
+    #[serde(alias = "pr_mode_cmd_t")]
+    preset_mode_command_topic: Option<String>,
+    #[serde(alias = "pr_mode_val_tpl")]
+    preset_mode_value_template: Option<String>,
+    #[serde(default)]
+    preset_modes: Vec<String>,
     #[serde(alias = "pct_stat_t")]
     percentage_state_topic: Option<String>,
     #[serde(alias = "pct_cmd_t")]
@@ -380,7 +402,40 @@ pub fn mqtt_discovery_entities(
             config.mode_command_topic.clone(),
             None,
             config.modes.clone(),
+            config.mode_state_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::HvacAction,
+            config.action_topic.clone(),
             None,
+            None,
+            vec![],
+            config.action_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::FanPresetMode,
+            config.fan_mode_state_topic.clone(),
+            config.fan_mode_command_topic.clone(),
+            None,
+            config.fan_modes.clone(),
+            config.fan_mode_state_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::ClimatePreset,
+            config.preset_mode_state_topic.clone(),
+            config.preset_mode_command_topic.clone(),
+            None,
+            config.preset_modes.clone(),
+            config.preset_mode_value_template.clone(),
             1.0,
         ) {
             entities.push(entity);
@@ -429,6 +484,58 @@ pub fn mqtt_discovery_entities(
             Some("%".into()),
             vec![],
             None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::HumidifierMode,
+            config.mode_state_topic.clone(),
+            config.mode_command_topic.clone(),
+            None,
+            config.modes.clone(),
+            config.mode_state_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+    }
+    if component == "water_heater" {
+        if let Some(entity) = make(
+            CapabilityKind::Temperature,
+            config.current_temperature_topic.clone(),
+            None,
+            config
+                .unit_of_measurement
+                .clone()
+                .or_else(|| Some("°C".into())),
+            vec![],
+            config.current_temperature_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::TargetTemperature,
+            config.temperature_state_topic.clone(),
+            config.temperature_command_topic.clone(),
+            config
+                .unit_of_measurement
+                .clone()
+                .or_else(|| Some("°C".into())),
+            vec![],
+            config.temperature_state_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::WaterHeaterMode,
+            config.mode_state_topic.clone(),
+            config.mode_command_topic.clone(),
+            None,
+            config.modes.clone(),
+            config.mode_state_template.clone(),
             1.0,
         ) {
             entities.push(entity);
@@ -554,9 +661,9 @@ fn mqtt_component_kind(component: &str, device_class: Option<&str>) -> Option<Ca
         "button" | "device_trigger" | "event" => CapabilityKind::ButtonEvent,
         "cover" => CapabilityKind::CoverState,
         "valve" => CapabilityKind::ValvePosition,
-        "climate" => CapabilityKind::TargetTemperature,
-        "humidifier" => CapabilityKind::TargetHumidity,
-        "water_heater" => CapabilityKind::TargetTemperature,
+        "climate" => CapabilityKind::HvacMode,
+        "humidifier" => CapabilityKind::Switch,
+        "water_heater" => CapabilityKind::WaterHeaterMode,
         "siren" => CapabilityKind::Siren,
         "alarm_control_panel" => CapabilityKind::AlarmState,
         "camera" => CapabilityKind::CameraStream,
@@ -1640,6 +1747,32 @@ mod tests {
     }
 
     #[test]
+    fn parses_advanced_mqtt_climate_properties() {
+        let entities = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/climate/office/main/config",
+            br#"{"name":"Office HVAC","unique_id":"office_hvac","action_topic":"hvac/action","fan_mode_state_topic":"hvac/fan","fan_mode_command_topic":"hvac/fan/set","fan_modes":["auto","low","high"],"preset_mode_state_topic":"hvac/preset","preset_mode_command_topic":"hvac/preset/set","preset_modes":["eco","comfort"]}"#,
+        );
+
+        assert_eq!(entities.len(), 3);
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::HvacAction))
+        );
+        let fan_mode = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::FanPresetMode))
+            .expect("fan mode");
+        assert_eq!(fan_mode.options, vec!["auto", "low", "high"]);
+        let preset = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::ClimatePreset))
+            .expect("climate preset");
+        assert_eq!(preset.options, vec!["eco", "comfort"]);
+    }
+
+    #[test]
     fn parses_multi_property_mqtt_cover_fan_and_humidifier() {
         let cover = mqtt_discovery_entities(
             "homeassistant",
@@ -1676,14 +1809,45 @@ mod tests {
         let humidifier = mqtt_discovery_entities(
             "homeassistant",
             "homeassistant/humidifier/nursery/main/config",
-            br#"{"name":"Nursery humidifier","unique_id":"nursery_humidifier","state_topic":"humidifier/state","command_topic":"humidifier/set","current_humidity_topic":"humidifier/current","target_humidity_state_topic":"humidifier/target","target_humidity_command_topic":"humidifier/target/set"}"#,
+            br#"{"name":"Nursery humidifier","unique_id":"nursery_humidifier","state_topic":"humidifier/state","command_topic":"humidifier/set","current_humidity_topic":"humidifier/current","target_humidity_state_topic":"humidifier/target","target_humidity_command_topic":"humidifier/target/set","mode_state_topic":"humidifier/mode","mode_command_topic":"humidifier/mode/set","modes":["auto","sleep"]}"#,
         );
-        assert_eq!(humidifier.len(), 3);
+        assert_eq!(humidifier.len(), 4);
         assert!(
             humidifier
                 .iter()
                 .any(|entity| matches!(entity.kind, CapabilityKind::TargetHumidity))
         );
+        assert!(
+            humidifier
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::HumidifierMode))
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_water_heater() {
+        let entities = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/water_heater/boiler/main/config",
+            br#"{"name":"Boiler","unique_id":"boiler","current_temperature_topic":"boiler/current","temperature_state_topic":"boiler/target","temperature_command_topic":"boiler/target/set","mode_state_topic":"boiler/mode","mode_command_topic":"boiler/mode/set","modes":["off","eco","heat_pump"]}"#,
+        );
+
+        assert_eq!(entities.len(), 3);
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::Temperature))
+        );
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::TargetTemperature))
+        );
+        let mode = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::WaterHeaterMode))
+            .expect("water heater mode");
+        assert_eq!(mode.options, vec!["off", "eco", "heat_pump"]);
     }
 
     #[test]
