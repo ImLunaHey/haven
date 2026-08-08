@@ -69,7 +69,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Feature | Haven | Home Assistant | Gap |
 | --- | --- | --- | --- |
 | Homes, areas, rooms, devices, capabilities | ✅ | ✅ | Area management UI pending |
-| Current state/event bus/realtime API | ✅ | ✅ | Availability events need more transports |
+| Current state/event bus/realtime API | ✅ | ✅ | Commands, native/MQTT observations, automation evaluation, availability expiry/recovery and frontend updates share one pipeline |
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Home state, rules, runs, notifications, activity and household context are checkpointed; full live-Postgres recovery test remains environment-dependent |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
 | Scenes | ✅ | ✅ | Create/edit scene UI pending |

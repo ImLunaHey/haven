@@ -327,6 +327,11 @@ pub enum RealtimeEvent {
     DeviceAdded {
         device: Device,
     },
+    DeviceAvailabilityChanged {
+        device_id: Uuid,
+        available: bool,
+        timestamp: DateTime<Utc>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

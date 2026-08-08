@@ -216,6 +216,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(schedule_engine(state.clone()));
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(mqtt_adapter(state.clone()));
+    tokio::spawn(availability_monitor(state.clone()));
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/home", get(home))
@@ -1472,14 +1473,15 @@ async fn run_bluetooth_scan(s: &AppState) -> anyhow::Result<()> {
                         .and_then(|value| value.local_name.clone())
                         .unwrap_or_else(|| "BTHome sensor".into());
                     let rssi = properties.as_ref().and_then(|value| value.rssi);
-                    record_discovery(s, integrations::DiscoveredDevice {
-                        address,
-                        name,
-                        protocol: "bthome_v2".into(),
-                        last_seen: Utc::now(),
+                    ingest_observations(
+                        s,
+                        &address,
+                        &name,
+                        "bthome_v2",
                         rssi,
                         observations,
-                    }).await;
+                    )
+                    .await;
                 }
             }
             else => return Err(anyhow::anyhow!("Bluetooth event stream ended")),
@@ -1593,6 +1595,7 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                 &format!("zigbee2mqtt:{device_name}"),
                 device_name,
                 "zigbee2mqtt",
+                None,
                 observations,
             )
             .await;
@@ -1605,6 +1608,7 @@ async fn ingest_observations(
     address: &str,
     name: &str,
     protocol: &str,
+    rssi: Option<i16>,
     observations: Vec<integrations::ObservedCapability>,
 ) {
     let target = {
@@ -1614,9 +1618,10 @@ async fn ingest_observations(
             .flat_map(|room| &mut room.devices)
             .find(|device| device.metadata.address.as_deref() == Some(address))
             .map(|device| {
+                let recovered = !device.available;
                 device.available = true;
                 device.metadata.last_seen = Some(Utc::now());
-                observations
+                let targets = observations
                     .iter()
                     .filter_map(|observation| {
                         device
@@ -1625,10 +1630,18 @@ async fn ingest_observations(
                             .find(|capability| capability.kind == observation.kind)
                             .map(|capability| (device.id, capability.id, observation.value.clone()))
                     })
-                    .collect::<Vec<_>>()
+                    .collect::<Vec<_>>();
+                (device.id, recovered, targets)
             })
     };
-    if let Some(targets) = target {
+    if let Some((device_id, recovered, targets)) = target {
+        if recovered {
+            let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
+                device_id,
+                available: true,
+                timestamp: Utc::now(),
+            });
+        }
         for (device, capability, value) in targets {
             let _ = apply_event(s, device, capability, value, protocol).await;
         }
@@ -1640,12 +1653,64 @@ async fn ingest_observations(
                 name: name.replace('_', " "),
                 protocol: protocol.into(),
                 last_seen: Utc::now(),
-                rssi: None,
+                rssi,
                 observations,
             },
         )
         .await;
     }
+}
+
+async fn availability_monitor(s: AppState) {
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(10));
+    loop {
+        tick.tick().await;
+        let now = Utc::now();
+        let timeout = s.config.load().devices.availability_timeout_seconds;
+        let unavailable = {
+            let mut home = s.home.write().await;
+            home.rooms
+                .iter_mut()
+                .flat_map(|room| &mut room.devices)
+                .filter_map(|device| {
+                    let stale = device.available
+                        && device
+                            .metadata
+                            .last_seen
+                            .is_some_and(|last_seen| is_device_stale(last_seen, now, timeout));
+                    if stale {
+                        device.available = false;
+                        Some((device.id, device.name.clone()))
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        for (device_id, name) in unavailable {
+            let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
+                device_id,
+                available: false,
+                timestamp: now,
+            });
+            record_activity(
+                &s,
+                "system",
+                format!("{name} is unavailable"),
+                format!("No update arrived for {timeout} seconds."),
+                "Haven will reconnect automatically when the device reports again.".into(),
+            )
+            .await;
+        }
+    }
+}
+
+fn is_device_stale(
+    last_seen: chrono::DateTime<Utc>,
+    now: chrono::DateTime<Utc>,
+    timeout_seconds: i64,
+) -> bool {
+    now - last_seen > Duration::seconds(timeout_seconds)
 }
 
 async fn simulator(s: AppState) {
@@ -1913,6 +1978,12 @@ mod tests {
         let result = downsample_history(&points, 300);
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].value, 21.0);
+    }
+    #[test]
+    fn native_devices_only_expire_after_the_hot_reloadable_timeout() {
+        let now = Utc::now();
+        assert!(!is_device_stale(now - Duration::seconds(179), now, 180));
+        assert!(is_device_stale(now - Duration::seconds(181), now, 180));
     }
     fn automation(enabled: bool) -> Automation {
         let id = Uuid::new_v4();

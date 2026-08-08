@@ -17,6 +17,7 @@ pub struct Config {
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub bluetooth: BluetoothConfig,
+    pub devices: DeviceConfig,
     pub schedules: Vec<ScheduleConfig>,
 }
 
@@ -105,6 +106,20 @@ pub struct BluetoothConfig {
     pub adapter: String,
     pub active_scan: bool,
     pub keys: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct DeviceConfig {
+    pub availability_timeout_seconds: i64,
+}
+
+impl Default for DeviceConfig {
+    fn default() -> Self {
+        Self {
+            availability_timeout_seconds: 180,
+        }
+    }
 }
 
 impl Default for BluetoothConfig {
@@ -223,6 +238,11 @@ impl Config {
         anyhow::ensure!(
             self.household.quiet_hours_start < 24 && self.household.quiet_hours_end < 24,
             "{}: quiet hours must be between 0 and 23",
+            path.display()
+        );
+        anyhow::ensure!(
+            self.devices.availability_timeout_seconds >= 10,
+            "{}: devices.availability_timeout_seconds must be at least 10",
             path.display()
         );
         for schedule in &self.schedules {
