@@ -311,8 +311,17 @@ pub struct Device {
 #[ts(export)]
 pub struct Room {
     pub id: Uuid,
+    #[serde(default)]
+    pub area_id: Option<Uuid>,
     pub name: String,
     pub devices: Vec<Device>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Area {
+    pub id: Uuid,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -320,6 +329,8 @@ pub struct Room {
 pub struct Home {
     pub id: Uuid,
     pub name: String,
+    #[serde(default)]
+    pub areas: Vec<Area>,
     pub rooms: Vec<Room>,
 }
 
@@ -364,6 +375,7 @@ pub enum RealtimeEvent {
     DeviceAdded {
         device: Device,
     },
+    HomeStructureChanged,
     DeviceAvailabilityChanged {
         device_id: Uuid,
         available: bool,

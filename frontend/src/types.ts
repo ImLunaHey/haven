@@ -2,6 +2,7 @@ export type { CapabilityValue as Value } from "../../shared/generated/Capability
 export type { Capability } from "../../shared/generated/Capability";
 export type { Device } from "../../shared/generated/Device";
 export type { Room } from "../../shared/generated/Room";
+export type { Area } from "../../shared/generated/Area";
 export type { Home } from "../../shared/generated/Home";
 export type { Scene } from "../../shared/generated/Scene";
 export type { SceneAction } from "../../shared/generated/SceneAction";
@@ -54,6 +55,8 @@ export type ClaimDeviceInput = {
   room_id: string;
   name?: string;
 };
+export type AreaInput = { name: string };
+export type RoomInput = { name: string; area_id: string | null };
 export type HistoryPoint = {
   capability_id: string;
   timestamp: string;

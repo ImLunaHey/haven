@@ -156,7 +156,7 @@ export default function Shell() {
                 <Dashboard data={data} onNotifications={openNotifications} />
               }
             />
-            <Route path="/rooms" element={<Rooms rooms={data.home.rooms} />} />
+            <Route path="/rooms" element={<Rooms home={data.home} />} />
             <Route path="/rooms/:id" element={<RoomDetail data={data} />} />
             <Route
               path="/devices"

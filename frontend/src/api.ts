@@ -17,6 +17,10 @@ import type {
   Value,
   AuthStatus,
   BackupSummary,
+  Area,
+  AreaInput,
+  Room,
+  RoomInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -54,6 +58,13 @@ export const api = {
   },
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
+  createArea: (input: AreaInput) =>
+    request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
+  updateArea: (id: string, input: AreaInput) =>
+    request<Area>(`/api/areas/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+  deleteArea: (id: string) => requestStatus(`/api/areas/${id}`, { method: "DELETE" }),
+  updateRoom: (id: string, input: RoomInput) =>
+    request<Room>(`/api/rooms/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   scenes: () => request<Scene[]>("/api/scenes"),
   automations: () => request<Automation[]>("/api/automations"),
   schedules: () => request<ScheduledRoutine[]>("/api/schedules"),

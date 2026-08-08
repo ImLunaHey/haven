@@ -28,6 +28,7 @@ import CapabilityRangeControl from "../components/CapabilityRangeControl";
 import CapabilitySelectControl from "../components/CapabilitySelectControl";
 import CapabilityTextControl from "../components/CapabilityTextControl";
 import CapabilityToggleControl from "../components/CapabilityToggleControl";
+import AreaManager from "../components/AreaManager";
 import BackupControls from "../components/BackupControls";
 import SceneEditor from "../components/SceneEditor";
 import Dashboard from "../pages/Dashboard";
@@ -54,6 +55,10 @@ vi.mock("../api", () => ({
     restoreBackup: vi.fn(),
     health: vi.fn(),
     home: vi.fn(),
+    createArea: vi.fn(),
+    updateArea: vi.fn(),
+    deleteArea: vi.fn(),
+    updateRoom: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
     schedules: vi.fn(),
@@ -114,6 +119,7 @@ const light: Device = {
 };
 const lounge: Room = {
   id: "r1",
+  area_id: "inside",
   name: "Lounge",
   devices: [
     {
@@ -164,6 +170,7 @@ const lounge: Room = {
 };
 const outside: Room = {
   id: "out",
+  area_id: "outside",
   name: "Outside",
   devices: [
     {
@@ -177,7 +184,15 @@ const outside: Room = {
   ],
 };
 const data: AppData = {
-  home: { id: "home", name: "My Home", rooms: [lounge, outside] },
+  home: {
+    id: "home",
+    name: "My Home",
+    areas: [
+      { id: "inside", name: "Apartment" },
+      { id: "outside", name: "Exterior" },
+    ],
+    rooms: [lounge, outside],
+  },
   scenes: [{ id: "scene", name: "Movie Night", icon: "film", actions: [] }],
   automations: [
     {
@@ -241,6 +256,10 @@ beforeEach(() => {
     integrations: { simulation: "connected" },
   });
   vi.mocked(api.home).mockResolvedValue(data.home);
+  vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
+  vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
+  vi.mocked(api.deleteArea).mockResolvedValue();
+  vi.mocked(api.updateRoom).mockResolvedValue(lounge);
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
   vi.mocked(api.schedules).mockResolvedValue([]);
@@ -583,6 +602,14 @@ describe("shared components", () => {
     wrap(<RoomCard room={lounge} index={0} />);
     expect(screen.getByRole("link", { name: /Lounge/ })).toBeInTheDocument();
   });
+  it("creates and assigns areas", async () => {
+    wrap(<AreaManager home={data.home} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "New area name" }), "Upstairs");
+    await userEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(api.createArea).toHaveBeenCalledWith({ name: "Upstairs" });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Lounge area" }), "outside");
+    expect(api.updateRoom).toHaveBeenCalledWith("r1", { name: "Lounge", area_id: "outside" });
+  });
   it("commands DeviceRow", async () => {
     wrap(<DeviceRow device={light} />);
     await userEvent.click(
@@ -683,7 +710,7 @@ describe("page components", () => {
     expect(fn).toHaveBeenCalled();
   });
   it("renders Rooms", () => {
-    wrap(<Rooms rooms={[lounge]} />);
+    wrap(<Rooms home={{ ...data.home, rooms: [lounge] }} />);
     expect(screen.getByText(/room by room/i)).toBeInTheDocument();
   });
   it("controls RoomDetail target", async () => {

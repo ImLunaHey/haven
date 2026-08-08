@@ -93,6 +93,8 @@ fn position_device(room: Uuid, name: &str, kind: CapabilityKind, value: f64) -> 
     }
 }
 pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
+    let apartment_area_id = Uuid::new_v4();
+    let exterior_area_id = Uuid::new_v4();
     let mut rooms = vec![];
     for (name, temp, hum) in [
         ("Lounge", 22.1, 46.0),
@@ -221,6 +223,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
         }
         rooms.push(Room {
             id,
+            area_id: Some(if name == "Outside" {
+                exterior_area_id
+            } else {
+                apartment_area_id
+            }),
             name: name.into(),
             devices,
         });
@@ -228,6 +235,16 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     let home = Home {
         id: Uuid::new_v4(),
         name: "My Home".into(),
+        areas: vec![
+            Area {
+                id: apartment_area_id,
+                name: "Apartment".into(),
+            },
+            Area {
+                id: exterior_area_id,
+                name: "Exterior".into(),
+            },
+        ],
         rooms,
     };
     let find = |room: &str, device: &str, kind: fn(&CapabilityKind) -> bool| {

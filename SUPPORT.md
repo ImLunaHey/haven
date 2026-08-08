@@ -68,7 +68,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 
 | Feature | Haven | Home Assistant | Gap |
 | --- | --- | --- | --- |
-| Homes, areas, rooms, devices, capabilities | ✅ | ✅ | Area management UI pending |
+| Homes, areas, rooms, devices, capabilities | ✅ | ✅ | Persisted areas, room assignment and validated management UI/API share the generated contract |
 | Current state/event bus/realtime API | ✅ | ✅ | Commands, native/MQTT observations, automation evaluation, availability expiry/recovery and frontend updates share one pipeline |
 | Generated API contract | ✅ | N/A | Core TypeScript DTOs are generated from Rust during backend tests and consumed directly by the frontend |
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Home state, rules, runs, notifications, activity and household context are checkpointed; full live-Postgres recovery test remains environment-dependent |

@@ -1767,6 +1767,74 @@ header p {
   padding: 7px 9px;
   text-transform: capitalize;
 }
+.area-manager {
+  margin-top: 14px;
+  padding: 16px;
+}
+.area-create {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+.area-create input,
+.area-row input,
+.room-area-list select {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--separator);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--surface-muted);
+}
+.area-create input {
+  flex: 1;
+}
+.area-create button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.area-create svg,
+.area-row svg {
+  width: 14px;
+}
+.area-list,
+.room-area-list {
+  display: grid;
+  gap: 6px;
+}
+.area-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 32px;
+  align-items: center;
+  gap: 8px;
+}
+.area-row small {
+  color: var(--text-muted);
+}
+.room-area-list {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--separator);
+}
+.room-area-list label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+@media (max-width: 620px) {
+  .area-manager {
+    padding: 12px;
+  }
+  .area-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .area-row small {
+    display: none;
+  }
+}
 .inline-capability-form {
   display: flex;
   align-items: center;
