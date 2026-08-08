@@ -74,6 +74,10 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({
             queryKey: queryKeys.householdContext,
           });
+        if (e.type === "calendar_changed")
+          void queryClient.invalidateQueries({ queryKey: queryKeys.calendar });
+        if (e.type === "todos_changed")
+          void queryClient.invalidateQueries({ queryKey: queryKeys.todos });
       }
     };
     return () => ws.close();

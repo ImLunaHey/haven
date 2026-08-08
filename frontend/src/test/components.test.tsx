@@ -29,6 +29,9 @@ import CapabilitySelectControl from "../components/CapabilitySelectControl";
 import CapabilityTextControl from "../components/CapabilityTextControl";
 import CapabilityToggleControl from "../components/CapabilityToggleControl";
 import AreaManager from "../components/AreaManager";
+import CalendarPanel from "../components/CalendarPanel";
+import ConversationPanel from "../components/ConversationPanel";
+import TodoPanel from "../components/TodoPanel";
 import BackupControls from "../components/BackupControls";
 import SceneEditor from "../components/SceneEditor";
 import Dashboard from "../pages/Dashboard";
@@ -42,6 +45,7 @@ import HistoryPage from "../pages/HistoryPage";
 import SettingsPage from "../pages/SettingsPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import LoginPage from "../pages/LoginPage";
+import PlannerPage from "../pages/PlannerPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
 import type { Capability, Device, Room } from "../types";
@@ -59,6 +63,15 @@ vi.mock("../api", () => ({
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
     updateRoom: vi.fn(),
+    calendar: vi.fn(),
+    createCalendarEvent: vi.fn(),
+    updateCalendarEvent: vi.fn(),
+    deleteCalendarEvent: vi.fn(),
+    todos: vi.fn(),
+    createTodo: vi.fn(),
+    updateTodo: vi.fn(),
+    deleteTodo: vi.fn(),
+    conversation: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
     schedules: vi.fn(),
@@ -260,6 +273,15 @@ beforeEach(() => {
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
   vi.mocked(api.updateRoom).mockResolvedValue(lounge);
+  vi.mocked(api.calendar).mockResolvedValue([]);
+  vi.mocked(api.createCalendarEvent).mockImplementation(async (input) => ({ id: "event", ...input }));
+  vi.mocked(api.updateCalendarEvent).mockImplementation(async (id, input) => ({ id, ...input }));
+  vi.mocked(api.deleteCalendarEvent).mockResolvedValue();
+  vi.mocked(api.todos).mockResolvedValue([]);
+  vi.mocked(api.createTodo).mockImplementation(async (input) => ({ id: "todo", ...input }));
+  vi.mocked(api.updateTodo).mockImplementation(async (id, input) => ({ id, ...input }));
+  vi.mocked(api.deleteTodo).mockResolvedValue();
+  vi.mocked(api.conversation).mockResolvedValue({ speech: "Lounge is 22.1°C.", action: "state_queried" });
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
   vi.mocked(api.schedules).mockResolvedValue([]);
@@ -609,6 +631,31 @@ describe("shared components", () => {
     expect(api.createArea).toHaveBeenCalledWith({ name: "Upstairs" });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Lounge area" }), "outside");
     expect(api.updateRoom).toHaveBeenCalledWith("r1", { name: "Lounge", area_id: "outside" });
+  });
+  it("sends natural-language home intents", async () => {
+    wrap(<ConversationPanel />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask Haven" }), "What is the Lounge temperature?");
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(api.conversation).toHaveBeenCalledWith("What is the Lounge temperature?", expect.anything()));
+    expect(await screen.findByRole("status")).toHaveTextContent("22.1°C");
+  });
+  it("creates local to-do items", async () => {
+    wrap(<TodoPanel />);
+    await userEvent.type(screen.getByRole("textbox", { name: "New to-do" }), "Buy filters");
+    await userEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(api.createTodo).toHaveBeenCalledWith({ title: "Buy filters", completed: false, due: null });
+  });
+  it("creates local calendar events", async () => {
+    wrap(<CalendarPanel />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Event title" }), "Boiler service");
+    await userEvent.click(screen.getByRole("button", { name: /Add event/ }));
+    await waitFor(() => expect(api.createCalendarEvent).toHaveBeenCalled());
+  });
+  it("renders the planner page", () => {
+    wrap(<PlannerPage />);
+    expect(screen.getByText("Ask Haven")).toBeInTheDocument();
+    expect(screen.getByText("To-do")).toBeInTheDocument();
+    expect(screen.getByText("Calendar")).toBeInTheDocument();
   });
   it("commands DeviceRow", async () => {
     wrap(<DeviceRow device={light} />);

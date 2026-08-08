@@ -19,6 +19,9 @@ export type { RealtimeEvent } from "../../shared/generated/RealtimeEvent";
 export type { AuthStatus } from "../../shared/generated/AuthStatus";
 export type { AuthenticatedUser } from "../../shared/generated/AuthenticatedUser";
 export type { UserRole } from "../../shared/generated/UserRole";
+export type { CalendarEvent } from "../../shared/generated/CalendarEvent";
+export type { TodoItem } from "../../shared/generated/TodoItem";
+export type { ConversationResponse } from "../../shared/generated/ConversationResponse";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";
@@ -57,6 +60,14 @@ export type ClaimDeviceInput = {
 };
 export type AreaInput = { name: string };
 export type RoomInput = { name: string; area_id: string | null };
+export type CalendarEventInput = {
+  title: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  location: string | null;
+};
+export type TodoInput = { title: string; completed: boolean; due: string | null };
 export type HistoryPoint = {
   capability_id: string;
   timestamp: string;

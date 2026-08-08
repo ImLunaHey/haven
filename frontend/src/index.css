@@ -1824,6 +1824,126 @@ header p {
   color: var(--text-muted);
   font-size: 10px;
 }
+.planner-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+.planner-panel {
+  padding: 16px;
+}
+.calendar-panel {
+  grid-column: 1 / -1;
+}
+.planner-panel .panel-head > svg {
+  width: 18px;
+  color: var(--accent);
+}
+.conversation-panel form,
+.planner-create {
+  display: flex;
+  gap: 7px;
+  margin: 12px 0;
+}
+.conversation-panel form input,
+.planner-create input,
+.calendar-create input {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--separator);
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--surface-muted);
+}
+.conversation-panel form input,
+.planner-create input {
+  flex: 1;
+}
+.conversation-panel button,
+.planner-create button,
+.calendar-create button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.conversation-panel button svg,
+.planner-create button svg,
+.calendar-create button svg,
+.todo-row svg,
+.calendar-row svg {
+  width: 14px;
+}
+.assistant-response {
+  padding: 12px;
+  border-radius: var(--control-radius);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12px;
+}
+.conversation-panel > small {
+  display: block;
+  margin-top: 10px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.todo-list,
+.calendar-list {
+  display: grid;
+}
+.todo-row,
+.calendar-row {
+  display: grid;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--separator);
+}
+.todo-row {
+  grid-template-columns: 18px minmax(0, 1fr) 30px;
+}
+.todo-row.complete span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.calendar-row {
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr) 30px;
+}
+.calendar-row time,
+.planner-empty {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.calendar-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(165px, auto) minmax(165px, auto) auto;
+  gap: 8px;
+  margin: 12px 0;
+}
+.calendar-create label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 9px;
+}
+@media (max-width: 760px) {
+  .planner-grid {
+    grid-template-columns: 1fr;
+  }
+  .calendar-panel {
+    grid-column: auto;
+  }
+  .calendar-create {
+    grid-template-columns: 1fr;
+  }
+  .calendar-row {
+    grid-template-columns: 1fr 30px;
+  }
+  .calendar-row time {
+    grid-column: 1 / -1;
+    padding-top: 8px;
+  }
+}
 @media (max-width: 620px) {
   .area-manager {
     padding: 12px;

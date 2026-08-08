@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   BatteryCharging,
+  CalendarDays,
   Bell,
   Check,
   ChevronRight,
@@ -30,6 +31,7 @@ const ScenesPage = lazy(() => import("./pages/ScenesPage"));
 const EnergyPage = lazy(() => import("./pages/EnergyPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const PlannerPage = lazy(() => import("./pages/PlannerPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 const nav = [
   [HomeIcon, "home", "/"],
@@ -39,6 +41,7 @@ const nav = [
   [Film, "scenes", "/scenes"],
   [BatteryCharging, "energy", "/energy"],
   [HistoryIcon, "history", "/history"],
+  [CalendarDays, "planner", "/planner"],
   [Cog, "settings", "/settings"],
 ] as const;
 export default function Shell() {
@@ -178,6 +181,7 @@ export default function Shell() {
               path="/history"
               element={<HistoryPage rooms={data.home.rooms} />}
             />
+            <Route path="/planner" element={<PlannerPage />} />
             <Route
               path="/settings"
               element={<SettingsPage connected={connected} rooms={data.home.rooms} />}
@@ -195,7 +199,7 @@ export default function Shell() {
         <nav className="mobile-tabs" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
-              ["home", "rooms", "automations", "energy", "settings"].includes(label),
+              ["home", "rooms", "automations", "planner", "energy", "settings"].includes(label),
             )
             .map(([Icon, label, to]) => (
             <NavLink key={label} to={to} end={to === "/"}>

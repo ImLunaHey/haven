@@ -21,6 +21,11 @@ import type {
   AreaInput,
   Room,
   RoomInput,
+  CalendarEvent,
+  CalendarEventInput,
+  TodoItem,
+  TodoInput,
+  ConversationResponse,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -65,6 +70,20 @@ export const api = {
   deleteArea: (id: string) => requestStatus(`/api/areas/${id}`, { method: "DELETE" }),
   updateRoom: (id: string, input: RoomInput) =>
     request<Room>(`/api/rooms/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+  calendar: () => request<CalendarEvent[]>("/api/calendar"),
+  createCalendarEvent: (input: CalendarEventInput) =>
+    request<CalendarEvent>("/api/calendar", { method: "POST", body: JSON.stringify(input) }),
+  updateCalendarEvent: (id: string, input: CalendarEventInput) =>
+    request<CalendarEvent>(`/api/calendar/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+  deleteCalendarEvent: (id: string) => requestStatus(`/api/calendar/${id}`, { method: "DELETE" }),
+  todos: () => request<TodoItem[]>("/api/todos"),
+  createTodo: (input: TodoInput) =>
+    request<TodoItem>("/api/todos", { method: "POST", body: JSON.stringify(input) }),
+  updateTodo: (id: string, input: TodoInput) =>
+    request<TodoItem>(`/api/todos/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+  deleteTodo: (id: string) => requestStatus(`/api/todos/${id}`, { method: "DELETE" }),
+  conversation: (text: string) =>
+    request<ConversationResponse>("/api/conversation", { method: "POST", body: JSON.stringify({ text }) }),
   scenes: () => request<Scene[]>("/api/scenes"),
   automations: () => request<Automation[]>("/api/automations"),
   schedules: () => request<ScheduledRoutine[]>("/api/schedules"),

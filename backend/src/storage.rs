@@ -1,5 +1,6 @@
 use crate::domain::{
-    ActivityEntry, Automation, AutomationRun, Home, HouseholdContext, Notification, Scene,
+    ActivityEntry, Automation, AutomationRun, CalendarEvent, Home, HouseholdContext, Notification,
+    Scene, TodoItem,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -18,6 +19,10 @@ pub struct PlatformSnapshot {
     pub activity: VecDeque<ActivityEntry>,
     #[serde(default)]
     pub context: Option<HouseholdContext>,
+    #[serde(default)]
+    pub calendar: Vec<CalendarEvent>,
+    #[serde(default)]
+    pub todos: Vec<TodoItem>,
 }
 
 pub async fn load(pool: &PgPool) -> Result<Option<PlatformSnapshot>, sqlx::Error> {

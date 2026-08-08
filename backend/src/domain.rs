@@ -336,6 +336,33 @@ pub struct Home {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
+pub struct CalendarEvent {
+    pub id: Uuid,
+    pub title: String,
+    pub start: DateTime<Utc>,
+    pub end: DateTime<Utc>,
+    pub all_day: bool,
+    pub location: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TodoItem {
+    pub id: Uuid,
+    pub title: String,
+    pub completed: bool,
+    pub due: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ConversationResponse {
+    pub speech: String,
+    pub action: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct DeviceEvent {
     pub event_id: Uuid,
     pub device_id: Uuid,
@@ -376,6 +403,8 @@ pub enum RealtimeEvent {
         device: Device,
     },
     HomeStructureChanged,
+    CalendarChanged,
+    TodosChanged,
     DeviceAvailabilityChanged {
         device_id: Uuid,
         available: bool,

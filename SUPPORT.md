@@ -35,13 +35,15 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
 | Camera / image | 🟡 | ✅ | Stream/snapshot capabilities are typed; local media pipeline pending |
 | Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and can trigger on every repeated event; command-button hardware adapters pending |
-| Number / select / text | 🟡 | ✅ | Typed values, constraints/options and select controls work; dedicated editors are still expanding |
+| Number / select / text | ✅ | ✅ | Typed values, range validation, options, dedicated editors and backend command flow work |
 | Humidifier / water heater | 🟡 | ✅ | Mode, target humidity and temperature ranges are typed; hardware adapters pending |
 | Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
 | Device tracker / person / zone | 🟡 | ✅ | Location/coordinates and household presence are typed; geofencing and identity pending |
 | Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
 | Weather | 🟡 | ✅ | Weather condition and individual sensors are typed; structured forecast series pending |
-| Calendar / todo / conversation / voice assist | ❌ | ✅ | Outside the current device-control vertical slice |
+| Calendar / todo | ✅ | ✅ | Persisted CRUD APIs, realtime updates, responsive Planner UI and backup/restore work locally |
+| Conversation | ✅ | ✅ | Local typed intents query state and calendars, create to-dos, activate scenes and command devices through the normal backend path |
+| Voice assist | 🟡 | ✅ | Conversation/intent API works; wake-word, speech-to-text and text-to-speech audio pipeline pending |
 
 ## Integrations and transports
 
@@ -79,8 +81,8 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
 | Users/auth/permissions | 🟡 | ✅ | Configured Argon2id accounts, HttpOnly sessions and hot-reloaded owner/member/viewer roles work; account onboarding and password-change UI pending |
-| Backups/restore | 🟡 | ✅ | Versioned, validated home/state/rules export and owner-only restore work; history, config secrets and radio-network backup are intentionally not in the bundle yet |
-| Voice assistants | ❌ | ✅ | Pending |
+| Backups/restore | 🟡 | ✅ | Versioned, validated home/state/rules/calendar/to-do export and owner-only restore work; history, config secrets and radio-network backup are intentionally not in the bundle yet |
+| Voice assistants | 🟡 | ✅ | Local conversation intents work; audio and third-party assistant exposure pending |
 | Add-on/plugin ecosystem | 🟡 | ✅ | Documented bidirectional HTTP/WebSocket adapter SDK works; package install, sandbox and lifecycle UI pending |
 
 ## Maintenance rule

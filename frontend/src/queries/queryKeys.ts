@@ -7,6 +7,8 @@ export const queryKeys = {
   schedules: ["schedules"] as const,
   health: ["health"] as const,
   nativeDiscovery: ["native-discovery"] as const,
+  calendar: ["calendar"] as const,
+  todos: ["todos"] as const,
   automationRuns: (automationId: string) =>
     ["automations", automationId, "runs"] as const,
   history: (capabilityId?: string, range = "24h") =>
