@@ -66,7 +66,7 @@ struct StateTransition {
     previous: CapabilityValue,
     current: CapabilityValue,
 }
-#[derive(Clone, Serialize)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
 struct HistoryPoint {
     capability_id: Uuid,
     timestamp: chrono::DateTime<Utc>,
@@ -148,38 +148,52 @@ async fn main() -> anyhow::Result<()> {
                 home: seeded.0,
                 scenes: seeded.1,
                 automations: seeded.2,
+                runs: VecDeque::new(),
+                notifications: VecDeque::new(),
+                activity: VecDeque::new(),
+                context: None,
             })
     } else {
         storage::PlatformSnapshot {
             home: seeded.0,
             scenes: seeded.1,
             automations: seeded.2,
+            runs: VecDeque::new(),
+            notifications: VecDeque::new(),
+            activity: VecDeque::new(),
+            context: None,
         }
     };
-    let (tx, _) = broadcast::channel(256);
-    let (automation_tx, automation_rx) = mpsc::unbounded_channel();
-    let state = AppState {
-        home: Arc::new(RwLock::new(snapshot.home)),
-        scenes: Arc::new(RwLock::new(snapshot.scenes)),
-        automations: Arc::new(RwLock::new(snapshot.automations)),
-        runs: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
-        notifications: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
-        activity: Arc::new(RwLock::new(VecDeque::from([ActivityEntry {
+    let initial_activity = if snapshot.activity.is_empty() {
+        VecDeque::from([ActivityEntry {
             id: Uuid::new_v4(),
             kind: "system".into(),
             title: "Haven is looking after your home".into(),
             reason: "Simulation and automation monitoring are active.".into(),
             outcome: "Monitoring climate, presence, and energy".into(),
             created_at: Utc::now(),
-        }]))),
-        context: Arc::new(RwLock::new(HouseholdContext {
-            mode: HouseholdMode::Home,
-            occupied_rooms: vec![],
-            evidence: "Presence sensors are warming up.".into(),
-            next_action: "Haven will switch to Away after 15 quiet minutes.".into(),
-            since: Utc::now(),
-            manual_until: None,
-        })),
+        }])
+    } else {
+        snapshot.activity
+    };
+    let initial_context = snapshot.context.unwrap_or(HouseholdContext {
+        mode: HouseholdMode::Home,
+        occupied_rooms: vec![],
+        evidence: "Presence sensors are warming up.".into(),
+        next_action: "Haven will switch to Away after 15 quiet minutes.".into(),
+        since: Utc::now(),
+        manual_until: None,
+    });
+    let (tx, _) = broadcast::channel(256);
+    let (automation_tx, automation_rx) = mpsc::unbounded_channel();
+    let state = AppState {
+        home: Arc::new(RwLock::new(snapshot.home)),
+        scenes: Arc::new(RwLock::new(snapshot.scenes)),
+        automations: Arc::new(RwLock::new(snapshot.automations)),
+        runs: Arc::new(RwLock::new(snapshot.runs)),
+        notifications: Arc::new(RwLock::new(snapshot.notifications)),
+        activity: Arc::new(RwLock::new(initial_activity)),
+        context: Arc::new(RwLock::new(initial_context)),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         tx,
         automation_tx,
@@ -284,6 +298,10 @@ async fn checkpoint_platform(state: AppState) {
             home: state.home.read().await.clone(),
             scenes: state.scenes.read().await.clone(),
             automations: state.automations.read().await.clone(),
+            runs: state.runs.read().await.clone(),
+            notifications: state.notifications.read().await.clone(),
+            activity: state.activity.read().await.clone(),
+            context: Some(state.context.read().await.clone()),
         };
         if let Err(error) = storage::save(&pool, &snapshot).await {
             tracing::warn!(%error, "platform checkpoint failed");
@@ -454,24 +472,66 @@ async fn history(
     State(s): State<AppState>,
     Query(q): Query<HistoryQuery>,
 ) -> Json<Vec<HistoryPoint>> {
-    let cutoff = Utc::now()
-        - match q.range.as_deref() {
-            Some("7d") => Duration::days(7),
-            Some("30d") => Duration::days(30),
-            Some("12m") => Duration::days(365),
-            _ => Duration::hours(24),
-        };
-    Json(
-        s.history
-            .read()
-            .await
-            .iter()
-            .filter(|p| {
-                p.timestamp >= cutoff && q.capability_id.is_none_or(|id| id == p.capability_id)
+    let (duration, bucket_seconds) = history_range(q.range.as_deref());
+    let cutoff = Utc::now() - duration;
+    if let Some(pool) = &s.pool {
+        let result = sqlx::query_as::<_, HistoryPoint>(
+            "SELECT capability_id, to_timestamp(floor(extract(epoch from recorded_at) / $3) * $3) AS timestamp, avg(value)::double precision AS value FROM sensor_history WHERE recorded_at >= $2 AND ($1::uuid IS NULL OR capability_id = $1) GROUP BY capability_id, floor(extract(epoch from recorded_at) / $3) ORDER BY timestamp",
+        )
+        .bind(q.capability_id)
+        .bind(cutoff)
+        .bind(bucket_seconds as f64)
+        .fetch_all(pool)
+        .await;
+        match result {
+            Ok(points) => return Json(points),
+            Err(error) => {
+                tracing::warn!(%error, "database history query failed; using memory window")
+            }
+        }
+    }
+    let points = s
+        .history
+        .read()
+        .await
+        .iter()
+        .filter(|point| {
+            point.timestamp >= cutoff && q.capability_id.is_none_or(|id| id == point.capability_id)
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    Json(downsample_history(&points, bucket_seconds))
+}
+
+fn history_range(range: Option<&str>) -> (Duration, i64) {
+    match range {
+        Some("7d") => (Duration::days(7), 30 * 60),
+        Some("30d") => (Duration::days(30), 2 * 60 * 60),
+        Some("12m") => (Duration::days(365), 24 * 60 * 60),
+        _ => (Duration::hours(24), 5 * 60),
+    }
+}
+
+fn downsample_history(points: &[HistoryPoint], bucket_seconds: i64) -> Vec<HistoryPoint> {
+    let mut buckets = std::collections::BTreeMap::<(Uuid, i64), (f64, usize)>::new();
+    for point in points {
+        let bucket = point.timestamp.timestamp().div_euclid(bucket_seconds) * bucket_seconds;
+        let entry = buckets
+            .entry((point.capability_id, bucket))
+            .or_insert((0.0, 0));
+        entry.0 += point.value;
+        entry.1 += 1;
+    }
+    buckets
+        .into_iter()
+        .filter_map(|((capability_id, timestamp), (sum, count))| {
+            chrono::DateTime::from_timestamp(timestamp, 0).map(|timestamp| HistoryPoint {
+                capability_id,
+                timestamp,
+                value: sum / count as f64,
             })
-            .cloned()
-            .collect(),
-    )
+        })
+        .collect()
 }
 async fn scenes(State(s): State<AppState>) -> Json<Vec<Scene>> {
     Json(s.scenes.read().await.clone())
@@ -1817,6 +1877,34 @@ mod tests {
         assert_eq!(quiet_period_label(10), "10 seconds");
         assert_eq!(quiet_period_label(60), "1 minute");
         assert_eq!(quiet_period_label(900), "15 minutes");
+    }
+    #[test]
+    fn history_ranges_use_bounded_aggregation_buckets() {
+        assert_eq!(history_range(Some("24h")).1, 300);
+        assert_eq!(history_range(Some("7d")).1, 1_800);
+        assert_eq!(history_range(Some("30d")).1, 7_200);
+        assert_eq!(history_range(Some("12m")).1, 86_400);
+    }
+
+    #[test]
+    fn history_downsampling_averages_each_capability_separately() {
+        let id = Uuid::new_v4();
+        let timestamp = chrono::DateTime::from_timestamp(1_700_000_000, 0).expect("valid time");
+        let points = vec![
+            HistoryPoint {
+                capability_id: id,
+                timestamp,
+                value: 20.0,
+            },
+            HistoryPoint {
+                capability_id: id,
+                timestamp: timestamp + Duration::seconds(30),
+                value: 22.0,
+            },
+        ];
+        let result = downsample_history(&points, 300);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].value, 21.0);
     }
     fn automation(enabled: bool) -> Automation {
         let id = Uuid::new_v4();

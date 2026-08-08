@@ -1,12 +1,23 @@
-use crate::domain::{Automation, Home, Scene};
+use crate::domain::{
+    ActivityEntry, Automation, AutomationRun, Home, HouseholdContext, Notification, Scene,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformSnapshot {
     pub home: Home,
     pub scenes: Vec<Scene>,
     pub automations: Vec<Automation>,
+    #[serde(default)]
+    pub runs: VecDeque<AutomationRun>,
+    #[serde(default)]
+    pub notifications: VecDeque<Notification>,
+    #[serde(default)]
+    pub activity: VecDeque<ActivityEntry>,
+    #[serde(default)]
+    pub context: Option<HouseholdContext>,
 }
 
 pub async fn load(pool: &PgPool) -> Result<Option<PlatformSnapshot>, sqlx::Error> {

@@ -70,8 +70,8 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | --- | --- | --- | --- |
 | Homes, areas, rooms, devices, capabilities | ✅ | ✅ | Area management UI pending |
 | Current state/event bus/realtime API | ✅ | ✅ | Availability events need more transports |
-| PostgreSQL persistence and restart snapshots | ✅ | ✅ | Full live-Postgres recovery test pending in environments without Docker |
-| Raw and aggregated history ranges | 🟡 | ✅ | Raw history works; database-side long-range aggregation pending |
+| PostgreSQL persistence and restart snapshots | ✅ | ✅ | Home state, rules, runs, notifications, activity and household context are checkpointed; full live-Postgres recovery test remains environment-dependent |
+| Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
 | Scenes | ✅ | ✅ | Create/edit scene UI pending |
 | Automations | ✅ | ✅ | Typed change/threshold/boolean/time/manual triggers, comparison/occupancy/time/mode conditions, device/scene/notification/delay/log actions, async runs, partial-failure records and loop guard |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
