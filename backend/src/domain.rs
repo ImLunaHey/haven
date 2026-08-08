@@ -349,6 +349,7 @@ pub enum RealtimeEvent {
         scene_id: Uuid,
         name: String,
     },
+    ScenesChanged,
     AlertCreated {
         id: Uuid,
         message: String,
@@ -385,6 +386,14 @@ pub struct SceneAction {
 #[ts(export)]
 pub struct Scene {
     pub id: Uuid,
+    pub name: String,
+    pub icon: String,
+    pub actions: Vec<SceneAction>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SceneInput {
     pub name: String,
     pub icon: String,
     pub actions: Vec<SceneAction>,

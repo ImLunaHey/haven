@@ -5,6 +5,7 @@ export type { Room } from "../../shared/generated/Room";
 export type { Home } from "../../shared/generated/Home";
 export type { Scene } from "../../shared/generated/Scene";
 export type { SceneAction } from "../../shared/generated/SceneAction";
+export type { SceneInput } from "../../shared/generated/SceneInput";
 export type { Automation } from "../../shared/generated/Automation";
 export type { AutomationTrigger } from "../../shared/generated/AutomationTrigger";
 export type { AutomationCondition } from "../../shared/generated/AutomationCondition";

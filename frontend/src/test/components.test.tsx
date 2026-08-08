@@ -24,6 +24,7 @@ import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
 import AutomationEditor from "../components/AutomationEditor";
 import DeviceCapabilityControl from "../components/DeviceCapabilityControl";
 import BackupControls from "../components/BackupControls";
+import SceneEditor from "../components/SceneEditor";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -56,6 +57,9 @@ vi.mock("../api", () => ({
     history: vi.fn(),
     command: vi.fn(),
     activateScene: vi.fn(),
+    createScene: vi.fn(),
+    updateScene: vi.fn(),
+    deleteScene: vi.fn(),
     runAutomation: vi.fn(),
     createAutomation: vi.fn(),
     updateAutomation: vi.fn(),
@@ -267,6 +271,9 @@ beforeEach(() => {
   vi.mocked(api.command).mockResolvedValue({});
   vi.mocked(api.createAutomation).mockResolvedValue(data.automations[0]);
   vi.mocked(api.updateAutomation).mockResolvedValue(data.automations[0]);
+  vi.mocked(api.createScene).mockResolvedValue(data.scenes[0]);
+  vi.mocked(api.updateScene).mockResolvedValue(data.scenes[0]);
+  vi.mocked(api.deleteScene).mockResolvedValue();
   globalThis.fetch = vi
     .fn()
     .mockResolvedValue({
@@ -410,6 +417,33 @@ describe("shared components", () => {
           trigger: { type: "household_mode_changed", mode: "night" },
         }),
       ),
+    );
+  });
+  it("builds typed scene actions", async () => {
+    wrap(<SceneEditor data={data} onClose={vi.fn()} />);
+    await userEvent.clear(screen.getByLabelText("Scene name"));
+    await userEvent.type(screen.getByLabelText("Scene name"), "Reading");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Scene action 1 device" }),
+      "switch",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Scene action 1 value" }),
+      "on",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save scene" }));
+    await waitFor(() =>
+      expect(api.createScene).toHaveBeenCalledWith({
+        name: "Reading",
+        icon: "sparkles",
+        actions: [
+          {
+            device_id: "light",
+            capability_id: "switch",
+            value: true,
+          },
+        ],
+      }),
     );
   });
   it("renders native discoveries", async () => {
@@ -658,9 +692,17 @@ describe("page components", () => {
     expect(screen.getByText(/AND 1 condition/)).toBeInTheDocument();
   });
   it("activates ScenesPage", async () => {
-    wrap(<ScenesPage scenes={data.scenes} />);
-    await userEvent.click(screen.getByRole("button", { name: /Movie Night/ }));
+    wrap(<ScenesPage data={data} />);
+    await userEvent.click(screen.getByRole("button", { name: "Activate Movie Night" }));
     expect(api.activateScene).toHaveBeenCalledWith("scene");
+  });
+  it("opens and deletes scenes from ScenesPage", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    wrap(<ScenesPage data={data} />);
+    await userEvent.click(screen.getByRole("button", { name: "Edit Movie Night" }));
+    expect(screen.getByRole("heading", { name: "Edit scene" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Delete Movie Night" }));
+    expect(api.deleteScene).toHaveBeenCalledWith("scene");
   });
   it("renders EnergyPage", () => {
     wrap(<EnergyPage rooms={[lounge]} />);

@@ -8,6 +8,7 @@ import type {
   HouseholdContext,
   Notification,
   Scene,
+  SceneInput,
   ScheduledRoutine,
   DiscoveredDevice,
   Health,
@@ -72,6 +73,18 @@ export const api = {
     }),
   activateScene: (id: string) =>
     requestStatus(`/api/scenes/${id}/activate`, { method: "POST" }),
+  createScene: (input: SceneInput) =>
+    request<Scene>("/api/scenes", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updateScene: (id: string, input: SceneInput) =>
+    request<Scene>(`/api/scenes/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  deleteScene: (id: string) =>
+    requestStatus(`/api/scenes/${id}`, { method: "DELETE" }),
   runAutomation: (id: string) =>
     requestStatus(`/api/automations/${id}/run`, { method: "POST" }),
   createAutomation: (input: AutomationInput) =>

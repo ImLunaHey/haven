@@ -165,7 +165,7 @@ export default function Shell() {
             />
             <Route
               path="/scenes"
-              element={<ScenesPage scenes={data.scenes} />}
+              element={<ScenesPage data={data} />}
             />
             <Route
               path="/energy"
