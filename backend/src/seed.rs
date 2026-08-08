@@ -474,7 +474,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             },
             conditions: vec![],
             actions: away_actions,
-            cooldown_seconds: 30,
+            cooldown_seconds: 0,
             last_run: None,
         },
     ];

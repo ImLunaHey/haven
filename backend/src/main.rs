@@ -2900,6 +2900,16 @@ mod tests {
         ));
     }
     #[test]
+    fn seeded_away_routine_is_not_suppressed_by_a_cooldown() {
+        let automation = seed::seed()
+            .2
+            .into_iter()
+            .find(|automation| automation.name == "No one home")
+            .expect("seeded away automation");
+        assert_eq!(automation.cooldown_seconds, 0);
+        assert!(!automation.actions.is_empty());
+    }
+    #[test]
     fn conditions_prevent_unrelated_execution() {
         let a = automation(true);
         assert!(!trigger_matches(
