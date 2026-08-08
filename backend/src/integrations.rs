@@ -135,9 +135,10 @@ pub struct MqttDiscoveryEntity {
     value_field: Option<String>,
     payload_on: String,
     payload_off: String,
+    numeric_multiplier: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct MqttDiscoveryPayload {
     #[serde(default)]
     name: String,
@@ -153,19 +154,58 @@ struct MqttDiscoveryPayload {
     unit_of_measurement: Option<String>,
     #[serde(alias = "val_tpl")]
     value_template: Option<String>,
-    #[serde(default = "mqtt_on", alias = "pl_on")]
-    payload_on: String,
-    #[serde(default = "mqtt_off", alias = "pl_off")]
-    payload_off: String,
+    #[serde(alias = "pl_on")]
+    payload_on: Option<String>,
+    #[serde(alias = "pl_off")]
+    payload_off: Option<String>,
     #[serde(default)]
     options: Vec<String>,
-}
-
-fn mqtt_on() -> String {
-    "ON".into()
-}
-fn mqtt_off() -> String {
-    "OFF".into()
+    #[serde(alias = "bri_stat_t")]
+    brightness_state_topic: Option<String>,
+    #[serde(alias = "bri_cmd_t")]
+    brightness_command_topic: Option<String>,
+    #[serde(alias = "bri_val_tpl")]
+    brightness_value_template: Option<String>,
+    #[serde(alias = "bri_scl")]
+    brightness_scale: Option<f64>,
+    #[serde(alias = "pos_t")]
+    position_topic: Option<String>,
+    #[serde(alias = "set_pos_t")]
+    set_position_topic: Option<String>,
+    #[serde(alias = "tilt_status_t")]
+    tilt_status_topic: Option<String>,
+    #[serde(alias = "tilt_cmd_t")]
+    tilt_command_topic: Option<String>,
+    #[serde(alias = "curr_temp_t")]
+    current_temperature_topic: Option<String>,
+    #[serde(alias = "curr_temp_tpl")]
+    current_temperature_template: Option<String>,
+    #[serde(alias = "temp_stat_t")]
+    temperature_state_topic: Option<String>,
+    #[serde(alias = "temp_cmd_t")]
+    temperature_command_topic: Option<String>,
+    #[serde(alias = "temp_stat_tpl")]
+    temperature_state_template: Option<String>,
+    #[serde(alias = "mode_stat_t")]
+    mode_state_topic: Option<String>,
+    #[serde(alias = "mode_cmd_t")]
+    mode_command_topic: Option<String>,
+    #[serde(default)]
+    modes: Vec<String>,
+    #[serde(alias = "pct_stat_t")]
+    percentage_state_topic: Option<String>,
+    #[serde(alias = "pct_cmd_t")]
+    percentage_command_topic: Option<String>,
+    #[serde(alias = "osc_stat_t")]
+    oscillation_state_topic: Option<String>,
+    #[serde(alias = "osc_cmd_t")]
+    oscillation_command_topic: Option<String>,
+    #[serde(alias = "curr_hum_t")]
+    current_humidity_topic: Option<String>,
+    #[serde(alias = "target_hum_stat_t")]
+    target_humidity_state_topic: Option<String>,
+    #[serde(alias = "target_hum_cmd_t")]
+    target_humidity_command_topic: Option<String>,
 }
 
 /// Parses a standard Home Assistant MQTT discovery config topic and payload.
@@ -174,59 +214,251 @@ pub fn mqtt_discovery_entity(
     topic: &str,
     payload: &[u8],
 ) -> Option<MqttDiscoveryEntity> {
-    let relative = topic.strip_prefix(&format!("{}/", discovery_prefix.trim_end_matches('/')))?;
+    mqtt_discovery_entities(discovery_prefix, topic, payload)
+        .into_iter()
+        .next()
+}
+
+pub fn mqtt_discovery_entities(
+    discovery_prefix: &str,
+    topic: &str,
+    payload: &[u8],
+) -> Vec<MqttDiscoveryEntity> {
+    let prefix = format!("{}/", discovery_prefix.trim_end_matches('/'));
+    let Some(relative) = topic.strip_prefix(&prefix) else {
+        return vec![];
+    };
     let mut parts = relative.split('/');
-    let component = parts.next()?;
+    let Some(component) = parts.next() else {
+        return vec![];
+    };
     let path = parts.collect::<Vec<_>>();
     if path.last().copied() != Some("config") || path.len() < 2 || payload.is_empty() {
-        return None;
+        return vec![];
     }
-    let object_id = path.get(path.len().saturating_sub(2))?.to_string();
-    let config: MqttDiscoveryPayload = serde_json::from_slice(payload).ok()?;
-    let state_topic = config.state_topic?.trim().to_string();
-    if state_topic.is_empty() {
-        return None;
-    }
-    let kind = mqtt_component_kind(component, config.device_class.as_deref())?;
+    let Some(object_id) = path
+        .get(path.len().saturating_sub(2))
+        .map(|value| value.to_string())
+    else {
+        return vec![];
+    };
+    let Ok(config) = serde_json::from_slice::<MqttDiscoveryPayload>(payload) else {
+        return vec![];
+    };
+    let Some(kind) = mqtt_component_kind(component, config.device_class.as_deref()) else {
+        return vec![];
+    };
     let unique_id = config
         .unique_id
+        .clone()
         .unwrap_or_else(|| format!("{component}:{object_id}"));
     let name = if config.name.trim().is_empty() {
         object_id.replace('_', " ")
     } else {
         config.name.trim().to_string()
     };
-    Some(MqttDiscoveryEntity {
-        address: format!("mqtt:{unique_id}"),
-        name,
-        state_topic,
-        command_topic: config
-            .command_topic
-            .filter(|topic| !topic.trim().is_empty()),
+    let address = format!("mqtt:{unique_id}");
+    let default_on = if component == "lock" { "LOCK" } else { "ON" };
+    let default_off = if component == "lock" { "UNLOCK" } else { "OFF" };
+    let make = |kind: CapabilityKind,
+                state_topic: Option<String>,
+                command_topic: Option<String>,
+                unit: Option<String>,
+                options: Vec<String>,
+                template: Option<String>,
+                multiplier: f64| {
+        let state_topic = state_topic?.trim().to_string();
+        (!state_topic.is_empty()).then_some(MqttDiscoveryEntity {
+            address: address.clone(),
+            name: name.clone(),
+            state_topic,
+            command_topic: command_topic.filter(|topic| !topic.trim().is_empty()),
+            kind,
+            unit,
+            options,
+            value_field: template.as_deref().and_then(mqtt_value_field),
+            payload_on: config
+                .payload_on
+                .clone()
+                .unwrap_or_else(|| default_on.into()),
+            payload_off: config
+                .payload_off
+                .clone()
+                .unwrap_or_else(|| default_off.into()),
+            numeric_multiplier: multiplier,
+        })
+    };
+    let mut entities = vec![];
+    if let Some(entity) = make(
         kind,
-        unit: config.unit_of_measurement,
-        options: config.options,
-        value_field: config.value_template.as_deref().and_then(mqtt_value_field),
-        payload_on: config.payload_on,
-        payload_off: config.payload_off,
-    })
+        config.state_topic.clone(),
+        config.command_topic.clone(),
+        config.unit_of_measurement.clone(),
+        config.options.clone(),
+        config.value_template.clone(),
+        1.0,
+    ) {
+        entities.push(entity);
+    }
+    if component == "light" {
+        let scale = config.brightness_scale.unwrap_or(255.0);
+        if scale.is_finite()
+            && scale > 0.0
+            && let Some(entity) = make(
+                CapabilityKind::Brightness,
+                config.brightness_state_topic.clone(),
+                config.brightness_command_topic.clone(),
+                Some("%".into()),
+                vec![],
+                config.brightness_value_template.clone(),
+                100.0 / scale,
+            )
+        {
+            entities.push(entity);
+        }
+    }
+    if component == "cover" {
+        if let Some(entity) = make(
+            CapabilityKind::CoverPosition,
+            config.position_topic.clone(),
+            config.set_position_topic.clone(),
+            Some("%".into()),
+            vec![],
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::CoverTilt,
+            config.tilt_status_topic.clone(),
+            config.tilt_command_topic.clone(),
+            Some("%".into()),
+            vec![],
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+    }
+    if component == "climate" {
+        if let Some(entity) = make(
+            CapabilityKind::Temperature,
+            config.current_temperature_topic.clone(),
+            None,
+            config
+                .unit_of_measurement
+                .clone()
+                .or_else(|| Some("°C".into())),
+            vec![],
+            config.current_temperature_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::TargetTemperature,
+            config.temperature_state_topic.clone(),
+            config.temperature_command_topic.clone(),
+            config
+                .unit_of_measurement
+                .clone()
+                .or_else(|| Some("°C".into())),
+            vec![],
+            config.temperature_state_template.clone(),
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::HvacMode,
+            config.mode_state_topic.clone(),
+            config.mode_command_topic.clone(),
+            None,
+            config.modes.clone(),
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+    }
+    if component == "fan" {
+        if let Some(entity) = make(
+            CapabilityKind::FanPercentage,
+            config.percentage_state_topic.clone(),
+            config.percentage_command_topic.clone(),
+            Some("%".into()),
+            vec![],
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::FanOscillating,
+            config.oscillation_state_topic.clone(),
+            config.oscillation_command_topic.clone(),
+            None,
+            vec![],
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+    }
+    if component == "humidifier" {
+        if let Some(entity) = make(
+            CapabilityKind::Humidity,
+            config.current_humidity_topic.clone(),
+            None,
+            Some("%".into()),
+            vec![],
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+        if let Some(entity) = make(
+            CapabilityKind::TargetHumidity,
+            config.target_humidity_state_topic.clone(),
+            config.target_humidity_command_topic.clone(),
+            Some("%".into()),
+            vec![],
+            None,
+            1.0,
+        ) {
+            entities.push(entity);
+        }
+    }
+    entities
 }
 
 impl MqttDiscoveryEntity {
     pub fn observation(&self, payload: &[u8]) -> Option<ObservedCapability> {
         let raw = mqtt_state_value(payload, self.value_field.as_deref())?;
         let value = match mqtt_kind_value_type(&self.kind) {
+            MqttValueType::Auto => match raw {
+                serde_json::Value::Bool(value) => CapabilityValue::Boolean(value),
+                serde_json::Value::Number(value) => CapabilityValue::Number(value.as_f64()?),
+                serde_json::Value::String(value) => value
+                    .parse::<f64>()
+                    .map(CapabilityValue::Number)
+                    .unwrap_or(CapabilityValue::Text(value)),
+                value => CapabilityValue::Text(value.to_string()),
+            },
             MqttValueType::Boolean => CapabilityValue::Boolean(mqtt_state_boolean(
                 &raw,
                 &self.payload_on,
                 &self.payload_off,
                 &self.kind,
             )?),
-            MqttValueType::Number => CapabilityValue::Number(match raw {
-                serde_json::Value::Number(value) => value.as_f64()?,
-                serde_json::Value::String(value) => value.parse().ok()?,
-                _ => return None,
-            }),
+            MqttValueType::Number => CapabilityValue::Number(
+                match raw {
+                    serde_json::Value::Number(value) => value.as_f64()?,
+                    serde_json::Value::String(value) => value.parse().ok()?,
+                    _ => return None,
+                } * self.numeric_multiplier,
+            ),
             MqttValueType::Text => CapabilityValue::Text(match raw {
                 serde_json::Value::String(value) => value,
                 value => value.to_string(),
@@ -251,7 +483,13 @@ impl MqttDiscoveryEntity {
                 }
             }
             CapabilityValue::Number(value) if value.is_finite() => {
-                return Some(value.to_string().into_bytes());
+                let raw = value / self.numeric_multiplier;
+                let raw = if self.numeric_multiplier == 1.0 {
+                    raw
+                } else {
+                    raw.round()
+                };
+                return Some(raw.to_string().into_bytes());
             }
             CapabilityValue::Text(value) => value,
             _ => return None,
@@ -262,6 +500,7 @@ impl MqttDiscoveryEntity {
 
 #[derive(Clone, Copy)]
 enum MqttValueType {
+    Auto,
     Boolean,
     Number,
     Text,
@@ -311,6 +550,26 @@ fn mqtt_kind_value_type(kind: &CapabilityKind) -> MqttValueType {
             | CapabilityKind::Siren
             | CapabilityKind::GenericBoolean
             | CapabilityKind::UpdateInstalling
+            | CapabilityKind::FanOscillating
+            | CapabilityKind::MediaMuted
+            | CapabilityKind::BatteryLow
+            | CapabilityKind::BatteryCharging
+            | CapabilityKind::Cold
+            | CapabilityKind::Door
+            | CapabilityKind::GarageDoor
+            | CapabilityKind::GasDetected
+            | CapabilityKind::Heat
+            | CapabilityKind::LightDetected
+            | CapabilityKind::Moving
+            | CapabilityKind::Opening
+            | CapabilityKind::Plug
+            | CapabilityKind::PowerDetected
+            | CapabilityKind::Problem
+            | CapabilityKind::Running
+            | CapabilityKind::Safety
+            | CapabilityKind::Sound
+            | CapabilityKind::Vibration
+            | CapabilityKind::Window
             | CapabilityKind::Occupancy
             | CapabilityKind::Motion
             | CapabilityKind::Contact
@@ -323,30 +582,98 @@ fn mqtt_kind_value_type(kind: &CapabilityKind) -> MqttValueType {
         MqttValueType::Boolean
     } else if matches!(
         kind,
-        CapabilityKind::Raw
+        CapabilityKind::AbsoluteHumidity
+            | CapabilityKind::ApparentPower
+            | CapabilityKind::Area
+            | CapabilityKind::AtmosphericPressure
             | CapabilityKind::Temperature
+            | CapabilityKind::TemperatureDelta
             | CapabilityKind::Humidity
             | CapabilityKind::Pressure
             | CapabilityKind::Illuminance
             | CapabilityKind::Battery
+            | CapabilityKind::AirQuality
             | CapabilityKind::Power
             | CapabilityKind::Energy
             | CapabilityKind::Current
             | CapabilityKind::Voltage
             | CapabilityKind::Frequency
             | CapabilityKind::Aqi
+            | CapabilityKind::BloodGlucoseConcentration
             | CapabilityKind::CarbonDioxide
             | CapabilityKind::CarbonMonoxide
+            | CapabilityKind::Conductivity
+            | CapabilityKind::DataRate
+            | CapabilityKind::DataSize
+            | CapabilityKind::Distance
+            | CapabilityKind::Duration
+            | CapabilityKind::EnergyDistance
+            | CapabilityKind::EnergyStorage
             | CapabilityKind::Pm1
             | CapabilityKind::Pm25
             | CapabilityKind::Pm4
             | CapabilityKind::Pm10
+            | CapabilityKind::Gas
+            | CapabilityKind::Irradiance
+            | CapabilityKind::Moisture
+            | CapabilityKind::Monetary
+            | CapabilityKind::NitrogenDioxide
+            | CapabilityKind::NitrogenMonoxide
+            | CapabilityKind::NitrousOxide
+            | CapabilityKind::Ozone
+            | CapabilityKind::Ph
+            | CapabilityKind::PowerFactor
+            | CapabilityKind::Precipitation
+            | CapabilityKind::PrecipitationIntensity
+            | CapabilityKind::Radon
+            | CapabilityKind::ReactiveEnergy
+            | CapabilityKind::ReactivePower
+            | CapabilityKind::SignalStrength
+            | CapabilityKind::SoundPressure
+            | CapabilityKind::Speed
+            | CapabilityKind::SulphurDioxide
+            | CapabilityKind::Uptime
+            | CapabilityKind::VolatileOrganicCompounds
+            | CapabilityKind::VolatileOrganicCompoundsParts
+            | CapabilityKind::Volume
+            | CapabilityKind::VolumeFlowRate
+            | CapabilityKind::VolumeStorage
+            | CapabilityKind::Water
+            | CapabilityKind::Weight
+            | CapabilityKind::WindDirection
+            | CapabilityKind::WindSpeed
+            | CapabilityKind::Acceleration
+            | CapabilityKind::Channel
+            | CapabilityKind::Count
+            | CapabilityKind::DewPoint
+            | CapabilityKind::Gyroscope
+            | CapabilityKind::Rotation
+            | CapabilityKind::RotationalSpeed
+            | CapabilityKind::UvIndex
+            | CapabilityKind::Brightness
+            | CapabilityKind::ColorTemperature
+            | CapabilityKind::ColorHue
+            | CapabilityKind::ColorSaturation
+            | CapabilityKind::ColorX
+            | CapabilityKind::ColorY
+            | CapabilityKind::FanPercentage
+            | CapabilityKind::CoverPosition
+            | CapabilityKind::CoverTilt
             | CapabilityKind::TargetTemperature
+            | CapabilityKind::TargetTemperatureHigh
+            | CapabilityKind::TargetTemperatureLow
             | CapabilityKind::TargetHumidity
             | CapabilityKind::ValvePosition
+            | CapabilityKind::MediaVolume
+            | CapabilityKind::MediaPosition
+            | CapabilityKind::SirenDuration
+            | CapabilityKind::Latitude
+            | CapabilityKind::Longitude
             | CapabilityKind::UpdateProgress
     ) {
         MqttValueType::Number
+    } else if matches!(kind, CapabilityKind::Raw) {
+        MqttValueType::Auto
     } else {
         MqttValueType::Text
     }
@@ -1210,6 +1537,142 @@ mod tests {
         assert_eq!(
             entity.command_payload(&CapabilityValue::Boolean(false)),
             Some(b"0".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_light_and_scales_brightness() {
+        let entities = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/light/lounge/main/config",
+            br#"{"name":"Lounge light","unique_id":"lounge_light","state_topic":"flat/light/state","command_topic":"flat/light/set","brightness_state_topic":"flat/light/brightness","brightness_command_topic":"flat/light/brightness/set","brightness_scale":255}"#,
+        );
+
+        assert_eq!(entities.len(), 2);
+        assert!(
+            entities
+                .iter()
+                .all(|entity| entity.address == "mqtt:lounge_light")
+        );
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::Switch))
+        );
+        let brightness = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::Brightness))
+            .expect("brightness entity");
+        let observed = brightness.observation(b"128").expect("brightness state");
+        assert!(
+            observed
+                .value
+                .number()
+                .is_some_and(|value| (value - 50.196).abs() < 0.001)
+        );
+        assert_eq!(
+            brightness.command_payload(&CapabilityValue::Number(75.0)),
+            Some(b"191".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_climate_without_primary_state() {
+        let entities = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/climate/heating/main/config",
+            br#"{"name":"Heating","unique_id":"heating","current_temperature_topic":"heat/current","temperature_state_topic":"heat/target","temperature_command_topic":"heat/target/set","mode_state_topic":"heat/mode","mode_command_topic":"heat/mode/set","modes":["off","heat","auto"]}"#,
+        );
+
+        assert_eq!(entities.len(), 3);
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::Temperature))
+        );
+        let target = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::TargetTemperature))
+            .expect("target temperature entity");
+        assert!(
+            target
+                .observation(b"21.5")
+                .is_some_and(|value| value.writable)
+        );
+        let mode = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::HvacMode))
+            .expect("HVAC mode entity");
+        assert_eq!(mode.options, vec!["off", "heat", "auto"]);
+        assert_eq!(
+            mode.command_payload(&CapabilityValue::Text("heat".into())),
+            Some(b"heat".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_cover_fan_and_humidifier() {
+        let cover = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/cover/blind/main/config",
+            br#"{"name":"Blind","unique_id":"blind","state_topic":"blind/state","position_topic":"blind/position","set_position_topic":"blind/position/set","tilt_status_topic":"blind/tilt","tilt_command_topic":"blind/tilt/set"}"#,
+        );
+        assert_eq!(cover.len(), 3);
+        assert!(
+            cover
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::CoverPosition))
+        );
+        assert!(
+            cover
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::CoverTilt))
+        );
+
+        let fan = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/fan/bedroom/main/config",
+            br#"{"name":"Bedroom fan","unique_id":"bedroom_fan","state_topic":"fan/state","command_topic":"fan/set","percentage_state_topic":"fan/speed","percentage_command_topic":"fan/speed/set","oscillation_state_topic":"fan/oscillating","oscillation_command_topic":"fan/oscillating/set"}"#,
+        );
+        assert_eq!(fan.len(), 3);
+        let oscillating = fan
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::FanOscillating))
+            .expect("oscillation entity");
+        assert_eq!(
+            oscillating.observation(b"ON").map(|value| value.value),
+            Some(CapabilityValue::Boolean(true))
+        );
+
+        let humidifier = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/humidifier/nursery/main/config",
+            br#"{"name":"Nursery humidifier","unique_id":"nursery_humidifier","state_topic":"humidifier/state","command_topic":"humidifier/set","current_humidity_topic":"humidifier/current","target_humidity_state_topic":"humidifier/target","target_humidity_command_topic":"humidifier/target/set"}"#,
+        );
+        assert_eq!(humidifier.len(), 3);
+        assert!(
+            humidifier
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::TargetHumidity))
+        );
+    }
+
+    #[test]
+    fn mqtt_lock_uses_home_assistant_default_command_payloads() {
+        let lock = mqtt_discovery_entity(
+            "homeassistant",
+            "homeassistant/lock/front_door/config",
+            br#"{"name":"Front door","unique_id":"front_door","state_topic":"door/state","command_topic":"door/set"}"#,
+        )
+        .expect("lock entity");
+
+        assert_eq!(
+            lock.command_payload(&CapabilityValue::Boolean(true)),
+            Some(b"LOCK".to_vec())
+        );
+        assert_eq!(
+            lock.command_payload(&CapabilityValue::Boolean(false)),
+            Some(b"UNLOCK".to_vec())
         );
     }
 

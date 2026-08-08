@@ -1210,7 +1210,10 @@ async fn command(
             .as_deref()
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         let registry = s.mqtt_discovery.read().await;
-        let entity = registry.get(address).ok_or(StatusCode::NOT_FOUND)?;
+        let entity = registry
+            .values()
+            .find(|entity| entity.address == address && entity.kind == integration.2.kind)
+            .ok_or(StatusCode::NOT_FOUND)?;
         let topic = entity
             .command_topic
             .as_deref()
@@ -2757,7 +2760,21 @@ async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevic
         .iter_mut()
         .find(|item| item.address == discovery.address)
     {
-        *existing = discovery;
+        existing.name = discovery.name;
+        existing.protocol = discovery.protocol;
+        existing.last_seen = discovery.last_seen;
+        existing.rssi = discovery.rssi;
+        for observation in discovery.observations {
+            if let Some(current) = existing
+                .observations
+                .iter_mut()
+                .find(|current| current.kind == observation.kind)
+            {
+                *current = observation;
+            } else {
+                existing.observations.push(observation);
+            }
+        }
         return;
     }
     if items.len() >= 200 {
@@ -2824,11 +2841,12 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                 .topic
                 .starts_with(&format!("{}/", config.discovery_topic))
             {
-                if let Some(entity) = integrations::mqtt_discovery_entity(
+                let entities = integrations::mqtt_discovery_entities(
                     &config.discovery_topic,
                     &message.topic,
                     &message.payload,
-                ) {
+                );
+                for entity in entities {
                     client
                         .subscribe(&entity.state_topic, QoS::AtLeastOnce)
                         .await?;
@@ -2848,7 +2866,7 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                     s.mqtt_discovery
                         .write()
                         .await
-                        .insert(entity.address.clone(), entity);
+                        .insert(format!("{}:{:?}", entity.address, entity.kind), entity);
                 }
                 continue;
             }
