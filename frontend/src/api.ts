@@ -14,6 +14,7 @@ import type {
   ClaimDeviceInput,
   Device,
   Value,
+  AuthStatus,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -28,6 +29,13 @@ async function requestStatus(path: string, init?: RequestInit): Promise<void> {
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
 }
 export const api = {
+  authStatus: () => request<AuthStatus>("/api/auth/status"),
+  login: (username: string, password: string) =>
+    request<AuthStatus>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => requestStatus("/api/auth/logout", { method: "POST" }),
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   scenes: () => request<Scene[]>("/api/scenes"),

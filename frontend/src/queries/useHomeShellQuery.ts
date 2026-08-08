@@ -3,7 +3,7 @@ import { api } from "../api";
 import type { AppData } from "../appTypes";
 import { queryKeys } from "./queryKeys";
 
-export function useHomeShellQuery() {
+export function useHomeShellQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.homeShell,
     queryFn: async (): Promise<AppData> => {
@@ -16,5 +16,6 @@ export function useHomeShellQuery() {
     },
     staleTime: 30_000,
     retry: 3,
+    enabled,
   });
 }

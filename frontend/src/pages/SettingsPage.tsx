@@ -7,15 +7,43 @@ import LocalePicker from "../components/LocalePicker";
 import { useTranslation } from "react-i18next";
 import NativeDiscovery from "../components/NativeDiscovery";
 import type { Room } from "../types";
+import { useAuthStatusQuery } from "../queries/useAuthStatusQuery";
+import { useLogout } from "../queries/useLogout";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
+  const { data: auth } = useAuthStatusQuery();
+  const logout = useLogout();
   const uptime = health
     ? `${Math.floor(health.uptime_seconds / 60)} minutes`
     : "Checking…";
   return (
     <Page title="Settings" sub="Haven is designed to stay quietly dependable">
       <div className="settings-grid">
+        <section className="panel settings-section">
+          <SectionTitle title="Access" />
+          <SettingRow
+            label="Authentication"
+            value={auth?.enabled ? "Protected" : "Local development unlocked"}
+            good={auth?.enabled}
+          />
+          {auth?.user && (
+            <>
+              <SettingRow label="Signed in as" value={auth.user.name} />
+              <SettingRow
+                label="Permission"
+                value={auth.user.role.charAt(0).toUpperCase() + auth.user.role.slice(1)}
+              />
+              <button
+                className="setting-action"
+                disabled={logout.isPending}
+                onClick={() => logout.mutate()}
+              >
+                {logout.isPending ? "Signing out…" : t("auth.signOut")}
+              </button>
+            </>
+          )}
+        </section>
         <section className="panel settings-section">
           <SectionTitle title={t("settings.appearance")} />
           <p className="setting-description">

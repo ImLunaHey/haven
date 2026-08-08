@@ -18,7 +18,9 @@ import { useTranslation } from "react-i18next";
 import type { Notification as HomeNotification } from "./types";
 import { useNotificationsQuery } from "./queries/useNotificationsQuery";
 import { useMarkNotificationRead } from "./queries/useMarkNotificationRead";
+import { useAuthStatusQuery } from "./queries/useAuthStatusQuery";
 import useData from "./hooks/useData";
+import LoginPage from "./pages/LoginPage";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomDetail = lazy(() => import("./pages/RoomDetail"));
@@ -42,7 +44,9 @@ const nav = [
 export default function Shell() {
   const { t } = useTranslation();
   const location = useLocation();
-  const { data, error, connected, notice, load } = useData();
+  const auth = useAuthStatusQuery();
+  const accessGranted = auth.data?.authenticated === true;
+  const { data, error, connected, notice, load } = useData(accessGranted);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const { data: notifications = [] } = useNotificationsQuery(notificationOpen);
   const markReadMutation = useMarkNotificationRead();
@@ -59,6 +63,31 @@ export default function Shell() {
   const markRead = async (item: HomeNotification) => {
     await markReadMutation.mutateAsync(item);
   };
+  if (auth.isPending) {
+    return <div className="loading app-loading"><span /><span /><span /></div>;
+  }
+  if (auth.isError) {
+    return (
+      <div className="empty auth-unavailable">
+        <Radio />
+        <h2>Haven is unavailable</h2>
+        <p>The local service could not be reached.</p>
+        <button className="primary" onClick={() => void auth.refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (!accessGranted) {
+    return <LoginPage />;
+  }
+  const currentUser = auth.data.user;
+  const initials = currentUser?.name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "H";
   return (
     <div className="app">
       <aside className="sidebar">
@@ -81,10 +110,10 @@ export default function Shell() {
           ))}
         </nav>
         <div className="profile">
-          <div>LW</div>
+          <div>{initials}</div>
           <span>
-            <b>Luna Williams</b>
-            <small>Home owner</small>
+            <b>{currentUser?.name ?? data?.home.name ?? "Haven"}</b>
+            <small>{currentUser ? `Home ${currentUser.role}` : "Local home"}</small>
           </span>
           <ChevronRight size={16} />
         </div>

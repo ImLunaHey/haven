@@ -33,12 +33,16 @@ import EnergyPage from "../pages/EnergyPage";
 import HistoryPage from "../pages/HistoryPage";
 import SettingsPage from "../pages/SettingsPage";
 import NotFoundPage from "../pages/NotFoundPage";
+import LoginPage from "../pages/LoginPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
 import type { Capability, Device, Room } from "../types";
 import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
+    authStatus: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
     health: vi.fn(),
     home: vi.fn(),
     scenes: vi.fn(),
@@ -190,6 +194,18 @@ const wrap = (ui: ReactNode, path = "/") =>
     </QueryClientProvider>,
   );
 beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.authStatus).mockResolvedValue({
+    enabled: false,
+    authenticated: true,
+    user: null,
+  });
+  vi.mocked(api.login).mockResolvedValue({
+    enabled: true,
+    authenticated: true,
+    user: { username: "luna", name: "Luna Williams", role: "owner" },
+  });
+  vi.mocked(api.logout).mockResolvedValue();
   vi.mocked(api.health).mockResolvedValue({
     status: "ok",
     database: "connected",
@@ -454,6 +470,13 @@ describe("shared components", () => {
   });
 });
 describe("page components", () => {
+  it("submits LoginPage credentials through the auth mutation", async () => {
+    wrap(<LoginPage />);
+    await userEvent.type(screen.getByLabelText("Username"), "luna");
+    await userEvent.type(screen.getByLabelText("Password"), "secret");
+    await userEvent.click(screen.getByRole("button", { name: /Enter Haven/ }));
+    await waitFor(() => expect(api.login).toHaveBeenCalledWith("luna", "secret"));
+  });
   it("renders Dashboard and opens notifications", async () => {
     const fn = vi.fn();
     wrap(<Dashboard data={data} onNotifications={fn} />);
@@ -514,6 +537,16 @@ describe("page components", () => {
   });
 });
 describe("application components", () => {
+  it("shows LoginPage before requesting protected home data", async () => {
+    vi.mocked(api.authStatus).mockResolvedValueOnce({
+      enabled: true,
+      authenticated: false,
+      user: null,
+    });
+    wrap(<Shell />);
+    expect(await screen.findByRole("heading", { name: "Welcome home" })).toBeInTheDocument();
+    expect(api.home).not.toHaveBeenCalled();
+  });
   it("renders Shell from query data", async () => {
     wrap(<Shell />);
     expect(await screen.findByText(/Good (morning|afternoon|evening)/)).toBeInTheDocument();

@@ -14,6 +14,9 @@ export type { Notification } from "../../shared/generated/Notification";
 export type { ActivityEntry } from "../../shared/generated/ActivityEntry";
 export type { HouseholdContext } from "../../shared/generated/HouseholdContext";
 export type { RealtimeEvent } from "../../shared/generated/RealtimeEvent";
+export type { AuthStatus } from "../../shared/generated/AuthStatus";
+export type { AuthenticatedUser } from "../../shared/generated/AuthenticatedUser";
+export type { UserRole } from "../../shared/generated/UserRole";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

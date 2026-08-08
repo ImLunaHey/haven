@@ -4,15 +4,19 @@ import type { AppData } from "../appTypes";
 import type { RealtimeEvent } from "../types";
 import { queryKeys } from "../queries/queryKeys";
 import { useHomeShellQuery } from "../queries/useHomeShellQuery";
-export default function useAppData() {
+export default function useAppData(enabled = true) {
   const queryClient = useQueryClient();
-  const { data, isError, refetch } = useHomeShellQuery();
+  const { data, isError, refetch } = useHomeShellQuery(enabled);
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const load = useCallback(async () => {
     await refetch();
   }, [refetch]);
   useEffect(() => {
+    if (!enabled) {
+      setConnected(false);
+      return;
+    }
     const ws = new WebSocket(
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`,
     );
@@ -73,7 +77,7 @@ export default function useAppData() {
       }
     };
     return () => ws.close();
-  }, [queryClient]);
+  }, [enabled, queryClient]);
   return {
     data,
     error: isError ? "Haven is reconnecting to your home…" : "",
