@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { displayValue, numericValue, roomCapability } from "../domain";
+import { comfortLabel, displayValue, numericValue, roomCapability } from "../domain";
 import type { HistoryPoint, Room } from "../types";
 import MiniChart from "../components/MiniChart";
 import Page from "../components/Page";
@@ -22,7 +22,7 @@ export default function HistoryPage({ rooms }: { rooms: Room[] }) {
           <div>
             <small>LOUNGE TEMPERATURE</small>
             <h2>{displayValue(t)}</h2>
-            <p>Now · Comfortable</p>
+            <p>Now · {comfortLabel(t)}</p>
           </div>
           <div className="ranges">
             {[

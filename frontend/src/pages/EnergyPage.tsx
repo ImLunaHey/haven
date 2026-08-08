@@ -16,6 +16,9 @@ export default function EnergyPage({ rooms }: { rooms: Room[] }) {
   const peak = points.length
     ? Math.max(...points.map((p) => p.value))
     : numericValue(power);
+  const usageMessage = numericValue(power) > 3
+    ? "Consumption is above the usual household baseline."
+    : "Consumption is within the usual household baseline.";
   return (
     <Page title="Energy" sub="Understand your home without watching a meter">
       <div className="energy-metrics">
@@ -40,7 +43,7 @@ export default function EnergyPage({ rooms }: { rooms: Room[] }) {
           <div>
             <small>LIVE CONSUMPTION</small>
             <h2>{displayValue(power)}</h2>
-            <p>Your usage is typical for this time of day.</p>
+            <p>{usageMessage}</p>
           </div>
           <span className="energy-status">
             <Check /> Normal

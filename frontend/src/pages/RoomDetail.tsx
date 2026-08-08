@@ -3,6 +3,7 @@ import { NavLink, useParams } from "react-router-dom";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import {
   capability,
+  comfortLabel,
   displayValue,
   numericValue,
   roomCapability,
@@ -51,7 +52,7 @@ export default function RoomDetail({ data }: { data: AppData }) {
           <div className="climate-now">
             <Thermometer />
             <strong>{displayValue(temp)}</strong>
-            <span>Comfortable</span>
+            <span>{comfortLabel(temp)}</span>
           </div>
           {target && (
             <div className="target-control">

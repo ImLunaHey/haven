@@ -36,6 +36,7 @@ import NotFoundPage from "../pages/NotFoundPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
 import type { Capability, Device, Room } from "../types";
+import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
     health: vi.fn(),
@@ -246,6 +247,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("derives comfort language from live climate values", () => {
+    expect(comfortLabel(cap("cold", "temperature", 17, "°C"))).toBe("Cool");
+    expect(comfortLabel(cap("warm", "temperature", 26, "°C"))).toBe("Warm");
+    expect(comfortLabel(cap("good", "temperature", 22, "°C"))).toBe(
+      "Comfortable",
+    );
+  });
   it("builds typed automation actions", async () => {
     const close = vi.fn();
     wrap(<AutomationEditor data={data} onClose={close} />);

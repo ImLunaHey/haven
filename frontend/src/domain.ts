@@ -9,6 +9,12 @@ export const displayValue = (item?: Capability) =>
   item
     ? `${typeof item.value === "number" ? item.value.toFixed(1) : item.value}${item.unit ?? ""}`
     : "—";
+export const comfortLabel = (item?: Capability) => {
+  if (typeof item?.value !== "number") return "No climate reading";
+  if (item.value < 18) return "Cool";
+  if (item.value > 25) return "Warm";
+  return "Comfortable";
+};
 export const countActiveLights = (home: Home) =>
   home.rooms
     .flatMap((r) => r.devices)

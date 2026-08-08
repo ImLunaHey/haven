@@ -41,7 +41,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           />
           <SettingRow label="Service uptime" value={uptime} />
           <SettingRow
-            label="AppDatabase"
+            label="Database"
             value={health?.database ?? "Checking…"}
             good={health?.database === "connected"}
           />
