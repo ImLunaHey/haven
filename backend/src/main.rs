@@ -640,6 +640,21 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                 {
                     return Err(StatusCode::UNPROCESSABLE_ENTITY);
                 }
+                AutomationCondition::CapabilityComparison {
+                    left_capability_id,
+                    right_capability_id,
+                    margin,
+                    ..
+                } if !margin.is_finite()
+                    || *margin < 0.0
+                    || [left_capability_id, right_capability_id].iter().any(|id| {
+                        capability_index
+                            .get(id)
+                            .is_none_or(|(_, capability)| capability.value.number().is_none())
+                    }) =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
                 AutomationCondition::RoomOccupancy { room_id, .. }
                     if !room_ids.contains(room_id) =>
                 {
@@ -1310,8 +1325,26 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
         AutomationTrigger::Manual => true,
     };
     let conditions_valid = input.conditions.iter().all(|condition| match condition {
-        AutomationCondition::Comparison { capability_id, .. } => {
-            capability_ids.contains(capability_id)
+        AutomationCondition::Comparison {
+            capability_id,
+            value,
+            ..
+        } => capabilities
+            .get(capability_id)
+            .is_some_and(|capability| capability.accepts(value)),
+        AutomationCondition::CapabilityComparison {
+            left_capability_id,
+            right_capability_id,
+            margin,
+            ..
+        } => {
+            margin.is_finite()
+                && *margin >= 0.0
+                && [left_capability_id, right_capability_id].iter().all(|id| {
+                    capabilities
+                        .get(id)
+                        .is_some_and(|capability| capability.value.number().is_some())
+                })
         }
         AutomationCondition::RoomOccupancy { room_id, .. } => room_ids.contains(room_id),
         AutomationCondition::TimeRange { start, end } => {
@@ -2415,6 +2448,26 @@ async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> b
                 _ => false,
             }
         }
+        AutomationCondition::CapabilityComparison {
+            left_capability_id,
+            operator,
+            right_capability_id,
+            margin,
+        } => {
+            let value = |id| {
+                home.rooms
+                    .iter()
+                    .flat_map(|room| &room.devices)
+                    .flat_map(|device| &device.capabilities)
+                    .find(|capability| capability.id == id)
+                    .and_then(|capability| capability.value.number())
+            };
+            value(*left_capability_id)
+                .zip(value(*right_capability_id))
+                .is_some_and(|(left, right)| {
+                    capability_comparison_matches(left, operator, right, *margin)
+                })
+        }
         AutomationCondition::RoomOccupancy { room_id, occupied } => home
             .rooms
             .iter()
@@ -2444,6 +2497,23 @@ async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> b
         }
         AutomationCondition::HouseholdMode { mode: expected } => *expected == mode,
     })
+}
+
+fn capability_comparison_matches(
+    left: f64,
+    operator: &ComparisonOperator,
+    right: f64,
+    margin: f64,
+) -> bool {
+    if !left.is_finite() || !right.is_finite() || !margin.is_finite() || margin < 0.0 {
+        return false;
+    }
+    match operator {
+        ComparisonOperator::GreaterThan => left > right + margin,
+        ComparisonOperator::LessThan => left < right - margin,
+        ComparisonOperator::Equal => (left - right).abs() <= margin,
+        ComparisonOperator::NotEqual => (left - right).abs() > margin,
+    }
 }
 
 fn trigger_matches(
@@ -2738,6 +2808,48 @@ mod tests {
             id,
             &CapabilityValue::Text("double_press".into()),
             &CapabilityValue::Text("long_press".into())
+        ));
+    }
+    #[test]
+    fn capability_comparisons_apply_a_minimum_margin() {
+        assert!(capability_comparison_matches(
+            19.5,
+            &ComparisonOperator::LessThan,
+            22.0,
+            2.0
+        ));
+        assert!(!capability_comparison_matches(
+            20.5,
+            &ComparisonOperator::LessThan,
+            22.0,
+            2.0
+        ));
+        assert!(capability_comparison_matches(
+            24.5,
+            &ComparisonOperator::GreaterThan,
+            22.0,
+            2.0
+        ));
+    }
+    #[test]
+    fn capability_comparison_equality_uses_margin_as_tolerance() {
+        assert!(capability_comparison_matches(
+            21.8,
+            &ComparisonOperator::Equal,
+            22.0,
+            0.25
+        ));
+        assert!(capability_comparison_matches(
+            21.5,
+            &ComparisonOperator::NotEqual,
+            22.0,
+            0.25
+        ));
+        assert!(!capability_comparison_matches(
+            21.5,
+            &ComparisonOperator::LessThan,
+            22.0,
+            f64::NAN
         ));
     }
     #[test]

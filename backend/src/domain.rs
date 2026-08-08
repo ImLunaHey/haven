@@ -461,6 +461,12 @@ pub enum AutomationCondition {
         operator: ComparisonOperator,
         value: CapabilityValue,
     },
+    CapabilityComparison {
+        left_capability_id: Uuid,
+        operator: ComparisonOperator,
+        right_capability_id: Uuid,
+        margin: f64,
+    },
     RoomOccupancy {
         room_id: Uuid,
         occupied: bool,

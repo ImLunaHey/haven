@@ -353,6 +353,46 @@ describe("shared components", () => {
       ),
     );
   });
+  it("builds live capability comparison conditions", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Condition type" }),
+      "capability_comparison",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Left comparison capability" }),
+      "outside-temperature",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Condition operator" }),
+      "less_than",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Right comparison capability" }),
+      "temperature",
+    );
+    await userEvent.clear(screen.getByRole("spinbutton", { name: "Comparison margin" }));
+    await userEvent.type(
+      screen.getByRole("spinbutton", { name: "Comparison margin" }),
+      "2",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conditions: [
+            {
+              type: "capability_comparison",
+              left_capability_id: "outside-temperature",
+              operator: "less_than",
+              right_capability_id: "temperature",
+              margin: 2,
+            },
+          ],
+        }),
+      ),
+    );
+  });
   it("renders native discoveries", async () => {
     vi.mocked(api.discoveredDevices).mockResolvedValueOnce([
       {

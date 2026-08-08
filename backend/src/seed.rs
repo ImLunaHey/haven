@@ -264,6 +264,12 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     let (_, doorbell_event) = find("Lounge", "Doorbell", |kind| {
         matches!(kind, CapabilityKind::ButtonEvent)
     });
+    let (_, lounge_temperature) = find("Lounge", "Temperature", |kind| {
+        matches!(kind, CapabilityKind::Temperature)
+    });
+    let (_, outside_temperature) = find("Outside", "Temperature", |kind| {
+        matches!(kind, CapabilityKind::Temperature)
+    });
     let movie = Scene {
         id: Uuid::new_v4(),
         name: "Movie Night".into(),
@@ -413,6 +419,26 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             }],
             conditions: vec![],
             cooldown_seconds: 5,
+            last_run: None,
+        },
+        Automation {
+            id: Uuid::new_v4(),
+            name: "Hot lounge advice".into(),
+            enabled: true,
+            trigger: AutomationTrigger::NumericAbove {
+                capability_id: lounge_temperature,
+                value: 24.0,
+            },
+            conditions: vec![AutomationCondition::CapabilityComparison {
+                left_capability_id: outside_temperature,
+                operator: ComparisonOperator::LessThan,
+                right_capability_id: lounge_temperature,
+                margin: 2.0,
+            }],
+            actions: vec![AutomationAction::CreateNotification {
+                message: "It's cooler outside. Consider opening the windows.".into(),
+            }],
+            cooldown_seconds: 1_800,
             last_run: None,
         },
     ];

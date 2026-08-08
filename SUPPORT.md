@@ -74,7 +74,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Home state, rules, runs, notifications, activity and household context are checkpointed; full live-Postgres recovery test remains environment-dependent |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
 | Scenes | ✅ | ✅ | Create/edit scene UI pending |
-| Automations | ✅ | ✅ | Typed change/threshold/boolean/event/time/manual triggers, comparison/occupancy/time/mode conditions, device/scene/notification/delay/log actions, async runs, partial-failure records and loop guard |
+| Automations | ✅ | ✅ | Typed change/threshold/boolean/event/time/manual triggers, fixed and live capability-to-capability comparisons, occupancy/time/mode conditions, device/scene/notification/delay/log actions, async runs, partial-failure records and loop guard |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |

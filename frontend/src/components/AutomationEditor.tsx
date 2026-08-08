@@ -84,6 +84,21 @@ export default function AutomationEditor({
       ? existingCondition.capability_id
       : numericSensors[0]?.capability.id ?? "",
   );
+  const [conditionLeftCapability, setConditionLeftCapability] = useState(
+    existingCondition?.type === "capability_comparison"
+      ? existingCondition.left_capability_id
+      : numericSensors[0]?.capability.id ?? "",
+  );
+  const [conditionRightCapability, setConditionRightCapability] = useState(
+    existingCondition?.type === "capability_comparison"
+      ? existingCondition.right_capability_id
+      : numericSensors[1]?.capability.id ?? numericSensors[0]?.capability.id ?? "",
+  );
+  const [conditionMargin, setConditionMargin] = useState(
+    existingCondition?.type === "capability_comparison"
+      ? existingCondition.margin
+      : 2,
+  );
   const [conditionValue, setConditionValue] = useState(
     existingCondition?.type === "comparison" &&
       typeof existingCondition.value === "number"
@@ -93,7 +108,8 @@ export default function AutomationEditor({
   const [conditionOperator, setConditionOperator] = useState<
     "equal" | "not_equal" | "greater_than" | "less_than"
   >(
-    existingCondition?.type === "comparison"
+    existingCondition?.type === "comparison" ||
+      existingCondition?.type === "capability_comparison"
       ? existingCondition.operator
       : "greater_than",
   );
@@ -173,6 +189,16 @@ export default function AutomationEditor({
             capability_id: conditionCapability,
             operator: conditionOperator,
             value: conditionValue,
+          },
+        ];
+      if (conditionType === "capability_comparison")
+        return [
+          {
+            type: "capability_comparison",
+            left_capability_id: conditionLeftCapability,
+            operator: conditionOperator,
+            right_capability_id: conditionRightCapability,
+            margin: conditionMargin,
           },
         ];
       if (conditionType === "room_occupancy")
@@ -300,9 +326,10 @@ export default function AutomationEditor({
       </div>
       <div className="rule-line condition">
         <strong>AND</strong>
-        <select value={conditionType} onChange={(event) => setConditionType(event.target.value as AutomationCondition["type"] | "none")}>
+        <select aria-label="Condition type" value={conditionType} onChange={(event) => setConditionType(event.target.value as AutomationCondition["type"] | "none")}>
           <option value="none">no extra condition</option>
-          <option value="comparison">a value is above</option>
+          <option value="comparison">a value meets a fixed level</option>
+          <option value="capability_comparison">one live value compares with another</option>
           <option value="room_occupancy">a room is occupied</option>
           <option value="time_range">it is within a time range</option>
           <option value="household_mode">the household is home</option>
@@ -316,6 +343,17 @@ export default function AutomationEditor({
             <option value="less_than">is below</option>
           </select>
           <input aria-label="Condition value" type="number" value={conditionValue} onChange={(event) => setConditionValue(Number(event.target.value))} />
+        </>}
+        {conditionType === "capability_comparison" && <>
+          <select aria-label="Left comparison capability" value={conditionLeftCapability} onChange={(event) => setConditionLeftCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>
+          <select aria-label="Condition operator" value={conditionOperator} onChange={(event) => setConditionOperator(event.target.value as typeof conditionOperator)}>
+            <option value="greater_than">is higher than by at least</option>
+            <option value="less_than">is lower than by at least</option>
+            <option value="equal">is within</option>
+            <option value="not_equal">differs by more than</option>
+          </select>
+          <select aria-label="Right comparison capability" value={conditionRightCapability} onChange={(event) => setConditionRightCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>
+          <input aria-label="Comparison margin" min="0" step="0.1" type="number" value={conditionMargin} onChange={(event) => setConditionMargin(Number(event.target.value))} />
         </>}
         {conditionType === "room_occupancy" && <><select value={conditionRoom} onChange={(event) => setConditionRoom(event.target.value)}>{data.home.rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select><select aria-label="Occupancy state" value={conditionOccupied ? "occupied" : "empty"} onChange={(event) => setConditionOccupied(event.target.value === "occupied")}><option value="occupied">is occupied</option><option value="empty">is empty</option></select></>}
         {conditionType === "time_range" && <><input aria-label="Condition start" type="time" value={conditionStart} onChange={(event) => setConditionStart(event.target.value)} /><input aria-label="Condition end" type="time" value={conditionEnd} onChange={(event) => setConditionEnd(event.target.value)} /></>}
