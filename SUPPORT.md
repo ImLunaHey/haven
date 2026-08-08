@@ -20,7 +20,7 @@ Legend: ✅ working · 🟡 partially working/modelled · ❌ not implemented ·
 | Gas, moisture, motion, occupancy, presence, smoke, sound and vibration detection | ✅ | BTHome ✅ · Zigbee/Matter mappings 🟡 | ✅ |
 | Lock, moving, plug, power, problem, running, safety and tamper state | ✅ | BTHome ✅ · Zigbee/Matter mappings 🟡 | ✅ |
 
-Haven’s typed capability enum covers every current Home Assistant sensor device class and binary-sensor device class documented in [Sensor entity](https://developers.home-assistant.io/docs/core/entity/sensor/) and [Binary sensor entity](https://developers.home-assistant.io/docs/core/entity/binary-sensor/). Unit validation and automatic unit conversion are still incomplete.
+Haven’s typed capability enum covers every current Home Assistant sensor device class and binary-sensor device class documented in [Sensor entity](https://developers.home-assistant.io/docs/core/entity/sensor/) and [Binary sensor entity](https://developers.home-assistant.io/docs/core/entity/binary-sensor/). The integration boundary validates finite values and converts compatible temperature, pressure, power, energy, electrical, frequency, distance, speed, volume, mass, data, duration, concentration and angle units before state, history or automations evaluate them.
 
 ## Device domains
 

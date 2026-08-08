@@ -2872,7 +2872,14 @@ async fn ingest_observations(
                             .capabilities
                             .iter()
                             .find(|capability| capability.kind == observation.kind)
-                            .map(|capability| (device.id, capability.id, observation.value.clone()))
+                            .and_then(|capability| {
+                                integrations::convert_observation_unit(
+                                    &observation.value,
+                                    observation.unit.as_deref(),
+                                    capability.unit.as_deref(),
+                                )
+                                .map(|value| (device.id, capability.id, value))
+                            })
                     })
                     .collect::<Vec<_>>();
                 (device.id, recovered, targets)
