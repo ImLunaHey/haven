@@ -1,8 +1,9 @@
 import { Lightbulb, Power } from "lucide-react";
-import { api } from "../api";
 import { displayValue, numericValue } from "../domain";
+import { useDeviceCommand } from "../queries/useDeviceCommand";
 import type { Device } from "../types";
 export default function DeviceRow({ device }: { device: Device }) {
+  const command = useDeviceCommand();
   const control = device.capabilities.find(
     (c) => c.writable && ["switch", "fan", "brightness"].includes(c.kind),
   );
@@ -13,11 +14,11 @@ export default function DeviceRow({ device }: { device: Device }) {
       : control?.value === true;
   const toggle = () =>
     control &&
-    api.command(
-      device.id,
-      control.id,
-      control.kind === "brightness" ? (on ? 0 : 70) : !on,
-    );
+    command.mutate({
+      deviceId: device.id,
+      capabilityId: control.id,
+      value: control.kind === "brightness" ? (on ? 0 : 70) : !on,
+    });
   const status = !device.available
     ? "Unavailable"
     : control
@@ -37,6 +38,7 @@ export default function DeviceRow({ device }: { device: Device }) {
       {control && (
         <button
           className={on ? "on" : ""}
+          disabled={command.isPending || !device.available}
           onClick={toggle}
           aria-label={`${on ? "Turn off" : "Turn on"} ${device.name}`}
         >

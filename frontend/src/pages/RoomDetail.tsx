@@ -1,6 +1,6 @@
 import { ArrowLeft, Thermometer } from "lucide-react";
 import { NavLink, useParams } from "react-router-dom";
-import { api } from "../api";
+import { useDeviceCommand } from "../queries/useDeviceCommand";
 import {
   capability,
   displayValue,
@@ -13,6 +13,7 @@ import MiniChart from "../components/MiniChart";
 import SectionTitle from "../components/SectionTitle";
 import NotFoundPage from "./NotFoundPage";
 export default function RoomDetail({ data }: { data: AppData }) {
+  const command = useDeviceCommand();
   const { id } = useParams();
   const room = data.home.rooms.find((r) => r.id === id);
   if (!room) return <NotFoundPage />;
@@ -24,11 +25,11 @@ export default function RoomDetail({ data }: { data: AppData }) {
   const adjust = (delta: number) =>
     thermostat &&
     target &&
-    api.command(
-      thermostat.id,
-      target.id,
-      Math.round((numericValue(target) + delta) * 2) / 2,
-    );
+    command.mutate({
+      deviceId: thermostat.id,
+      capabilityId: target.id,
+      value: Math.round((numericValue(target) + delta) * 2) / 2,
+    });
   return (
     <>
       <div className="hero">
@@ -58,8 +59,8 @@ export default function RoomDetail({ data }: { data: AppData }) {
                 <small>Target temperature</small>
                 <b>{displayValue(target)}</b>
               </div>
-              <button onClick={() => adjust(-0.5)}>−</button>
-              <button onClick={() => adjust(0.5)}>+</button>
+              <button disabled={command.isPending} onClick={() => adjust(-0.5)}>−</button>
+              <button disabled={command.isPending} onClick={() => adjust(0.5)}>+</button>
             </div>
           )}
           <MiniChart capability={temp} />

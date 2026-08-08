@@ -10,7 +10,7 @@ import {
   Users,
   Wind,
 } from "lucide-react";
-import { api } from "../api";
+import { useActivateScene } from "../queries/useActivateScene";
 import { useActivityQuery } from "../queries/useActivityQuery";
 import { useHouseholdContextQuery } from "../queries/useHouseholdContextQuery";
 import { useNotificationsQuery } from "../queries/useNotificationsQuery";
@@ -30,6 +30,7 @@ export default function Dashboard({
   onNotifications: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const activateScene = useActivateScene();
   const { data: activity = [], isLoading: activityLoading } = useActivityQuery();
   const { data: context, isLoading: contextLoading } = useHouseholdContextQuery();
   const { data: notifications = [] } = useNotificationsQuery(true);
@@ -123,7 +124,7 @@ export default function Dashboard({
       />
       <div className="scenes">
         {data.scenes.map((s, i) => (
-          <button key={s.id} onClick={() => api.activateScene(s.id)}>
+          <button key={s.id} disabled={activateScene.isPending} onClick={() => activateScene.mutate(s.id)}>
             <span className={`scene-icon s${i}`}>
               <Film />
             </span>
