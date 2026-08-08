@@ -31,6 +31,10 @@ function describeTrigger(automation: Automation) {
       return "something becomes inactive";
     case "capability_changed":
       return "a value changes";
+    case "event_received":
+      return automation.trigger.value
+        ? `the “${automation.trigger.value}” event is received`
+        : "a device event is received";
     case "time":
       return `it is ${automation.trigger.time}`;
     case "manual":

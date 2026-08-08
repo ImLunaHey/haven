@@ -34,7 +34,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work in simulation; hardware adapters pending |
 | Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
 | Camera / image | 🟡 | ✅ | Stream/snapshot capabilities are typed; local media pipeline pending |
-| Button / event | 🟡 | ✅ | BTHome button events decode; automation trigger/editor integration pending |
+| Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and can trigger on every repeated event; command-button hardware adapters pending |
 | Number / select / text | 🟡 | ✅ | Typed values, constraints/options and select controls work; dedicated editors are still expanding |
 | Humidifier / water heater | 🟡 | ✅ | Mode, target humidity and temperature ranges are typed; hardware adapters pending |
 | Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
@@ -74,7 +74,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Home state, rules, runs, notifications, activity and household context are checkpointed; full live-Postgres recovery test remains environment-dependent |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
 | Scenes | ✅ | ✅ | Create/edit scene UI pending |
-| Automations | ✅ | ✅ | Typed change/threshold/boolean/time/manual triggers, comparison/occupancy/time/mode conditions, device/scene/notification/delay/log actions, async runs, partial-failure records and loop guard |
+| Automations | ✅ | ✅ | Typed change/threshold/boolean/event/time/manual triggers, comparison/occupancy/time/mode conditions, device/scene/notification/delay/log actions, async runs, partial-failure records and loop guard |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |

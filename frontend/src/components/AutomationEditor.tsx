@@ -47,6 +47,9 @@ export default function AutomationEditor({
   const booleanSensors = sensors.filter(
     ({ capability }) => typeof capability.value === "boolean",
   );
+  const eventSensors = sensors.filter(({ capability }) =>
+    capability.kind === "button_event" || capability.kind === "dimmer_event",
+  );
   const controls = sensors.filter(({ capability }) => capability.writable);
   const existingTrigger = automation?.trigger;
   const [name, setName] = useState(automation?.name ?? "Comfort automation");
@@ -59,7 +62,12 @@ export default function AutomationEditor({
       : numericSensors[0]?.capability.id ?? "",
   );
   const [threshold, setThreshold] = useState(
-    existingTrigger && "value" in existingTrigger ? existingTrigger.value : 24,
+    existingTrigger?.type === "numeric_above" || existingTrigger?.type === "numeric_below"
+      ? existingTrigger.value
+      : 24,
+  );
+  const [eventValue, setEventValue] = useState(
+    existingTrigger?.type === "event_received" ? existingTrigger.value ?? "" : "",
   );
   const [time, setTime] = useState(
     existingTrigger?.type === "time" ? existingTrigger.time : "22:30",
@@ -147,6 +155,12 @@ export default function AutomationEditor({
     const trigger: AutomationTrigger = (() => {
       if (triggerType === "time") return { type: "time", time, days };
       if (triggerType === "manual") return { type: "manual" };
+      if (triggerType === "event_received")
+        return {
+          type: "event_received",
+          capability_id: triggerCapability,
+          value: eventValue.trim() || null,
+        };
       if (triggerType === "numeric_above" || triggerType === "numeric_below")
         return { type: triggerType, capability_id: triggerCapability, value: threshold };
       return { type: triggerType, capability_id: triggerCapability };
@@ -208,6 +222,17 @@ export default function AutomationEditor({
     onClose();
   };
   const saving = create.isPending || update.isPending;
+  const chooseTriggerType = (next: AutomationTrigger["type"]) => {
+    setTriggerType(next);
+    const first = next.startsWith("boolean")
+      ? booleanSensors[0]
+      : next === "event_received"
+        ? eventSensors[0]
+        : next === "capability_changed"
+          ? sensors[0]
+          : numericSensors[0];
+    if (first) setTriggerCapability(first.capability.id);
+  };
 
   return (
     <section className="panel rule-editor">
@@ -227,12 +252,13 @@ export default function AutomationEditor({
       </label>
       <div className="rule-line">
         <strong>WHEN</strong>
-        <select value={triggerType} onChange={(event) => setTriggerType(event.target.value as AutomationTrigger["type"])}>
+        <select aria-label="Trigger type" value={triggerType} onChange={(event) => chooseTriggerType(event.target.value as AutomationTrigger["type"])}>
           <option value="numeric_above">a value rises above</option>
           <option value="numeric_below">a value falls below</option>
           <option value="capability_changed">a value changes</option>
           <option value="boolean_became_true">something becomes active</option>
           <option value="boolean_became_false">something becomes inactive</option>
+          <option value="event_received">a device event is received</option>
           <option value="time">it is a scheduled time</option>
           <option value="manual">I run it manually</option>
         </select>
@@ -254,12 +280,20 @@ export default function AutomationEditor({
         ) : triggerType !== "manual" ? (
           <>
             <select value={triggerCapability} onChange={(event) => setTriggerCapability(event.target.value)}>
-              {(triggerType.startsWith("boolean") ? booleanSensors : triggerType === "capability_changed" ? sensors : numericSensors).map(({ room, device, capability }) => (
+              {(triggerType.startsWith("boolean") ? booleanSensors : triggerType === "capability_changed" ? sensors : triggerType === "event_received" ? eventSensors : numericSensors).map(({ room, device, capability }) => (
                 <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>
               ))}
             </select>
             {triggerType.startsWith("numeric") && (
               <input aria-label="Threshold" type="number" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
+            )}
+            {triggerType === "event_received" && (
+              <input
+                aria-label="Event value"
+                onChange={(event) => setEventValue(event.target.value)}
+                placeholder="any event"
+                value={eventValue}
+              />
             )}
           </>
         ) : <span>from Haven</span>}

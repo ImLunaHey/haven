@@ -586,21 +586,46 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
         if !automation_ids.insert(automation.id) || automation.name.trim().is_empty() {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
-        let trigger_capability = match &automation.trigger {
-            AutomationTrigger::CapabilityChanged { capability_id }
-            | AutomationTrigger::NumericAbove { capability_id, .. }
-            | AutomationTrigger::NumericBelow { capability_id, .. }
-            | AutomationTrigger::BooleanBecameTrue { capability_id }
-            | AutomationTrigger::BooleanBecameFalse { capability_id } => Some(capability_id),
+        let trigger_valid = match &automation.trigger {
+            AutomationTrigger::CapabilityChanged { capability_id } => {
+                capability_index.contains_key(capability_id)
+            }
+            AutomationTrigger::NumericAbove {
+                capability_id,
+                value,
+            }
+            | AutomationTrigger::NumericBelow {
+                capability_id,
+                value,
+            } => capability_index
+                .get(capability_id)
+                .is_some_and(|(_, capability)| {
+                    capability.value.number().is_some() && value.is_finite()
+                }),
+            AutomationTrigger::BooleanBecameTrue { capability_id }
+            | AutomationTrigger::BooleanBecameFalse { capability_id } => capability_index
+                .get(capability_id)
+                .is_some_and(|(_, capability)| capability.value.boolean().is_some()),
+            AutomationTrigger::EventReceived {
+                capability_id,
+                value,
+            } => capability_index
+                .get(capability_id)
+                .is_some_and(|(_, capability)| {
+                    matches!(
+                        capability.kind,
+                        CapabilityKind::ButtonEvent | CapabilityKind::DimmerEvent
+                    ) && value.as_ref().is_none_or(|value| !value.trim().is_empty())
+                }),
             AutomationTrigger::Time { time, .. } => {
                 if NaiveTime::parse_from_str(time, "%H:%M").is_err() {
                     return Err(StatusCode::UNPROCESSABLE_ENTITY);
                 }
-                None
+                true
             }
-            AutomationTrigger::Manual => None,
+            AutomationTrigger::Manual => true,
         };
-        if trigger_capability.is_some_and(|id| !capability_ids.contains(id)) {
+        if !trigger_valid {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
         for condition in &automation.conditions {
@@ -1248,13 +1273,33 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
         .map(|room| room.id)
         .collect::<HashSet<_>>();
     let trigger_valid = match &input.trigger {
-        AutomationTrigger::CapabilityChanged { capability_id }
-        | AutomationTrigger::NumericAbove { capability_id, .. }
-        | AutomationTrigger::NumericBelow { capability_id, .. }
-        | AutomationTrigger::BooleanBecameTrue { capability_id }
-        | AutomationTrigger::BooleanBecameFalse { capability_id } => {
+        AutomationTrigger::CapabilityChanged { capability_id } => {
             capability_ids.contains(capability_id)
         }
+        AutomationTrigger::NumericAbove {
+            capability_id,
+            value,
+        }
+        | AutomationTrigger::NumericBelow {
+            capability_id,
+            value,
+        } => capabilities
+            .get(capability_id)
+            .is_some_and(|capability| capability.value.number().is_some() && value.is_finite()),
+        AutomationTrigger::BooleanBecameTrue { capability_id }
+        | AutomationTrigger::BooleanBecameFalse { capability_id } => capabilities
+            .get(capability_id)
+            .is_some_and(|capability| capability.value.boolean().is_some()),
+        AutomationTrigger::EventReceived {
+            capability_id,
+            value,
+        } => capabilities.get(capability_id).is_some_and(|capability| {
+            matches!(
+                capability.kind,
+                CapabilityKind::ButtonEvent | CapabilityKind::DimmerEvent
+            ) && matches!(capability.value, CapabilityValue::Text(_))
+                && value.as_ref().is_none_or(|value| !value.trim().is_empty())
+        }),
         AutomationTrigger::Time { time, days } => {
             NaiveTime::parse_from_str(time, "%H:%M").is_ok()
                 && days.iter().all(|day| {
@@ -2245,6 +2290,32 @@ async fn simulator(s: AppState) {
             )
             .await;
         }
+        if n as i64 % 90 == 0 {
+            let doorbell = {
+                let home = s.home.read().await;
+                home.rooms
+                    .iter()
+                    .flat_map(|room| &room.devices)
+                    .find(|device| device.name == "Doorbell")
+                    .and_then(|device| {
+                        device
+                            .capabilities
+                            .iter()
+                            .find(|capability| capability.kind == CapabilityKind::ButtonEvent)
+                            .map(|capability| (device.id, capability.id))
+                    })
+            };
+            if let Some((device_id, capability_id)) = doorbell {
+                let _ = apply_event(
+                    &s,
+                    device_id,
+                    capability_id,
+                    CapabilityValue::Text("press".into()),
+                    "simulation",
+                )
+                .await;
+            }
+        }
     }
 }
 async fn evaluate_transition(
@@ -2414,6 +2485,15 @@ fn trigger_matches(
             *id == capability_id
                 && previous.boolean() == Some(true)
                 && value.boolean() == Some(false)
+        }
+        AutomationTrigger::EventReceived {
+            capability_id: id,
+            value: expected,
+        } => {
+            *id == capability_id
+                && expected
+                    .as_ref()
+                    .is_none_or(|expected| value == &CapabilityValue::Text(expected.clone()))
         }
         AutomationTrigger::Time { .. } | AutomationTrigger::Manual => false,
     }
@@ -2636,6 +2716,28 @@ mod tests {
             id,
             &CapabilityValue::Boolean(true),
             &CapabilityValue::Boolean(true)
+        ));
+    }
+    #[test]
+    fn repeated_device_events_trigger_every_time() {
+        let id = Uuid::new_v4();
+        let trigger = AutomationTrigger::EventReceived {
+            capability_id: id,
+            value: Some("double_press".into()),
+        };
+        assert!(trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Text("double_press".into()),
+            &CapabilityValue::Text("double_press".into())
+        ));
+        assert!(!trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Text("double_press".into()),
+            &CapabilityValue::Text("long_press".into())
         ));
     }
     #[test]

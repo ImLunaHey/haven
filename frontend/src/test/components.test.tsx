@@ -71,7 +71,7 @@ vi.mock("../api", () => ({
 const cap = (
   id: string,
   kind: Capability["kind"],
-  value: number | boolean,
+  value: number | boolean | string,
   unit?: string,
   writable = false,
 ): Capability => ({
@@ -124,6 +124,14 @@ const lounge: Room = {
       capabilities: [cap("humidity", "humidity", 46, "%")],
     },
     light,
+    {
+      id: "doorbell",
+      room_id: "r1",
+      name: "Doorbell",
+      available: true,
+      metadata,
+      capabilities: [cap("doorbell-event", "button_event", "idle")],
+    },
     {
       id: "climate",
       room_id: "r1",
@@ -323,6 +331,27 @@ describe("shared components", () => {
       ),
     );
     expect(close).toHaveBeenCalled();
+  });
+  it("builds repeated device-event automation triggers", async () => {
+    const close = vi.fn();
+    wrap(<AutomationEditor data={data} onClose={close} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger type" }),
+      "event_received",
+    );
+    await userEvent.type(screen.getByLabelText("Event value"), "press");
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: {
+            type: "event_received",
+            capability_id: "doorbell-event",
+            value: "press",
+          },
+        }),
+      ),
+    );
   });
   it("renders native discoveries", async () => {
     vi.mocked(api.discoveredDevices).mockResolvedValueOnce([

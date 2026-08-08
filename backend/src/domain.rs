@@ -414,12 +414,31 @@ fn default_automation_cooldown() -> u64 {
 #[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AutomationTrigger {
-    CapabilityChanged { capability_id: Uuid },
-    NumericAbove { capability_id: Uuid, value: f64 },
-    NumericBelow { capability_id: Uuid, value: f64 },
-    BooleanBecameTrue { capability_id: Uuid },
-    BooleanBecameFalse { capability_id: Uuid },
-    Time { time: String, days: Vec<String> },
+    CapabilityChanged {
+        capability_id: Uuid,
+    },
+    NumericAbove {
+        capability_id: Uuid,
+        value: f64,
+    },
+    NumericBelow {
+        capability_id: Uuid,
+        value: f64,
+    },
+    BooleanBecameTrue {
+        capability_id: Uuid,
+    },
+    BooleanBecameFalse {
+        capability_id: Uuid,
+    },
+    EventReceived {
+        capability_id: Uuid,
+        value: Option<String>,
+    },
+    Time {
+        time: String,
+        days: Vec<String>,
+    },
     Manual,
 }
 

@@ -161,6 +161,20 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             devices.push(Device {
                 id: Uuid::new_v4(),
                 room_id: id,
+                name: "Doorbell".into(),
+                available: true,
+                capabilities: vec![cap(
+                    CapabilityKind::ButtonEvent,
+                    "Button event",
+                    CapabilityValue::Text("idle".into()),
+                    None,
+                    false,
+                )],
+                metadata: DeviceMetadata::default(),
+            });
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
                 name: "Front Door".into(),
                 available: true,
                 capabilities: vec![cap(
@@ -246,6 +260,9 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     });
     let (front_door, front_door_lock) = find("Lounge", "Front Door", |kind| {
         matches!(kind, CapabilityKind::Lock)
+    });
+    let (_, doorbell_event) = find("Lounge", "Doorbell", |kind| {
+        matches!(kind, CapabilityKind::ButtonEvent)
     });
     let movie = Scene {
         id: Uuid::new_v4(),
@@ -348,22 +365,56 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             ],
         },
     ];
-    let automations = vec![Automation {
-        id: Uuid::new_v4(),
-        name: "Bathroom fan on high humidity".into(),
-        enabled: true,
-        trigger: AutomationTrigger::NumericAbove {
-            capability_id: humidity,
-            value: 70.0,
+    let automations = vec![
+        Automation {
+            id: Uuid::new_v4(),
+            name: "Bathroom fan on high humidity".into(),
+            enabled: true,
+            trigger: AutomationTrigger::NumericAbove {
+                capability_id: humidity,
+                value: 70.0,
+            },
+            actions: vec![AutomationAction::SetCapability {
+                device_id: fan,
+                capability_id: fan_c,
+                value: CapabilityValue::Boolean(true),
+            }],
+            conditions: vec![],
+            cooldown_seconds: 300,
+            last_run: None,
         },
-        actions: vec![AutomationAction::SetCapability {
-            device_id: fan,
-            capability_id: fan_c,
-            value: CapabilityValue::Boolean(true),
-        }],
-        conditions: vec![],
-        cooldown_seconds: 300,
-        last_run: None,
-    }];
+        Automation {
+            id: Uuid::new_v4(),
+            name: "Bathroom fan after humidity clears".into(),
+            enabled: true,
+            trigger: AutomationTrigger::NumericBelow {
+                capability_id: humidity,
+                value: 60.0,
+            },
+            actions: vec![AutomationAction::SetCapability {
+                device_id: fan,
+                capability_id: fan_c,
+                value: CapabilityValue::Boolean(false),
+            }],
+            conditions: vec![],
+            cooldown_seconds: 300,
+            last_run: None,
+        },
+        Automation {
+            id: Uuid::new_v4(),
+            name: "Doorbell announcement".into(),
+            enabled: true,
+            trigger: AutomationTrigger::EventReceived {
+                capability_id: doorbell_event,
+                value: Some("press".into()),
+            },
+            actions: vec![AutomationAction::CreateNotification {
+                message: "Someone is at the front door.".into(),
+            }],
+            conditions: vec![],
+            cooldown_seconds: 5,
+            last_run: None,
+        },
+    ];
     (home, scenes, automations)
 }
