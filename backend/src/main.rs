@@ -30,7 +30,7 @@ use std::{
     sync::Arc,
     time::Instant,
 };
-use tokio::sync::{RwLock, broadcast};
+use tokio::sync::{RwLock, broadcast, mpsc};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
 
@@ -45,6 +45,7 @@ struct AppState {
     context: Arc<RwLock<HouseholdContext>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     tx: broadcast::Sender<RealtimeEvent>,
+    automation_tx: mpsc::UnboundedSender<StateTransition>,
     pool: Option<PgPool>,
     started: Instant,
     config: Arc<ArcSwap<Config>>,
@@ -57,6 +58,12 @@ struct AppState {
 struct MqttPublisher {
     client: AsyncClient,
     topic_prefix: String,
+}
+#[derive(Clone)]
+struct StateTransition {
+    capability_id: Uuid,
+    previous: CapabilityValue,
+    current: CapabilityValue,
 }
 #[derive(Clone, Serialize)]
 struct HistoryPoint {
@@ -146,6 +153,7 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let (tx, _) = broadcast::channel(256);
+    let (automation_tx, automation_rx) = mpsc::unbounded_channel();
     let state = AppState {
         home: Arc::new(RwLock::new(snapshot.home)),
         scenes: Arc::new(RwLock::new(snapshot.scenes)),
@@ -170,6 +178,7 @@ async fn main() -> anyhow::Result<()> {
         })),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         tx,
+        automation_tx,
         pool,
         started: Instant::now(),
         config: Arc::new(ArcSwap::from_pointee(config)),
@@ -179,6 +188,7 @@ async fn main() -> anyhow::Result<()> {
         mqtt_client: Arc::new(RwLock::new(None)),
     };
     tokio::spawn(simulator(state.clone()));
+    tokio::spawn(automation_engine(state.clone(), automation_rx));
     if let Some(path) = config_path {
         tokio::spawn(config_watcher(state.clone(), path));
     }
@@ -1110,6 +1120,7 @@ async fn apply_event(
         .find(|d| d.id == device_id)
         .and_then(|d| d.capabilities.iter_mut().find(|c| c.id == capability_id))
         .ok_or(StatusCode::NOT_FOUND)?;
+    let previous = cap.value.clone();
     cap.value = value.clone();
     drop(home);
     if let Some(v) = value.number() {
@@ -1136,6 +1147,11 @@ async fn apply_event(
     }
     let _ = s.tx.send(RealtimeEvent::StateChanged {
         event: event.clone(),
+    });
+    let _ = s.automation_tx.send(StateTransition {
+        capability_id,
+        previous,
+        current: value,
     });
     Ok(event)
 }
@@ -1413,13 +1429,23 @@ async fn simulator(s: AppState) {
                 "simulation",
             )
             .await;
-            evaluate(&s, c, v).await;
         }
     }
 }
-async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
+async fn evaluate_transition(
+    s: &AppState,
+    cap: Uuid,
+    previous: &CapabilityValue,
+    current: &CapabilityValue,
+) {
+    let (Some(previous), Some(value)) = (previous.number(), current.number()) else {
+        return;
+    };
     let autos = s.automations.read().await.clone();
-    for a in autos.into_iter().filter(|a| trigger_matches(a, cap, value)) {
+    for a in autos
+        .into_iter()
+        .filter(|a| trigger_matches(a, cap, previous, value))
+    {
         if !conditions_match(&*s.home.read().await, &a.conditions) {
             continue;
         }
@@ -1428,6 +1454,17 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
             .is_some_and(|v| Utc::now() - v < Duration::minutes(5));
         if !recently {
             let started = Utc::now();
+            if let Some(current) = s
+                .automations
+                .write()
+                .await
+                .iter_mut()
+                .find(|current| current.id == a.id)
+            {
+                // Reserve the run before executing actions. Any resulting state event can
+                // safely evaluate other automations without recursively re-entering this one.
+                current.last_run = Some(started);
+            }
             let actions = automation_actions(&a);
             for action in &actions {
                 let _ = apply_event(
@@ -1461,16 +1498,19 @@ async fn evaluate(s: &AppState, cap: Uuid, value: f64) {
             )
             .await;
             record_run(s, &a, "capability_changed", started, actions.len()).await;
-            if let Some(x) = s
-                .automations
-                .write()
-                .await
-                .iter_mut()
-                .find(|x| x.id == a.id)
-            {
-                x.last_run = Some(Utc::now())
-            }
         }
+    }
+}
+
+async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver<StateTransition>) {
+    while let Some(transition) = transitions.recv().await {
+        evaluate_transition(
+            &s,
+            transition.capability_id,
+            &transition.previous,
+            &transition.current,
+        )
+        .await;
     }
 }
 
@@ -1509,11 +1549,14 @@ fn conditions_match(home: &Home, conditions: &[AutomationCondition]) -> bool {
     })
 }
 
-fn trigger_matches(a: &Automation, capability_id: Uuid, value: f64) -> bool {
+fn trigger_matches(a: &Automation, capability_id: Uuid, previous: f64, value: f64) -> bool {
     a.enabled
         && a.trigger_capability_id == capability_id
-        && (a.above.is_some_and(|threshold| value > threshold)
-            || a.below.is_some_and(|threshold| value < threshold))
+        && (a
+            .above
+            .is_some_and(|threshold| previous <= threshold && value > threshold)
+            || a.below
+                .is_some_and(|threshold| previous >= threshold && value < threshold))
 }
 
 #[cfg(test)]
@@ -1547,18 +1590,19 @@ mod tests {
     #[test]
     fn humidity_threshold_triggers_fan() {
         let a = automation(true);
-        assert!(trigger_matches(&a, a.trigger_capability_id, 71.0));
-        assert!(!trigger_matches(&a, a.trigger_capability_id, 69.0));
+        assert!(trigger_matches(&a, a.trigger_capability_id, 69.0, 71.0));
+        assert!(!trigger_matches(&a, a.trigger_capability_id, 71.0, 72.0));
+        assert!(!trigger_matches(&a, a.trigger_capability_id, 68.0, 69.0));
     }
     #[test]
     fn disabled_automation_does_not_run() {
         let a = automation(false);
-        assert!(!trigger_matches(&a, a.trigger_capability_id, 80.0));
+        assert!(!trigger_matches(&a, a.trigger_capability_id, 60.0, 80.0));
     }
     #[test]
     fn conditions_prevent_unrelated_execution() {
         let a = automation(true);
-        assert!(!trigger_matches(&a, Uuid::new_v4(), 80.0));
+        assert!(!trigger_matches(&a, Uuid::new_v4(), 60.0, 80.0));
     }
     #[test]
     fn multiple_conditions_must_all_match() {

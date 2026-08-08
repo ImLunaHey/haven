@@ -73,7 +73,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Full live-Postgres recovery test pending in environments without Docker |
 | Raw and aggregated history ranges | 🟡 | ✅ | Raw history works; database-side long-range aggregation pending |
 | Scenes | ✅ | ✅ | Create/edit scene UI pending |
-| Automations | 🟡 | ✅ | Thresholds, conditions, multiple device actions, runs and loop guard work; full typed triggers/actions pending |
+| Automations | 🟡 | ✅ | Threshold crossings from every event source, conditions, multiple device actions, runs and loop guard work; full typed triggers/actions pending |
 | Time schedules | 🟡 | ✅ | Restart-safe config schedules work; CRUD UI/API pending |
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
