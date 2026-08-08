@@ -4,14 +4,19 @@ pub mod integrations;
 mod seed;
 mod storage;
 use arc_swap::ArcSwap;
+use argon2::{
+    Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
+    password_hash::{SaltString, rand_core::OsRng},
+};
 use axum::{
     Json, Router,
     extract::{
-        Path, Query, State,
+        Path, Query, Request, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::StatusCode,
-    response::IntoResponse,
+    http::{HeaderValue, Method, StatusCode, header},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::{get, post, put},
 };
 use btleplug::{
@@ -54,6 +59,12 @@ struct AppState {
     mqtt_status: Arc<RwLock<String>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
     bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
+    sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
+}
+#[derive(Clone)]
+struct AuthSession {
+    username: String,
+    expires_at: chrono::DateTime<Utc>,
 }
 #[derive(Clone)]
 struct MqttPublisher {
@@ -116,8 +127,24 @@ struct UpdateDeviceInput {
     room_id: Uuid,
 }
 
+#[derive(Deserialize)]
+struct LoginInput {
+    username: String,
+    password: String,
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    if std::env::args().any(|argument| argument == "--hash-password") {
+        let password = rpassword::prompt_password("Password: ")?;
+        anyhow::ensure!(!password.is_empty(), "password cannot be empty");
+        let salt = SaltString::generate(&mut OsRng);
+        let hash = Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        println!("{hash}");
+        return Ok(());
+    }
     let (config, config_path) = Config::load()?;
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::new(&config.logging.filter))
@@ -210,6 +237,7 @@ async fn main() -> anyhow::Result<()> {
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_client: Arc::new(RwLock::new(None)),
         bthome_counters: Arc::new(RwLock::new(HashMap::new())),
+        sessions: Arc::new(RwLock::new(HashMap::new())),
     };
     tokio::spawn(simulator(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -222,8 +250,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
-    let app = Router::new()
-        .route("/api/health", get(health))
+    let protected = Router::new()
         .route("/api/home", get(home))
         .route("/api/rooms", get(rooms))
         .route("/api/rooms/{id}", get(room))
@@ -253,6 +280,16 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/realtime", get(realtime))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            authorize_request,
+        ));
+    let app = Router::new()
+        .route("/api/health", get(health))
+        .route("/api/auth/status", get(auth_status))
+        .route("/api/auth/login", post(login))
+        .route("/api/auth/logout", post(logout))
+        .merge(protected)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state.clone());
@@ -261,6 +298,153 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(%bind,"Haven backend ready");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+async fn auth_status(State(state): State<AppState>, request: Request) -> Json<AuthStatus> {
+    let enabled = state.config.load().auth.enabled;
+    let user = authenticated_user(&state, session_token(&request).map(str::to_owned)).await;
+    Json(AuthStatus {
+        enabled,
+        authenticated: !enabled || user.is_some(),
+        user,
+    })
+}
+
+async fn login(
+    State(state): State<AppState>,
+    Json(input): Json<LoginInput>,
+) -> Result<Response, StatusCode> {
+    let config = state.config.load_full();
+    if !config.auth.enabled {
+        return Ok(Json(AuthStatus {
+            enabled: false,
+            authenticated: true,
+            user: None,
+        })
+        .into_response());
+    }
+    let Some(configured_user) = config
+        .auth
+        .users
+        .iter()
+        .find(|user| user.username.eq_ignore_ascii_case(input.username.trim()))
+        .cloned()
+    else {
+        return Err(StatusCode::UNAUTHORIZED);
+    };
+    let hash = configured_user.password_hash.clone();
+    let password = input.password;
+    let valid = tokio::task::spawn_blocking(move || {
+        PasswordHash::new(&hash).ok().is_some_and(|parsed| {
+            Argon2::default()
+                .verify_password(password.as_bytes(), &parsed)
+                .is_ok()
+        })
+    })
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !valid {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+
+    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let max_age = config.auth.session_hours * 60 * 60;
+    state.sessions.write().await.insert(
+        token.clone(),
+        AuthSession {
+            username: configured_user.username.clone(),
+            expires_at: Utc::now() + Duration::hours(config.auth.session_hours),
+        },
+    );
+    let user = AuthenticatedUser {
+        username: configured_user.username,
+        name: configured_user.name,
+        role: configured_user.role,
+    };
+    let cookie =
+        format!("haven_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}");
+    let mut response = Json(AuthStatus {
+        enabled: true,
+        authenticated: true,
+        user: Some(user),
+    })
+    .into_response();
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&cookie).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+    );
+    Ok(response)
+}
+
+async fn logout(State(state): State<AppState>, request: Request) -> Response {
+    if let Some(token) = session_token(&request).map(str::to_owned) {
+        state.sessions.write().await.remove(&token);
+    }
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_static("haven_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"),
+    );
+    response
+}
+
+async fn authorize_request(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if !state.config.load().auth.enabled {
+        return next.run(request).await;
+    }
+    let token = session_token(&request).map(str::to_owned);
+    let Some(user) = authenticated_user(&state, token).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    if !role_allows(&user.role, request.method()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    next.run(request).await
+}
+
+fn role_allows(role: &UserRole, method: &Method) -> bool {
+    match role {
+        UserRole::Owner => true,
+        UserRole::Member => method != Method::DELETE,
+        UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
+    }
+}
+
+async fn authenticated_user(state: &AppState, token: Option<String>) -> Option<AuthenticatedUser> {
+    let token = token?;
+    let session = state.sessions.read().await.get(&token).cloned()?;
+    if session.expires_at <= Utc::now() {
+        state.sessions.write().await.remove(&token);
+        return None;
+    }
+    state
+        .config
+        .load()
+        .auth
+        .users
+        .iter()
+        .find(|user| user.username == session.username)
+        .map(|user| AuthenticatedUser {
+            username: user.username.clone(),
+            name: user.name.clone(),
+            role: user.role.clone(),
+        })
+}
+
+fn session_token(request: &Request) -> Option<&str> {
+    request
+        .headers()
+        .get(header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .map(str::trim)
+        .find_map(|cookie| cookie.strip_prefix("haven_session="))
+        .filter(|token| !token.is_empty())
 }
 
 async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
@@ -1970,6 +2154,57 @@ fn trigger_matches(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::body::Body;
+    use axum::http::Request as HttpRequest;
+
+    #[test]
+    fn auth_roles_enforce_mutation_boundaries() {
+        assert!(role_allows(&UserRole::Owner, &Method::DELETE));
+        assert!(role_allows(&UserRole::Member, &Method::POST));
+        assert!(!role_allows(&UserRole::Member, &Method::DELETE));
+        assert!(role_allows(&UserRole::Viewer, &Method::GET));
+        assert!(!role_allows(&UserRole::Viewer, &Method::POST));
+    }
+
+    #[test]
+    fn session_cookie_parser_ignores_unrelated_cookies() {
+        let request = HttpRequest::builder()
+            .header(
+                header::COOKIE,
+                "theme=dark; haven_session=secret-token; locale=en",
+            )
+            .body(Body::empty())
+            .expect("valid request");
+        assert_eq!(session_token(&request), Some("secret-token"));
+
+        let unrelated = HttpRequest::builder()
+            .header(header::COOKIE, "theme=dark")
+            .body(Body::empty())
+            .expect("valid request");
+        assert_eq!(session_token(&unrelated), None);
+    }
+
+    #[test]
+    fn generated_argon2_passwords_verify() {
+        let salt = SaltString::encode_b64(b"a sufficiently long salt")
+            .expect("valid deterministic test salt");
+        let hash = Argon2::default()
+            .hash_password(b"correct horse battery staple", &salt)
+            .expect("hash password")
+            .to_string();
+        let parsed = PasswordHash::new(&hash).expect("parse password hash");
+        assert!(
+            Argon2::default()
+                .verify_password(b"correct horse battery staple", &parsed)
+                .is_ok()
+        );
+        assert!(
+            Argon2::default()
+                .verify_password(b"wrong password", &parsed)
+                .is_err()
+        );
+    }
+
     #[test]
     fn context_grace_period_is_human_readable() {
         assert_eq!(quiet_period_label(10), "10 seconds");

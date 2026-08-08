@@ -78,7 +78,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
-| Users/auth/permissions | ❌ | ✅ | Local accounts, sessions and roles pending |
+| Users/auth/permissions | 🟡 | ✅ | Configured Argon2id accounts, HttpOnly sessions and hot-reloaded owner/member/viewer roles work; account onboarding and password-change UI pending |
 | Backups/restore | ❌ | ✅ | PostgreSQL/config/radio backup bundle pending |
 | Voice assistants | ❌ | ✅ | Pending |
 | Add-on/plugin ecosystem | ❌ | ✅ | Stable adapter SDK pending |

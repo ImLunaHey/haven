@@ -1,6 +1,20 @@
 [server]
 bind = "0.0.0.0:8080"
 
+[auth]
+# Authentication is opt-in for local development. Enable it before exposing
+# Haven to a shared LAN or tailnet, then add at least one owner below.
+enabled = false
+session_hours = 24
+
+# Generate a password hash without putting the password in shell history:
+#   cd backend && cargo run -- --hash-password
+# [[auth.users]]
+# username = "luna"
+# name = "Luna Williams"
+# password_hash = "$argon2id$..."
+# role = "owner" # owner, member, or viewer
+
 [database]
 url = "postgres://haven:haven@localhost:5432/haven"
 

@@ -6,12 +6,14 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.104"
 arc-swap = "1.8"
+argon2 = "0.5"
 aes = "0.8"
 async-trait = "0.1.91"
 axum = { version = "0.8", features = ["ws"] }
 btleplug = "0.11"
 ccm = "0.5"
 rumqttc = "0.25"
+rpassword = "7.4"
 chrono = { version = "0.4.45", features = ["serde"] }
 futures = "0.3.33"
 hex = "0.4"

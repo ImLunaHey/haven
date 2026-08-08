@@ -21,6 +21,8 @@ Open `http://localhost:5173`. Vite proxies `/api` and realtime WebSockets to the
 
 Runtime settings live in `haven.toml`. The local file is ignored because it may contain database or MQTT credentials; `haven.example.toml` documents every setting. Pass a different path with `cargo run -- --config /path/to/haven.toml`.
 
+Authentication is deliberately disabled by default for the frictionless local development loop. Before sharing Haven on a LAN or tailnet, generate an Argon2id password hash with `cd backend && cargo run -- --hash-password`, add an `[[auth.users]]` entry, and set `auth.enabled = true`. Passwords are never stored in plaintext. Sessions use HttpOnly, same-site cookies; owners can change everything, members can operate the home without deleting configuration, and viewers are read-only. User and role changes hot-reload from `haven.toml` and apply to the next request.
+
 The backend starts in resilient in-memory mode when PostgreSQL is unavailable and reports `database: degraded` from `/api/health`; when `database.url` is configured it automatically applies the migrations in `backend/migrations`.
 
 ## Architecture
@@ -41,7 +43,7 @@ The UI never branches on Zigbee, Matter, BLE, or MQTT. An adapter only needs to 
 
 ## API
 
-Implemented endpoints include health, home/room/device reads, capability commands, range-filtered history, automations/manual runs, scenes/activation, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
+Implemented endpoints include health, authentication, home/room/device reads, capability commands, range-filtered history, automations/manual runs, scenes/activation, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
 
 ## Current integration boundary
 
