@@ -58,3 +58,10 @@ export type HistoryPoint = {
   timestamp: string;
   value: number;
 };
+export type BackupSummary = {
+  restored_at: string;
+  rooms: number;
+  devices: number;
+  automations: number;
+  scenes: number;
+};

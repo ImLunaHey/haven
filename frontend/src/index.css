@@ -2115,6 +2115,69 @@ header p {
   font-size: 10px;
   font-weight: 650;
 }
+.backup-controls > p {
+  margin: -2px 0 15px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.backup-controls > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.backup-controls button,
+.backup-controls label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface-muted);
+  font-size: 10px;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+}
+.backup-controls button:hover,
+.backup-controls label:hover {
+  border-color: #3478f666;
+}
+.backup-controls button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.backup-controls svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+.backup-controls input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.backup-controls > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 10px;
+}
+.backup-error {
+  color: #bd4652 !important;
+}
+.backup-success {
+  color: #28835f !important;
+}
 html[data-theme="dark"] .login-page::before {
   background: #30343d;
   opacity: 0.5;

@@ -15,6 +15,7 @@ import type {
   Device,
   Value,
   AuthStatus,
+  BackupSummary,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -36,6 +37,20 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
   logout: () => requestStatus("/api/auth/logout", { method: "POST" }),
+  exportBackup: async () => {
+    const response = await fetch("/api/backups/export");
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    return response.blob();
+  },
+  restoreBackup: async (file: File) => {
+    const response = await fetch("/api/backups/restore", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: await file.text(),
+    });
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    return response.json() as Promise<BackupSummary>;
+  },
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   scenes: () => request<Scene[]>("/api/scenes"),

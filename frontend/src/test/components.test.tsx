@@ -23,6 +23,7 @@ import NativeDiscovery from "../components/NativeDiscovery";
 import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
 import AutomationEditor from "../components/AutomationEditor";
 import DeviceCapabilityControl from "../components/DeviceCapabilityControl";
+import BackupControls from "../components/BackupControls";
 import Dashboard from "../pages/Dashboard";
 import Rooms from "../pages/Rooms";
 import RoomDetail from "../pages/RoomDetail";
@@ -43,6 +44,8 @@ vi.mock("../api", () => ({
     authStatus: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),
+    exportBackup: vi.fn(),
+    restoreBackup: vi.fn(),
     health: vi.fn(),
     home: vi.fn(),
     scenes: vi.fn(),
@@ -206,6 +209,14 @@ beforeEach(() => {
     user: { username: "luna", name: "Luna Williams", role: "owner" },
   });
   vi.mocked(api.logout).mockResolvedValue();
+  vi.mocked(api.exportBackup).mockResolvedValue(new Blob(["{}"], { type: "application/json" }));
+  vi.mocked(api.restoreBackup).mockResolvedValue({
+    restored_at: new Date().toISOString(),
+    rooms: 1,
+    devices: 5,
+    automations: 1,
+    scenes: 1,
+  });
   vi.mocked(api.health).mockResolvedValue({
     status: "ok",
     database: "connected",
@@ -263,6 +274,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("exports and restores backups through their mutations", async () => {
+    const createObjectUrl = vi.fn(() => "blob:backup");
+    const revokeObjectUrl = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectUrl });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectUrl });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    wrap(<BackupControls canRestore />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
+    await waitFor(() => expect(api.exportBackup).toHaveBeenCalled());
+    expect(createObjectUrl).toHaveBeenCalled();
+
+    const file = new File(["{}"], "haven-backup.json", { type: "application/json" });
+    await userEvent.upload(screen.getByLabelText("Choose backup file"), file);
+    await waitFor(() => expect(api.restoreBackup).toHaveBeenCalledWith(file));
+    expect(await screen.findByText("Restored 5 devices.")).toBeInTheDocument();
+  });
   it("derives comfort language from live climate values", () => {
     expect(comfortLabel(cap("cold", "temperature", 17, "°C"))).toBe("Cool");
     expect(comfortLabel(cap("warm", "temperature", 26, "°C"))).toBe("Warm");
