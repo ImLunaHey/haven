@@ -87,6 +87,7 @@ struct AppState {
     generic_camera_status: Arc<RwLock<String>>,
     rest_status: Arc<RwLock<String>>,
     nut_status: Arc<RwLock<String>>,
+    moon_status: Arc<RwLock<String>>,
     protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
     jellyfin_status: Arc<RwLock<String>>,
     weather_status: Arc<RwLock<String>>,
@@ -431,6 +432,7 @@ async fn main() -> anyhow::Result<()> {
         generic_camera_status: Arc::new(RwLock::new("disabled".into())),
         rest_status: Arc::new(RwLock::new("disabled".into())),
         nut_status: Arc::new(RwLock::new("disabled".into())),
+        moon_status: Arc::new(RwLock::new("disabled".into())),
         protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
         jellyfin_status: Arc::new(RwLock::new("disabled".into())),
         weather_status: Arc::new(RwLock::new("disabled".into())),
@@ -519,6 +521,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(generic_camera_adapter(state.clone()));
     tokio::spawn(rest_adapter(state.clone()));
     tokio::spawn(nut_adapter(state.clone()));
+    tokio::spawn(moon_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));
     tokio::spawn(open_meteo_adapter(state.clone()));
     tokio::spawn(ping_adapter(state.clone()));
@@ -1367,6 +1370,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let generic_camera = s.generic_camera_status.read().await.clone();
     let rest = s.rest_status.read().await.clone();
     let nut = s.nut_status.read().await.clone();
+    let moon = s.moon_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
     let weather = s.weather_status.read().await.clone();
     let ping = s.ping_status.read().await.clone();
@@ -1377,7 +1381,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"moon":moon,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -8815,6 +8819,57 @@ async fn nut_adapter(state: AppState) {
                     _ => "degraded",
                 }
                 .into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn moon_adapter(state: AppState) {
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().moon.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if !config.enabled {
+            *state.moon_status.write().await = "disabled".into();
+            if changed {
+                state
+                    .discoveries
+                    .write()
+                    .await
+                    .retain(|device| device.protocol != "moon");
+            }
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let phase = integrations::moon::phase(chrono::Local::now().date_naive());
+                ingest_observations_with_metadata(
+                    &state,
+                    "moon:local",
+                    "Moon",
+                    "moon",
+                    None,
+                    Some("Haven".into()),
+                    Some("Local lunar calendar".into()),
+                    vec![integrations::ObservedCapability {
+                        kind: CapabilityKind::Enumeration,
+                        value: CapabilityValue::Text(phase.into()),
+                        unit: None,
+                        writable: false,
+                        options: integrations::moon::PHASES
+                            .iter()
+                            .map(|phase| (*phase).into())
+                            .collect(),
+                    }],
+                )
+                .await;
+                *state.moon_status.write().await = "connected".into();
             }
         }
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;

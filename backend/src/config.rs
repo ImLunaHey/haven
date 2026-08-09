@@ -26,6 +26,7 @@ pub struct Config {
     pub generic_camera: GenericCameraConfig,
     pub rest: RestConfig,
     pub nut: NutConfig,
+    pub moon: MoonConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -462,6 +463,22 @@ impl Default for NutDeviceConfig {
             ups: "ups".into(),
             username: String::new(),
             password: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct MoonConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+}
+
+impl Default for MoonConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 3_600,
         }
     }
 }
@@ -1305,6 +1322,11 @@ impl Config {
                 path.display()
             );
         }
+        anyhow::ensure!(
+            (60..=86_400).contains(&self.moon.poll_seconds),
+            "{}: moon.poll_seconds must be between 60 and 86400",
+            path.display()
+        );
         for schedule in &self.schedules {
             anyhow::ensure!(
                 !schedule.id.trim().is_empty(),
@@ -1556,6 +1578,16 @@ ups = "main\nLIST UPS""#,
         )
         .expect("valid TOML shape");
         assert!(injected.validate(Path::new("test.toml")).is_err());
+    }
+
+    #[test]
+    fn moon_polling_is_bounded_for_hot_reload() {
+        let mut config = Config::default();
+        config.moon.enabled = true;
+        config.moon.poll_seconds = 60;
+        assert!(config.validate(Path::new("test.toml")).is_ok());
+        config.moon.poll_seconds = 1;
+        assert!(config.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]

@@ -124,6 +124,12 @@ export const supportOverrides = {
       "Native authenticated upsd polling maps core UPS status, battery, mains, load and electrical telemetry into typed devices; outlet, beeper and test controls remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  moon: {
+    level: "supported",
+    summary:
+      "A local lunar calendar publishes Home Assistant's same eight phase values through typed discovery and automation-ready state without a cloud service.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   thread: {
     level: "partial",
     summary:
