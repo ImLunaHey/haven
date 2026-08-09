@@ -49,9 +49,13 @@ import SettingsPage from "../pages/SettingsPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import LoginPage from "../pages/LoginPage";
 import PlannerPage from "../pages/PlannerPage";
+import NetworkPage from "../pages/NetworkPage";
+import NetworkDeviceCard from "../components/NetworkDeviceCard";
+import NetworkClientRow from "../components/NetworkClientRow";
+import NetworkPortGrid from "../components/NetworkPortGrid";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
-import type { Capability, Device, EnergyOverview, Room } from "../types";
+import type { Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
 import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
@@ -63,6 +67,7 @@ vi.mock("../api", () => ({
     health: vi.fn(),
     home: vi.fn(),
     energy: vi.fn(),
+    network: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -251,6 +256,64 @@ const energyOverview: EnergyOverview = {
   devices: [{ id: "rack", name: "Network Rack", power_w: 72, energy_today_kwh: 1.2, share_percent: 35.3 }],
   rooms: [{ id: "r1", name: "Lounge", power_w: 204, energy_today_kwh: 4.82, share_percent: 100 }],
 };
+const networkOverview: NetworkOverview = {
+  generated_at: new Date().toISOString(),
+  status: "connected",
+  total_poe_power_w: 15.4,
+  download_bps: 12_000,
+  upload_bps: 4_000,
+  devices: [
+    {
+      id: "gateway",
+      name: "Cloud Gateway",
+      model: "UDM",
+      kind: "gateway",
+      ip_address: "10.0.0.1",
+      online: true,
+      firmware: "5.1.0",
+      uptime_seconds: 90_000,
+      client_count: 4,
+      poe_power_w: 0,
+      download_bps: 8_000,
+      upload_bps: 2_000,
+      ports: [
+        {
+          index: 1,
+          name: "Living room media",
+          up: true,
+          speed_mbps: 1_000,
+          poe_power_w: 7.2,
+          poe_enabled: true,
+          client_name: "Apple TV",
+        },
+        {
+          index: 2,
+          name: "Port 2",
+          up: false,
+          speed_mbps: null,
+          poe_power_w: null,
+          poe_enabled: false,
+          client_name: null,
+        },
+      ],
+    },
+  ],
+  clients: [
+    {
+      id: "client",
+      name: "Apple TV",
+      vendor: "Apple",
+      ip_address: "10.0.0.20",
+      connection: "wired",
+      network: "Default",
+      connected_to: "Cloud Gateway",
+      signal_dbm: null,
+      uptime_seconds: 3_600,
+      download_bps: 4_000,
+      upload_bps: 2_000,
+    },
+  ],
+};
 const wrap = (ui: ReactNode, path = "/") =>
   render(
     <QueryClientProvider
@@ -291,6 +354,7 @@ beforeEach(() => {
   });
   vi.mocked(api.home).mockResolvedValue(data.home);
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
+  vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -773,6 +837,22 @@ describe("shared components", () => {
     wrap(<SettingRow label="Database" value="Connected" good />);
     expect(screen.getByText("Connected")).toBeInTheDocument();
   });
+  it("renders a live network infrastructure card", () => {
+    wrap(<NetworkDeviceCard device={networkOverview.devices[0]} />);
+    expect(screen.getByText("Cloud Gateway")).toBeInTheDocument();
+    expect(screen.getByText("1d 1h")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Port 1, up, 1000 megabits per second/)).toBeInTheDocument();
+  });
+  it("renders network ports and their active count", () => {
+    wrap(<NetworkPortGrid ports={networkOverview.devices[0].ports} />);
+    expect(screen.getByText("1 active")).toBeInTheDocument();
+    expect(screen.getByText("Apple TV")).toBeInTheDocument();
+  });
+  it("renders a connected network client row", () => {
+    wrap(<NetworkClientRow client={networkOverview.clients[0]} />);
+    expect(screen.getByRole("heading", { name: "Apple TV" })).toBeInTheDocument();
+    expect(screen.getByText(/Cloud Gateway/)).toBeInTheDocument();
+  });
   it("renders NotFoundPage", () => {
     wrap(<NotFoundPage />);
     expect(screen.getByText(/coming next/i)).toBeInTheDocument();
@@ -837,6 +917,25 @@ describe("page components", () => {
     expect(
       screen.queryByRole("button", { name: /Temperature/ }),
     ).not.toBeInTheDocument();
+  });
+  it("renders networking devices instead of internal PoE ports", async () => {
+    const portMeter: Device = {
+      id: "poe-port",
+      room_id: lounge.id,
+      name: "UniFi PoE · Port 1",
+      available: true,
+      metadata: {
+        ...metadata,
+        integration: "unifi",
+        address: "unifi-poe:switch:1",
+      },
+      capabilities: [cap("poe-power", "power", 8, "W")],
+    };
+    wrap(<Devices rooms={[{ ...lounge, devices: [portMeter] }]} />);
+    expect(
+      await screen.findByRole("heading", { name: "Cloud Gateway" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("UniFi PoE · Port 1")).not.toBeInTheDocument();
   });
   it("operates AutomationsPage controls", async () => {
     wrap(<AutomationsPage data={data} reload={vi.fn()} />);
@@ -910,6 +1009,15 @@ describe("page components", () => {
     wrap(<EnergyPage />);
     expect(await screen.findByText("Home use")).toBeInTheDocument();
     expect(screen.getByText("Usage by device")).toBeInTheDocument();
+  });
+  it("filters live clients on NetworkPage", async () => {
+    wrap(<NetworkPage />);
+    expect(
+      await screen.findByRole("heading", { name: "Cloud Gateway" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Apple TV" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /wireless/i }));
+    expect(screen.getByText("No clients match this view.")).toBeInTheDocument();
   });
   it("changes HistoryPage range", async () => {
     wrap(<HistoryPage rooms={[lounge]} />);

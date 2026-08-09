@@ -27,6 +27,10 @@ export type { EnergyRole } from "../../shared/generated/EnergyRole";
 export type { EnergySource } from "../../shared/generated/EnergySource";
 export type { EnergyBreakdown } from "../../shared/generated/EnergyBreakdown";
 export type { EnergyOverview } from "../../shared/generated/EnergyOverview";
+export type { NetworkClient } from "../../shared/generated/NetworkClient";
+export type { NetworkPort } from "../../shared/generated/NetworkPort";
+export type { NetworkInfrastructure } from "../../shared/generated/NetworkInfrastructure";
+export type { NetworkOverview } from "../../shared/generated/NetworkOverview";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

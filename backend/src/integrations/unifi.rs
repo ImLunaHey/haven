@@ -1,7 +1,7 @@
 //! Parser for UniFi Network's undocumented local controller statistics response.
 //! `poe_power` is not part of Ubiquiti's published Integration API contract, so
 //! callers must treat this adapter as version-sensitive and fail closed.
-use crate::domain::{NetworkClient, NetworkInfrastructure};
+use crate::domain::{NetworkClient, NetworkInfrastructure, NetworkPort};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -110,6 +110,16 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
     let client_values =
         response_items(&client_document).context("UniFi response did not contain a client list")?;
 
+    let clients_by_switch_port: HashMap<(String, u16), String> = client_values
+        .iter()
+        .filter_map(|client| {
+            let switch = string_field(client, &["sw_mac", "uplink_device_id"])?;
+            let port = integer_field(client, &["sw_port", "uplink_remote_port"])?;
+            let name = client_display_name(client);
+            Some(((normalize_address(switch), port), name))
+        })
+        .collect();
+
     let mut names_by_address = HashMap::new();
     let mut devices = Vec::new();
     for device in device_values {
@@ -135,6 +145,15 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
                     .sum()
             })
             .unwrap_or_default();
+        let normalized_id = normalize_address(raw_id);
+        let mut ports = device
+            .get("port_table")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|port| parse_network_port(port, &normalized_id, &clients_by_switch_port))
+            .collect::<Vec<_>>();
+        ports.sort_by_key(|port| port.index);
         devices.push(NetworkInfrastructure {
             id: opaque_id("device", raw_id),
             name,
@@ -149,9 +168,12 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
                 .unwrap_or_default(),
             poe_power_w,
             download_bps: number_from_fields(device, &["rx_bytes-r", "rx_bytes_r"])
+                .map(|bytes_per_second| bytes_per_second * 8.0)
                 .unwrap_or_default(),
             upload_bps: number_from_fields(device, &["tx_bytes-r", "tx_bytes_r"])
+                .map(|bytes_per_second| bytes_per_second * 8.0)
                 .unwrap_or_default(),
+            ports,
         });
     }
 
@@ -161,10 +183,7 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
             continue;
         };
         let vendor = string_field(client, &["oui", "vendor"]).map(str::to_string);
-        let name = string_field(client, &["name", "hostname"])
-            .map(str::to_string)
-            .or_else(|| vendor.clone())
-            .unwrap_or_else(|| "Unnamed client".into());
+        let name = client_display_name(client);
         let is_wired = bool_field(client, &["is_wired"]).unwrap_or(false);
         let uplink = string_field(client, &["sw_mac", "ap_mac", "uplink_device_id"])
             .and_then(|address| names_by_address.get(&normalize_address(address)))
@@ -182,8 +201,10 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
                 .map(|signal| signal.clamp(i16::MIN as f64, i16::MAX as f64) as i16),
             uptime_seconds: unsigned_field(client, &["uptime"]),
             download_bps: number_from_fields(client, &["rx_bytes-r", "rx_bytes_r"])
+                .map(|bytes_per_second| bytes_per_second * 8.0)
                 .unwrap_or_default(),
             upload_bps: number_from_fields(client, &["tx_bytes-r", "tx_bytes_r"])
+                .map(|bytes_per_second| bytes_per_second * 8.0)
                 .unwrap_or_default(),
         });
     }
@@ -233,6 +254,50 @@ fn online_state(value: &Value) -> bool {
             || state.as_str().is_some_and(|state| {
                 state.eq_ignore_ascii_case("online") || state.eq_ignore_ascii_case("connected")
             })
+    })
+}
+
+fn client_display_name(client: &Value) -> String {
+    string_field(client, &["name", "hostname"])
+        .map(str::to_string)
+        .or_else(|| string_field(client, &["oui", "vendor"]).map(str::to_string))
+        .unwrap_or_else(|| "Unnamed client".into())
+}
+
+fn parse_network_port(
+    port: &Value,
+    switch_id: &str,
+    clients_by_switch_port: &HashMap<(String, u16), String>,
+) -> Option<NetworkPort> {
+    let index = integer_field(port, &["port_idx", "port_index", "idx"])?;
+    let speed_mbps = unsigned_field(port, &["speed", "speed_mbps"])
+        .and_then(|speed| u32::try_from(speed).ok())
+        .filter(|speed| *speed > 0);
+    let up = bool_field(port, &["up"]).unwrap_or_else(|| {
+        string_field(port, &["state"]).is_some_and(|state| {
+            state.eq_ignore_ascii_case("up") || state.eq_ignore_ascii_case("online")
+        }) || speed_mbps.is_some()
+    });
+    let poe_power_w = number_from_fields(port, &["poe_power", "poe_power_w"])
+        .filter(|power| power.is_finite() && *power >= 0.0);
+    let poe_enabled = bool_field(port, &["poe_enabled"]).unwrap_or_else(|| {
+        string_field(port, &["poe_enable", "poe_mode"]).is_some_and(|mode| {
+            !mode.eq_ignore_ascii_case("off") && !mode.eq_ignore_ascii_case("disabled")
+        }) || poe_power_w.is_some_and(|power| power > 0.0)
+    });
+
+    Some(NetworkPort {
+        index,
+        name: string_field(port, &["portconf_name", "name"])
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("Port {index}")),
+        up,
+        speed_mbps,
+        poe_power_w,
+        poe_enabled,
+        client_name: clients_by_switch_port
+            .get(&(switch_id.to_string(), index))
+            .cloned(),
     })
 }
 
@@ -349,10 +414,10 @@ mod tests {
     fn parses_network_infrastructure_and_connected_clients() {
         let devices = br#"{"data":[
           {"mac":"AA:BB:CC:DD:EE:01","name":"Gateway","model":"UDM","type":"ugw","state":1,"ip":"10.0.0.1","version":"4.2.0","uptime":3600,"num_sta":2,"rx_bytes-r":1200,"tx_bytes-r":450},
-          {"mac":"AA:BB:CC:DD:EE:02","name":"Lounge Switch","model":"USW-8","type":"usw","state":1,"ip":"10.0.0.2","port_table":[{"poe_power":"7.2"},{"poe_power":2.3}]}
+          {"mac":"AA:BB:CC:DD:EE:02","name":"Lounge Switch","model":"USW-8","type":"usw","state":1,"ip":"10.0.0.2","port_table":[{"port_idx":1,"name":"Apple TV","up":true,"speed":1000,"poe_power":"7.2","poe_enable":"auto"},{"port_idx":2,"name":"Access Point","up":false,"poe_power":2.3}]}
         ]}"#;
         let clients = br#"{"data":[
-          {"mac":"00:11:22:33:44:55","hostname":"Apple-TV","oui":"Apple","ip":"10.0.0.20","is_wired":true,"sw_mac":"AA:BB:CC:DD:EE:02","network":"Main","uptime":600,"rx_bytes-r":800,"tx_bytes-r":200},
+          {"mac":"00:11:22:33:44:55","hostname":"Apple-TV","oui":"Apple","ip":"10.0.0.20","is_wired":true,"sw_mac":"AA:BB:CC:DD:EE:02","sw_port":1,"network":"Main","uptime":600,"rx_bytes-r":800,"tx_bytes-r":200},
           {"mac":"00:11:22:33:44:66","name":"Phone","is_wired":false,"ap_mac":"AA:BB:CC:DD:EE:01","essid":"Home","signal":-54}
         ]}"#;
 
@@ -360,6 +425,13 @@ mod tests {
         assert_eq!(parsed.devices.len(), 2);
         assert_eq!(parsed.clients.len(), 2);
         assert_eq!(parsed.devices[1].poe_power_w, 9.5);
+        assert_eq!(parsed.devices[1].ports.len(), 2);
+        assert_eq!(parsed.devices[1].ports[0].speed_mbps, Some(1_000));
+        assert_eq!(
+            parsed.devices[1].ports[0].client_name.as_deref(),
+            Some("Apple-TV")
+        );
+        assert!(parsed.devices[1].ports[0].poe_enabled);
         assert_eq!(parsed.clients[0].name, "Apple-TV");
         assert_eq!(
             parsed.clients[0].connected_to.as_deref(),

@@ -11,6 +11,7 @@ import {
   History as HistoryIcon,
   Home as HomeIcon,
   HousePlug,
+  Network as NetworkIcon,
   Radio,
   Workflow,
   X,
@@ -30,6 +31,7 @@ const Devices = lazy(() => import("./pages/Devices"));
 const AutomationsPage = lazy(() => import("./pages/AutomationsPage"));
 const ScenesPage = lazy(() => import("./pages/ScenesPage"));
 const EnergyPage = lazy(() => import("./pages/EnergyPage"));
+const NetworkPage = lazy(() => import("./pages/NetworkPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const PlannerPage = lazy(() => import("./pages/PlannerPage"));
@@ -41,6 +43,7 @@ const nav = [
   [Workflow, "automations", "/automations"],
   [Film, "scenes", "/scenes"],
   [BatteryCharging, "energy", "/energy"],
+  [NetworkIcon, "network", "/network"],
   [HistoryIcon, "history", "/history"],
   [CalendarDays, "planner", "/planner"],
   [Cog, "settings", "/settings"],
@@ -179,6 +182,7 @@ export default function Shell() {
               path="/energy"
               element={<EnergyPage />}
             />
+            <Route path="/network" element={<NetworkPage />} />
             <Route
               path="/history"
               element={<HistoryPage rooms={data.home.rooms} />}
@@ -202,7 +206,7 @@ export default function Shell() {
         <nav className="mobile-tabs" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
-              ["home", "rooms", "automations", "planner", "energy", "settings"].includes(label),
+              ["home", "rooms", "automations", "energy", "network", "settings"].includes(label),
             )
             .map(([Icon, label, to]) => (
             <NavLink key={label} to={to} end={to === "/"}>

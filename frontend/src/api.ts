@@ -28,6 +28,7 @@ import type {
   ConversationResponse,
   WeatherForecast,
   EnergyOverview,
+  NetworkOverview,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -66,6 +67,7 @@ export const api = {
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   energy: () => request<EnergyOverview>("/api/energy"),
+  network: () => request<NetworkOverview>("/api/network"),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

@@ -2,6 +2,7 @@ export const queryKeys = {
   authStatus: ["auth-status"] as const,
   homeShell: ["home-shell"] as const,
   energyOverview: ["energy-overview"] as const,
+  networkOverview: ["network-overview"] as const,
   notifications: ["notifications"] as const,
   activity: ["activity"] as const,
   householdContext: ["household-context"] as const,

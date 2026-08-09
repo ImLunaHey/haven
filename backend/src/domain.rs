@@ -388,6 +388,18 @@ pub struct EnergyOverview {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
+pub struct NetworkPort {
+    pub index: u16,
+    pub name: String,
+    pub up: bool,
+    pub speed_mbps: Option<u32>,
+    pub poe_power_w: Option<f64>,
+    pub poe_enabled: bool,
+    pub client_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct NetworkInfrastructure {
     pub id: String,
     pub name: String,
@@ -401,6 +413,7 @@ pub struct NetworkInfrastructure {
     pub poe_power_w: f64,
     pub download_bps: f64,
     pub upload_bps: f64,
+    pub ports: Vec<NetworkPort>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
