@@ -54,6 +54,41 @@ export const supportOverrides = {
     summary: "Button helpers emit a fresh typed event on every press for automation triggers.",
     evidence: "SUPPORT.md#platform-features",
   },
+  counter: {
+    level: "supported",
+    summary: "Persisted bounded counters support native numeric controls, scenes and automations.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  threshold: {
+    level: "supported",
+    summary: "Numeric above, below and in-range threshold helpers recalculate through the event pipeline.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  min_max: {
+    level: "supported",
+    summary: "Multi-source min, max, mean, median, sum and range helpers update in realtime.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  derivative: {
+    level: "supported",
+    summary: "Rolling time-aware rates of change are calculated from persisted observations.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  integration: {
+    level: "supported",
+    summary: "Trapezoidal integrals support second, minute, hour and day time bases.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  filter: {
+    level: "supported",
+    summary: "Configurable rolling-mean filters smooth noisy numeric capabilities locally.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  trend: {
+    level: "supported",
+    summary: "Rolling slope helpers expose rising or falling state as automation-ready booleans.",
+    evidence: "SUPPORT.md#platform-features",
+  },
   jellyfin: {
     level: "supported",
     summary:
@@ -101,9 +136,9 @@ export const supportOverrides = {
     evidence: "docs/ZIGBEE_SOAK.md",
   },
   statistics: {
-    level: "partial",
+    level: "supported",
     summary:
-      "History queries provide bounded aggregation and downsampling, but Haven does not expose a configurable Statistics helper entity.",
+      "Configurable rolling statistics expose mean, median, extrema, sum, range, change, count and standard deviation.",
     evidence: "SUPPORT.md#platform-features",
   },
   sun: {

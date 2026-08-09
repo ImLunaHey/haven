@@ -180,6 +180,38 @@ pub fn virtual_device_templates() -> Vec<VirtualDeviceTemplateInfo> {
             "Button helper",
             "A stateless automation trigger",
         ),
+        (Counter, "Counter", "A bounded persisted counter"),
+        (
+            Threshold,
+            "Threshold",
+            "A binary value derived from a numeric source",
+        ),
+        (
+            MinMax,
+            "Min/max",
+            "Minimum, maximum, mean, median, sum or range across sources",
+        ),
+        (
+            Derivative,
+            "Derivative",
+            "Rate of change for a numeric source",
+        ),
+        (
+            Integral,
+            "Integral",
+            "Trapezoidal accumulation for a numeric source",
+        ),
+        (
+            Statistics,
+            "Statistics",
+            "Rolling statistics over a numeric source",
+        ),
+        (
+            Filter,
+            "Filter",
+            "A rolling mean that smooths a numeric source",
+        ),
+        (Trend, "Trend", "A binary rising or falling trend detector"),
     ]
     .into_iter()
     .map(|(id, name, description)| VirtualDeviceTemplateInfo {
@@ -602,6 +634,87 @@ pub fn virtual_device(
             vec!["press".into()],
             None,
         ),
+        Counter => {
+            let minimum = helper.minimum.unwrap_or(0.0);
+            let maximum = helper.maximum.unwrap_or(f64::MAX);
+            helper_device(
+                room_id,
+                (&default_name, "counter"),
+                CapabilityKind::Count,
+                CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
+                None,
+                vec![],
+                Some(CapabilityConstraints {
+                    minimum: Some(minimum),
+                    maximum: Some(maximum),
+                    step: Some(helper.step.unwrap_or(1.0)),
+                    ..empty_constraints()
+                }),
+            )
+        }
+        Threshold => derived_helper_device(
+            room_id,
+            &default_name,
+            "threshold",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Threshold,
+        ),
+        MinMax => derived_helper_device(
+            room_id,
+            &default_name,
+            "min_max",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::MinMax,
+        ),
+        Derivative => derived_helper_device(
+            room_id,
+            &default_name,
+            "derivative",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Derivative,
+        ),
+        Integral => derived_helper_device(
+            room_id,
+            &default_name,
+            "integration",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Integral,
+        ),
+        Statistics => derived_helper_device(
+            room_id,
+            &default_name,
+            "statistics",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Statistics,
+        ),
+        Filter => derived_helper_device(
+            room_id,
+            &default_name,
+            "filter",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Filter,
+        ),
+        Trend => derived_helper_device(
+            room_id,
+            &default_name,
+            "trend",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Trend,
+        ),
     };
     if let Some(name) = custom_name.filter(|name| !name.trim().is_empty()) {
         device.name = name.trim().chars().take(80).collect();
@@ -613,6 +726,14 @@ pub fn virtual_device(
         InputSelect => Some("input_select"),
         InputText => Some("input_text"),
         InputButton => Some("input_button"),
+        Counter => Some("counter"),
+        Threshold => Some("threshold"),
+        MinMax => Some("min_max"),
+        Derivative => Some("derivative"),
+        Integral => Some("integration"),
+        Statistics => Some("statistics"),
+        Filter => Some("filter"),
+        Trend => Some("trend"),
         _ => None,
     };
     device.metadata.protocol = Some(helper_protocol.unwrap_or("virtual").into());
@@ -677,12 +798,57 @@ fn helper_device(
     }
 }
 
+fn derived_helper_device(
+    room_id: Uuid,
+    name: &str,
+    protocol: &str,
+    kind: CapabilityKind,
+    value: CapabilityValue,
+    helper: HelperOptions,
+    helper_kind: HelperKind,
+) -> Device {
+    let unit = helper.unit.clone();
+    Device {
+        id: Uuid::new_v4(),
+        room_id,
+        name: name.into(),
+        available: true,
+        capabilities: vec![Capability {
+            id: Uuid::new_v4(),
+            kind,
+            name: "Value".into(),
+            writable: false,
+            unit,
+            value,
+            state_class: None,
+            options: vec![],
+            constraints: None,
+        }],
+        metadata: DeviceMetadata {
+            protocol: Some(protocol.into()),
+            integration: Some("helper".into()),
+            helper: Some(HelperDefinition {
+                kind: helper_kind,
+                source_capability_ids: helper.source_capability_ids.unwrap_or_default(),
+                mode: helper.mode,
+                lower: helper.lower,
+                upper: helper.upper,
+                window: helper.window.unwrap_or(20),
+            }),
+            ..DeviceMetadata::default()
+        },
+    }
+}
+
 pub fn valid_helper_options(template: VirtualDeviceTemplate, helper: &HelperOptions) -> bool {
     use VirtualDeviceTemplate::*;
     match template {
-        InputNumber => {
+        InputNumber | Counter => {
             let minimum = helper.minimum.unwrap_or(0.0);
-            let maximum = helper.maximum.unwrap_or(100.0);
+            let maximum =
+                helper
+                    .maximum
+                    .unwrap_or(if template == Counter { f64::MAX } else { 100.0 });
             let step = helper.step.unwrap_or(1.0);
             minimum.is_finite()
                 && maximum.is_finite()
@@ -737,9 +903,45 @@ pub fn valid_helper_options(template: VirtualDeviceTemplate, helper: &HelperOpti
                     length >= minimum && length <= maximum
                 })
         }
+        Threshold | MinMax | Derivative | Integral | Statistics | Filter | Trend => {
+            let sources = helper.source_capability_ids.as_deref().unwrap_or_default();
+            !sources.is_empty()
+                && sources.len() <= 32
+                && sources
+                    .iter()
+                    .enumerate()
+                    .all(|(index, id)| !sources[..index].contains(id))
+                && helper.window.unwrap_or(20) >= 2
+                && helper.window.unwrap_or(20) <= 10_000
+                && helper.lower.is_none_or(f64::is_finite)
+                && helper.upper.is_none_or(f64::is_finite)
+                && helper.unit.as_ref().is_none_or(|unit| unit.len() <= 24)
+                && valid_calculation_mode(template, helper.mode.as_deref())
+        }
         InputBoolean | InputButton => true,
         _ => helper_is_empty(helper),
     }
+}
+
+fn valid_calculation_mode(template: VirtualDeviceTemplate, mode: Option<&str>) -> bool {
+    use VirtualDeviceTemplate::*;
+    let allowed: &[&str] = match template {
+        MinMax => &["min", "max", "mean", "median", "sum", "range"],
+        Integral => &["seconds", "minutes", "hours", "days"],
+        Statistics => &[
+            "min",
+            "max",
+            "mean",
+            "median",
+            "sum",
+            "range",
+            "change",
+            "count",
+            "standard_deviation",
+        ],
+        _ => &[],
+    };
+    mode.is_none_or(|value| allowed.contains(&value))
 }
 
 fn helper_is_empty(helper: &HelperOptions) -> bool {
@@ -1469,6 +1671,7 @@ mod helper_tests {
             VirtualDeviceTemplate::InputSelect,
             VirtualDeviceTemplate::InputText,
             VirtualDeviceTemplate::InputButton,
+            VirtualDeviceTemplate::Counter,
         ] {
             let device = virtual_device(
                 template,
@@ -1481,6 +1684,45 @@ mod helper_tests {
             assert_eq!(device.capabilities.len(), 1);
             assert!(device.capabilities[0].writable);
             serde_json::to_value(device).expect("helper serializes for persistence");
+        }
+    }
+
+    #[test]
+    fn every_calculated_helper_has_a_persisted_typed_definition() {
+        let room = Uuid::new_v4();
+        let source = Uuid::new_v4();
+        for template in [
+            VirtualDeviceTemplate::Threshold,
+            VirtualDeviceTemplate::MinMax,
+            VirtualDeviceTemplate::Derivative,
+            VirtualDeviceTemplate::Integral,
+            VirtualDeviceTemplate::Statistics,
+            VirtualDeviceTemplate::Filter,
+            VirtualDeviceTemplate::Trend,
+        ] {
+            let options = HelperOptions {
+                source_capability_ids: Some(vec![source]),
+                mode: match template {
+                    VirtualDeviceTemplate::MinMax | VirtualDeviceTemplate::Statistics => {
+                        Some("mean".into())
+                    }
+                    VirtualDeviceTemplate::Integral => Some("hours".into()),
+                    _ => None,
+                },
+                ..HelperOptions::default()
+            };
+            assert!(valid_helper_options(template, &options));
+            let device = virtual_device(template, room, vec!["Lounge".into()], None, options);
+            assert!(!device.capabilities[0].writable);
+            assert_eq!(
+                device
+                    .metadata
+                    .helper
+                    .as_ref()
+                    .map(|helper| helper.source_capability_ids.as_slice()),
+                Some([source].as_slice())
+            );
+            serde_json::to_value(device).expect("calculated helper serializes for persistence");
         }
     }
 

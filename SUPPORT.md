@@ -72,6 +72,14 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Input select | ✅ | ✅ | UI-created persisted choices enforce a bounded unique option set and flow through commands, scenes and automations |
 | Input text | ✅ | ✅ | UI-created persisted text supports minimum/maximum lengths, bounded regular-expression validation and password-style presentation |
 | Input button | ✅ | ✅ | Every press emits a typed button event even when consecutive values match, allowing reliable repeated automation triggers |
+| Counter | ✅ | ✅ | Persisted bounded values use native controls, commands, scenes and automations |
+| Threshold | ✅ | ✅ | Above, below and in-range evaluation follows every numeric source event |
+| Min/Max | ✅ | ✅ | Multi-source min, max, mean, median, sum and range helpers recalculate live |
+| Derivative | ✅ | ✅ | Rolling timestamp-aware rates use real observation history |
+| Integral | ✅ | ✅ | Trapezoidal integration supports seconds, minutes, hours and days |
+| Statistics | ✅ | ✅ | Rolling mean, median, extrema, sum, range, change, count and standard deviation |
+| Filter | ✅ | ✅ | Configurable rolling means smooth noisy numeric sources |
+| Trend | ✅ | ✅ | Rolling slopes become automation-ready rising/falling boolean state |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

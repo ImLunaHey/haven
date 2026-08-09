@@ -18,4 +18,12 @@ describe("HelperOptionsFields", () => {
     render(<HelperOptionsFields template="input_button" value={defaultHelperDraft()} onChange={vi.fn()} fieldClass="field" />);
     expect(screen.getByText(/fresh event/)).toBeInTheDocument();
   });
+
+  it("offers real numeric capabilities to calculated helpers", async () => {
+    const onChange = vi.fn();
+    render(<HelperOptionsFields template="threshold" value={defaultHelperDraft()} onChange={onChange} fieldClass="field" capabilityOptions={[{ id: "temperature", label: "Lounge · Sensor · Temperature" }]} />);
+    await userEvent.selectOptions(screen.getByLabelText("Helper sources"), "temperature");
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sourceCapabilityIds: ["temperature"] }));
+    expect(screen.getByLabelText(/Above/)).toBeInTheDocument();
+  });
 });

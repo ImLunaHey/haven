@@ -27,6 +27,12 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
       ),
     [rooms],
   );
+  const numericCapabilities = useMemo(
+    () => rooms.flatMap((room) => room.devices.flatMap((device) => device.capabilities
+      .filter((capability) => typeof capability.value === "number")
+      .map((capability) => ({ id: capability.id, label: `${room.name} · ${device.name} · ${capability.name}` })))),
+    [rooms],
+  );
   const fieldClass =
     "min-h-10 min-w-0 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]";
   return (
@@ -90,7 +96,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        {helperTemplates.has(template) && <HelperOptionsFields template={template} value={helperDraft} onChange={setHelperDraft} fieldClass={fieldClass} />}
+        {helperTemplates.has(template) && <HelperOptionsFields template={template} value={helperDraft} onChange={setHelperDraft} fieldClass={fieldClass} capabilityOptions={numericCapabilities} />}
         <button
           className="mt-1 inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!roomId || !templates.data?.length || createDevice.isPending}

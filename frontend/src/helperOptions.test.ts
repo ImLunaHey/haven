@@ -15,4 +15,14 @@ describe("helper option conversion", () => {
   it("does not attach helper data to hardware fixtures", () => {
     expect(helperOptionsFromDraft("light", defaultHelperDraft())).toBeUndefined();
   });
+
+  it("builds structured calculated helper definitions", () => {
+    const draft = { ...defaultHelperDraft(), sourceCapabilityIds: ["source-a", "source-b"], mode: "range", window: "12", unit: "°C" };
+    expect(helperOptionsFromDraft("min_max", draft)).toEqual({
+      source_capability_ids: ["source-a", "source-b"],
+      mode: "range",
+      window: 12,
+      unit: "°C",
+    });
+  });
 });

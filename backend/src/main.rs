@@ -1,5 +1,6 @@
 mod config;
 mod domain;
+mod helpers;
 mod homekit;
 pub mod integrations;
 mod matter;
@@ -4418,8 +4419,21 @@ async fn create_virtual_device(
     if !home.rooms.iter().any(|room| room.id == input.room_id) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
+    if let Some(source_ids) = helper.source_capability_ids.as_ref() {
+        let numeric_ids = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|device| &device.capabilities)
+            .filter(|capability| capability.value.number().is_some())
+            .map(|capability| capability.id)
+            .collect::<HashSet<_>>();
+        if !source_ids.iter().all(|id| numeric_ids.contains(id)) {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+    }
     let room_names = home.rooms.iter().map(|room| room.name.clone()).collect();
-    let device = seed::virtual_device(
+    let mut device = seed::virtual_device(
         input.template,
         input.room_id,
         room_names,
@@ -4433,6 +4447,29 @@ async fn create_virtual_device(
         .devices
         .push(device.clone());
     drop(home);
+    if let Some(source_id) = device
+        .metadata
+        .helper
+        .as_ref()
+        .and_then(|definition| definition.source_capability_ids.first())
+        .copied()
+    {
+        for (device_id, capability_id, value) in calculated_helper_updates(&s, source_id).await {
+            apply_event_once(&s, device_id, capability_id, value, "helper").await?;
+        }
+        if let Some(updated) = s
+            .home
+            .read()
+            .await
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|candidate| candidate.id == device.id)
+            .cloned()
+        {
+            device = updated;
+        }
+    }
     persist_platform_now(&s).await;
     let _ = s.tx.send(RealtimeEvent::DeviceAdded {
         device: device.clone(),
@@ -5571,6 +5608,7 @@ async fn claim_discovered_device(
             model,
             last_seen: Some(discovery.last_seen),
             energy_role: (discovery.protocol == "unifi").then_some(EnergyRole::Load),
+            helper: None,
         },
     };
     room.devices.push(device.clone());
@@ -7304,6 +7342,110 @@ async fn socket_task(socket: WebSocket, mut rx: broadcast::Receiver<RealtimeEven
     }
 }
 async fn apply_event(
+    s: &AppState,
+    device_id: Uuid,
+    capability_id: Uuid,
+    value: CapabilityValue,
+    source: &str,
+) -> Result<DeviceEvent, StatusCode> {
+    let first = apply_event_once(s, device_id, capability_id, value, source).await?;
+    let mut changed = VecDeque::from([capability_id]);
+    let mut applied = 0usize;
+    while let Some(source_id) = changed.pop_front() {
+        if applied >= 64 {
+            tracing::warn!("derived helper update limit reached");
+            break;
+        }
+        for (derived_device, derived_capability, derived_value) in
+            calculated_helper_updates(s, source_id).await
+        {
+            apply_event_once(
+                s,
+                derived_device,
+                derived_capability,
+                derived_value,
+                "helper",
+            )
+            .await?;
+            changed.push_back(derived_capability);
+            applied += 1;
+        }
+    }
+    Ok(first)
+}
+
+async fn calculated_helper_updates(
+    state: &AppState,
+    changed_capability_id: Uuid,
+) -> Vec<(Uuid, Uuid, CapabilityValue)> {
+    let home = state.home.read().await;
+    let current = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .flat_map(|device| &device.capabilities)
+        .map(|capability| (capability.id, capability.value.clone()))
+        .collect::<HashMap<_, _>>();
+    let candidates = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter_map(|device| {
+            let definition = device.metadata.helper.as_ref()?;
+            definition
+                .source_capability_ids
+                .contains(&changed_capability_id)
+                .then(|| {
+                    let capability = device.capabilities.first()?;
+                    Some((
+                        device.id,
+                        capability.id,
+                        capability.value.clone(),
+                        definition.clone(),
+                    ))
+                })?
+        })
+        .collect::<Vec<_>>();
+    drop(home);
+    if candidates.is_empty() {
+        return vec![];
+    }
+    let wanted = candidates
+        .iter()
+        .flat_map(|(_, _, _, definition)| &definition.source_capability_ids)
+        .copied()
+        .collect::<HashSet<_>>();
+    let mut history = HashMap::<Uuid, Vec<helpers::Observation>>::new();
+    for point in state.history.read().await.iter() {
+        if wanted.contains(&point.capability_id) {
+            history
+                .entry(point.capability_id)
+                .or_default()
+                .push(helpers::Observation {
+                    timestamp: point.timestamp,
+                    value: point.value,
+                });
+        }
+    }
+    candidates
+        .into_iter()
+        .filter_map(|(device_id, capability_id, previous, definition)| {
+            let next = helpers::evaluate(&definition, &current, &history)?;
+            (!capability_values_equal(&previous, &next)).then_some((device_id, capability_id, next))
+        })
+        .collect()
+}
+
+fn capability_values_equal(left: &CapabilityValue, right: &CapabilityValue) -> bool {
+    match (left, right) {
+        (CapabilityValue::Number(left), CapabilityValue::Number(right)) => {
+            (left - right).abs() < 0.000_001
+        }
+        _ => left == right,
+    }
+}
+
+async fn apply_event_once(
     s: &AppState,
     device_id: Uuid,
     capability_id: Uuid,

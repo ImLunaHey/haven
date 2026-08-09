@@ -15,6 +15,11 @@ export type HelperDraft = {
   password: boolean;
   hasDate: boolean;
   hasTime: boolean;
+  sourceCapabilityIds: string[];
+  mode: string;
+  lower: string;
+  upper: string;
+  window: string;
 };
 
 export const helperTemplates = new Set<VirtualDeviceTemplate>([
@@ -24,6 +29,14 @@ export const helperTemplates = new Set<VirtualDeviceTemplate>([
   "input_select",
   "input_text",
   "input_button",
+  "counter",
+  "threshold",
+  "min_max",
+  "derivative",
+  "integral",
+  "statistics",
+  "filter",
+  "trend",
 ]);
 
 export function defaultHelperDraft(): HelperDraft {
@@ -42,6 +55,11 @@ export function defaultHelperDraft(): HelperDraft {
     password: false,
     hasDate: true,
     hasTime: true,
+    sourceCapabilityIds: [],
+    mode: "mean",
+    lower: "",
+    upper: "",
+    window: "20",
   };
 }
 
@@ -53,6 +71,7 @@ export function helperOptionsFromDraft(
     case "input_boolean":
       return { initial_boolean: draft.initialBoolean };
     case "input_number":
+    case "counter":
       return {
         initial_number: Number(draft.initialNumber),
         minimum: Number(draft.minimum),
@@ -81,6 +100,25 @@ export function helperOptionsFromDraft(
       };
     case "input_button":
       return {};
+    case "threshold":
+    case "min_max":
+    case "derivative":
+    case "integral":
+    case "statistics":
+    case "filter":
+    case "trend":
+      {
+      const mode = template === "integral" ? "hours"
+        : template === "min_max" || template === "statistics" ? draft.mode : undefined;
+      return {
+        source_capability_ids: draft.sourceCapabilityIds,
+        window: Number(draft.window),
+        ...(mode ? { mode } : {}),
+        ...(draft.lower ? { lower: Number(draft.lower) } : {}),
+        ...(draft.upper ? { upper: Number(draft.upper) } : {}),
+        ...(draft.unit.trim() ? { unit: draft.unit.trim() } : {}),
+      };
+      }
     default:
       return undefined;
   }

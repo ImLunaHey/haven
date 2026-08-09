@@ -379,6 +379,33 @@ pub struct DeviceMetadata {
     pub last_seen: Option<DateTime<Utc>>,
     #[serde(default)]
     pub energy_role: Option<EnergyRole>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub helper: Option<HelperDefinition>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct HelperDefinition {
+    pub kind: HelperKind,
+    pub source_capability_ids: Vec<Uuid>,
+    pub mode: Option<String>,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+    pub window: usize,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum HelperKind {
+    Threshold,
+    MinMax,
+    Derivative,
+    Integral,
+    Statistics,
+    Filter,
+    Trend,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -424,6 +451,14 @@ pub enum VirtualDeviceTemplate {
     InputSelect,
     InputText,
     InputButton,
+    Counter,
+    Threshold,
+    MinMax,
+    Derivative,
+    Integral,
+    Statistics,
+    Filter,
+    Trend,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -462,6 +497,11 @@ pub struct HelperOptions {
     pub password: Option<bool>,
     pub has_date: Option<bool>,
     pub has_time: Option<bool>,
+    pub source_capability_ids: Option<Vec<Uuid>>,
+    pub mode: Option<String>,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
+    pub window: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
