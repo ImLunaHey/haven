@@ -76,11 +76,11 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Homes, areas, rooms, devices, capabilities | ✅ | ✅ | Persisted areas, room assignment and validated management UI/API share the generated contract |
 | Current state/event bus/realtime API | ✅ | ✅ | Commands, native/MQTT observations, automation evaluation, explicit integration availability plus expiry/recovery and frontend updates share one pipeline |
 | Generated API contract | ✅ | N/A | Core TypeScript DTOs are generated from Rust during backend tests and consumed directly by the frontend |
-| PostgreSQL persistence and restart snapshots | ✅ | ✅ | Fresh-container migrations and live startup are verified; home state, rules, runs, notifications, activity, household context and in-flight scene restore points are checkpointed and restored |
+| PostgreSQL persistence and restart snapshots | ✅ | ✅ | Fresh-container migrations and live startup are verified; home state, rules, runs, notifications, activity, household context, in-flight scene restore points and pending automation actions/deadlines are checkpointed and restored |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
 | Energy management | ✅ | ✅ | Typed grid/solar/battery/load roles, coherent simulation, imports/exports, storage state, self-sufficiency and live device/room breakdowns share the event and history pipeline |
 | Scenes | ✅ | ✅ | Validated create/edit/delete UI and coordinated activation share the normal device event pipeline |
-| Automations | ✅ | ✅ | Typed capability/event/time/household/camera/media triggers, live comparisons, occupancy/time/mode/local-sunset conditions, device/scene/notification/delay/log/media actions, scene-state capture/restore, cooldowns, async runs, partial-failure records and loop guard |
+| Automations | ✅ | ✅ | Typed capability/event/time/household/camera/media triggers; sustained thresholds and hysteresis; live comparisons and occupancy/time/mode/local-sunset conditions; device/scene/notification/delay/wait-until/conditional-branch/log/media actions; single/restart/queued execution; bounded retries/runtime; durable restart recovery; live run states; cooldowns and loop guards |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
 | Notifications/activity | ✅ | ✅ | External/mobile push pending |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
