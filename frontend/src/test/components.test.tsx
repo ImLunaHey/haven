@@ -530,6 +530,7 @@ beforeEach(() => {
     bluetooth: { enabled: true, adapter: "auto", active_scan: false, encrypted_device_count: 0, gatt_device_count: 0 },
     zigbee: { enabled: false, transport: "tcp://zigbee.local:6638", channel: 15 },
     matter: { enabled: false, production_attestation: false, allow_test_roots: false, paa_roots: "", cd_roots: "", paa_roots_configured: false, cd_roots_configured: false, thread_credentials_configured: false, wifi_credentials_configured: false },
+    homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
   });
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,

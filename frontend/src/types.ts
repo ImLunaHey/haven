@@ -61,6 +61,11 @@ export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutom
 export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
 export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
 export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
+export type { HomeKitAccessorySummary } from "../../shared/generated/HomeKitAccessorySummary";
+export type { HomeKitControllerState } from "../../shared/generated/HomeKitControllerState";
+export type { HomeKitControllerStatus } from "../../shared/generated/HomeKitControllerStatus";
+export type { HomeKitIntegrationSettings } from "../../shared/generated/HomeKitIntegrationSettings";
+export type { HomeKitPairInput } from "../../shared/generated/HomeKitPairInput";
 export type { ZigbeeCommissioningStatus } from "../../shared/generated/ZigbeeCommissioningStatus";
 export type { ZigbeeControllerState } from "../../shared/generated/ZigbeeControllerState";
 export type { StartZigbeeCommissioningInput } from "../../shared/generated/StartZigbeeCommissioningInput";

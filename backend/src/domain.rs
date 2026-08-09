@@ -853,11 +853,19 @@ pub struct MatterIntegrationSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
+pub struct HomeKitIntegrationSettings {
+    pub enabled: bool,
+    pub pairing_storage: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
     pub zigbee: ZigbeeIntegrationSettings,
     pub bluetooth: BluetoothIntegrationSettings,
     pub matter: MatterIntegrationSettings,
+    pub homekit: HomeKitIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -883,6 +891,49 @@ pub enum UpdateIntegrationSettingsInput {
         wifi_ssid: Option<String>,
         wifi_password: Option<String>,
     },
+    Homekit {
+        enabled: bool,
+        pairing_storage: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum HomeKitControllerState {
+    Disabled,
+    Starting,
+    Ready,
+    Discovering,
+    Pairing,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HomeKitAccessorySummary {
+    pub id: String,
+    pub name: String,
+    pub paired: bool,
+    pub category: u16,
+    pub transport: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HomeKitControllerStatus {
+    pub enabled: bool,
+    pub state: HomeKitControllerState,
+    pub paired_accessories: Vec<String>,
+    pub discovered: Vec<HomeKitAccessorySummary>,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HomeKitPairInput {
+    pub accessory_id: String,
+    pub setup_code: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]

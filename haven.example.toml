@@ -123,6 +123,14 @@ thread_dataset_hex = ""
 wifi_ssid = ""
 wifi_password = ""
 
+[homekit]
+# Native controller for HomeKit-over-IP and HomeKit-over-Bluetooth accessories.
+# Pairing identities and keys stay local in this owner-readable file. Changes
+# hot-reload; changing the storage path reconnects every stored accessory.
+enabled = false
+pairing_storage = "data/homekit/controller.json"
+discovery_seconds = 5
+
 [bluetooth]
 enabled = false
 adapter = "auto"

@@ -1,17 +1,19 @@
-import { Bluetooth, Check, ChevronRight, Cpu, LoaderCircle, RadioTower, Unplug, X } from "lucide-react";
+import { Bluetooth, Check, ChevronRight, Cpu, HousePlug, LoaderCircle, RadioTower, Unplug, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
 import BluetoothIntegrationForm from "./BluetoothIntegrationForm";
 import MatterIntegrationForm from "./MatterIntegrationForm";
+import HomeKitIntegrationForm from "./HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "./ZigbeeIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
   { id: "zigbee" as const, name: "Zigbee", summary: "Direct coordinator, sensors, lights and energy", icon: RadioTower },
   { id: "matter" as const, name: "Matter", summary: "Apple Home multi-admin, Thread and Wi-Fi", icon: Cpu },
+  { id: "homekit" as const, name: "HomeKit", summary: "Direct local HAP accessories over IP and Bluetooth", icon: HousePlug },
 ];
 
 export default function IntegrationOnboarding() {
@@ -57,7 +59,7 @@ export default function IntegrationOnboarding() {
         <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[9px] text-[var(--text-muted)]">{enabledCount} of {integrations.length} enabled</span>
       </div>
 
-      <div className="grid grid-cols-3 divide-x divide-[var(--separator)] max-md:grid-cols-1 max-md:divide-x-0 max-md:divide-y">
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--separator)] max-md:grid-cols-1 max-md:divide-x-0">
         {integrations.map(({ id, name, summary, icon: Icon }) => {
           const configured = settings[id].enabled;
           const controller = controllers.data?.find((item) => item.id === id);
@@ -93,6 +95,7 @@ export default function IntegrationOnboarding() {
             {selected === "bluetooth" && <BluetoothIntegrationForm settings={settings.bluetooth} onCancel={close} onSaved={close} />}
             {selected === "zigbee" && <ZigbeeIntegrationForm settings={settings.zigbee} onCancel={close} onSaved={close} />}
             {selected === "matter" && <MatterIntegrationForm settings={settings.matter} onCancel={close} onSaved={close} />}
+            {selected === "homekit" && <HomeKitIntegrationForm settings={settings.homekit} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

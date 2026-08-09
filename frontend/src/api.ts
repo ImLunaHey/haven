@@ -53,6 +53,8 @@ import type {
   CreateVirtualDeviceInput,
   MatterCommissioningStatus,
   MatterCommissionInput,
+  HomeKitControllerStatus,
+  HomeKitPairInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -154,6 +156,14 @@ export const api = {
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
   commissionMatterDevice: (input: MatterCommissionInput) =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  homeKitController: () => request<HomeKitControllerStatus>("/api/integrations/homekit"),
+  discoverHomeKit: () =>
+    request<HomeKitControllerStatus>("/api/integrations/homekit", { method: "POST" }),
+  pairHomeKit: (input: HomeKitPairInput) =>
+    request<HomeKitControllerStatus>("/api/integrations/homekit/pair", {
       method: "POST",
       body: JSON.stringify(input),
     }),

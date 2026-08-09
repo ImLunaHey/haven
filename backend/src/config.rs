@@ -21,6 +21,7 @@ pub struct Config {
     pub jellyfin: JellyfinConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
+    pub homekit: HomeKitConfig,
     pub bluetooth: BluetoothConfig,
     pub adapters: AdapterConfig,
     pub devices: DeviceConfig,
@@ -225,6 +226,24 @@ pub struct MatterConfig {
     pub thread_dataset_hex: String,
     pub wifi_ssid: String,
     pub wifi_password: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct HomeKitConfig {
+    pub enabled: bool,
+    pub pairing_storage: String,
+    pub discovery_seconds: u64,
+}
+
+impl Default for HomeKitConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            pairing_storage: "data/homekit/controller.json".into(),
+            discovery_seconds: 5,
+        }
+    }
 }
 
 impl Default for MatterConfig {
@@ -679,6 +698,12 @@ impl Config {
         anyhow::ensure!(
             self.matter.wifi_ssid.len() <= 32 && self.matter.wifi_password.len() <= 64,
             "{}: Matter Wi-Fi SSID/password exceed protocol limits",
+            path.display()
+        );
+        anyhow::ensure!(
+            !self.homekit.pairing_storage.trim().is_empty()
+                && (1..=30).contains(&self.homekit.discovery_seconds),
+            "{}: HomeKit requires pairing storage and a discovery window between 1 and 30 seconds",
             path.display()
         );
         anyhow::ensure!(

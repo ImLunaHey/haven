@@ -1,5 +1,6 @@
 mod config;
 mod domain;
+mod homekit;
 pub mod integrations;
 mod matter;
 mod seed;
@@ -100,6 +101,7 @@ struct AppState {
     pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
     zigbee: zigbee::ZigbeeService,
     matter: matter::MatterService,
+    homekit: homekit::HomeKitService,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -377,6 +379,8 @@ async fn main() -> anyhow::Result<()> {
     let (zigbee_observation_tx, zigbee_observation_rx) = mpsc::unbounded_channel();
     let (matter_observation_tx, matter_observation_rx) = mpsc::unbounded_channel();
     let matter = matter::MatterService::new(&config.matter, matter_observation_tx);
+    let (homekit_observation_tx, homekit_observation_rx) = mpsc::unbounded_channel();
+    let homekit = homekit::HomeKitService::new(&config.homekit, homekit_observation_tx);
     let (adapter_tx, _) = broadcast::channel(256);
     let state_config_path = config_path.clone().map(Arc::new);
     let state = AppState {
@@ -442,6 +446,7 @@ async fn main() -> anyhow::Result<()> {
         pending_automations: Arc::new(RwLock::new(snapshot.pending_automations)),
         zigbee,
         matter,
+        homekit,
     };
     tokio::spawn(virtual_device_engine(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -463,6 +468,10 @@ async fn main() -> anyhow::Result<()> {
         state.matter.clone(),
         state.config.clone(),
     ));
+    tokio::spawn(homekit::supervise(
+        state.homekit.clone(),
+        state.config.clone(),
+    ));
     tokio::spawn(zigbee_observation_engine(
         state.clone(),
         zigbee_observation_rx,
@@ -470,6 +479,10 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(matter_observation_engine(
         state.clone(),
         matter_observation_rx,
+    ));
+    tokio::spawn(homekit_observation_engine(
+        state.clone(),
+        homekit_observation_rx,
     ));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
@@ -585,6 +598,11 @@ async fn main() -> anyhow::Result<()> {
             "/api/integrations/matter/commissioning",
             get(matter_commissioning_status).post(commission_matter_device),
         )
+        .route(
+            "/api/integrations/homekit",
+            get(homekit_status).post(discover_homekit),
+        )
+        .route("/api/integrations/homekit/pair", post(pair_homekit))
         .route(
             "/api/integrations/zigbee/commissioning",
             get(zigbee_commissioning_status)
@@ -1284,8 +1302,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let jellyfin = s.jellyfin_status.read().await.clone();
     let zigbee = s.zigbee.integration_status().await;
     let matter = s.matter.status().await;
+    let homekit = s.homekit.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -2001,6 +2020,7 @@ async fn integration_controllers(
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
+    let homekit = s.homekit.status().await;
     let bluetooth_status = s.bluetooth_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
@@ -2022,6 +2042,16 @@ async fn integration_controllers(
                 .and_then(|value| value.as_str().map(str::to_owned))
                 .unwrap_or_else(|| "error".into()),
             detail: matter.detail,
+        },
+        IntegrationControllerStatus {
+            id: "homekit".into(),
+            name: "HomeKit Controller".into(),
+            enabled: homekit.enabled,
+            status: serde_json::to_value(&homekit.state)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "error".into()),
+            detail: homekit.detail,
         },
         IntegrationControllerStatus {
             id: "bluetooth".into(),
@@ -2060,6 +2090,10 @@ fn integration_settings_snapshot(config: &Config, config_writable: bool) -> Inte
             cd_roots_configured: !config.matter.cd_roots.trim().is_empty(),
             thread_credentials_configured: !config.matter.thread_dataset_hex.trim().is_empty(),
             wifi_credentials_configured: !config.matter.wifi_ssid.trim().is_empty(),
+        },
+        homekit: HomeKitIntegrationSettings {
+            enabled: config.homekit.enabled,
+            pairing_storage: config.homekit.pairing_storage.clone(),
         },
     }
 }
@@ -2131,6 +2165,13 @@ async fn update_integration_settings(
                 next.matter.wifi_password = value;
             }
         }
+        UpdateIntegrationSettingsInput::Homekit {
+            enabled,
+            pairing_storage,
+        } => {
+            next.homekit.enabled = enabled;
+            next.homekit.pairing_storage = pairing_storage.trim().to_owned();
+        }
     }
     let save_path = path.clone();
     let saved = tokio::task::spawn_blocking(move || {
@@ -2149,6 +2190,45 @@ async fn matter_commissioning_status(
     State(state): State<AppState>,
 ) -> Json<MatterCommissioningStatus> {
     Json(state.matter.status().await)
+}
+
+async fn homekit_status(State(state): State<AppState>) -> Json<HomeKitControllerStatus> {
+    Json(state.homekit.status().await)
+}
+
+async fn discover_homekit(
+    State(state): State<AppState>,
+) -> Result<Json<HomeKitControllerStatus>, (StatusCode, String)> {
+    state
+        .homekit
+        .discover()
+        .await
+        .map(Json)
+        .map_err(homekit_api_error)
+}
+
+async fn pair_homekit(
+    State(state): State<AppState>,
+    Json(input): Json<HomeKitPairInput>,
+) -> Result<Json<HomeKitControllerStatus>, (StatusCode, String)> {
+    state
+        .homekit
+        .pair(input)
+        .await
+        .map(Json)
+        .map_err(homekit_api_error)
+}
+
+fn homekit_api_error(error: homekit::HomeKitError) -> (StatusCode, String) {
+    let status = match error {
+        homekit::HomeKitError::InvalidSetupCode => StatusCode::UNPROCESSABLE_ENTITY,
+        homekit::HomeKitError::AccessoryNotFound => StatusCode::NOT_FOUND,
+        homekit::HomeKitError::ControllerUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+        homekit::HomeKitError::Protocol(_) | homekit::HomeKitError::UnsupportedCommand => {
+            StatusCode::BAD_GATEWAY
+        }
+    };
+    (status, error.to_string())
 }
 
 async fn commission_matter_device(
@@ -4224,6 +4304,21 @@ async fn dispatch_capability_command(
             .await
             .map_err(|error| {
                 tracing::warn!(%error, "native Matter command failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        record_device_command(s, id, cap, value, source).await;
+        return Ok(None);
+    }
+    if integration.0.as_deref() == Some("homekit") {
+        let address = integration
+            .1
+            .clone()
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        s.homekit
+            .command(&address, integration.2.kind, value.clone())
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "native HomeKit command failed");
                 StatusCode::BAD_GATEWAY
             })?;
         record_device_command(s, id, cap, value, source).await;
@@ -7736,6 +7831,25 @@ async fn matter_observation_engine(
             &batch.address,
             &batch.name,
             "matter",
+            None,
+            batch.manufacturer,
+            batch.model,
+            batch.observations,
+        )
+        .await;
+    }
+}
+
+async fn homekit_observation_engine(
+    state: AppState,
+    mut receiver: mpsc::UnboundedReceiver<homekit::HomeKitObservationBatch>,
+) {
+    while let Some(batch) = receiver.recv().await {
+        ingest_observations_with_metadata(
+            &state,
+            &batch.address,
+            &batch.name,
+            "homekit",
             None,
             batch.manufacturer,
             batch.model,

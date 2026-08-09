@@ -7,6 +7,7 @@ import { api } from "../api";
 import BluetoothIntegrationForm from "../components/BluetoothIntegrationForm";
 import IntegrationOnboarding from "../components/IntegrationOnboarding";
 import MatterIntegrationForm from "../components/MatterIntegrationForm";
+import HomeKitIntegrationForm from "../components/HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "../components/ZigbeeIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
@@ -43,6 +44,7 @@ const settings: IntegrationSettings = {
     thread_credentials_configured: false,
     wifi_credentials_configured: false,
   },
+  homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -62,16 +64,24 @@ describe("native integration onboarding", () => {
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "homekit", name: "HomeKit Controller", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 3 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 4 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
+  });
+
+  it("enables the native HomeKit controller with local pairing storage", async () => {
+    renderWithQuery(<HomeKitIntegrationForm settings={settings.homekit} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Native HomeKit Controller/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save HomeKit setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "homekit", enabled: true, pairing_storage: "data/homekit/controller.json" }));
   });
 
   it("enables Bluetooth and active discovery through the config mutation", async () => {
