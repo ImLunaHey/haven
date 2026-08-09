@@ -84,7 +84,7 @@ export default function Shell() {
       <div className="empty mx-auto grid min-h-screen max-w-sm place-content-center px-5 text-center">
         <Radio />
         <h2>Haven is unavailable</h2>
-        <p>The local service could not be reached.</p>
+        <p>The local service could not be reached. Haven will reconnect automatically.</p>
         <button className="primary" onClick={() => void auth.refetch()}>
           Try again
         </button>

@@ -118,6 +118,7 @@ export default function useAppData(enabled = true) {
       );
       ws.onopen = () => {
         setConnected(true);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
         void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
       };
       ws.onmessage = handleMessage;
