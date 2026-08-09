@@ -50,7 +50,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Integration | Haven | Home Assistant | Haven status |
 | --- | --- | --- | --- |
 | Virtual devices | ✅ | N/A | Lights, climate/presence/contact sensors, plugs, fans, locks, cameras, vacuums, mowers and energy meters are added individually, persisted and use the full command/event/history/automation path |
-| brrr notifications | 🟡 | N/A | Hot-reloaded bearer-key configuration, internal-first alert persistence and JSON push delivery are implemented with an in-app delivery test; live Apple-device verification requires a user webhook key |
+| brrr notifications | 🟡 | N/A | Hot-reloaded bearer-key configuration, internal-first persistence, quiet-hour routing, keyword-based time-sensitive/critical interruption levels, critical volume, APNs expiration and bounded exponential retry are implemented with an in-app delivery test; live Apple-device verification requires a user webhook key |
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery and hot-reloaded configuration |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
@@ -85,7 +85,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Scenes | ✅ | ✅ | Validated create/edit/delete UI and coordinated activation share the normal device event pipeline |
 | Automations | ✅ | ✅ | Typed capability/event/time/household/camera/media triggers; sustained thresholds and hysteresis; live comparisons and occupancy/time/mode/local-sunset conditions; device/scene/notification/delay/wait-until/conditional-branch/log/media actions; single/restart/queued execution; bounded retries/runtime; durable restart recovery; live run states; cooldowns and loop guards |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
-| Notifications/activity | 🟡 | ✅ | Persistent internal alerts/activity, realtime UI and optional brrr Apple push delivery work; criticality, provider routing and Android/native app transports remain |
+| Notifications/activity | 🟡 | ✅ | Persistent internal alerts/activity, realtime UI, delivery outcomes and severity-aware brrr Apple push work; additional provider routes and Android/native app transports remain |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
 | Users/auth/permissions | 🟡 | ✅ | Configured Argon2id accounts, HttpOnly sessions and hot-reloaded owner/member/viewer roles work; account onboarding and password-change UI pending |
 | Backups/restore | 🟡 | ✅ | Versioned, validated home/state/rules/calendar/to-do/history export and owner-only restore work in memory and PostgreSQL modes; config secrets and radio-network backups remain intentionally separate |

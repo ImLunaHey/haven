@@ -31,6 +31,15 @@ enabled = false
 webhook_key = ""
 title = "Haven"
 sound = "default"
+# Ordinary alerts are active outside quiet hours and passive during them.
+interruption_level = "active"
+quiet_hours_interruption_level = "passive"
+critical_keywords = ["smoke", "carbon monoxide", "fire", "water leak", "intruder"]
+time_sensitive_keywords = ["door has been open", "battery is low", "alarm"]
+critical_volume = 1.0
+max_attempts = 3
+retry_seconds = 2
+expiration_minutes = 15
 
 [household]
 # Time without any room or trusted-person presence before Haven enters Away mode.

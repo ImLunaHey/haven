@@ -687,6 +687,7 @@ afterEach(cleanup);
 describe("shared components", () => {
   it("sends a configured external notification test", async () => {
     wrap(<NotificationDeliverySettings status="configured" />);
+    expect(screen.getByText(/safety keywords use critical delivery/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send test notification" }));
     await waitFor(() => expect(api.testNotificationDelivery).toHaveBeenCalled());
     expect(await screen.findByText("Test sent")).toBeInTheDocument();

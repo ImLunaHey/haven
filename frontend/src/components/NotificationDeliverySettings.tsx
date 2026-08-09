@@ -20,6 +20,11 @@ export default function NotificationDeliverySettings({ status }: { status?: stri
           {configured ? "Connected" : "Not configured"}
         </span>
       </div>
+      {configured && (
+        <p className="mb-3 mt-0 rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-[9px] leading-relaxed text-[var(--text-muted)]">
+          Routine alerts follow quiet hours. Time-sensitive alerts break through summaries, and safety keywords use critical delivery. Failed sends retry automatically while the alert remains stored in Haven.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button
           className="inline-flex min-h-10 flex-1 items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"

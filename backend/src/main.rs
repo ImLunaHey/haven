@@ -5347,9 +5347,17 @@ async fn resume_pending_automation(s: &AppState, pending: storage::PendingAutoma
     }
 }
 async fn create_notification(s: &AppState, message: String) {
+    store_internal_notification(s, &message).await;
+    let state = s.clone();
+    tokio::spawn(async move {
+        let _ = deliver_external_notification(&state, &message).await;
+    });
+}
+
+async fn store_internal_notification(s: &AppState, message: &str) {
     let item = Notification {
         id: Uuid::new_v4(),
-        message: message.clone(),
+        message: message.into(),
         read: false,
         created_at: Utc::now(),
     };
@@ -5363,12 +5371,8 @@ async fn create_notification(s: &AppState, message: String) {
     drop(items);
     let _ = s.tx.send(RealtimeEvent::AlertCreated {
         id,
-        message: message.clone(),
+        message: message.into(),
         timestamp,
-    });
-    let state = s.clone();
-    tokio::spawn(async move {
-        deliver_external_notification(&state, &message).await;
     });
 }
 
@@ -5376,8 +5380,12 @@ async fn test_notification_delivery(State(s): State<AppState>) -> Result<StatusC
     if !s.config.load().notifications.brrr.enabled {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
-    create_notification(&s, "Haven notifications are connected.".into()).await;
-    Ok(StatusCode::ACCEPTED)
+    let message = "Haven notifications are connected.";
+    store_internal_notification(&s, message).await;
+    deliver_external_notification(&s, message)
+        .await
+        .map(|()| StatusCode::OK)
+        .map_err(|_| StatusCode::BAD_GATEWAY)
 }
 
 #[derive(Serialize)]
@@ -5386,31 +5394,116 @@ struct BrrrNotification<'a> {
     message: &'a str,
     thread_id: &'static str,
     sound: &'a str,
+    interruption_level: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    volume: Option<f64>,
+    expiration_date: String,
 }
 
-async fn deliver_external_notification(s: &AppState, message: &str) {
+async fn deliver_external_notification(s: &AppState, message: &str) -> Result<(), String> {
     let config = s.config.load().notifications.brrr.clone();
     if !config.enabled {
-        return;
+        return Ok(());
     }
-    let response = reqwest::Client::new()
-        .post("https://api.brrr.now/v1/send")
-        .bearer_auth(&config.webhook_key)
-        .json(&BrrrNotification {
-            title: &config.title,
-            message,
-            thread_id: "haven-home",
-            sound: &config.sound,
-        })
+    let household = s.config.load().household.clone();
+    let interruption_level =
+        notification_interruption_level(message, &config, &household, Utc::now().hour());
+    let payload = BrrrNotification {
+        title: &config.title,
+        message,
+        thread_id: "haven-home",
+        sound: &config.sound,
+        interruption_level,
+        volume: (interruption_level == "critical").then_some(config.critical_volume),
+        expiration_date: (Utc::now() + Duration::minutes(config.expiration_minutes)).to_rfc3339(),
+    };
+    let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
-        .send()
-        .await;
-    match response {
-        Ok(response) if response.status().is_success() => {
-            tracing::debug!("brrr notification delivered")
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut last_error = "notification delivery failed".to_owned();
+    for attempt in 1..=config.max_attempts {
+        match client
+            .post("https://api.brrr.now/v1/send")
+            .bearer_auth(&config.webhook_key)
+            .json(&payload)
+            .send()
+            .await
+        {
+            Ok(response) if response.status().is_success() => {
+                tracing::debug!(attempt, interruption_level, "brrr notification delivered");
+                record_activity(
+                    s,
+                    "notification",
+                    "Alert delivered".into(),
+                    format!("Routed as {interruption_level} through brrr."),
+                    if attempt == 1 {
+                        "Delivered on the first attempt.".into()
+                    } else {
+                        format!("Delivered after {attempt} attempts.")
+                    },
+                )
+                .await;
+                return Ok(());
+            }
+            Ok(response) => {
+                let status = response.status();
+                last_error = format!("brrr rejected the alert ({status})");
+                if status.is_client_error() && status.as_u16() != 429 {
+                    break;
+                }
+            }
+            Err(error) => last_error = error.to_string(),
         }
-        Ok(response) => tracing::warn!(status = %response.status(), "brrr rejected notification"),
-        Err(error) => tracing::warn!(%error, "brrr notification delivery failed"),
+        if attempt < config.max_attempts {
+            let delay = config
+                .retry_seconds
+                .saturating_mul(2_u64.pow(u32::from(attempt - 1)));
+            tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
+        }
+    }
+    tracing::warn!(error = %last_error, "brrr notification delivery failed");
+    record_activity(
+        s,
+        "notification",
+        "Alert stayed in Haven".into(),
+        "External delivery could not be confirmed.".into(),
+        "Haven kept the alert locally and will continue normal monitoring.".into(),
+    )
+    .await;
+    Err(last_error)
+}
+
+fn notification_interruption_level<'a>(
+    message: &str,
+    config: &'a config::BrrrConfig,
+    household: &config::HouseholdConfig,
+    hour: u32,
+) -> &'a str {
+    let normalized = message.to_ascii_lowercase();
+    if config
+        .critical_keywords
+        .iter()
+        .any(|keyword| normalized.contains(&keyword.to_ascii_lowercase()))
+    {
+        return "critical";
+    }
+    if config
+        .time_sensitive_keywords
+        .iter()
+        .any(|keyword| normalized.contains(&keyword.to_ascii_lowercase()))
+    {
+        return "time-sensitive";
+    }
+    let quiet = if household.quiet_hours_start <= household.quiet_hours_end {
+        (household.quiet_hours_start..household.quiet_hours_end).contains(&hour)
+    } else {
+        hour >= household.quiet_hours_start || hour < household.quiet_hours_end
+    };
+    if quiet {
+        &config.quiet_hours_interruption_level
+    } else {
+        &config.interruption_level
     }
 }
 async fn record_activity(s: &AppState, kind: &str, title: String, reason: String, outcome: String) {
@@ -9688,5 +9781,37 @@ mod tests {
         let decoded = decode_bluetooth_gatt_value(&bytes, &codec).expect("decoded GATT value");
         assert_eq!(decoded.value, CapabilityValue::Number(42.0));
         assert!(decoded.writable);
+    }
+
+    #[test]
+    fn notification_routes_respect_quiet_hours_but_never_silence_critical_alerts() {
+        let delivery = config::BrrrConfig::default();
+        let household = config::HouseholdConfig {
+            quiet_hours_start: 22,
+            quiet_hours_end: 7,
+            ..config::HouseholdConfig::default()
+        };
+        assert_eq!(
+            notification_interruption_level("Laundry finished", &delivery, &household, 23),
+            "passive"
+        );
+        assert_eq!(
+            notification_interruption_level(
+                "Smoke detected in the kitchen",
+                &delivery,
+                &household,
+                23,
+            ),
+            "critical"
+        );
+        assert_eq!(
+            notification_interruption_level(
+                "Front door has been open for ten minutes",
+                &delivery,
+                &household,
+                23,
+            ),
+            "time-sensitive"
+        );
     }
 }

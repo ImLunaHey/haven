@@ -88,6 +88,14 @@ pub struct BrrrConfig {
     pub webhook_key: String,
     pub title: String,
     pub sound: String,
+    pub interruption_level: String,
+    pub quiet_hours_interruption_level: String,
+    pub critical_keywords: Vec<String>,
+    pub time_sensitive_keywords: Vec<String>,
+    pub critical_volume: f64,
+    pub max_attempts: u8,
+    pub retry_seconds: u64,
+    pub expiration_minutes: i64,
 }
 
 impl Default for BrrrConfig {
@@ -97,6 +105,24 @@ impl Default for BrrrConfig {
             webhook_key: String::new(),
             title: "Haven".into(),
             sound: "default".into(),
+            interruption_level: "active".into(),
+            quiet_hours_interruption_level: "passive".into(),
+            critical_keywords: vec![
+                "smoke".into(),
+                "carbon monoxide".into(),
+                "fire".into(),
+                "water leak".into(),
+                "intruder".into(),
+            ],
+            time_sensitive_keywords: vec![
+                "door has been open".into(),
+                "battery is low".into(),
+                "alarm".into(),
+            ],
+            critical_volume: 1.0,
+            max_attempts: 3,
+            retry_seconds: 2,
+            expiration_minutes: 15,
         }
     }
 }
@@ -532,6 +558,18 @@ impl Config {
                 path.display()
             );
         }
+        let valid_interruption =
+            |value: &str| matches!(value, "passive" | "active" | "time-sensitive" | "critical");
+        anyhow::ensure!(
+            valid_interruption(&self.notifications.brrr.interruption_level)
+                && valid_interruption(&self.notifications.brrr.quiet_hours_interruption_level)
+                && (0.0..=1.0).contains(&self.notifications.brrr.critical_volume)
+                && (1..=5).contains(&self.notifications.brrr.max_attempts)
+                && (1..=60).contains(&self.notifications.brrr.retry_seconds)
+                && (1..=1_440).contains(&self.notifications.brrr.expiration_minutes),
+            "{}: brrr routing, retry, volume, or expiration settings are invalid",
+            path.display()
+        );
         anyhow::ensure!(
             self.household.away_grace_seconds >= 5,
             "{}: household.away_grace_seconds must be at least 5",
