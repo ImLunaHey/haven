@@ -1,4 +1,6 @@
-use crate::domain::{CameraChannel, CameraDevice, NetworkOverview};
+use crate::domain::{
+    CameraChannel, CameraDetectionKind, CameraDevice, CameraEvent, CameraEventKind, NetworkOverview,
+};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -16,6 +18,101 @@ pub fn parse_cameras(payload: &[u8], network: &NetworkOverview) -> Result<Vec<Ca
         .collect::<Vec<_>>();
     cameras.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(cameras)
+}
+
+pub fn parse_events(payload: &[u8], cameras: &[CameraDevice]) -> Result<Vec<CameraEvent>> {
+    let document: Value =
+        serde_json::from_slice(payload).context("invalid UniFi Protect events response")?;
+    let values = document
+        .as_array()
+        .context("UniFi Protect events response was not an array")?;
+    let mut events = values
+        .iter()
+        .filter_map(|event| parse_event(event, cameras))
+        .collect::<Vec<_>>();
+    events.sort_by_key(|event| event.started_at);
+    Ok(events)
+}
+
+fn parse_event(event: &Value, cameras: &[CameraDevice]) -> Option<CameraEvent> {
+    let id = string(event, "id")?;
+    let source_type = string(event, "type")?;
+    let camera_id = string(event, "camera");
+    let camera_name = camera_id.as_ref().and_then(|id| {
+        cameras
+            .iter()
+            .find(|camera| camera.id == *id)
+            .map(|camera| camera.name.clone())
+    });
+    let kind = event_kind(&source_type);
+    let media_event = matches!(
+        kind,
+        CameraEventKind::Motion | CameraEventKind::SmartDetection | CameraEventKind::Doorbell
+    );
+    let detections = event
+        .get("smartDetectTypes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(detection_kind)
+        .collect();
+    let started_at = event
+        .get("start")
+        .and_then(Value::as_i64)
+        .and_then(DateTime::<Utc>::from_timestamp_millis)?;
+    let ended_at = event
+        .get("end")
+        .and_then(Value::as_i64)
+        .and_then(DateTime::<Utc>::from_timestamp_millis);
+    let has_thumbnail = media_event
+        && event
+            .get("thumbnail")
+            .and_then(Value::as_str)
+            .is_some_and(|thumbnail| !thumbnail.is_empty());
+    Some(CameraEvent {
+        id,
+        camera_id,
+        camera_name,
+        kind,
+        detections,
+        score: event
+            .get("score")
+            .and_then(Value::as_f64)
+            .filter(|score| score.is_finite() && *score > 0.0),
+        started_at,
+        ended_at,
+        has_thumbnail,
+        has_clip: media_event && ended_at.is_some(),
+        source_type,
+    })
+}
+
+fn event_kind(value: &str) -> CameraEventKind {
+    match value {
+        "motion" => CameraEventKind::Motion,
+        "smartDetectZone" | "smartDetectLine" | "smartAudioDetect" => {
+            CameraEventKind::SmartDetection
+        }
+        "ring" => CameraEventKind::Doorbell,
+        "cameraConnected" => CameraEventKind::CameraConnected,
+        "disconnect" | "cameraDisconnected" => CameraEventKind::CameraDisconnected,
+        "update" => CameraEventKind::CameraUpdate,
+        _ => CameraEventKind::System,
+    }
+}
+
+fn detection_kind(value: &str) -> CameraDetectionKind {
+    match value {
+        "person" => CameraDetectionKind::Person,
+        "vehicle" => CameraDetectionKind::Vehicle,
+        "animal" => CameraDetectionKind::Animal,
+        "package" => CameraDetectionKind::Package,
+        "alrmSmoke" => CameraDetectionKind::SmokeAlarm,
+        "alrmCmonx" => CameraDetectionKind::CarbonMonoxideAlarm,
+        "alrmBabyCry" => CameraDetectionKind::BabyCry,
+        _ => CameraDetectionKind::Other,
+    }
 }
 
 fn parse_camera(camera: &Value, network: &NetworkOverview) -> Option<CameraDevice> {
@@ -177,5 +274,39 @@ mod tests {
         assert_eq!(cameras[0].poe_power_w, Some(4.2));
         assert!(cameras[0].has_smart_detect);
         assert_eq!(cameras[0].channels[0].width, 2688);
+    }
+
+    #[test]
+    fn parses_smart_detection_events_without_protocol_leaking_into_the_domain() {
+        let cameras = vec![CameraDevice {
+            id: "camera".into(),
+            name: "Balcony camera".into(),
+            model: "G5 Flex".into(),
+            online: true,
+            recording: true,
+            firmware: None,
+            ip_address: None,
+            network_client_id: None,
+            connected_to: None,
+            connected_to_id: None,
+            poe_power_w: None,
+            has_smart_detect: true,
+            has_package_camera: false,
+            has_speaker: false,
+            microphone_enabled: true,
+            last_seen: None,
+            channels: vec![],
+        }];
+        let payload = br#"[{"id":"event","type":"smartDetectZone","camera":"camera","start":1786190920008,"end":1786190925008,"score":92,"thumbnail":"e-event","smartDetectTypes":["person","animal"]}]"#;
+        let events = parse_events(payload, &cameras).expect("valid Protect events");
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, CameraEventKind::SmartDetection);
+        assert_eq!(events[0].camera_name.as_deref(), Some("Balcony camera"));
+        assert_eq!(
+            events[0].detections,
+            vec![CameraDetectionKind::Person, CameraDetectionKind::Animal]
+        );
+        assert!(events[0].has_thumbnail);
+        assert!(events[0].has_clip);
     }
 }

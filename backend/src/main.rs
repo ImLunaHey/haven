@@ -33,7 +33,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Instant,
 };
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
@@ -54,6 +57,8 @@ struct AppState {
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     device_events: Arc<RwLock<VecDeque<DeviceTimelineEvent>>>,
     cameras: Arc<RwLock<Vec<CameraDevice>>>,
+    camera_events: Arc<RwLock<VecDeque<CameraEvent>>>,
+    protect_events_initialized: Arc<AtomicBool>,
     poe_loads: Arc<RwLock<Vec<PoeEnergyLoad>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     automation_tx: mpsc::UnboundedSender<StateTransition>,
@@ -337,6 +342,8 @@ async fn main() -> anyhow::Result<()> {
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         device_events: Arc::new(RwLock::new(VecDeque::with_capacity(1000))),
         cameras: Arc::new(RwLock::new(Vec::new())),
+        camera_events: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
+        protect_events_initialized: Arc::new(AtomicBool::new(false)),
         poe_loads: Arc::new(RwLock::new(Vec::new())),
         tx,
         automation_tx,
@@ -383,6 +390,12 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/network", get(network))
         .route("/api/cameras", get(cameras))
         .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
+        .route("/api/camera-events", get(camera_events))
+        .route(
+            "/api/camera-events/{id}/thumbnail",
+            get(camera_event_thumbnail),
+        )
+        .route("/api/camera-events/{id}/clip", get(camera_event_clip))
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
         .route("/api/rooms", get(rooms))
@@ -880,6 +893,16 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                 true
             }
             AutomationTrigger::HouseholdModeChanged { .. } => true,
+            AutomationTrigger::CameraEvent {
+                camera_id,
+                kind,
+                detection,
+            } => {
+                camera_id
+                    .as_ref()
+                    .is_none_or(|camera_id| !camera_id.trim().is_empty())
+                    && (kind.is_some() || detection.is_some())
+            }
             AutomationTrigger::Manual => true,
         };
         if !trigger_valid {
@@ -1255,6 +1278,130 @@ async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
 }
 async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
     Json(s.cameras.read().await.clone())
+}
+
+#[derive(Deserialize)]
+struct CameraEventsQuery {
+    camera_id: Option<String>,
+    limit: Option<usize>,
+}
+
+async fn camera_events(
+    State(s): State<AppState>,
+    Query(query): Query<CameraEventsQuery>,
+) -> Json<Vec<CameraEvent>> {
+    let limit = query.limit.unwrap_or(100).clamp(1, 500);
+    Json(
+        s.camera_events
+            .read()
+            .await
+            .iter()
+            .rev()
+            .filter(|event| {
+                query
+                    .camera_id
+                    .as_deref()
+                    .is_none_or(|camera_id| event.camera_id.as_deref() == Some(camera_id))
+            })
+            .take(limit)
+            .cloned()
+            .collect(),
+    )
+}
+
+async fn camera_event_thumbnail(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<CameraSnapshotQuery>,
+) -> Result<Response, StatusCode> {
+    let event = s
+        .camera_events
+        .read()
+        .await
+        .iter()
+        .find(|event| event.id == id && event.has_thumbnail)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let width = query.width.unwrap_or(640).clamp(320, 1920);
+    let height = query.height.unwrap_or(360).clamp(180, 1080);
+    proxy_protect_media(
+        &s,
+        format!(
+            "/proxy/protect/api/thumbnails/e-{}?w={width}&h={height}",
+            event.id
+        ),
+        "image/jpeg",
+    )
+    .await
+}
+
+async fn camera_event_clip(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, StatusCode> {
+    let event = s
+        .camera_events
+        .read()
+        .await
+        .iter()
+        .find(|event| event.id == id && event.has_clip)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let camera_id = event.camera_id.ok_or(StatusCode::NOT_FOUND)?;
+    let end = event.ended_at.ok_or(StatusCode::NOT_FOUND)?;
+    proxy_protect_media(
+        &s,
+        format!(
+            "/proxy/protect/api/video/export?camera={camera_id}&start={}&end={}&channel=0",
+            event.started_at.timestamp_millis(),
+            end.timestamp_millis()
+        ),
+        "video/mp4",
+    )
+    .await
+}
+
+async fn proxy_protect_media(
+    state: &AppState,
+    path: String,
+    fallback_content_type: &'static str,
+) -> Result<Response, StatusCode> {
+    let config = state.config.load().unifi.clone();
+    let (client, base) = shared_authenticated_unifi_client(state, &config)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Protect media authentication failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+    let mut request = client.get(format!("{base}{path}"));
+    if !config.api_key.trim().is_empty() {
+        request = request.header("X-API-Key", config.api_key.trim());
+    }
+    let response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            *state.unifi_session.lock().await = None;
+        }
+        return Err(if response.status() == StatusCode::NOT_FOUND {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::BAD_GATEWAY
+        });
+    }
+    let content_type = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .cloned()
+        .unwrap_or_else(|| HeaderValue::from_static(fallback_content_type));
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "private, max-age=30")
+        .body(Body::from_stream(response.bytes_stream()))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 #[derive(Deserialize)]
@@ -2700,6 +2847,13 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
     if input.name.trim().is_empty() || input.actions.is_empty() || input.cooldown_seconds > 86_400 {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
+    let camera_ids = s
+        .cameras
+        .read()
+        .await
+        .iter()
+        .map(|camera| camera.id.clone())
+        .collect::<HashSet<_>>();
     let home = s.home.read().await;
     let capabilities = home
         .rooms
@@ -2750,6 +2904,16 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
                 })
         }
         AutomationTrigger::HouseholdModeChanged { .. } => true,
+        AutomationTrigger::CameraEvent {
+            camera_id,
+            kind,
+            detection,
+        } => {
+            let camera_valid = camera_id
+                .as_ref()
+                .is_none_or(|camera_id| camera_ids.contains(camera_id));
+            camera_valid && (kind.is_some() || detection.is_some())
+        }
         AutomationTrigger::Manual => true,
     };
     let conditions_valid = input.conditions.iter().all(|condition| match condition {
@@ -3854,6 +4018,7 @@ async fn unifi_adapter(s: AppState) {
                 if cameras_changed {
                     let _ = s.tx.send(RealtimeEvent::CamerasChanged);
                 }
+                reconcile_camera_events(&s, snapshot.camera_events).await;
             }
             Err(error) => {
                 *s.unifi_status.write().await = "error".into();
@@ -3872,7 +4037,84 @@ struct UnifiSnapshot {
     readings: Vec<integrations::unifi::PoeReading>,
     network: NetworkOverview,
     cameras: Vec<CameraDevice>,
+    camera_events: Vec<CameraEvent>,
     protect_status: String,
+}
+
+async fn reconcile_camera_events(state: &AppState, mut incoming: Vec<CameraEvent>) {
+    incoming.sort_by_key(|event| event.started_at);
+    if incoming.len() > 500 {
+        incoming.drain(..incoming.len() - 500);
+    }
+    let previous = state
+        .camera_events
+        .read()
+        .await
+        .iter()
+        .map(|event| (event.id.clone(), event.clone()))
+        .collect::<HashMap<_, _>>();
+    let initialized = state
+        .protect_events_initialized
+        .swap(true, Ordering::AcqRel);
+    let new_events = incoming
+        .iter()
+        .filter(|event| !previous.contains_key(&event.id))
+        .cloned()
+        .collect::<Vec<_>>();
+    let changed = incoming
+        .iter()
+        .any(|event| previous.get(&event.id) != Some(event))
+        || previous.len() != incoming.len();
+    *state.camera_events.write().await = incoming.into();
+
+    if let Some(pool) = &state.pool {
+        let stored_events = state
+            .camera_events
+            .read()
+            .await
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        for event in &stored_events {
+            let kind = serde_json::to_value(&event.kind)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "system".into());
+            let detections = serde_json::to_value(&event.detections)
+                .unwrap_or_else(|_| serde_json::Value::Array(vec![]));
+            if let Err(error) = sqlx::query(
+                "INSERT INTO camera_events (id,camera_id,camera_name,kind,detections,score,started_at,ended_at,has_thumbnail,has_clip,source_type) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (id) DO UPDATE SET camera_name=EXCLUDED.camera_name,kind=EXCLUDED.kind,detections=EXCLUDED.detections,score=EXCLUDED.score,ended_at=EXCLUDED.ended_at,has_thumbnail=EXCLUDED.has_thumbnail,has_clip=EXCLUDED.has_clip,source_type=EXCLUDED.source_type",
+            )
+            .bind(&event.id)
+            .bind(&event.camera_id)
+            .bind(&event.camera_name)
+            .bind(kind)
+            .bind(detections)
+            .bind(event.score)
+            .bind(event.started_at)
+            .bind(event.ended_at)
+            .bind(event.has_thumbnail)
+            .bind(event.has_clip)
+            .bind(&event.source_type)
+            .execute(pool)
+            .await
+            {
+                tracing::warn!(%error, event_id = %event.id, "camera event persistence failed");
+            }
+        }
+    }
+
+    if changed {
+        let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+    }
+    if initialized {
+        for event in new_events {
+            let _ = state.tx.send(RealtimeEvent::CameraEventCreated {
+                event: event.clone(),
+            });
+            evaluate_camera_event(state, &event).await;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -3959,10 +4201,47 @@ async fn fetch_unifi_snapshot_with_client(
     } else {
         (vec![], "disabled".into())
     };
+    let camera_events = if protect_status == "connected" {
+        let end = Utc::now() + Duration::minutes(1);
+        let start = end - Duration::hours(24);
+        let mut request = client
+            .get(format!("{base}/proxy/protect/api/events"))
+            .query(&[
+                ("start", start.timestamp_millis().to_string()),
+                ("end", end.timestamp_millis().to_string()),
+                ("limit", "500".into()),
+            ]);
+        if !config.api_key.trim().is_empty() {
+            request = request.header("X-API-Key", config.api_key.trim());
+        }
+        match request.send().await {
+            Ok(response) if response.status().is_success() => {
+                let payload = response.bytes().await?;
+                match integrations::unifi_protect::parse_events(&payload, &cameras) {
+                    Ok(events) => events,
+                    Err(error) => {
+                        tracing::warn!(%error, "UniFi Protect event parsing failed");
+                        vec![]
+                    }
+                }
+            }
+            Ok(response) => {
+                tracing::warn!(status = %response.status(), "UniFi Protect events are unavailable");
+                vec![]
+            }
+            Err(error) => {
+                tracing::warn!(%error, "UniFi Protect event polling failed");
+                vec![]
+            }
+        }
+    } else {
+        vec![]
+    };
     Ok(UnifiSnapshot {
         readings,
         network,
         cameras,
+        camera_events,
         protect_status,
     })
 }
@@ -4463,6 +4742,68 @@ async fn evaluate_household_mode_transition(
     }
 }
 
+async fn evaluate_camera_event(s: &AppState, event: &CameraEvent) {
+    let automations = s.automations.read().await.clone();
+    for automation in automations.into_iter().filter(|automation| {
+        camera_event_trigger_matches(&automation.trigger, automation.enabled, event)
+    }) {
+        if automation_in_cooldown(&automation, Utc::now())
+            || !conditions_match(s, &automation.conditions).await
+        {
+            continue;
+        }
+        if let Some(stored) = s
+            .automations
+            .write()
+            .await
+            .iter_mut()
+            .find(|stored| stored.id == automation.id)
+        {
+            stored.last_run = Some(Utc::now());
+        }
+        let state = s.clone();
+        let camera = event.camera_name.as_deref().unwrap_or("A camera");
+        let reason = if event.detections.is_empty() {
+            format!("{camera} reported a {:?} event.", event.kind)
+        } else {
+            format!(
+                "{camera} detected {}.",
+                event
+                    .detections
+                    .iter()
+                    .map(|detection| format!("{detection:?}").to_lowercase())
+                    .collect::<Vec<_>>()
+                    .join(" and ")
+            )
+        };
+        tokio::spawn(async move {
+            execute_automation(&state, &automation, "camera_event", &reason).await;
+        });
+    }
+}
+
+fn camera_event_trigger_matches(
+    trigger: &AutomationTrigger,
+    enabled: bool,
+    event: &CameraEvent,
+) -> bool {
+    enabled
+        && matches!(
+            trigger,
+            AutomationTrigger::CameraEvent {
+                camera_id,
+                kind,
+                detection,
+            } if camera_id
+                .as_deref()
+                .is_none_or(|camera_id| event.camera_id.as_deref() == Some(camera_id))
+                && kind.as_ref().is_none_or(|kind| kind == &event.kind)
+                && detection
+                    .as_ref()
+                    .is_none_or(|detection| event.detections.contains(detection))
+        )
+}
+
 fn household_mode_trigger_matches(
     trigger: &AutomationTrigger,
     enabled: bool,
@@ -4655,6 +4996,7 @@ fn trigger_matches(
         }
         AutomationTrigger::Time { .. } | AutomationTrigger::Manual => false,
         AutomationTrigger::HouseholdModeChanged { .. } => false,
+        AutomationTrigger::CameraEvent { .. } => false,
     }
 }
 
@@ -4997,6 +5339,49 @@ mod tests {
             id,
             &CapabilityValue::Text("double_press".into()),
             &CapabilityValue::Text("long_press".into())
+        ));
+    }
+
+    #[test]
+    fn camera_detection_trigger_matches_camera_kind_and_detection() {
+        let event = CameraEvent {
+            id: "event".into(),
+            camera_id: Some("balcony".into()),
+            camera_name: Some("Balcony camera".into()),
+            kind: CameraEventKind::SmartDetection,
+            detections: vec![CameraDetectionKind::Person],
+            score: Some(92.0),
+            started_at: Utc::now(),
+            ended_at: None,
+            has_thumbnail: true,
+            has_clip: false,
+            source_type: "smartDetectZone".into(),
+        };
+        let trigger = AutomationTrigger::CameraEvent {
+            camera_id: Some("balcony".into()),
+            kind: Some(CameraEventKind::SmartDetection),
+            detection: Some(CameraDetectionKind::Person),
+        };
+
+        assert!(camera_event_trigger_matches(&trigger, true, &event));
+        assert!(!camera_event_trigger_matches(&trigger, false, &event));
+        assert!(!camera_event_trigger_matches(
+            &AutomationTrigger::CameraEvent {
+                camera_id: Some("front-door".into()),
+                kind: None,
+                detection: Some(CameraDetectionKind::Person),
+            },
+            true,
+            &event,
+        ));
+        assert!(!camera_event_trigger_matches(
+            &AutomationTrigger::CameraEvent {
+                camera_id: None,
+                kind: None,
+                detection: Some(CameraDetectionKind::Vehicle),
+            },
+            true,
+            &event,
         ));
     }
     #[test]

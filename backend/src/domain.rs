@@ -519,6 +519,49 @@ pub struct CameraDevice {
     pub channels: Vec<CameraChannel>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraEventKind {
+    Motion,
+    SmartDetection,
+    Doorbell,
+    CameraConnected,
+    CameraDisconnected,
+    CameraUpdate,
+    System,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraDetectionKind {
+    Person,
+    Vehicle,
+    Animal,
+    Package,
+    SmokeAlarm,
+    CarbonMonoxideAlarm,
+    BabyCry,
+    Other,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct CameraEvent {
+    pub id: String,
+    pub camera_id: Option<String>,
+    pub camera_name: Option<String>,
+    pub kind: CameraEventKind,
+    pub detections: Vec<CameraDetectionKind>,
+    pub score: Option<f64>,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: Option<DateTime<Utc>>,
+    pub has_thumbnail: bool,
+    pub has_clip: bool,
+    pub source_type: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {
@@ -616,6 +659,9 @@ pub enum RealtimeEvent {
         timestamp: DateTime<Utc>,
     },
     CamerasChanged,
+    CameraEventCreated {
+        event: CameraEvent,
+    },
     PlatformRestored {
         timestamp: DateTime<Utc>,
     },
@@ -697,6 +743,11 @@ pub enum AutomationTrigger {
     },
     HouseholdModeChanged {
         mode: HouseholdMode,
+    },
+    CameraEvent {
+        camera_id: Option<String>,
+        kind: Option<CameraEventKind>,
+        detection: Option<CameraDetectionKind>,
     },
     Manual,
 }
