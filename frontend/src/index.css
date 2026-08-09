@@ -2839,18 +2839,6 @@ html[data-theme="dark"] .setting-action {
   }
 }
 
-@media (max-width: 720px) {
-  .reliability-grid,
-  .branch-scenes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .reliability-grid input {
-    flex: 0 0 92px;
-    width: 92px;
-  }
-}
-
 /* Energy overview */
 .energy-source-grid {
   display: grid;
@@ -4086,6 +4074,16 @@ html[data-theme="dark"] .locale-picker button.selected {
 
   .automation-controls {
     border-color: var(--separator);
+  }
+
+  .reliability-grid,
+  .branch-scenes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reliability-grid input {
+    flex: 0 0 92px;
+    width: 92px;
   }
 }
 
