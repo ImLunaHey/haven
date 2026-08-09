@@ -308,6 +308,7 @@ const networkOverview: NetworkOverview = {
       connection: "wired",
       network: "Default",
       connected_to: "Cloud Gateway",
+      connected_to_id: "gateway",
       signal_dbm: null,
       uptime_seconds: 3_600,
       download_bps: 4_000,
@@ -856,21 +857,19 @@ describe("shared components", () => {
   });
   it("shows network device and selected port details in a modal", async () => {
     const onClose = vi.fn();
-    const onRefresh = vi.fn();
     wrap(
       <NetworkDeviceModal
         device={networkOverview.devices[0]}
         selectedPort={networkOverview.devices[0].ports[0]}
+        clients={networkOverview.clients}
         onSelectPort={vi.fn()}
         onClose={onClose}
-        onRefresh={onRefresh}
-        refreshing={false}
       />,
     );
     expect(screen.getByRole("dialog", { name: "Cloud Gateway" })).toBeInTheDocument();
     expect(screen.getByLabelText("Port 1 details")).toHaveTextContent("Apple TV");
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("heading", { name: "Apple TV" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
   });

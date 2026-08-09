@@ -185,7 +185,8 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
         let vendor = string_field(client, &["oui", "vendor"]).map(str::to_string);
         let name = client_display_name(client);
         let is_wired = bool_field(client, &["is_wired"]).unwrap_or(false);
-        let uplink = string_field(client, &["sw_mac", "ap_mac", "uplink_device_id"])
+        let uplink_address = string_field(client, &["sw_mac", "ap_mac", "uplink_device_id"]);
+        let uplink = uplink_address
             .and_then(|address| names_by_address.get(&normalize_address(address)))
             .cloned();
         clients.push(NetworkClient {
@@ -196,6 +197,7 @@ pub fn parse_network_data(device_payload: &[u8], client_payload: &[u8]) -> Resul
             connection: if is_wired { "wired" } else { "wireless" }.into(),
             network: string_field(client, &["essid", "network", "vlan_name"]).map(str::to_string),
             connected_to: uplink,
+            connected_to_id: uplink_address.map(|address| opaque_id("device", address)),
             signal_dbm: number_from_fields(client, &["signal", "rssi"])
                 .filter(|signal| signal.is_finite())
                 .map(|signal| signal.clamp(i16::MIN as f64, i16::MAX as f64) as i16),
@@ -436,6 +438,10 @@ mod tests {
         assert_eq!(
             parsed.clients[0].connected_to.as_deref(),
             Some("Lounge Switch")
+        );
+        assert_eq!(
+            parsed.clients[0].connected_to_id.as_deref(),
+            Some("device:aabbccddee02")
         );
         assert_eq!(parsed.clients[1].signal_dbm, Some(-54));
     }

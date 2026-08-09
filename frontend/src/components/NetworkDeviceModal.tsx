@@ -1,22 +1,21 @@
-import { ArrowDown, ArrowUp, Cable, RefreshCw, Router, Wifi, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Cable, Router, Wifi, X, Zap } from "lucide-react";
 import { useEffect } from "react";
 import { formatDataRate, formatNetworkKind, formatPortSpeed, formatUptime } from "../network";
-import type { NetworkInfrastructure, NetworkPort } from "../types";
+import type { NetworkClient, NetworkInfrastructure, NetworkPort } from "../types";
+import NetworkClientRow from "./NetworkClientRow";
 
 export default function NetworkDeviceModal({
   device,
   selectedPort,
+  clients,
   onSelectPort,
   onClose,
-  onRefresh,
-  refreshing,
 }: {
   device: NetworkInfrastructure;
   selectedPort: NetworkPort | null;
+  clients: NetworkClient[];
   onSelectPort: (port: NetworkPort | null) => void;
   onClose: () => void;
-  onRefresh: () => void;
-  refreshing: boolean;
 }) {
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -104,11 +103,23 @@ export default function NetworkDeviceModal({
             </section>
           )}
 
-          <footer className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--separator)] pt-4">
-            <p className="m-0 text-[10px] text-[var(--text-muted)]">Live telemetry from your local UniFi controller.</p>
-            <button className="inline-flex min-h-8 items-center gap-2 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-[10px] font-medium" onClick={onRefresh} disabled={refreshing}>
-              <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh
-            </button>
+          <section className="mt-5 overflow-hidden rounded-lg border border-[var(--separator)]">
+            <div className="flex items-center justify-between border-b border-[var(--separator)] px-4 py-3">
+              <div>
+                <h3 className="m-0 text-xs font-semibold">{device.kind === "gateway" ? "Clients through gateway" : "Directly connected clients"}</h3>
+                <p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">{clients.length} connected now</p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]"><i className="size-1.5 rounded-full bg-emerald-500" />Live</span>
+            </div>
+            {clients.length ? (
+              clients.map((client) => <NetworkClientRow key={client.id} client={client} />)
+            ) : (
+              <p className="m-0 px-4 py-6 text-center text-[11px] text-[var(--text-muted)]">No clients are connected to this device.</p>
+            )}
+          </section>
+
+          <footer className="mt-5 border-t border-[var(--separator)] pt-4">
+            <p className="m-0 text-[10px] text-[var(--text-muted)]">Live telemetry updates automatically from your local UniFi controller.</p>
           </footer>
         </div>
       </section>

@@ -6,7 +6,6 @@ import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import Page from "../components/Page";
 import { formatDataRate } from "../network";
 import { useNetworkQuery } from "../queries/useNetworkQuery";
-import type { NetworkInfrastructure, NetworkPort } from "../types";
 
 type ConnectionFilter = "all" | "wired" | "wireless";
 
@@ -14,8 +13,8 @@ export default function NetworkPage() {
   const network = useNetworkQuery();
   const [filter, setFilter] = useState<ConnectionFilter>("all");
   const [search, setSearch] = useState("");
-  const [selectedDevice, setSelectedDevice] = useState<NetworkInfrastructure | null>(null);
-  const [selectedPort, setSelectedPort] = useState<NetworkPort | null>(null);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [selectedPortIndex, setSelectedPortIndex] = useState<number | null>(null);
   const clients = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (network.data?.clients ?? []).filter(
@@ -43,6 +42,12 @@ export default function NetworkPage() {
   }
 
   const overview = network.data;
+  const selectedDevice = overview.devices.find(
+    (device) => device.id === selectedDeviceId,
+  ) ?? null;
+  const selectedPort = selectedDevice?.ports.find(
+    (port) => port.index === selectedPortIndex,
+  ) ?? null;
   const online = overview.devices.filter((device) => device.online).length;
   const metrics = [
     { icon: Network, label: "Infrastructure", value: `${online}/${overview.devices.length} online` },
@@ -82,12 +87,12 @@ export default function NetworkPage() {
             key={device.id}
             device={device}
             onOpen={() => {
-              setSelectedDevice(device);
-              setSelectedPort(null);
+              setSelectedDeviceId(device.id);
+              setSelectedPortIndex(null);
             }}
             onPortOpen={(port) => {
-              setSelectedDevice(device);
-              setSelectedPort(port);
+              setSelectedDeviceId(device.id);
+              setSelectedPortIndex(port.index);
             }}
           />
         ))}
@@ -137,13 +142,18 @@ export default function NetworkPage() {
         <NetworkDeviceModal
           device={selectedDevice}
           selectedPort={selectedPort}
-          onSelectPort={setSelectedPort}
+          clients={
+            selectedDevice.kind === "gateway"
+              ? overview.clients
+              : overview.clients.filter(
+                  (client) => client.connected_to_id === selectedDevice.id,
+                )
+          }
+          onSelectPort={(port) => setSelectedPortIndex(port?.index ?? null)}
           onClose={() => {
-            setSelectedDevice(null);
-            setSelectedPort(null);
+            setSelectedDeviceId(null);
+            setSelectedPortIndex(null);
           }}
-          onRefresh={() => void network.refetch()}
-          refreshing={network.isFetching}
         />
       )}
     </Page>

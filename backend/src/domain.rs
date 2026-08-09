@@ -426,6 +426,7 @@ pub struct NetworkClient {
     pub connection: String,
     pub network: Option<String>,
     pub connected_to: Option<String>,
+    pub connected_to_id: Option<String>,
     pub signal_dbm: Option<i16>,
     pub uptime_seconds: Option<u64>,
     pub download_bps: f64,
