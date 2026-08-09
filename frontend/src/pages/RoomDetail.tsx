@@ -33,42 +33,42 @@ export default function RoomDetail({ data }: { data: AppData }) {
     });
   return (
     <>
-      <div className="hero">
-        <NavLink to="/rooms">
-          <ArrowLeft />
+      <div className="-mx-[clamp(24px,3.2vw,48px)] -mt-7.5 mb-4.5 flex h-56 items-end gap-5 bg-[linear-gradient(15deg,#0c1423dd,#0c142344),linear-gradient(140deg,#bda58f,#4c5b50)] px-[clamp(24px,3.2vw,48px)] py-9 text-white max-[720px]:-mx-2.5 max-[720px]:mt-0 max-[720px]:h-47.5 max-[720px]:px-4 max-[720px]:py-6">
+        <NavLink className="self-start rounded-full bg-white/15 p-2 text-white" to="/rooms">
+          <ArrowLeft className="size-5" />
         </NavLink>
         <div>
-          <p>ROOM</p>
-          <h1>{room.name}</h1>
-          <span>
+          <p className="mb-1 text-[10px] tracking-widest">ROOM</p>
+          <h1 className="mb-1 text-3xl font-semibold">{room.name}</h1>
+          <span className="text-sm">
             {displayValue(temp)} ·{" "}
             {displayValue(roomCapability(room, "humidity"))}
           </span>
         </div>
       </div>
-      <div className="detail-grid">
-        <section className="panel climate">
+      <div className="grid grid-cols-[1.2fr_1fr] gap-4.5 max-[760px]:grid-cols-1">
+        <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm">
           <SectionTitle title="Climate" />
-          <div className="climate-now">
-            <Thermometer />
-            <strong>{displayValue(temp)}</strong>
-            <span>{comfortLabel(temp)}</span>
+          <div className="grid grid-cols-[38px_1fr] items-center">
+            <Thermometer className="row-span-2 text-[var(--accent)]" />
+            <strong className="text-3xl">{displayValue(temp)}</strong>
+            <span className="text-xs text-emerald-500">{comfortLabel(temp)}</span>
           </div>
           {target && (
-            <div className="target-control">
-              <div>
-                <small>Target temperature</small>
-                <b>{displayValue(target)}</b>
+            <div className="mt-4 flex items-center gap-2 rounded-md bg-[var(--surface-muted)] p-2">
+              <div className="flex flex-1 flex-col">
+                <small className="text-[9px] text-[var(--text-muted)]">Target temperature</small>
+                <b className="text-sm">{displayValue(target)}</b>
               </div>
-              <button disabled={command.isPending} onClick={() => adjust(-0.5)}>−</button>
-              <button disabled={command.isPending} onClick={() => adjust(0.5)}>+</button>
+              <button className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface)]" disabled={command.isPending} onClick={() => adjust(-0.5)}>−</button>
+              <button className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface)]" disabled={command.isPending} onClick={() => adjust(0.5)}>+</button>
             </div>
           )}
           <MiniChart capability={temp} />
         </section>
-        <section className="panel">
+        <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm">
           <SectionTitle title="Devices" action="View all" actionTo="/devices" />
-          <div className="device-list">
+          <div className="grid gap-1">
             {room.devices
               .filter((d) =>
                 d.capabilities.some(

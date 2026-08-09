@@ -36,13 +36,13 @@ export default function Devices({ rooms }: { rooms: Room[] }) {
           </div>
         </section>
       ) : null}
-      <div className="panels">
+      <div className="grid grid-cols-2 gap-4 max-[760px]:grid-cols-1">
         {visibleRooms
           .filter((room) => room.devices.length > 0)
           .map((r) => (
-            <section className="panel" key={r.id}>
+            <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm" key={r.id}>
               <SectionTitle title={r.name} />
-              <div className="device-list">
+              <div className="grid gap-1">
                 {r.devices.map((d) => (
                   <DeviceRow key={d.id} device={d} />
                 ))}
