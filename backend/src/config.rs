@@ -753,6 +753,7 @@ impl Config {
             path.display()
         );
         if self.zwave.enabled {
+            let mut zwave_keys = std::collections::HashSet::new();
             for (label, key) in [
                 ("S2 Access Control", &self.zwave.s2_access_control_key),
                 ("S2 Authenticated", &self.zwave.s2_authenticated_key),
@@ -770,6 +771,11 @@ impl Config {
                 anyhow::ensure!(
                     hex::decode(key).is_ok_and(|bytes| bytes.len() == 16),
                     "{}: Z-Wave {label} key must contain exactly 32 hexadecimal characters",
+                    path.display()
+                );
+                anyhow::ensure!(
+                    zwave_keys.insert(key.to_ascii_lowercase()),
+                    "{}: every Z-Wave security class must use a distinct key",
                     path.display()
                 );
             }
@@ -877,13 +883,12 @@ mod tests {
         let mut config = Config::default();
         config.zwave.enabled = true;
         assert!(config.validate(Path::new("test.toml")).is_err());
-        let key = "00112233445566778899aabbccddeeff".to_owned();
-        config.zwave.s2_access_control_key = key.clone();
-        config.zwave.s2_authenticated_key = key.clone();
-        config.zwave.s2_unauthenticated_key = key.clone();
-        config.zwave.s0_legacy_key = key.clone();
-        config.zwave.s2_lr_access_control_key = key.clone();
-        config.zwave.s2_lr_authenticated_key = key;
+        config.zwave.s2_access_control_key = "00112233445566778899aabbccddeeff".into();
+        config.zwave.s2_authenticated_key = "10112233445566778899aabbccddeeff".into();
+        config.zwave.s2_unauthenticated_key = "20112233445566778899aabbccddeeff".into();
+        config.zwave.s0_legacy_key = "30112233445566778899aabbccddeeff".into();
+        config.zwave.s2_lr_access_control_key = "40112233445566778899aabbccddeeff".into();
+        config.zwave.s2_lr_authenticated_key = "50112233445566778899aabbccddeeff".into();
         assert!(config.validate(Path::new("test.toml")).is_ok());
     }
 
