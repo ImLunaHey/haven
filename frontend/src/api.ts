@@ -7,6 +7,8 @@ import type {
   Home,
   HouseholdContext,
   Notification,
+  NotificationDeliverySettings,
+  UpdateNotificationDeliveryInput,
   Scene,
   SceneInput,
   ScheduledRoutine,
@@ -284,6 +286,12 @@ export const api = {
     requestStatus(`/api/automations/${id}`, { method: "DELETE" }),
   runs: (id: string) => request<AutomationRun[]>(`/api/automations/${id}/runs`),
   notifications: () => request<Notification[]>("/api/notifications"),
+  notificationDeliverySettings: () => request<NotificationDeliverySettings>("/api/notifications/delivery"),
+  updateNotificationDeliverySettings: (input: UpdateNotificationDeliveryInput) =>
+    request<NotificationDeliverySettings>("/api/notifications/delivery", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
   testNotificationDelivery: () =>
     requestStatus("/api/notifications/test", { method: "POST" }),
   activity: () => request<ActivityEntry[]>("/api/activity"),

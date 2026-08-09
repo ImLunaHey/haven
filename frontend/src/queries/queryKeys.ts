@@ -20,6 +20,7 @@ export const queryKeys = {
   zigbeeOtaRoot: ["zigbee-ota"] as const,
   zigbeeOta: (deviceId: string) => ["zigbee-ota", deviceId] as const,
   notifications: ["notifications"] as const,
+  notificationDelivery: ["notification-delivery"] as const,
   activity: ["activity"] as const,
   householdContext: ["household-context"] as const,
   schedules: ["schedules"] as const,

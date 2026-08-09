@@ -154,6 +154,8 @@ vi.mock("../api", () => ({
     deleteAutomation: vi.fn(),
     runs: vi.fn(),
     notifications: vi.fn(),
+    notificationDeliverySettings: vi.fn(),
+    updateNotificationDeliverySettings: vi.fn(),
     testNotificationDelivery: vi.fn(),
     activity: vi.fn(),
     context: vi.fn(),
@@ -656,6 +658,8 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(api.notifications).mockResolvedValue([]);
+  vi.mocked(api.notificationDeliverySettings).mockResolvedValue({ config_writable: true, enabled: true, webhook_configured: true, title: "Haven", sound: "default", interruption_level: "active", quiet_hours_interruption_level: "passive", critical_volume: 1, max_attempts: 3, retry_seconds: 2, expiration_minutes: 15 });
+  vi.mocked(api.updateNotificationDeliverySettings).mockImplementation(async (input) => ({ config_writable: true, enabled: input.enabled, webhook_configured: !input.clear_webhook, title: input.title, sound: input.sound, interruption_level: input.interruption_level, quiet_hours_interruption_level: input.quiet_hours_interruption_level, critical_volume: input.critical_volume, max_attempts: input.max_attempts, retry_seconds: input.retry_seconds, expiration_minutes: input.expiration_minutes }));
   vi.mocked(api.testNotificationDelivery).mockResolvedValue();
   vi.mocked(api.activity).mockResolvedValue([
     {
@@ -706,11 +710,20 @@ beforeEach(() => {
 afterEach(cleanup);
 describe("shared components", () => {
   it("sends a configured external notification test", async () => {
-    wrap(<NotificationDeliverySettings status="configured" />);
-    expect(screen.getByText(/safety keywords use critical delivery/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Send test notification" }));
+    wrap(<NotificationDeliverySettings />);
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send test" }));
     await waitFor(() => expect(api.testNotificationDelivery).toHaveBeenCalled());
     expect(await screen.findByText("Test sent")).toBeInTheDocument();
+  });
+
+  it("saves brrr settings without returning the existing webhook key", async () => {
+    wrap(<NotificationDeliverySettings />);
+    await screen.findByText("Connected");
+    await userEvent.clear(screen.getByLabelText("Notification title"));
+    await userEvent.type(screen.getByLabelText("Notification title"), "Apartment");
+    await userEvent.click(screen.getByRole("button", { name: "Save delivery" }));
+    await waitFor(() => expect(api.updateNotificationDeliverySettings).toHaveBeenCalledWith(expect.objectContaining({ title: "Apartment", webhook_key: null, clear_webhook: false })));
   });
 
   it("creates and removes explicit virtual devices", async () => {

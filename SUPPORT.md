@@ -50,7 +50,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Integration | Haven | Home Assistant | Haven status |
 | --- | --- | --- | --- |
 | Virtual devices | ✅ | N/A | Lights, climate/presence/contact sensors, plugs, fans, locks, cameras, vacuums, mowers and energy meters are added individually, persisted and use the full command/event/history/automation path |
-| brrr notifications | 🟡 | N/A | Hot-reloaded bearer-key configuration, internal-first persistence, quiet-hour routing, keyword-based time-sensitive/critical interruption levels, critical volume, APNs expiration and bounded exponential retry are implemented with an in-app delivery test; live Apple-device verification requires a user webhook key |
+| brrr notifications | 🟡 | N/A | Secret-safe in-app configuration writes and hot-reloads the local config without returning the bearer key. Internal-first persistence, quiet-hour routing, keyword-based time-sensitive/critical interruption levels, critical volume, APNs expiration, bounded exponential retry, webhook removal and an in-app delivery test are implemented; live Apple-device verification requires a user webhook key |
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery, guided Settings onboarding and atomically hot-reloaded configuration |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |

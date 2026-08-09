@@ -57,7 +57,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
         </section>
         <HouseholdPresencePanel />
         <VirtualDeviceLab rooms={rooms} />
-        <NotificationDeliverySettings status={health?.integrations.brrr} />
+        <NotificationDeliverySettings />
         <section className="panel settings-section">
           <SectionTitle title={t("settings.appearance")} />
           <p className="setting-description">

@@ -23,6 +23,8 @@ export type { AutomationCondition } from "../../shared/generated/AutomationCondi
 export type { AutomationAction } from "../../shared/generated/AutomationAction";
 export type { AutomationRun } from "../../shared/generated/AutomationRun";
 export type { Notification } from "../../shared/generated/Notification";
+export type { NotificationDeliverySettings } from "../../shared/generated/NotificationDeliverySettings";
+export type { UpdateNotificationDeliveryInput } from "../../shared/generated/UpdateNotificationDeliveryInput";
 export type { ActivityEntry } from "../../shared/generated/ActivityEntry";
 export type { HouseholdContext } from "../../shared/generated/HouseholdContext";
 export type { PersonPresence } from "../../shared/generated/PersonPresence";

@@ -578,6 +578,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/automations/{id}/runs", get(automation_runs))
         .route("/api/notifications", get(notifications))
         .route("/api/notifications/test", post(test_notification_delivery))
+        .route(
+            "/api/notifications/delivery",
+            get(notification_delivery_settings).put(update_notification_delivery_settings),
+        )
         .route("/api/activity", get(activity))
         .route("/api/context", get(context))
         .route("/api/context/mode", post(set_mode))
@@ -875,6 +879,7 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
             method != Method::DELETE
                 && path != "/api/backups/restore"
                 && path != "/api/integrations/settings"
+                && path != "/api/notifications/delivery"
                 && path != "/api/integrations/zigbee/network"
                 && path != "/api/integrations/zigbee/backup/export"
                 && !(method == Method::POST && path == "/api/integrations/matter/commissioning")
@@ -6412,6 +6417,91 @@ async fn test_notification_delivery(State(s): State<AppState>) -> Result<StatusC
         .map_err(|_| StatusCode::BAD_GATEWAY)
 }
 
+fn notification_delivery_snapshot(
+    config: &Config,
+    config_writable: bool,
+) -> NotificationDeliverySettings {
+    let brrr = &config.notifications.brrr;
+    NotificationDeliverySettings {
+        config_writable,
+        enabled: brrr.enabled,
+        webhook_configured: !brrr.webhook_key.trim().is_empty(),
+        title: brrr.title.clone(),
+        sound: brrr.sound.clone(),
+        interruption_level: brrr.interruption_level.clone(),
+        quiet_hours_interruption_level: brrr.quiet_hours_interruption_level.clone(),
+        critical_volume: brrr.critical_volume,
+        max_attempts: brrr.max_attempts,
+        retry_seconds: brrr.retry_seconds,
+        expiration_minutes: brrr.expiration_minutes,
+    }
+}
+
+async fn notification_delivery_settings(
+    State(state): State<AppState>,
+) -> Json<NotificationDeliverySettings> {
+    let config = state.config.load();
+    Json(notification_delivery_snapshot(
+        &config,
+        state.config_path.is_some(),
+    ))
+}
+
+async fn update_notification_delivery_settings(
+    State(state): State<AppState>,
+    Json(input): Json<UpdateNotificationDeliveryInput>,
+) -> Result<Json<NotificationDeliverySettings>, (StatusCode, String)> {
+    if input.title.trim().is_empty()
+        || input.title.len() > 80
+        || input.sound.trim().is_empty()
+        || input.sound.len() > 80
+        || input
+            .webhook_key
+            .as_ref()
+            .is_some_and(|key| key.len() > 512)
+    {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Notification title, sound, or webhook key is invalid.".into(),
+        ));
+    }
+    let _guard = state.config_write_lock.lock().await;
+    let path = state.config_path.as_ref().cloned().ok_or_else(|| {
+        (
+            StatusCode::CONFLICT,
+            "Haven was started without a config file; create haven.toml before changing notification delivery."
+                .into(),
+        )
+    })?;
+    let mut next = (*state.config.load_full()).clone();
+    let brrr = &mut next.notifications.brrr;
+    brrr.enabled = input.enabled;
+    if input.clear_webhook {
+        brrr.webhook_key.clear();
+    } else if let Some(key) = input.webhook_key {
+        brrr.webhook_key = key.trim().to_owned();
+    }
+    brrr.title = input.title.trim().to_owned();
+    brrr.sound = input.sound.trim().to_owned();
+    brrr.interruption_level = input.interruption_level;
+    brrr.quiet_hours_interruption_level = input.quiet_hours_interruption_level;
+    brrr.critical_volume = input.critical_volume;
+    brrr.max_attempts = input.max_attempts;
+    brrr.retry_seconds = input.retry_seconds;
+    brrr.expiration_minutes = input.expiration_minutes;
+    let save_path = path.clone();
+    let saved = tokio::task::spawn_blocking(move || {
+        next.save_path(&save_path)?;
+        Ok::<Config, anyhow::Error>(next)
+    })
+    .await
+    .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+    .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
+    state.config.store(Arc::new(saved.clone()));
+    tracing::info!(path = %path.display(), "notification delivery configuration updated");
+    Ok(Json(notification_delivery_snapshot(&saved, true)))
+}
+
 #[derive(Serialize)]
 struct BrrrNotification<'a> {
     title: &'a str,
@@ -10917,6 +11007,21 @@ mod tests {
                 23,
             ),
             "time-sensitive"
+        );
+    }
+
+    #[test]
+    fn notification_settings_report_secret_presence_without_returning_the_key() {
+        let mut config = Config::default();
+        config.notifications.brrr.enabled = true;
+        config.notifications.brrr.webhook_key = "br_private_key_material".into();
+        let settings = notification_delivery_snapshot(&config, true);
+        assert!(settings.enabled);
+        assert!(settings.webhook_configured);
+        assert!(
+            !serde_json::to_string(&settings)
+                .expect("serialize settings")
+                .contains("private_key_material")
         );
     }
 }

@@ -1455,6 +1455,38 @@ pub struct Notification {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct NotificationDeliverySettings {
+    pub config_writable: bool,
+    pub enabled: bool,
+    pub webhook_configured: bool,
+    pub title: String,
+    pub sound: String,
+    pub interruption_level: String,
+    pub quiet_hours_interruption_level: String,
+    pub critical_volume: f64,
+    pub max_attempts: u8,
+    pub retry_seconds: u64,
+    pub expiration_minutes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct UpdateNotificationDeliveryInput {
+    pub enabled: bool,
+    pub webhook_key: Option<String>,
+    pub clear_webhook: bool,
+    pub title: String,
+    pub sound: String,
+    pub interruption_level: String,
+    pub quiet_hours_interruption_level: String,
+    pub critical_volume: f64,
+    pub max_attempts: u8,
+    pub retry_seconds: u64,
+    pub expiration_minutes: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ActivityEntry {
