@@ -85,10 +85,19 @@ pub struct SimulationConfig {
 #[serde(default)]
 pub struct HouseholdConfig {
     pub away_grace_seconds: i64,
+    pub network_presence_grace_seconds: i64,
     pub quiet_hours_start: u32,
     pub quiet_hours_end: u32,
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
+    pub members: Vec<HouseholdMemberConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct HouseholdMemberConfig {
+    pub id: String,
+    pub name: String,
+    pub network_client_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -252,10 +261,12 @@ impl Default for HouseholdConfig {
     fn default() -> Self {
         Self {
             away_grace_seconds: 900,
+            network_presence_grace_seconds: 300,
             quiet_hours_start: 22,
             quiet_hours_end: 6,
             latitude: None,
             longitude: None,
+            members: Vec::new(),
         }
     }
 }
@@ -422,6 +433,51 @@ impl Config {
             path.display()
         );
         anyhow::ensure!(
+            (30..=86_400).contains(&self.household.network_presence_grace_seconds),
+            "{}: household.network_presence_grace_seconds must be between 30 and 86400",
+            path.display()
+        );
+        let mut member_ids = std::collections::HashSet::new();
+        let mut network_client_ids = std::collections::HashSet::new();
+        for member in &self.household.members {
+            anyhow::ensure!(
+                !member.id.trim().is_empty()
+                    && member
+                        .id
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric()
+                            || matches!(character, '-' | '_')),
+                "{}: household member IDs must contain only letters, numbers, hyphens, or underscores",
+                path.display()
+            );
+            anyhow::ensure!(
+                !member.name.trim().is_empty(),
+                "{}: household members require a name",
+                path.display()
+            );
+            anyhow::ensure!(
+                member_ids.insert(member.id.to_ascii_lowercase()),
+                "{}: household member IDs must be unique",
+                path.display()
+            );
+            anyhow::ensure!(
+                !member.network_client_ids.is_empty()
+                    && member
+                        .network_client_ids
+                        .iter()
+                        .all(|id| !id.trim().is_empty()),
+                "{}: household members require at least one network client ID",
+                path.display()
+            );
+            for client_id in &member.network_client_ids {
+                anyhow::ensure!(
+                    network_client_ids.insert(client_id.to_ascii_lowercase()),
+                    "{}: network client IDs can only belong to one household member",
+                    path.display()
+                );
+            }
+        }
+        anyhow::ensure!(
             (11..=26).contains(&self.zigbee.channel),
             "zigbee.channel must be between 11 and 26"
         );
@@ -480,8 +536,39 @@ mod tests {
         let config: Config =
             toml::from_str("[household]\naway_grace_seconds = 60").expect("valid test config");
         assert_eq!(config.household.away_grace_seconds, 60);
+        assert_eq!(config.household.network_presence_grace_seconds, 300);
         assert_eq!(config.server.bind, "0.0.0.0:8080");
         assert!(config.simulation.enabled);
+    }
+
+    #[test]
+    fn household_members_are_validated_for_stable_network_identity() {
+        let configured: Config = toml::from_str(
+            r#"[household]
+network_presence_grace_seconds = 600
+
+[[household.members]]
+id = "luna"
+name = "Luna"
+network_client_ids = ["client:phone"]"#,
+        )
+        .expect("valid household member config");
+        assert_eq!(configured.household.members[0].name, "Luna");
+        assert!(configured.validate(Path::new("test.toml")).is_ok());
+
+        let duplicate: Config = toml::from_str(
+            r#"[[household.members]]
+id = "luna"
+name = "Luna"
+network_client_ids = ["client:phone"]
+
+[[household.members]]
+id = "guest"
+name = "Guest"
+network_client_ids = ["CLIENT:PHONE"]"#,
+        )
+        .expect("valid TOML shape");
+        assert!(duplicate.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]

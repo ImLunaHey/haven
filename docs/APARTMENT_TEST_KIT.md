@@ -43,6 +43,7 @@ IKEA currently lists INSPELNING at a low UK price and documents energy monitorin
 - Keep the SLZB-MR1 on a normal trusted-infrastructure or dedicated automation VLAN that the Haven host can reach. Zigbee end devices are not IP clients and do not belong on the Wi-Fi IoT VLAN.
 - Give the coordinator and Haven host DHCP reservations. Permit the frontend/API ports only where intended; Tailscale remains the remote-access path.
 - Haven polls the apartment's UniFi Network console with a dedicated local account. Active PoE ports feed device and room energy using their reconciled client names; they remain implementation-level loads rather than cluttering Devices. Because `poe_power` is not in Ubiquiti's supported Integration API, expect compatibility checks after Network updates and never use your primary UniFi administrator account.
+- Map only personal mobile devices—not stationary computers—to household members under `[[household.members]]`. Haven now fuses the phone's live UniFi client identity with room sensors, tolerates normal Wi-Fi sleep, and pauses Away inference if the controller is unavailable. This is local presence evidence, not invasive location history.
 
 Your Apple TV may already be useful later. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: the Matter controller is not complete, and the SLZB-MR1 provides an independent open Thread radio.
 
@@ -54,7 +55,7 @@ Your Apple TV may already be useful later. Apple lists the Apple TV 4K 2nd gener
 4. **Desk routine** — desk-zone activity during work hours prepares lighting and comfort; prolonged absence restores the bedroom state.
 5. **Outside-air suggestion** — when lounge temperature is high and outside is at least 2°C cooler, Haven suggests opening windows instead of blindly running equipment.
 6. **Leak response** — any leak event creates a persistent high-priority alert, repeats until acknowledged and turns on a visible signal. Do not automate mains water isolation with an unrated valve.
-7. **Away confidence** — front door closes, room activity clears and the grace period expires; non-essential lights turn off and unexpected later motion raises an alert.
+7. **Away confidence** — the trusted phone leaves, room activity clears and both grace periods expire; non-essential lights turn off and unexpected later motion raises an alert. A UniFi outage must leave confidence unknown rather than falsely mark the home empty.
 8. **Good Night** — the bedside button is only an override; the normal trigger is bedtime context plus inactivity. It turns off living-area lights and reports anything that could not be secured.
 
 PIR motion is activity evidence, not reliable “someone is still sitting here” presence. Do not make a desk monitor or bathroom fan shut off immediately when a BLU Motion clears. Use grace periods and supporting evidence until Haven has a verified mmWave adapter.

@@ -27,11 +27,19 @@ filter = "backend=info,tower_http=info"
 enabled = true
 
 [household]
-# Time without presence before Haven enters Away mode.
+# Time without any room or trusted-person presence before Haven enters Away mode.
 away_grace_seconds = 900
+# Keep someone home briefly when a sleeping phone disappears from the active-client list.
+network_presence_grace_seconds = 300
 # UTC quiet hours used by automatic Night mode.
 quiet_hours_start = 22
 quiet_hours_end = 6
+# Named people are matched to stable client IDs from GET /api/network. Multiple
+# phones or watches can belong to one person. Changes hot-reload without a restart.
+# [[household.members]]
+# id = "alex"
+# name = "Alex"
+# network_client_ids = ["client:replace-with-stable-id"]
 # Optional coordinates enable exact sunrise/sunset automation conditions.
 # Configure both values together. They hot-reload without restarting Haven.
 # latitude = 51.5074

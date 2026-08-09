@@ -38,7 +38,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Number / select / text | ✅ | ✅ | Typed values, range validation, options, dedicated editors and backend command flow work |
 | Humidifier / water heater | 🟡 | ✅ | Power, current/target humidity or temperature, and operating modes work through multi-property MQTT discovery; physical-controller verification remains |
 | Vacuum / lawn mower | 🟡 | ✅ | Activity and fan-speed models exist; dock/job command adapters pending |
-| Device tracker / person / zone | 🟡 | ✅ | Location/coordinates and household presence are typed; geofencing and identity pending |
+| Device tracker / person / zone | 🟡 | ✅ | Named people can be mapped to stable UniFi clients in hot-reloaded config; network and room signals are fused with sleep/offline grace, unknown confidence and real Home/Away/Night automation transitions. GPS geofencing, arbitrary zones and non-UniFi trackers remain |
 | Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
 | Weather | ✅ | ✅ | Typed current conditions plus bounded hourly temperature, low, precipitation, wind and condition forecast series with responsive UI |
 | Calendar / todo | ✅ | ✅ | Persisted CRUD APIs, realtime updates, responsive Planner UI and backup/restore work locally |

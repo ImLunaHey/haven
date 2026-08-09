@@ -997,11 +997,31 @@ pub enum HouseholdMode {
     Holiday,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonPresenceState {
+    Home,
+    Away,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct PersonPresence {
+    pub id: String,
+    pub name: String,
+    pub state: PersonPresenceState,
+    pub source: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export)]
 pub struct HouseholdContext {
     pub mode: HouseholdMode,
     pub occupied_rooms: Vec<String>,
+    #[serde(default)]
+    pub people: Vec<PersonPresence>,
     pub evidence: String,
     pub next_action: String,
     pub since: DateTime<Utc>,
