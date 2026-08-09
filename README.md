@@ -23,9 +23,12 @@ docker compose up -d postgres mqtt
 cd zwave-driver && pnpm install # only needed when native Z-Wave is enabled
 cd backend && cargo run
 cd frontend && npm run dev -- --host 0.0.0.0
+cd docs-site && npm run dev # optional live documentation on :5174
 ```
 
 Open `http://localhost:5173`. Vite proxies `/api` and realtime WebSockets to the backend, so the same frontend address works over LAN and Tailscale. Both processes bind to `0.0.0.0`.
+
+The standalone documentation site runs at `http://localhost:5174` and includes a responsive, searchable [compatibility catalogue](docs-site/README.md). Its checked-in upstream catalogue deliberately stores only integration names and domains—never installation counts, percentages or popularity ranks. Run `cd docs-site && npm run sync:integrations` to refresh those names from Home Assistant's official integration metadata; Haven support stays in a separate explicit override file and defaults to unsupported.
 
 Runtime settings live in `haven.toml`. The local file is ignored because it may contain database or MQTT credentials; `haven.example.toml` documents every setting. Pass a different path with `cargo run -- --config /path/to/haven.toml`. Once Haven has started from a config file, Settings can safely enable and configure native Bluetooth, Zigbee, Matter, HomeKit and Z-Wave controllers: owner-only changes are validated against the complete configuration, written atomically and hot-reloaded without returning network credentials or Z-Wave security keys to the browser.
 
