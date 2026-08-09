@@ -1,12 +1,20 @@
-import type { Room } from "../types";
+import { useState } from "react";
+import type { AppData } from "../appTypes";
+import DeviceDetailModal from "../components/DeviceDetailModal";
 import DeviceRow from "../components/DeviceRow";
+import NetworkClientModal from "../components/NetworkClientModal";
 import Page from "../components/Page";
 import SectionTitle from "../components/SectionTitle";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
+import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import { useNetworkQuery } from "../queries/useNetworkQuery";
-export default function Devices({ rooms }: { rooms: Room[] }) {
+export default function Devices({ data }: { data: AppData }) {
   const network = useNetworkQuery();
-  const visibleRooms = rooms
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [selectedNetworkDeviceId, setSelectedNetworkDeviceId] = useState<string | null>(null);
+  const [selectedPortIndex, setSelectedPortIndex] = useState<number | null>(null);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const visibleRooms = data.home.rooms
     .filter((room) => room.name !== "Outside")
     .map((room) => ({
       ...room,
@@ -21,6 +29,11 @@ export default function Devices({ rooms }: { rooms: Room[] }) {
   const deviceCount =
     visibleRooms.flatMap((room) => room.devices).length +
     (network.data?.devices.length ?? 0);
+  const selectedRoom = visibleRooms.find((room) => room.devices.some((device) => device.id === selectedDeviceId));
+  const selectedDevice = selectedRoom?.devices.find((device) => device.id === selectedDeviceId);
+  const selectedNetworkDevice = network.data?.devices.find((device) => device.id === selectedNetworkDeviceId);
+  const selectedPort = selectedNetworkDevice?.ports.find((port) => port.index === selectedPortIndex) ?? null;
+  const selectedClient = network.data?.clients.find((client) => client.id === selectedClientId);
   return (
     <Page
       title="Devices"
@@ -31,7 +44,18 @@ export default function Devices({ rooms }: { rooms: Room[] }) {
           <SectionTitle title="Lounge · Network" action="Open network" actionTo="/network" />
           <div className="grid grid-cols-3 gap-3 max-xl:grid-cols-2 max-md:grid-cols-1">
             {network.data.devices.map((device) => (
-              <NetworkDeviceCard key={device.id} device={device} />
+              <NetworkDeviceCard
+                key={device.id}
+                device={device}
+                onOpen={() => {
+                  setSelectedNetworkDeviceId(device.id);
+                  setSelectedPortIndex(null);
+                }}
+                onPortOpen={(port) => {
+                  setSelectedNetworkDeviceId(device.id);
+                  setSelectedPortIndex(port.index);
+                }}
+              />
             ))}
           </div>
         </section>
@@ -44,12 +68,33 @@ export default function Devices({ rooms }: { rooms: Room[] }) {
               <SectionTitle title={r.name} />
               <div className="grid gap-1">
                 {r.devices.map((d) => (
-                  <DeviceRow key={d.id} device={d} />
+                  <DeviceRow key={d.id} device={d} onOpen={() => setSelectedDeviceId(d.id)} />
                 ))}
               </div>
             </section>
           ))}
       </div>
+      {selectedDevice && selectedRoom && (
+        <DeviceDetailModal device={selectedDevice} room={selectedRoom} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />
+      )}
+      {selectedNetworkDevice && !selectedClient && (
+        <NetworkDeviceModal
+          device={selectedNetworkDevice}
+          selectedPort={selectedPort}
+          clients={
+            selectedNetworkDevice.kind === "gateway"
+              ? network.data?.clients ?? []
+              : (network.data?.clients ?? []).filter((client) => client.connected_to_id === selectedNetworkDevice.id)
+          }
+          onSelectPort={(port) => setSelectedPortIndex(port?.index ?? null)}
+          onSelectClient={(client) => setSelectedClientId(client.id)}
+          onClose={() => {
+            setSelectedNetworkDeviceId(null);
+            setSelectedPortIndex(null);
+          }}
+        />
+      )}
+      {selectedClient && <NetworkClientModal client={selectedClient} onClose={() => setSelectedClientId(null)} />}
     </Page>
   );
 }

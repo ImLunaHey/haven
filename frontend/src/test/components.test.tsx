@@ -11,6 +11,7 @@ import MiniChart from "../components/MiniChart";
 import Page from "../components/Page";
 import RoomCard from "../components/RoomCard";
 import DeviceRow from "../components/DeviceRow";
+import DeviceDetailModal from "../components/DeviceDetailModal";
 import SectionTitle from "../components/SectionTitle";
 import SettingRow from "../components/SettingRow";
 import ActivityFeed from "../components/ActivityFeed";
@@ -768,6 +769,29 @@ describe("shared components", () => {
     expect(screen.getByRole("button", { name: /Turn on Floor Lamp switch/ })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Floor Lamp brightness" })).toBeInTheDocument();
   });
+  it("opens DeviceRow details without intercepting controls", async () => {
+    const onOpen = vi.fn();
+    wrap(<DeviceRow device={light} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open Floor Lamp details" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Turn on Floor Lamp switch" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+  it("shows capability-driven device details", async () => {
+    const onClose = vi.fn();
+    const linkedScene = {
+      ...data.scenes[0],
+      actions: [{ device_id: light.id, capability_id: light.capabilities[0].id, value: true }],
+    };
+    wrap(<DeviceDetailModal device={light} room={lounge} automations={data.automations} scenes={[linkedScene]} onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "Floor Lamp" });
+    expect(dialog).toHaveTextContent("Automated behaviour");
+    expect(dialog).toHaveTextContent("Lamp rule");
+    expect(dialog).toHaveTextContent("Movie Night");
+    expect(dialog).toHaveTextContent("Manual override");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
   it("controls cover positions through the backend", async () => {
     const blinds: Device = {
       id: "blinds",
@@ -954,9 +978,9 @@ describe("page components", () => {
     expect(api.command).toHaveBeenCalledWith("climate", "target", 21.5);
   });
   it("renders Devices without sensor buttons", () => {
-    wrap(<Devices rooms={[lounge]} />);
+    wrap(<Devices data={{ ...data, home: { ...data.home, rooms: [lounge] } }} />);
     expect(
-      screen.queryByRole("button", { name: /Temperature/ }),
+      screen.queryByRole("button", { name: /Turn .*Temperature/ }),
     ).not.toBeInTheDocument();
   });
   it("renders networking devices instead of internal PoE ports", async () => {
@@ -972,10 +996,12 @@ describe("page components", () => {
       },
       capabilities: [cap("poe-power", "power", 8, "W")],
     };
-    wrap(<Devices rooms={[{ ...lounge, devices: [portMeter] }]} />);
+    wrap(<Devices data={{ ...data, home: { ...data.home, rooms: [{ ...lounge, devices: [portMeter] }] } }} />);
     expect(
       await screen.findByRole("heading", { name: "Cloud Gateway" }),
     ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Open Cloud Gateway details" }));
+    expect(screen.getByRole("dialog", { name: "Cloud Gateway" })).toBeInTheDocument();
     expect(screen.queryByText("UniFi PoE · Port 1")).not.toBeInTheDocument();
   });
   it("operates AutomationsPage controls", async () => {

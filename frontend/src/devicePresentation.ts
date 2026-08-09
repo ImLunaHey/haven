@@ -1,0 +1,106 @@
+import {
+  Battery,
+  Blinds,
+  Camera,
+  CircleGauge,
+  Droplets,
+  Fan,
+  Lightbulb,
+  LockKeyhole,
+  Plug,
+  Radio,
+  ShieldAlert,
+  Thermometer,
+  Tv,
+  Wind,
+  type LucideIcon,
+} from "lucide-react";
+import type { Automation, Capability, Device, Scene } from "./types";
+
+const historicalKinds = new Set([
+  "temperature",
+  "humidity",
+  "power",
+  "energy",
+  "air_quality",
+  "aqi",
+  "carbon_dioxide",
+  "pm1",
+  "pm25",
+  "pm10",
+  "illuminance",
+  "battery",
+  "signal_strength",
+  "water",
+]);
+
+export function historicalCapabilities(device: Device) {
+  return device.capabilities.filter(
+    (capability) =>
+      typeof capability.value === "number" &&
+      (capability.state_class != null || historicalKinds.has(capability.kind)),
+  );
+}
+
+export function formatCapabilityValue(capability?: Capability) {
+  if (!capability) return "Not reported";
+  if (typeof capability.value === "boolean") {
+    if (["contact", "door", "garage_door", "opening", "window"].includes(capability.kind)) {
+      return capability.value ? "Open" : "Closed";
+    }
+    if (capability.kind === "lock") return capability.value ? "Locked" : "Unlocked";
+    if (["occupancy", "presence", "motion", "smoke", "moisture_detected", "gas_detected"].includes(capability.kind)) {
+      return capability.value ? "Detected" : "Clear";
+    }
+    return capability.value ? "On" : "Off";
+  }
+  if (typeof capability.value === "number") {
+    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(capability.value)}${capability.unit ?? ""}`;
+  }
+  return capability.value.replaceAll("_", " ");
+}
+
+export function deviceIcon(device: Device): LucideIcon {
+  const kinds = new Set(device.capabilities.map((capability) => capability.kind));
+  if (kinds.has("camera_stream") || kinds.has("snapshot")) return Camera;
+  if (kinds.has("lock")) return LockKeyhole;
+  if (kinds.has("cover_position") || kinds.has("cover_tilt")) return Blinds;
+  if (kinds.has("fan") || kinds.has("fan_percentage")) return Fan;
+  if (kinds.has("media") || kinds.has("media_state")) return Tv;
+  if (kinds.has("temperature") || kinds.has("target_temperature")) return Thermometer;
+  if (kinds.has("humidity") || kinds.has("moisture")) return Droplets;
+  if (kinds.has("air_quality") || kinds.has("aqi")) return Wind;
+  if (kinds.has("battery")) return Battery;
+  if (kinds.has("power") || kinds.has("energy") || kinds.has("plug")) return Plug;
+  if (kinds.has("smoke") || kinds.has("carbon_monoxide") || kinds.has("safety")) return ShieldAlert;
+  if (kinds.has("switch") || kinds.has("brightness")) return Lightbulb;
+  if (kinds.has("signal_strength") || kinds.has("connectivity")) return Radio;
+  return CircleGauge;
+}
+
+export function relatedAutomations(device: Device, automations: Automation[]) {
+  const capabilityIds = new Set(device.capabilities.map((capability) => capability.id));
+  return automations.filter((automation) => {
+    const triggerRelated = "capability_id" in automation.trigger && capabilityIds.has(automation.trigger.capability_id);
+    const conditionRelated = automation.conditions.some((condition) => {
+      if ("capability_id" in condition) return capabilityIds.has(condition.capability_id);
+      if ("left_capability_id" in condition) {
+        return capabilityIds.has(condition.left_capability_id) || capabilityIds.has(condition.right_capability_id);
+      }
+      return false;
+    });
+    const actionRelated = automation.actions.some(
+      (action) => action.type === "set_capability" && (action.device_id === device.id || capabilityIds.has(action.capability_id)),
+    );
+    return triggerRelated || conditionRelated || actionRelated;
+  });
+}
+
+export function relatedScenes(device: Device, scenes: Scene[]) {
+  const capabilityIds = new Set(device.capabilities.map((capability) => capability.id));
+  return scenes.filter((scene) =>
+    scene.actions.some(
+      (action) => action.device_id === device.id || capabilityIds.has(action.capability_id),
+    ),
+  );
+}

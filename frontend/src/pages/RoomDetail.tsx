@@ -1,4 +1,5 @@
 import { ArrowLeft, Thermometer } from "lucide-react";
+import { useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../domain";
 import type { AppData } from "../appTypes";
 import DeviceRow from "../components/DeviceRow";
+import DeviceDetailModal from "../components/DeviceDetailModal";
 import MiniChart from "../components/MiniChart";
 import SectionTitle from "../components/SectionTitle";
 import NotFoundPage from "./NotFoundPage";
@@ -17,6 +19,8 @@ export default function RoomDetail({ data }: { data: AppData }) {
   const command = useDeviceCommand();
   const { id } = useParams();
   const room = data.home.rooms.find((r) => r.id === id);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const selectedDevice = room?.devices.find((device) => device.id === selectedDeviceId);
   if (!room) return <NotFoundPage />;
   const temp = roomCapability(room, "temperature");
   const thermostat = room.devices.find((d) =>
@@ -76,11 +80,14 @@ export default function RoomDetail({ data }: { data: AppData }) {
                 ),
               )
               .map((d) => (
-                <DeviceRow key={d.id} device={d} />
+                <DeviceRow key={d.id} device={d} onOpen={() => setSelectedDeviceId(d.id)} />
               ))}
           </div>
         </section>
       </div>
+      {selectedDevice && (
+        <DeviceDetailModal device={selectedDevice} room={room} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />
+      )}
     </>
   );
 }

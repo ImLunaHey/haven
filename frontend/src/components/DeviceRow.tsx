@@ -1,8 +1,9 @@
-import { Blinds, Droplets, Lightbulb, LockKeyhole } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { displayValue } from "../domain";
+import { deviceIcon } from "../devicePresentation";
 import type { Device } from "../types";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
-export default function DeviceRow({ device }: { device: Device }) {
+export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?: () => void }) {
   const controls = device.capabilities.filter((capability) => capability.writable);
   const control = controls[0];
   const reading = device.capabilities[0];
@@ -17,15 +18,15 @@ export default function DeviceRow({ device }: { device: Device }) {
           ? displayValue(control)
           : active ? "On" : "Off"
       : displayValue(reading);
-  const Icon = control?.kind === "lock"
-    ? LockKeyhole
-    : control?.kind === "cover_position"
-      ? Blinds
-      : control?.kind === "valve_position"
-        ? Droplets
-        : Lightbulb;
+  const Icon = deviceIcon(device);
+  const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      onOpen?.();
+    }
+  };
   return (
-    <div className="flex min-h-12.5 items-center gap-2.5 border-b border-[var(--separator)] px-1 py-2 last:border-b-0">
+    <div className={`flex min-h-12.5 items-center gap-2.5 border-b border-[var(--separator)] px-1 py-2 last:border-b-0 ${onOpen ? "cursor-pointer rounded-md outline-none hover:bg-[var(--surface-muted)] focus-visible:bg-[var(--accent-soft)]" : ""}`} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined} aria-label={onOpen ? `Open ${device.name} details` : undefined} onClick={onOpen} onKeyDown={openWithKeyboard}>
       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--surface-muted)] text-amber-500">
         <Icon className="size-4" />
       </span>
@@ -34,7 +35,7 @@ export default function DeviceRow({ device }: { device: Device }) {
         <small className="text-[9px] text-[var(--text-muted)]">{status}</small>
       </div>
       {controls.length > 0 && (
-        <div className="device-controls ml-auto flex min-w-0 items-center gap-1.5">
+        <div className="device-controls ml-auto flex min-w-0 items-center gap-1.5" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
           {controls.map((capability) => (
             <DeviceCapabilityControl
               key={capability.id}

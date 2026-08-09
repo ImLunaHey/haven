@@ -175,7 +175,7 @@ export default function Shell() {
             <Route path="/rooms/:id" element={<RoomDetail data={data} />} />
             <Route
               path="/devices"
-              element={<Devices rooms={data.home.rooms} />}
+              element={<Devices data={data} />}
             />
             <Route
               path="/automations"

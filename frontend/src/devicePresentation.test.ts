@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { Automation, Device, Scene } from "./types";
+import {
+  formatCapabilityValue,
+  historicalCapabilities,
+  relatedAutomations,
+  relatedScenes,
+} from "./devicePresentation";
+
+const device: Device = {
+  id: "lamp",
+  room_id: "lounge",
+  name: "Floor Lamp",
+  available: true,
+  metadata: {
+    protocol: null,
+    integration: null,
+    address: null,
+    manufacturer: null,
+    model: null,
+    last_seen: null,
+    energy_role: null,
+  },
+  capabilities: [
+    { id: "lamp-switch", kind: "switch", name: "Switch", writable: true, unit: null, value: true, state_class: null, options: [] },
+    { id: "lamp-power", kind: "power", name: "Power", writable: false, unit: "W", value: 4.25, state_class: "measurement", options: [] },
+  ],
+};
+
+describe("device presentation", () => {
+  it("formats typed capability values", () => {
+    expect(formatCapabilityValue(device.capabilities[0])).toBe("On");
+    expect(formatCapabilityValue(device.capabilities[1])).toBe("4.3W");
+  });
+
+  it("selects numeric history capabilities", () => {
+    expect(historicalCapabilities(device).map((capability) => capability.id)).toEqual(["lamp-power"]);
+  });
+
+  it("finds automations and scenes that use the device", () => {
+    const automations: Automation[] = [{
+      id: "rule",
+      name: "Lamp rule",
+      enabled: true,
+      trigger: { type: "manual" },
+      conditions: [],
+      actions: [{ type: "set_capability", device_id: device.id, capability_id: "lamp-switch", value: false }],
+      cooldown_seconds: 0,
+      last_run: null,
+    }];
+    const scenes: Scene[] = [{
+      id: "scene",
+      name: "Good night",
+      icon: "moon",
+      actions: [{ device_id: device.id, capability_id: "lamp-switch", value: false }],
+    }];
+    expect(relatedAutomations(device, automations)).toHaveLength(1);
+    expect(relatedScenes(device, scenes)).toHaveLength(1);
+  });
+});
