@@ -5,6 +5,9 @@ import { integrationCatalogue } from "../data/catalogue";
 import { CompatibilityPage } from "../pages/CompatibilityPage";
 
 const total = integrationCatalogue.length.toLocaleString("en-GB");
+const supported = integrationCatalogue
+  .filter((integration) => integration.level === "supported")
+  .length.toLocaleString("en-GB");
 
 describe("CompatibilityPage", () => {
   it("searches the complete integration catalogue", async () => {
@@ -18,7 +21,7 @@ describe("CompatibilityPage", () => {
   it("filters explicit supported claims", async () => {
     render(<CompatibilityPage />);
     await userEvent.click(screen.getByRole("button", { name: "Supported" }));
-    expect(screen.getByText(`Showing 9 of ${total} integrations`)).toBeInTheDocument();
+    expect(screen.getByText(`Showing ${supported} of ${total} integrations`)).toBeInTheDocument();
     expect(screen.getAllByText("Backup").length).toBeGreaterThan(0);
   });
 });

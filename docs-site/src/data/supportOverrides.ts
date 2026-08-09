@@ -83,10 +83,22 @@ export const supportOverrides = {
     evidence: "SUPPORT.md#automation-feature-parity",
   },
   systemmonitor: {
-    level: "partial",
+    level: "supported",
     summary:
-      "Haven exposes service, database, integration and uptime health, but not Home Assistant's full host sensor set.",
+      "Native hot-reloaded host sampling publishes CPU, memory, disk, load and uptime through typed state, history and realtime updates.",
     evidence: "SUPPORT.md#platform-features",
+  },
+  open_meteo: {
+    level: "supported",
+    summary:
+      "Native keyless hourly forecasts, WMO condition mapping, caching and realtime refresh are acceptance-tested against the real service.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  ping: {
+    level: "supported",
+    summary:
+      "Hot-reloaded ICMP targets publish reachability and latency through native discovery, typed state, history and realtime updates.",
+    evidence: "SUPPORT.md#integrations-and-transports",
   },
   thread: {
     level: "partial",

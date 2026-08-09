@@ -94,6 +94,33 @@ base_url = "http://localhost:8096"
 api_key = ""
 poll_seconds = 10
 
+[weather]
+# Real hourly forecasts from Open-Meteo. No API key is required. Haven uses
+# household.latitude/longitude above and retains the last good forecast during
+# a provider outage. Changes hot-reload without restarting Haven.
+enabled = false
+provider = "open_meteo"
+poll_seconds = 900
+
+[ping]
+# Native reachability and round-trip observations. Targets appear in Settings
+# discovery and can be assigned to a room like any other device.
+enabled = false
+poll_seconds = 30
+timeout_seconds = 2
+
+# [[ping.targets]]
+# address = "10.0.0.1"
+# name = "Gateway reachability"
+
+[system_monitor]
+# CPU, memory, disk, load and uptime for the machine running Haven. This is
+# disabled by default because host telemetry should be an explicit choice.
+enabled = false
+poll_seconds = 30
+name = "Haven host"
+disk_path = "/"
+
 [zigbee]
 # Direct ASHv2/EZSP access; Zigbee2MQTT is not required. SMLIGHT network
 # coordinators can use tcp://HOST:6638; USB coordinators use serial:///dev/ttyUSB0.

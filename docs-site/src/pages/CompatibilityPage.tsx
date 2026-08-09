@@ -34,7 +34,7 @@ export const CompatibilityPage = () => {
       <SupportSummary integrations={integrationCatalogue} />
       <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-strong">How to read this catalogue</h2>
-        <div className="mt-4 grid gap-4 text-xs leading-5 text-muted sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-4 grid gap-4 text-xs leading-5 text-muted sm:grid-cols-2 lg:grid-cols-4">
           {Object.entries(supportLevelDescriptions).map(([key, description]) => (
             <div key={key}>
               <p className="font-semibold text-strong">{supportLevelLabels[key as SupportLevel]}</p>
