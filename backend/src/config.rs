@@ -621,6 +621,20 @@ network_client_ids = ["CLIENT:PHONE"]"#,
     }
 
     #[test]
+    fn brrr_requires_a_webhook_key_when_enabled() {
+        let configured: Config = toml::from_str(
+            "[notifications.brrr]\nenabled = true\nwebhook_key = 'br_usr_1234567890123456'",
+        )
+        .expect("valid notification config");
+        assert_eq!(configured.notifications.brrr.title, "Haven");
+        assert!(configured.validate(Path::new("test.toml")).is_ok());
+
+        let missing: Config =
+            toml::from_str("[notifications.brrr]\nenabled = true").expect("valid TOML shape");
+        assert!(missing.validate(Path::new("test.toml")).is_err());
+    }
+
+    #[test]
     fn unifi_configuration_requires_credentials_when_enabled() {
         let missing: Config =
             toml::from_str("[unifi]\nenabled = true").expect("valid config shape");

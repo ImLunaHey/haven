@@ -13,6 +13,7 @@ import BackupControls from "../components/BackupControls";
 import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
+import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
@@ -50,6 +51,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
         </section>
         <HouseholdPresencePanel />
         <VirtualDeviceLab rooms={rooms} />
+        <NotificationDeliverySettings status={health?.integrations.brrr} />
         <section className="panel settings-section">
           <SectionTitle title={t("settings.appearance")} />
           <p className="setting-description">
@@ -82,7 +84,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
         </section>
         <section className="panel settings-section">
           <SectionTitle title={t("settings.integrations")} />
-          {Object.entries(health?.integrations ?? {}).map(([name, status]) => (
+          {Object.entries(health?.integrations ?? {}).filter(([name]) => name !== "brrr").map(([name, status]) => (
             <SettingRow
               key={name}
               label={name === "mqtt" ? "MQTT" : name.charAt(0).toUpperCase() + name.slice(1)}
@@ -101,7 +103,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
         </section>
         <section className="panel settings-section">
           <SectionTitle title={t("settings.privacy")} />
-          <SettingRow label="Cloud dependency" value="None" good />
+          <SettingRow label="Core cloud dependency" value="None" good />
           <SettingRow label="Telemetry" value="Stored locally" good />
         </section>
         <section className="panel settings-section">

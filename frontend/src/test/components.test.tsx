@@ -69,6 +69,7 @@ import MediaSessionCard from "../components/MediaSessionCard";
 import MediaAutomationSetup from "../components/MediaAutomationSetup";
 import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
+import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
@@ -130,6 +131,7 @@ vi.mock("../api", () => ({
     deleteAutomation: vi.fn(),
     runs: vi.fn(),
     notifications: vi.fn(),
+    testNotificationDelivery: vi.fn(),
     activity: vi.fn(),
     context: vi.fn(),
     setMode: vi.fn(),
@@ -520,6 +522,7 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(api.notifications).mockResolvedValue([]);
+  vi.mocked(api.testNotificationDelivery).mockResolvedValue();
   vi.mocked(api.activity).mockResolvedValue([
     {
       id: "activity",
@@ -568,6 +571,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("sends a configured external notification test", async () => {
+    wrap(<NotificationDeliverySettings status="configured" />);
+    await userEvent.click(screen.getByRole("button", { name: "Send test notification" }));
+    await waitFor(() => expect(api.testNotificationDelivery).toHaveBeenCalled());
+    expect(await screen.findByText("Test sent")).toBeInTheDocument();
+  });
+
   it("creates and removes explicit virtual devices", async () => {
     const virtualLight: Device = {
       ...light,

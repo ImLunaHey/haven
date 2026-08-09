@@ -484,6 +484,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/automations/{id}/run", post(run_automation))
         .route("/api/automations/{id}/runs", get(automation_runs))
         .route("/api/notifications", get(notifications))
+        .route("/api/notifications/test", post(test_notification_delivery))
         .route("/api/activity", get(activity))
         .route("/api/context", get(context))
         .route("/api/context/mode", post(set_mode))
@@ -4788,6 +4789,14 @@ async fn create_notification(s: &AppState, message: String) {
     tokio::spawn(async move {
         deliver_external_notification(&state, &message).await;
     });
+}
+
+async fn test_notification_delivery(State(s): State<AppState>) -> Result<StatusCode, StatusCode> {
+    if !s.config.load().notifications.brrr.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    create_notification(&s, "Haven notifications are connected.".into()).await;
+    Ok(StatusCode::ACCEPTED)
 }
 
 #[derive(Serialize)]

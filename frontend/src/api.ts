@@ -186,6 +186,8 @@ export const api = {
     requestStatus(`/api/automations/${id}`, { method: "DELETE" }),
   runs: (id: string) => request<AutomationRun[]>(`/api/automations/${id}/runs`),
   notifications: () => request<Notification[]>("/api/notifications"),
+  testNotificationDelivery: () =>
+    requestStatus("/api/notifications/test", { method: "POST" }),
   activity: () => request<ActivityEntry[]>("/api/activity"),
   context: () => request<HouseholdContext>("/api/context"),
   setMode: (mode: HouseholdContext["mode"], durationMinutes?: number) =>

@@ -10,9 +10,9 @@ Legend: ✅ working · 🟡 partially working/modelled · ❌ not implemented ·
 
 | Capability family | Haven model | Haven transports | Home Assistant |
 | --- | --- | --- | --- |
-| Temperature, humidity, dew point, pressure, illuminance | ✅ | Simulation ✅ · BTHome ✅ · Zigbee/Matter mappings 🟡 | ✅ |
+| Temperature, humidity, dew point, pressure, illuminance | ✅ | Virtual devices ✅ · BTHome ✅ · Zigbee/Matter mappings 🟡 | ✅ |
 | Air quality, AQI, CO₂, CO, VOC, PM1/2.5/4/10, radon, ozone, NO/NO₂/N₂O/SO₂ | ✅ | BTHome CO₂/VOC/PM2.5/PM10 ✅ · other adapters 🟡 | ✅ |
-| Power, apparent/reactive power, current, voltage, frequency, power factor | ✅ | Simulation/BTHome common values ✅ · Zigbee/Matter mappings 🟡 | ✅ |
+| Power, apparent/reactive power, current, voltage, frequency, power factor | ✅ | Virtual devices/BTHome common values ✅ · Zigbee/Matter mappings 🟡 | ✅ |
 | Energy, energy storage/distance, gas, water, volume/storage/flow | ✅ | BTHome common values ✅ · Zigbee/Matter mappings 🟡 | ✅ |
 | Battery, conductivity, data rate/size, distance, duration, irradiance, monetary, pH, precipitation, signal, sound, speed, weight, wind | ✅ | BTHome applicable values ✅ · other adapters 🟡 | ✅ |
 | Date, timestamp, uptime, enum and text values | ✅ | BTHome timestamp/text ✅ · other adapters 🟡 | ✅ |
@@ -27,17 +27,17 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Domain | Haven | Home Assistant | Notes |
 | --- | --- | --- | --- |
 | Sensor / binary sensor | ✅ | ✅ | Typed values, history and realtime state |
-| Switch / light / fan | ✅ | ✅ | Power, scaled brightness, fan percentage and oscillation work through simulation and multi-property MQTT discovery; colour/effect hardware schemas remain transport-specific |
-| Lock | 🟡 | ✅ | Typed state, simulator control, scene/automation actions and BTHome readings work; credentials and hardware command adapters pending |
-| Climate | 🟡 | ✅ | Current/target temperature, HVAC action/mode, fan mode and presets work through simulation and multi-property MQTT discovery; swing controls and physical-controller verification remain |
+| Switch / light / fan | ✅ | ✅ | Power, scaled brightness and fan percentage work through explicit virtual devices and multi-property MQTT discovery; colour/effect hardware schemas remain transport-specific |
+| Lock | 🟡 | ✅ | Typed state, virtual-device control, scene/automation actions and BTHome readings work; credentials and hardware command adapters pending |
+| Climate | 🟡 | ✅ | Current/target temperature, HVAC action/mode, fan mode and presets work through virtual devices and multi-property MQTT discovery; swing controls and physical-controller verification remain |
 | Media player | ✅ | ✅ | A real Jellyfin server feeds sessions, playback state, metadata, artwork and library browsing; pause/resume/stop/seek/next/previous and play-to-player commands use its local API, while playback events drive typed automations |
-| Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work in simulation; hardware adapters pending |
+| Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work through the domain pipeline; hardware adapters pending |
 | Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
-| Camera / image | 🟡 | ✅ | Real local UniFi Protect inventory, health, JPEG live preview, event timeline, smart-detection types and secured thumbnail/clip playback work; talkback and non-Protect transports remain |
+| Camera / image | 🟡 | ✅ | Real local UniFi Protect inventory, health, JPEG live preview, event timeline, smart-detection types and secured thumbnail/clip playback work; individually added virtual cameras provide local test previews; talkback and other physical transports remain |
 | Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and repeatedly trigger; MQTT discovery command buttons publish configured press payloads through a dedicated UI control; other hardware adapters remain |
 | Number / select / text | ✅ | ✅ | Typed values, range validation, options, dedicated editors and backend command flow work |
 | Humidifier / water heater | 🟡 | ✅ | Power, current/target humidity or temperature, and operating modes work through multi-property MQTT discovery; physical-controller verification remains |
-| Vacuum / lawn mower | ✅ | ✅ | Typed activity, start/pause/stop/dock, spot cleaning, locate, fan speed and multi-room jobs work through the normal command/event/automation pipeline. Simulation, external adapters and Home Assistant-style MQTT discovery are tested; room names remain protocol-independent |
+| Vacuum / lawn mower | ✅ | ✅ | Typed activity, start/pause/stop/dock, spot cleaning, locate, fan speed and multi-room jobs work through the normal command/event/automation pipeline. Explicit virtual devices, external adapters and Home Assistant-style MQTT discovery are tested; room names remain protocol-independent |
 | Device tracker / person / zone | 🟡 | ✅ | Named people can be mapped to stable UniFi clients in hot-reloaded config; network and room signals are fused with sleep/offline grace, unknown confidence and real Home/Away/Night automation transitions. GPS geofencing, arbitrary zones and non-UniFi trackers remain |
 | Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
 | Weather | ✅ | ✅ | Typed current conditions plus bounded hourly temperature, low, precipitation, wind and condition forecast series with responsive UI |
@@ -49,7 +49,8 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 
 | Integration | Haven | Home Assistant | Haven status |
 | --- | --- | --- | --- |
-| Simulation | ✅ | N/A | Full event/state/history/automation path |
+| Virtual devices | ✅ | N/A | Lights, climate/presence/contact sensors, plugs, fans, locks, cameras, vacuums, mowers and energy meters are added individually, persisted and use the full command/event/history/automation path |
+| brrr notifications | 🟡 | N/A | Hot-reloaded bearer-key configuration, internal-first alert persistence and JSON push delivery are implemented with an in-app delivery test; live Apple-device verification requires a user webhook key |
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery and hot-reloaded configuration |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
@@ -78,11 +79,11 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Generated API contract | ✅ | N/A | Core TypeScript DTOs are generated from Rust during backend tests and consumed directly by the frontend |
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Fresh-container migrations and live startup are verified; home state, rules, runs, notifications, activity, household context, in-flight scene restore points and pending automation actions/deadlines are checkpointed and restored |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
-| Energy management | ✅ | ✅ | Typed grid/solar/battery/load roles, coherent simulation, imports/exports, storage state, self-sufficiency and live device/room breakdowns share the event and history pipeline |
+| Energy management | ✅ | ✅ | Typed grid/solar/battery/load roles, explicit virtual meters, imports/exports, storage state, self-sufficiency and live device/room breakdowns share the event and history pipeline |
 | Scenes | ✅ | ✅ | Validated create/edit/delete UI and coordinated activation share the normal device event pipeline |
 | Automations | ✅ | ✅ | Typed capability/event/time/household/camera/media triggers; sustained thresholds and hysteresis; live comparisons and occupancy/time/mode/local-sunset conditions; device/scene/notification/delay/wait-until/conditional-branch/log/media actions; single/restart/queued execution; bounded retries/runtime; durable restart recovery; live run states; cooldowns and loop guards |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |
-| Notifications/activity | ✅ | ✅ | External/mobile push pending |
+| Notifications/activity | 🟡 | ✅ | Persistent internal alerts/activity, realtime UI and optional brrr Apple push delivery work; criticality, provider routing and Android/native app transports remain |
 | Dashboards | 🟡 | ✅ | Curated responsive UI works; user-custom dashboards pending |
 | Users/auth/permissions | 🟡 | ✅ | Configured Argon2id accounts, HttpOnly sessions and hot-reloaded owner/member/viewer roles work; account onboarding and password-change UI pending |
 | Backups/restore | 🟡 | ✅ | Versioned, validated home/state/rules/calendar/to-do/history export and owner-only restore work in memory and PostgreSQL modes; config secrets and radio-network backups remain intentionally separate |
