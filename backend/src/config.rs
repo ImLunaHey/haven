@@ -21,6 +21,7 @@ pub struct Config {
     pub jellyfin: JellyfinConfig,
     pub weather: WeatherConfig,
     pub ping: PingConfig,
+    pub wake_on_lan: WakeOnLanConfig,
     pub system_monitor: SystemMonitorConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
@@ -227,6 +228,50 @@ impl Default for PingConfig {
 pub struct PingTargetConfig {
     pub address: String,
     pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct WakeOnLanConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub timeout_seconds: u64,
+    pub targets: Vec<WakeOnLanTargetConfig>,
+}
+
+impl Default for WakeOnLanConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 30,
+            timeout_seconds: 2,
+            targets: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct WakeOnLanTargetConfig {
+    pub mac: String,
+    pub name: String,
+    pub host: String,
+    pub broadcast: String,
+    pub port: u16,
+    pub secure_on: String,
+}
+
+impl Default for WakeOnLanTargetConfig {
+    fn default() -> Self {
+        Self {
+            mac: String::new(),
+            name: String::new(),
+            host: String::new(),
+            broadcast: "255.255.255.255".into(),
+            port: 9,
+            secure_on: String::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -901,6 +946,35 @@ impl Config {
             );
         }
         anyhow::ensure!(
+            (5..=3_600).contains(&self.wake_on_lan.poll_seconds)
+                && (1..=30).contains(&self.wake_on_lan.timeout_seconds),
+            "{}: wake_on_lan poll_seconds must be 5..3600 and timeout_seconds must be 1..30",
+            path.display()
+        );
+        let mut wake_macs = std::collections::HashSet::new();
+        for target in &self.wake_on_lan.targets {
+            anyhow::ensure!(
+                !target.name.trim().is_empty()
+                    && target.name.len() <= 100
+                    && crate::integrations::wake_on_lan::parse_mac(&target.mac).is_some()
+                    && target.broadcast.parse::<std::net::Ipv4Addr>().is_ok()
+                    && target.port > 0
+                    && (target.secure_on.is_empty()
+                        || crate::integrations::wake_on_lan::parse_mac(&target.secure_on)
+                            .is_some())
+                    && (target.host.is_empty()
+                        || (target.host.len() <= 253
+                            && !target.host.chars().any(char::is_whitespace))),
+                "{}: Wake-on-LAN targets require a name, valid MAC/broadcast/port, optional six-byte SecureOn value, and optional host",
+                path.display()
+            );
+            anyhow::ensure!(
+                wake_macs.insert(crate::integrations::wake_on_lan::normalise_mac(&target.mac)),
+                "{}: Wake-on-LAN target MAC addresses must be unique",
+                path.display()
+            );
+        }
+        anyhow::ensure!(
             (5..=3_600).contains(&self.system_monitor.poll_seconds)
                 && !self.system_monitor.name.trim().is_empty()
                 && self.system_monitor.name.len() <= 100
@@ -1055,7 +1129,15 @@ name = "Gateway"
 [system_monitor]
 enabled = true
 name = "Haven host"
-disk_path = "/""#,
+disk_path = "/"
+
+[wake_on_lan]
+enabled = true
+
+[[wake_on_lan.targets]]
+mac = "00:11:22:AA:BB:CC"
+name = "Storage server"
+host = "10.0.0.20""#,
         )
         .expect("valid integration config");
         assert!(valid.validate(Path::new("test.toml")).is_ok());
@@ -1071,6 +1153,14 @@ name = "Duplicate""#,
         )
         .expect("valid TOML shape");
         assert!(duplicate.validate(Path::new("test.toml")).is_err());
+
+        let invalid_wake: Config = toml::from_str(
+            r#"[[wake_on_lan.targets]]
+mac = "invalid"
+name = "Storage server""#,
+        )
+        .expect("valid TOML shape");
+        assert!(invalid_wake.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]

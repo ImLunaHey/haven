@@ -87,6 +87,7 @@ struct AppState {
     jellyfin_status: Arc<RwLock<String>>,
     weather_status: Arc<RwLock<String>>,
     ping_status: Arc<RwLock<String>>,
+    wake_on_lan_status: Arc<RwLock<String>>,
     system_monitor_status: Arc<RwLock<String>>,
     weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
     media: Arc<RwLock<MediaOverview>>,
@@ -426,6 +427,7 @@ async fn main() -> anyhow::Result<()> {
         jellyfin_status: Arc::new(RwLock::new("disabled".into())),
         weather_status: Arc::new(RwLock::new("disabled".into())),
         ping_status: Arc::new(RwLock::new("disabled".into())),
+        wake_on_lan_status: Arc::new(RwLock::new("disabled".into())),
         system_monitor_status: Arc::new(RwLock::new("disabled".into())),
         weather_forecast: Arc::new(RwLock::new(None)),
         media: Arc::new(RwLock::new(MediaOverview {
@@ -509,6 +511,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(jellyfin_adapter(state.clone()));
     tokio::spawn(open_meteo_adapter(state.clone()));
     tokio::spawn(ping_adapter(state.clone()));
+    tokio::spawn(wake_on_lan_adapter(state.clone()));
     tokio::spawn(system_monitor_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
     tokio::spawn(resume_pending_automations(state.clone()));
@@ -1353,13 +1356,14 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let jellyfin = s.jellyfin_status.read().await.clone();
     let weather = s.weather_status.read().await.clone();
     let ping = s.ping_status.read().await.clone();
+    let wake_on_lan = s.wake_on_lan_status.read().await.clone();
     let system_monitor = s.system_monitor_status.read().await.clone();
     let zigbee = s.zigbee.integration_status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -4572,6 +4576,30 @@ async fn dispatch_capability_command(
             .await
             .map_err(|error| {
                 tracing::warn!(%error, "Bluetooth GATT command failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        record_device_command(s, id, cap, value, source).await;
+        return Ok(None);
+    }
+    if integration.0.as_deref() == Some("wake_on_lan") && integration.2.kind == CapabilityKind::Wake
+    {
+        if value != CapabilityValue::Text("press".into()) {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        let address = integration
+            .1
+            .as_deref()
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        let config = s.config.load().wake_on_lan.clone();
+        let target = config
+            .targets
+            .iter()
+            .find(|target| integrations::wake_on_lan::device_address(&target.mac) == address)
+            .ok_or(StatusCode::NOT_FOUND)?;
+        integrations::wake_on_lan::wake(target)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "Wake-on-LAN command failed");
                 StatusCode::BAD_GATEWAY
             })?;
         record_device_command(s, id, cap, value, source).await;
@@ -8339,6 +8367,83 @@ async fn ping_adapter(state: AppState) {
                     }
                 }
                 *state.ping_status.write().await =
+                    if failed { "error" } else { "connected" }.into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn wake_on_lan_adapter(state: AppState) {
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().wake_on_lan.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if changed {
+            let addresses = config
+                .targets
+                .iter()
+                .map(|target| integrations::wake_on_lan::device_address(&target.mac))
+                .collect::<HashSet<_>>();
+            state.discoveries.write().await.retain(|device| {
+                device.protocol != "wake_on_lan" || addresses.contains(&device.address)
+            });
+        }
+        if !config.enabled {
+            *state.wake_on_lan_status.write().await = "disabled".into();
+        } else if config.targets.is_empty() {
+            *state.wake_on_lan_status.write().await = "unconfigured".into();
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let mut failed = false;
+                for target in &config.targets {
+                    let mut observations = vec![integrations::ObservedCapability {
+                        kind: CapabilityKind::Wake,
+                        value: CapabilityValue::Text("ready".into()),
+                        unit: None,
+                        writable: true,
+                        options: vec![],
+                    }];
+                    if !target.host.is_empty() {
+                        let ping_target = config::PingTargetConfig {
+                            address: target.host.clone(),
+                            name: target.name.clone(),
+                        };
+                        match integrations::ping::probe(
+                            &ping_target,
+                            std::time::Duration::from_secs(config.timeout_seconds),
+                        )
+                        .await
+                        {
+                            Ok(result) => {
+                                observations.extend(integrations::ping::observations(&result))
+                            }
+                            Err(error) => {
+                                failed = true;
+                                tracing::warn!(target = %target.name, %error, "Wake-on-LAN host probe failed");
+                            }
+                        }
+                    }
+                    ingest_observations_with_metadata(
+                        &state,
+                        &integrations::wake_on_lan::device_address(&target.mac),
+                        &target.name,
+                        "wake_on_lan",
+                        None,
+                        None,
+                        None,
+                        observations,
+                    )
+                    .await;
+                }
+                *state.wake_on_lan_status.write().await =
                     if failed { "error" } else { "connected" }.into();
             }
         }

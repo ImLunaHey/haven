@@ -24,7 +24,7 @@ export default function DeviceCapabilityControl({
     });
   const disabled = command.isPending || !device.available;
 
-  if (capability.kind === "button_event") {
+  if (capability.kind === "button_event" || capability.kind === "wake") {
     return (
       <CapabilityActionControl
         capability={capability}

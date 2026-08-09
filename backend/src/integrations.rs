@@ -5,6 +5,7 @@ pub mod ping;
 pub mod system_monitor;
 pub mod unifi;
 pub mod unifi_protect;
+pub mod wake_on_lan;
 use crate::domain::{CapabilityKind, CapabilityValue};
 use aes::Aes128;
 use ccm::{

@@ -1357,6 +1357,26 @@ describe("shared components", () => {
       expect(api.command).toHaveBeenLastCalledWith("blinds", "position", 75),
     );
   });
+  it("sends Wake-on-LAN actions through the backend", async () => {
+    const server: Device = {
+      id: "storage-server",
+      room_id: "r1",
+      name: "Storage server",
+      available: true,
+      metadata: { ...metadata, protocol: "wake_on_lan", integration: "wake_on_lan" },
+      capabilities: [cap("wake", "wake", "ready", undefined, true)],
+    };
+    wrap(
+      <DeviceCapabilityControl
+        device={server}
+        capability={server.capabilities[0]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Run Storage server wake" }));
+    await waitFor(() =>
+      expect(api.command).toHaveBeenLastCalledWith("storage-server", "wake", "press"),
+    );
+  });
   it("toggles boolean capabilities", async () => {
     const onChange = vi.fn();
     wrap(<CapabilityToggleControl capability={cap("power", "switch", false, undefined, true)} deviceName="Lamp" disabled={false} onChange={onChange} />);
