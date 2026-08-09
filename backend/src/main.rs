@@ -470,6 +470,14 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}", get(device))
         .route("/api/devices/{id}/details", get(device_detail))
+        .route(
+            "/api/devices/{id}/automation-suggestions",
+            get(device_automation_suggestions),
+        )
+        .route(
+            "/api/devices/{id}/automation-suggestions/{key}",
+            post(install_device_automation_suggestion),
+        )
         .route("/api/devices/{id}", put(update_device))
         .route("/api/devices/{id}/capabilities/{capability}", post(command))
         .route(
@@ -2403,6 +2411,266 @@ async fn device_detail(
     }))
 }
 
+async fn device_automation_suggestions(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<AutomationSuggestion>>, StatusCode> {
+    let home = state.home.read().await;
+    if !home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .any(|device| device.id == id)
+    {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Json(automation_suggestions_for_device(&home, id)))
+}
+
+async fn install_device_automation_suggestion(
+    State(state): State<AppState>,
+    Path((id, key)): Path<(Uuid, String)>,
+) -> Result<(StatusCode, Json<Vec<Automation>>), StatusCode> {
+    let inputs = {
+        let home = state.home.read().await;
+        automation_inputs_for_device(&home, id, &key).ok_or(StatusCode::NOT_FOUND)?
+    };
+    for input in &inputs {
+        validate_automation(&state, input).await?;
+    }
+    let names = inputs
+        .iter()
+        .map(|input| input.name.clone())
+        .collect::<HashSet<_>>();
+    let created = inputs
+        .into_iter()
+        .map(automation_from_input)
+        .collect::<Vec<_>>();
+    let mut automations = state.automations.write().await;
+    automations.retain(|automation| !names.contains(&automation.name));
+    automations.extend(created.iter().cloned());
+    drop(automations);
+    let _ = state.tx.send(RealtimeEvent::HomeStructureChanged);
+    record_activity(
+        &state,
+        "automation",
+        "A device is now automated".into(),
+        "You accepted a capability-aware suggestion during setup.".into(),
+        format!("Haven installed {} active rule(s).", created.len()),
+    )
+    .await;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+fn automation_suggestions_for_device(home: &Home, device_id: Uuid) -> Vec<AutomationSuggestion> {
+    [
+        ("humidity_fan", "Control a nearby fan", "Run the room fan when humidity is high, then stop it after the room dries."),
+        ("occupancy_lights", "Turn lights off automatically", "After the room is empty for five minutes, turn off its lights and lamps."),
+        ("contact_alert", "Alert when opened", "Create a local notification whenever this door or window opens."),
+        ("low_battery", "Warn before the battery runs out", "Create a notification when this device falls below 20% battery."),
+        ("temperature_comfort", "Watch for an overheating room", "Notify you when this room stays above 24°C so you can act before it becomes uncomfortable."),
+    ]
+    .into_iter()
+    .filter_map(|(key, title, description)| {
+        automation_inputs_for_device(home, device_id, key).map(|automations| AutomationSuggestion {
+            key: key.into(),
+            title: title.into(),
+            description: description.into(),
+            automation_count: automations.len(),
+        })
+    })
+    .collect()
+}
+
+fn automation_inputs_for_device(
+    home: &Home,
+    device_id: Uuid,
+    key: &str,
+) -> Option<Vec<AutomationInput>> {
+    let room = home
+        .rooms
+        .iter()
+        .find(|room| room.devices.iter().any(|device| device.id == device_id))?;
+    let device = room.devices.iter().find(|device| device.id == device_id)?;
+    let policy = |for_seconds, hysteresis| AutomationPolicy {
+        for_seconds,
+        hysteresis,
+        ..AutomationPolicy::default()
+    };
+    match key {
+        "humidity_fan" => {
+            let humidity = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Humidity)?;
+            let (fan, fan_capability) = room.devices.iter().find_map(|candidate| {
+                candidate
+                    .capabilities
+                    .iter()
+                    .find(|capability| {
+                        capability.kind == CapabilityKind::Fan && capability.writable
+                    })
+                    .map(|capability| (candidate, capability))
+            })?;
+            Some(vec![
+                AutomationInput {
+                    name: format!("{} fan on when humidity is high", room.name),
+                    enabled: true,
+                    trigger: AutomationTrigger::NumericAbove {
+                        capability_id: humidity.id,
+                        value: 70.0,
+                    },
+                    conditions: vec![],
+                    actions: vec![AutomationAction::SetCapability {
+                        device_id: fan.id,
+                        capability_id: fan_capability.id,
+                        value: CapabilityValue::Boolean(true),
+                    }],
+                    cooldown_seconds: 300,
+                    policy: policy(60, 3.0),
+                },
+                AutomationInput {
+                    name: format!("{} fan off when humidity recovers", room.name),
+                    enabled: true,
+                    trigger: AutomationTrigger::NumericBelow {
+                        capability_id: humidity.id,
+                        value: 60.0,
+                    },
+                    conditions: vec![],
+                    actions: vec![AutomationAction::SetCapability {
+                        device_id: fan.id,
+                        capability_id: fan_capability.id,
+                        value: CapabilityValue::Boolean(false),
+                    }],
+                    cooldown_seconds: 300,
+                    policy: policy(60, 3.0),
+                },
+            ])
+        }
+        "occupancy_lights" => {
+            let occupancy = device.capabilities.iter().find(|capability| {
+                matches!(
+                    capability.kind,
+                    CapabilityKind::Occupancy | CapabilityKind::Presence | CapabilityKind::Motion
+                )
+            })?;
+            let actions = room
+                .devices
+                .iter()
+                .filter(|candidate| {
+                    candidate
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::Brightness)
+                        || ["light", "lamp", "backlight"]
+                            .iter()
+                            .any(|word| candidate.name.to_ascii_lowercase().contains(word))
+                })
+                .filter_map(|candidate| {
+                    candidate
+                        .capabilities
+                        .iter()
+                        .find(|capability| {
+                            capability.kind == CapabilityKind::Switch && capability.writable
+                        })
+                        .map(|capability| AutomationAction::SetCapability {
+                            device_id: candidate.id,
+                            capability_id: capability.id,
+                            value: CapabilityValue::Boolean(false),
+                        })
+                })
+                .collect::<Vec<_>>();
+            (!actions.is_empty()).then(|| {
+                vec![AutomationInput {
+                    name: format!("{} lights off when the room is empty", room.name),
+                    enabled: true,
+                    trigger: AutomationTrigger::BooleanBecameFalse {
+                        capability_id: occupancy.id,
+                    },
+                    conditions: vec![],
+                    actions,
+                    cooldown_seconds: 300,
+                    policy: policy(300, 0.0),
+                }]
+            })
+        }
+        "contact_alert" => {
+            let contact = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Contact)?;
+            Some(vec![AutomationInput {
+                name: format!("Notify when {} opens", device.name),
+                enabled: true,
+                trigger: AutomationTrigger::BooleanBecameTrue {
+                    capability_id: contact.id,
+                },
+                conditions: vec![],
+                actions: vec![AutomationAction::CreateNotification {
+                    message: format!("{} opened in {}.", device.name, room.name),
+                }],
+                cooldown_seconds: 30,
+                policy: policy(0, 0.0),
+            }])
+        }
+        "low_battery" => {
+            let battery = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Battery)?;
+            Some(vec![AutomationInput {
+                name: format!("Warn when {} battery is low", device.name),
+                enabled: true,
+                trigger: AutomationTrigger::NumericBelow {
+                    capability_id: battery.id,
+                    value: 20.0,
+                },
+                conditions: vec![],
+                actions: vec![AutomationAction::CreateNotification {
+                    message: format!("{} in {} needs a new battery.", device.name, room.name),
+                }],
+                cooldown_seconds: 86_400,
+                policy: policy(300, 5.0),
+            }])
+        }
+        "temperature_comfort" => {
+            let temperature = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Temperature)?;
+            Some(vec![AutomationInput {
+                name: format!("Notify when {} gets too warm", room.name),
+                enabled: true,
+                trigger: AutomationTrigger::NumericAbove {
+                    capability_id: temperature.id,
+                    value: 24.0,
+                },
+                conditions: vec![],
+                actions: vec![AutomationAction::CreateNotification {
+                    message: format!("{} has stayed above 24°C.", room.name),
+                }],
+                cooldown_seconds: 3_600,
+                policy: policy(600, 1.0),
+            }])
+        }
+        _ => None,
+    }
+}
+
+fn automation_from_input(input: AutomationInput) -> Automation {
+    Automation {
+        id: Uuid::new_v4(),
+        name: input.name,
+        enabled: input.enabled,
+        trigger: input.trigger,
+        conditions: input.conditions,
+        actions: input.actions,
+        cooldown_seconds: input.cooldown_seconds,
+        policy: input.policy,
+        last_run: None,
+    }
+}
+
 async fn device_integration_status(state: &AppState, device: &Device) -> Option<String> {
     match device
         .metadata
@@ -3259,17 +3527,7 @@ async fn create_automation(
     Json(input): Json<AutomationInput>,
 ) -> Result<(StatusCode, Json<Automation>), StatusCode> {
     validate_automation(&s, &input).await?;
-    let automation = Automation {
-        id: Uuid::new_v4(),
-        name: input.name,
-        enabled: input.enabled,
-        trigger: input.trigger,
-        conditions: input.conditions,
-        actions: input.actions,
-        cooldown_seconds: input.cooldown_seconds,
-        policy: input.policy,
-        last_run: None,
-    };
+    let automation = automation_from_input(input);
     s.automations.write().await.push(automation.clone());
     Ok((StatusCode::CREATED, Json(automation)))
 }
@@ -8130,6 +8388,53 @@ mod tests {
             &CapabilityValue::Number(60.0),
             &CapabilityValue::Number(80.0)
         ));
+    }
+    #[test]
+    fn humidity_sensor_suggests_real_two_way_fan_automation() {
+        let home = seed::seed().0;
+        let humidity_device = home
+            .rooms
+            .iter()
+            .find(|room| room.name == "Bathroom")
+            .and_then(|room| {
+                room.devices.iter().find(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::Humidity)
+                })
+            })
+            .expect("bathroom humidity sensor");
+        let suggestions = automation_suggestions_for_device(&home, humidity_device.id);
+        assert!(
+            suggestions
+                .iter()
+                .any(|suggestion| suggestion.key == "humidity_fan")
+        );
+        let automations = automation_inputs_for_device(&home, humidity_device.id, "humidity_fan")
+            .expect("humidity fan rules");
+        assert_eq!(automations.len(), 2);
+        assert!(matches!(
+            automations[0].trigger,
+            AutomationTrigger::NumericAbove { value: 70.0, .. }
+        ));
+        assert!(matches!(
+            automations[1].trigger,
+            AutomationTrigger::NumericBelow { value: 60.0, .. }
+        ));
+    }
+
+    #[test]
+    fn irrelevant_device_does_not_receive_unsafe_automation_suggestions() {
+        let home = seed::seed().0;
+        let device = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| device.capabilities.is_empty())
+            .map(|device| device.id)
+            .unwrap_or_else(Uuid::new_v4);
+        assert!(automation_suggestions_for_device(&home, device).is_empty());
     }
     #[test]
     fn multiple_conditions_must_all_match() {

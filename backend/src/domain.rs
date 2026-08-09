@@ -411,6 +411,15 @@ pub struct DeviceDetail {
     pub scene_ids: Vec<Uuid>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct AutomationSuggestion {
+    pub key: String,
+    pub title: String,
+    pub description: String,
+    pub automation_count: usize,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Room {
