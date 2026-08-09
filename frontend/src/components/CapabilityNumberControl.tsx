@@ -26,6 +26,9 @@ export default function CapabilityNumberControl({
       <input
         aria-label={`${deviceName} ${capability.name}`}
         type="number"
+        min={capability.constraints?.minimum ?? undefined}
+        max={capability.constraints?.maximum ?? undefined}
+        step={capability.constraints?.step ?? undefined}
         value={value}
         disabled={disabled}
         onChange={(event) => setValue(event.target.value)}

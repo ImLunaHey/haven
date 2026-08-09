@@ -4,6 +4,8 @@ import { useCreateVirtualDevice } from "../queries/useCreateVirtualDevice";
 import { useDeleteVirtualDevice } from "../queries/useDeleteVirtualDevice";
 import { useVirtualDeviceTemplatesQuery } from "../queries/useVirtualDeviceTemplatesQuery";
 import type { Room, VirtualDeviceTemplate } from "../types";
+import { defaultHelperDraft, helperOptionsFromDraft, helperTemplates } from "../helperOptions";
+import HelperOptionsFields from "./HelperOptionsFields";
 
 export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
   const templates = useVirtualDeviceTemplatesQuery();
@@ -12,6 +14,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
   const [template, setTemplate] = useState<VirtualDeviceTemplate>("light");
   const [roomId, setRoomId] = useState(rooms[0]?.id ?? "");
   const [name, setName] = useState("");
+  const [helperDraft, setHelperDraft] = useState(defaultHelperDraft);
   useEffect(() => {
     if (!rooms.some((room) => room.id === roomId)) setRoomId(rooms[0]?.id ?? "");
   }, [roomId, rooms]);
@@ -19,7 +22,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
     () =>
       rooms.flatMap((room) =>
         room.devices
-          .filter((device) => device.metadata.integration === "virtual")
+          .filter((device) => ["virtual", "helper"].includes(device.metadata.integration ?? ""))
           .map((device) => ({ device, room })),
       ),
     [rooms],
@@ -45,7 +48,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
         onSubmit={(event) => {
           event.preventDefault();
           createDevice.mutate(
-            { template, room_id: roomId, name: name.trim() || null },
+            { template, room_id: roomId, name: name.trim() || null, helper: helperOptionsFromDraft(template, helperDraft) },
             { onSuccess: () => setName("") },
           );
         }}
@@ -87,6 +90,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        {helperTemplates.has(template) && <HelperOptionsFields template={template} value={helperDraft} onChange={setHelperDraft} fieldClass={fieldClass} />}
         <button
           className="mt-1 inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!roomId || !templates.data?.length || createDevice.isPending}

@@ -4410,12 +4410,22 @@ async fn create_virtual_device(
     {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
+    let helper = input.helper.unwrap_or_default();
+    if !seed::valid_helper_options(input.template, &helper) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
     let mut home = s.home.write().await;
     if !home.rooms.iter().any(|room| room.id == input.room_id) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let room_names = home.rooms.iter().map(|room| room.name.clone()).collect();
-    let device = seed::virtual_device(input.template, input.room_id, room_names, input.name);
+    let device = seed::virtual_device(
+        input.template,
+        input.room_id,
+        room_names,
+        input.name,
+        helper,
+    );
     home.rooms
         .iter_mut()
         .find(|room| room.id == input.room_id)
@@ -4465,7 +4475,7 @@ async fn delete_virtual_device(
         .metadata
         .integration
         .as_deref()
-        != Some("virtual")
+        .is_none_or(|integration| !matches!(integration, "virtual" | "helper"))
     {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -5549,6 +5559,7 @@ async fn claim_discovered_device(
                     value: observation.value,
                     state_class,
                     options: observation.options,
+                    constraints: None,
                 }
             })
             .collect(),
@@ -10638,6 +10649,7 @@ mod tests {
                 value: CapabilityValue::Number(8.0),
                 state_class: Some(CapabilityStateClass::Measurement),
                 options: vec![],
+                constraints: None,
             },
             Capability {
                 id: Uuid::new_v4(),
@@ -10648,6 +10660,7 @@ mod tests {
                 value: CapabilityValue::Number(-82.0),
                 state_class: Some(CapabilityStateClass::Measurement),
                 options: vec![],
+                constraints: None,
             },
             Capability {
                 id: Uuid::new_v4(),
@@ -10658,6 +10671,7 @@ mod tests {
                 value: CapabilityValue::Boolean(true),
                 state_class: None,
                 options: vec![],
+                constraints: None,
             },
         ]);
         let diagnostics = build_device_diagnostics(&device, Utc::now(), 180, Some("connected"));
@@ -11583,6 +11597,7 @@ mod tests {
             value: CapabilityValue::Number(2.1),
             state_class: Some(CapabilityStateClass::Measurement),
             options: vec![],
+            constraints: None,
         });
         let observed_at = Utc
             .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)

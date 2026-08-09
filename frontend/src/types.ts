@@ -85,6 +85,7 @@ export type { AutomationPackState } from "../../shared/generated/AutomationPackS
 export type { VirtualDeviceTemplate } from "../../shared/generated/VirtualDeviceTemplate";
 export type { VirtualDeviceTemplateInfo } from "../../shared/generated/VirtualDeviceTemplateInfo";
 export type { CreateVirtualDeviceInput } from "../../shared/generated/CreateVirtualDeviceInput";
+export type { HelperOptions } from "../../shared/generated/HelperOptions";
 export type { MatterCommissioningStatus } from "../../shared/generated/MatterCommissioningStatus";
 export type { MatterControllerState } from "../../shared/generated/MatterControllerState";
 export type { MatterNodeSummary } from "../../shared/generated/MatterNodeSummary";

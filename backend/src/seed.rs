@@ -17,6 +17,7 @@ fn cap(
         value,
         state_class: None,
         options: vec![],
+        constraints: None,
     }
 }
 
@@ -153,6 +154,32 @@ pub fn virtual_device_templates() -> Vec<VirtualDeviceTemplateInfo> {
             "Energy meter",
             "Live whole-home power and accumulated energy",
         ),
+        (
+            InputBoolean,
+            "Toggle helper",
+            "A persisted boolean for automations",
+        ),
+        (
+            InputNumber,
+            "Number helper",
+            "A constrained persisted number",
+        ),
+        (
+            InputDatetime,
+            "Date & time helper",
+            "A persisted date, time, or both",
+        ),
+        (
+            InputSelect,
+            "Choice helper",
+            "A persisted choice from configured options",
+        ),
+        (InputText, "Text helper", "A validated persisted text value"),
+        (
+            InputButton,
+            "Button helper",
+            "A stateless automation trigger",
+        ),
     ]
     .into_iter()
     .map(|(id, name, description)| VirtualDeviceTemplateInfo {
@@ -168,6 +195,7 @@ pub fn virtual_device(
     room_id: Uuid,
     room_names: Vec<String>,
     custom_name: Option<String>,
+    helper: HelperOptions,
 ) -> Device {
     use VirtualDeviceTemplate::*;
     let default_name = virtual_device_templates()
@@ -480,16 +508,245 @@ pub fn virtual_device(
                 ..DeviceMetadata::default()
             },
         },
+        InputBoolean => helper_device(
+            room_id,
+            (&default_name, "input_boolean"),
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(helper.initial_boolean.unwrap_or(false)),
+            None,
+            vec![],
+            None,
+        ),
+        InputNumber => {
+            let minimum = helper.minimum.unwrap_or(0.0);
+            let maximum = helper.maximum.unwrap_or(100.0);
+            let step = helper.step.unwrap_or(1.0);
+            helper_device(
+                room_id,
+                (&default_name, "input_number"),
+                CapabilityKind::Count,
+                CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
+                helper.unit,
+                vec![],
+                Some(CapabilityConstraints {
+                    minimum: Some(minimum),
+                    maximum: Some(maximum),
+                    step: Some(step),
+                    ..empty_constraints()
+                }),
+            )
+        }
+        InputDatetime => {
+            let has_date = helper.has_date.unwrap_or(true);
+            let has_time = helper.has_time.unwrap_or(true);
+            let initial = helper
+                .initial_text
+                .unwrap_or_else(|| match (has_date, has_time) {
+                    (true, true) => chrono::Utc::now().format("%Y-%m-%dT%H:%M").to_string(),
+                    (true, false) => chrono::Utc::now().format("%Y-%m-%d").to_string(),
+                    _ => chrono::Utc::now().format("%H:%M").to_string(),
+                });
+            helper_device(
+                room_id,
+                (&default_name, "input_datetime"),
+                CapabilityKind::Timestamp,
+                CapabilityValue::Text(initial),
+                None,
+                vec![],
+                Some(CapabilityConstraints {
+                    has_date,
+                    has_time,
+                    ..empty_constraints()
+                }),
+            )
+        }
+        InputSelect => {
+            let options = helper
+                .options
+                .unwrap_or_else(|| vec!["Home".into(), "Away".into()]);
+            let initial = helper
+                .initial_text
+                .filter(|initial| options.contains(initial))
+                .unwrap_or_else(|| options[0].clone());
+            helper_device(
+                room_id,
+                (&default_name, "input_select"),
+                CapabilityKind::Enumeration,
+                CapabilityValue::Text(initial),
+                None,
+                options,
+                None,
+            )
+        }
+        InputText => helper_device(
+            room_id,
+            (&default_name, "input_text"),
+            CapabilityKind::Text,
+            CapabilityValue::Text(helper.initial_text.unwrap_or_default()),
+            None,
+            vec![],
+            Some(CapabilityConstraints {
+                minimum_length: Some(helper.minimum_length.unwrap_or(0)),
+                maximum_length: Some(helper.maximum_length.unwrap_or(100)),
+                pattern: helper.pattern,
+                password: helper.password.unwrap_or(false),
+                ..empty_constraints()
+            }),
+        ),
+        InputButton => helper_device(
+            room_id,
+            (&default_name, "input_button"),
+            CapabilityKind::ButtonEvent,
+            CapabilityValue::Text("press".into()),
+            None,
+            vec!["press".into()],
+            None,
+        ),
     };
     if let Some(name) = custom_name.filter(|name| !name.trim().is_empty()) {
         device.name = name.trim().chars().take(80).collect();
     }
-    device.metadata.protocol = Some("virtual".into());
-    device.metadata.integration = Some("virtual".into());
+    let helper_protocol = match template {
+        InputBoolean => Some("input_boolean"),
+        InputNumber => Some("input_number"),
+        InputDatetime => Some("input_datetime"),
+        InputSelect => Some("input_select"),
+        InputText => Some("input_text"),
+        InputButton => Some("input_button"),
+        _ => None,
+    };
+    device.metadata.protocol = Some(helper_protocol.unwrap_or("virtual").into());
+    device.metadata.integration = Some(
+        if helper_protocol.is_some() {
+            "helper"
+        } else {
+            "virtual"
+        }
+        .into(),
+    );
     device.metadata.manufacturer = Some("Haven".into());
     device.metadata.model = Some(format!("Virtual {:?}", template));
     device.metadata.last_seen = Some(chrono::Utc::now());
     device
+}
+
+fn empty_constraints() -> CapabilityConstraints {
+    CapabilityConstraints {
+        minimum: None,
+        maximum: None,
+        step: None,
+        minimum_length: None,
+        maximum_length: None,
+        pattern: None,
+        password: false,
+        has_date: false,
+        has_time: false,
+    }
+}
+
+fn helper_device(
+    room_id: Uuid,
+    identity: (&str, &str),
+    kind: CapabilityKind,
+    value: CapabilityValue,
+    unit: Option<String>,
+    options: Vec<String>,
+    constraints: Option<CapabilityConstraints>,
+) -> Device {
+    Device {
+        id: Uuid::new_v4(),
+        room_id,
+        name: identity.0.into(),
+        available: true,
+        capabilities: vec![Capability {
+            id: Uuid::new_v4(),
+            kind,
+            name: "Value".into(),
+            writable: true,
+            unit,
+            value,
+            state_class: None,
+            options,
+            constraints,
+        }],
+        metadata: DeviceMetadata {
+            protocol: Some(identity.1.into()),
+            integration: Some("helper".into()),
+            ..DeviceMetadata::default()
+        },
+    }
+}
+
+pub fn valid_helper_options(template: VirtualDeviceTemplate, helper: &HelperOptions) -> bool {
+    use VirtualDeviceTemplate::*;
+    match template {
+        InputNumber => {
+            let minimum = helper.minimum.unwrap_or(0.0);
+            let maximum = helper.maximum.unwrap_or(100.0);
+            let step = helper.step.unwrap_or(1.0);
+            minimum.is_finite()
+                && maximum.is_finite()
+                && minimum < maximum
+                && step.is_finite()
+                && step > 0.0
+                && helper
+                    .initial_number
+                    .is_none_or(|value| value.is_finite() && value >= minimum && value <= maximum)
+                && helper.unit.as_ref().is_none_or(|unit| unit.len() <= 24)
+        }
+        InputDatetime => {
+            let constraints = CapabilityConstraints {
+                has_date: helper.has_date.unwrap_or(true),
+                has_time: helper.has_time.unwrap_or(true),
+                ..empty_constraints()
+            };
+            (constraints.has_date || constraints.has_time)
+                && helper
+                    .initial_text
+                    .as_ref()
+                    .is_none_or(|value| crate::domain::valid_datetime_helper(value, &constraints))
+        }
+        InputSelect => {
+            let options = helper.options.as_ref();
+            options.is_none_or(|options| {
+                !options.is_empty()
+                    && options.len() <= 100
+                    && options
+                        .iter()
+                        .all(|option| !option.is_empty() && option.len() <= 100)
+                    && options
+                        .iter()
+                        .enumerate()
+                        .all(|(index, option)| !options[..index].contains(option))
+                    && helper
+                        .initial_text
+                        .as_ref()
+                        .is_none_or(|initial| options.contains(initial))
+            })
+        }
+        InputText => {
+            let minimum = helper.minimum_length.unwrap_or(0);
+            let maximum = helper.maximum_length.unwrap_or(100);
+            minimum <= maximum
+                && maximum <= 1024
+                && helper.pattern.as_ref().is_none_or(|pattern| {
+                    pattern.len() <= 256 && regex::Regex::new(pattern).is_ok()
+                })
+                && helper.initial_text.as_ref().is_none_or(|value| {
+                    let length = value.chars().count();
+                    length >= minimum && length <= maximum
+                })
+        }
+        InputBoolean | InputButton => true,
+        _ => helper_is_empty(helper),
+    }
+}
+
+fn helper_is_empty(helper: &HelperOptions) -> bool {
+    serde_json::to_value(helper)
+        .ok()
+        .and_then(|value| value.as_object().cloned())
+        .is_some_and(|fields| fields.values().all(serde_json::Value::is_null))
 }
 
 pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
@@ -1194,6 +1451,70 @@ pub fn ensure_energy_devices(home: &mut Home) {
             410.0,
             None,
             Some(68.0),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod helper_tests {
+    use super::*;
+
+    #[test]
+    fn every_input_helper_is_persistable_and_automation_ready() {
+        let room = Uuid::new_v4();
+        for template in [
+            VirtualDeviceTemplate::InputBoolean,
+            VirtualDeviceTemplate::InputNumber,
+            VirtualDeviceTemplate::InputDatetime,
+            VirtualDeviceTemplate::InputSelect,
+            VirtualDeviceTemplate::InputText,
+            VirtualDeviceTemplate::InputButton,
+        ] {
+            let device = virtual_device(
+                template,
+                room,
+                vec!["Lounge".into()],
+                None,
+                HelperOptions::default(),
+            );
+            assert_eq!(device.metadata.integration.as_deref(), Some("helper"));
+            assert_eq!(device.capabilities.len(), 1);
+            assert!(device.capabilities[0].writable);
+            serde_json::to_value(device).expect("helper serializes for persistence");
+        }
+    }
+
+    #[test]
+    fn helper_validation_rejects_unsafe_constraints() {
+        assert!(!valid_helper_options(
+            VirtualDeviceTemplate::InputNumber,
+            &HelperOptions {
+                minimum: Some(10.0),
+                maximum: Some(1.0),
+                ..HelperOptions::default()
+            }
+        ));
+        assert!(!valid_helper_options(
+            VirtualDeviceTemplate::InputSelect,
+            &HelperOptions {
+                options: Some(vec!["same".into(), "same".into()]),
+                ..HelperOptions::default()
+            }
+        ));
+        assert!(!valid_helper_options(
+            VirtualDeviceTemplate::InputText,
+            &HelperOptions {
+                pattern: Some("[".into()),
+                ..HelperOptions::default()
+            }
+        ));
+        assert!(!valid_helper_options(
+            VirtualDeviceTemplate::InputDatetime,
+            &HelperOptions {
+                has_date: Some(false),
+                has_time: Some(false),
+                ..HelperOptions::default()
+            }
         ));
     }
 }

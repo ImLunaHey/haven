@@ -248,6 +248,23 @@ pub struct Capability {
     pub state_class: Option<CapabilityStateClass>,
     #[serde(default)]
     pub options: Vec<String>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub constraints: Option<CapabilityConstraints>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct CapabilityConstraints {
+    pub minimum: Option<f64>,
+    pub maximum: Option<f64>,
+    pub step: Option<f64>,
+    pub minimum_length: Option<usize>,
+    pub maximum_length: Option<usize>,
+    pub pattern: Option<String>,
+    pub password: bool,
+    pub has_date: bool,
+    pub has_time: bool,
 }
 
 impl Capability {
@@ -296,6 +313,29 @@ impl Capability {
             CapabilityValue::Text(value) if !self.options.is_empty() => {
                 self.options.iter().any(|option| option == value)
             }
+            CapabilityValue::Number(number) if self.constraints.is_some() => {
+                let constraints = self.constraints.as_ref().expect("checked above");
+                constraints.minimum.is_none_or(|minimum| *number >= minimum)
+                    && constraints.maximum.is_none_or(|maximum| *number <= maximum)
+                    && constraints.step.is_none_or(|step| {
+                        let origin = constraints.minimum.unwrap_or(0.0);
+                        ((*number - origin) / step - ((*number - origin) / step).round()).abs()
+                            < 1e-7
+                    })
+            }
+            CapabilityValue::Text(value) if self.constraints.is_some() => {
+                let constraints = self.constraints.as_ref().expect("checked above");
+                constraints
+                    .minimum_length
+                    .is_none_or(|minimum| value.chars().count() >= minimum)
+                    && constraints
+                        .maximum_length
+                        .is_none_or(|maximum| value.chars().count() <= maximum)
+                    && constraints.pattern.as_ref().is_none_or(|pattern| {
+                        regex::Regex::new(pattern).is_ok_and(|regex| regex.is_match(value))
+                    })
+                    && valid_datetime_helper(value, constraints)
+            }
             CapabilityValue::TextList(values) => {
                 !values.is_empty()
                     && values.len() <= 32
@@ -310,6 +350,15 @@ impl Capability {
             }
             _ => true,
         }
+    }
+}
+
+pub(crate) fn valid_datetime_helper(value: &str, constraints: &CapabilityConstraints) -> bool {
+    match (constraints.has_date, constraints.has_time) {
+        (true, true) => chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M").is_ok(),
+        (true, false) => chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").is_ok(),
+        (false, true) => chrono::NaiveTime::parse_from_str(value, "%H:%M").is_ok(),
+        (false, false) => true,
     }
 }
 
@@ -369,6 +418,12 @@ pub enum VirtualDeviceTemplate {
     RobotVacuum,
     RobotMower,
     EnergyMeter,
+    InputBoolean,
+    InputNumber,
+    InputDatetime,
+    InputSelect,
+    InputText,
+    InputButton,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -385,6 +440,28 @@ pub struct CreateVirtualDeviceInput {
     pub template: VirtualDeviceTemplate,
     pub room_id: Uuid,
     pub name: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub helper: Option<HelperOptions>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export, optional_fields)]
+pub struct HelperOptions {
+    pub initial_boolean: Option<bool>,
+    pub initial_number: Option<f64>,
+    pub initial_text: Option<String>,
+    pub minimum: Option<f64>,
+    pub maximum: Option<f64>,
+    pub step: Option<f64>,
+    pub unit: Option<String>,
+    pub options: Option<Vec<String>>,
+    pub minimum_length: Option<usize>,
+    pub maximum_length: Option<usize>,
+    pub pattern: Option<String>,
+    pub password: Option<bool>,
+    pub has_date: Option<bool>,
+    pub has_time: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -1701,6 +1778,7 @@ mod tests {
             value: CapabilityValue::Number(50.0),
             state_class: None,
             options: vec![],
+            constraints: None,
         };
         assert!(capability.accepts(&CapabilityValue::Number(100.0)));
         assert!(!capability.accepts(&CapabilityValue::Number(101.0)));
@@ -1711,11 +1789,45 @@ mod tests {
             name: "White temperature".into(),
             unit: Some("mired".into()),
             value: CapabilityValue::Number(250.0),
-            ..capability
+            ..capability.clone()
         };
         assert!(color_temperature.accepts(&CapabilityValue::Number(153.0)));
         assert!(color_temperature.accepts(&CapabilityValue::Number(500.0)));
         assert!(!color_temperature.accepts(&CapabilityValue::Number(501.0)));
+
+        let constrained_number = Capability {
+            kind: CapabilityKind::Count,
+            name: "Level".into(),
+            unit: None,
+            value: CapabilityValue::Number(2.5),
+            constraints: Some(CapabilityConstraints {
+                minimum: Some(0.0),
+                maximum: Some(10.0),
+                step: Some(0.5),
+                ..CapabilityConstraints::default()
+            }),
+            ..capability.clone()
+        };
+        assert!(constrained_number.accepts(&CapabilityValue::Number(7.5)));
+        assert!(!constrained_number.accepts(&CapabilityValue::Number(7.2)));
+        assert!(!constrained_number.accepts(&CapabilityValue::Number(-0.5)));
+
+        let constrained_text = Capability {
+            kind: CapabilityKind::Text,
+            name: "Code".into(),
+            unit: None,
+            value: CapabilityValue::Text("AB12".into()),
+            constraints: Some(CapabilityConstraints {
+                minimum_length: Some(4),
+                maximum_length: Some(6),
+                pattern: Some("^[A-Z]{2}[0-9]{2,4}$".into()),
+                ..CapabilityConstraints::default()
+            }),
+            ..capability
+        };
+        assert!(constrained_text.accepts(&CapabilityValue::Text("XY123".into())));
+        assert!(!constrained_text.accepts(&CapabilityValue::Text("xy123".into())));
+        assert!(!constrained_text.accepts(&CapabilityValue::Text("AB1".into())));
     }
 
     #[test]
@@ -1729,6 +1841,7 @@ mod tests {
             value: CapabilityValue::TextList(vec!["Lounge".into()]),
             state_class: None,
             options: vec!["Lounge".into(), "Kitchen".into(), "Bedroom".into()],
+            constraints: None,
         };
 
         assert!(capability.accepts(&CapabilityValue::TextList(vec![

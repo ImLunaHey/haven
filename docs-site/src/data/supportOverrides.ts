@@ -24,6 +24,36 @@ export const supportOverrides = {
       "Native HAP-over-IP and Bluetooth pairing, state subscriptions and commands are implemented; representative physical accessories still need certification.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  input_boolean: {
+    level: "supported",
+    summary: "Persisted boolean helpers are editable in the UI and trigger the normal automation pipeline.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  input_number: {
+    level: "supported",
+    summary: "Persisted number helpers enforce configurable minimum, maximum, step and unit metadata.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  input_datetime: {
+    level: "supported",
+    summary: "Persisted date, time and combined datetime helpers have native controls and backend validation.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  input_select: {
+    level: "supported",
+    summary: "Persisted select helpers enforce unique configured options through native controls and automations.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  input_text: {
+    level: "supported",
+    summary: "Persisted text helpers support length limits, regular-expression validation and password presentation.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  input_button: {
+    level: "supported",
+    summary: "Button helpers emit a fresh typed event on every press for automation triggers.",
+    evidence: "SUPPORT.md#platform-features",
+  },
   jellyfin: {
     level: "supported",
     summary:

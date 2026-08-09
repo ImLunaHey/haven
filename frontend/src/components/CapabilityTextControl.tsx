@@ -25,6 +25,10 @@ export default function CapabilityTextControl({
       <input
         aria-label={`${deviceName} ${capability.name}`}
         value={value}
+        type={capability.constraints?.password ? "password" : capability.constraints?.has_date && capability.constraints?.has_time ? "datetime-local" : capability.constraints?.has_date ? "date" : capability.constraints?.has_time ? "time" : "text"}
+        minLength={capability.constraints?.minimum_length ?? undefined}
+        maxLength={capability.constraints?.maximum_length ?? undefined}
+        pattern={capability.constraints?.pattern ?? undefined}
         disabled={disabled}
         onChange={(event) => setValue(event.target.value)}
       />

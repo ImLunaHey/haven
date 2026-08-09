@@ -66,6 +66,12 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Season | ✅ | ✅ | Supports both meteorological and astronomical boundaries, swaps seasons by configured home hemisphere and exposes the same spring/summer/autumn/winter enum contract |
 | Version | ✅ | ✅ | Publishes the running Haven backend version through typed discovery, state, realtime and automation inputs |
 | Worldclock | ✅ | ✅ | Hot-reloaded clocks accept validated IANA timezones and configurable time formats; each clock is an independently claimable typed device |
+| Input boolean | ✅ | ✅ | UI-created persisted toggles restore with the home snapshot and use typed commands, realtime updates, scenes and automations |
+| Input number | ✅ | ✅ | UI-created persisted numeric helpers enforce finite minimum, maximum and step constraints plus optional unit metadata in both frontend and backend |
+| Input datetime | ✅ | ✅ | UI-created date-only, time-only and combined datetime helpers validate their configured shape and expose native browser controls |
+| Input select | ✅ | ✅ | UI-created persisted choices enforce a bounded unique option set and flow through commands, scenes and automations |
+| Input text | ✅ | ✅ | UI-created persisted text supports minimum/maximum lengths, bounded regular-expression validation and password-style presentation |
+| Input button | ✅ | ✅ | Every press emits a typed button event even when consecutive values match, allowing reliable repeated automation triggers |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
