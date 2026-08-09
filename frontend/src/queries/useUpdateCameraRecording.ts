@@ -8,5 +8,6 @@ export function useUpdateCameraRecording(cameraId: string) {
   return useMutation<void, Error, CameraRecordingInput>({
     mutationFn: (input) => api.updateCameraRecording(cameraId, input),
     onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.cameras }),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.protectDiagnostics }),
   });
 }

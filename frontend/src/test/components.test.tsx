@@ -100,6 +100,7 @@ vi.mock("../api", () => ({
     energy: vi.fn(),
     network: vi.fn(),
     cameras: vi.fn(),
+    protectDiagnostics: vi.fn(),
     updateCameraRecording: vi.fn(),
     cameraEvents: vi.fn(),
     media: vi.fn(),
@@ -513,6 +514,7 @@ beforeEach(() => {
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
+  vi.mocked(api.protectDiagnostics).mockResolvedValue({ enabled: true, status: "connected", camera_count: 1, online_camera_count: 1, live_view_available: true, event_timeline_available: true, management_access: "allowed", detail: "All local camera access is available." });
   vi.mocked(api.updateCameraRecording).mockResolvedValue();
   vi.mocked(api.cameraEvents).mockResolvedValue([protectEvent]);
   vi.mocked(api.media).mockResolvedValue(mediaOverview);

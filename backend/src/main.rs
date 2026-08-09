@@ -82,6 +82,7 @@ struct AppState {
     mqtt_status: Arc<RwLock<String>>,
     unifi_status: Arc<RwLock<String>>,
     protect_status: Arc<RwLock<String>>,
+    protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
     jellyfin_status: Arc<RwLock<String>>,
     media: Arc<RwLock<MediaOverview>>,
     media_library: Arc<RwLock<Vec<MediaItem>>>,
@@ -413,6 +414,7 @@ async fn main() -> anyhow::Result<()> {
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         unifi_status: Arc::new(RwLock::new("disabled".into())),
         protect_status: Arc::new(RwLock::new("disabled".into())),
+        protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
         jellyfin_status: Arc::new(RwLock::new("disabled".into())),
         media: Arc::new(RwLock::new(MediaOverview {
             status: "disabled".into(),
@@ -494,6 +496,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/energy", get(energy))
         .route("/api/network", get(network))
         .route("/api/cameras", get(cameras))
+        .route(
+            "/api/integrations/unifi-protect/diagnostics",
+            get(protect_diagnostics),
+        )
         .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
         .route("/api/cameras/{id}/recording", put(update_camera_recording))
         .route("/api/camera-events", get(camera_events))
@@ -1548,6 +1554,38 @@ async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
     Json(cameras)
 }
 
+async fn protect_diagnostics(State(state): State<AppState>) -> Json<ProtectDiagnostics> {
+    let config = state.config.load().unifi.clone();
+    let cameras = state.cameras.read().await;
+    let status = state.protect_status.read().await.clone();
+    let management_access = state.protect_management_access.read().await.clone();
+    let online_camera_count = cameras.iter().filter(|camera| camera.online).count();
+    let detail = match (&status[..], &management_access) {
+        ("disabled", _) => "UniFi Protect is disabled in the local configuration.",
+        ("connected", ProtectManagementAccess::Denied) => {
+            "Live view and events work, but the dedicated UniFi account needs Protect camera-management permission before Haven can change recording settings."
+        }
+        ("connected", ProtectManagementAccess::Allowed) => {
+            "Live view, events and camera-management controls are available locally."
+        }
+        ("connected", ProtectManagementAccess::Unknown) => {
+            "Live view and events are available. Management permission will be verified on the first camera setting change."
+        }
+        _ => "Haven cannot currently reach the local UniFi Protect service.",
+    };
+    Json(ProtectDiagnostics {
+        enabled: config.enabled && config.protect_enabled,
+        status: status.clone(),
+        camera_count: cameras.len(),
+        online_camera_count,
+        live_view_available: status == "connected" && online_camera_count > 0,
+        event_timeline_available: status == "connected"
+            && state.protect_events_initialized.load(Ordering::Acquire),
+        management_access,
+        detail: detail.into(),
+    })
+}
+
 fn virtual_cameras(home: &Home) -> Vec<CameraDevice> {
     home.rooms
         .iter()
@@ -1694,11 +1732,13 @@ async fn update_camera_recording(
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
         ) {
             *s.unifi_session.lock().await = None;
+            *s.protect_management_access.write().await = ProtectManagementAccess::Denied;
             return Err(StatusCode::FORBIDDEN);
         }
         tracing::warn!(status = %response.status(), camera_id = %id, "Protect rejected camera recording settings");
         return Err(StatusCode::BAD_GATEWAY);
     }
+    *s.protect_management_access.write().await = ProtectManagementAccess::Allowed;
     if let Some(camera) = s
         .cameras
         .write()
@@ -7953,6 +7993,7 @@ async fn unifi_adapter(s: AppState) {
         if !config.enabled {
             *s.unifi_status.write().await = "disabled".into();
             *s.protect_status.write().await = "disabled".into();
+            *s.protect_management_access.write().await = ProtectManagementAccess::Unknown;
             s.network.write().await.status = "disabled".into();
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             continue;

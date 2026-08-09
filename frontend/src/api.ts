@@ -34,6 +34,7 @@ import type {
   CameraDevice,
   CameraEvent,
   CameraRecordingInput,
+  ProtectDiagnostics,
   MediaOverview,
   MediaItem,
   MediaCommand,
@@ -120,6 +121,7 @@ export const api = {
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
   cameras: () => request<CameraDevice[]>("/api/cameras"),
+  protectDiagnostics: () => request<ProtectDiagnostics>("/api/integrations/unifi-protect/diagnostics"),
   updateCameraRecording: (id: string, input: CameraRecordingInput) =>
     requestStatus(`/api/cameras/${id}/recording`, {
       method: "PUT",

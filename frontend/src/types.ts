@@ -49,6 +49,8 @@ export type { CameraRecordingMode } from "../../shared/generated/CameraRecording
 export type { CameraRecordingInput } from "../../shared/generated/CameraRecordingInput";
 export type { CameraEvent } from "../../shared/generated/CameraEvent";
 export type { CameraEventKind } from "../../shared/generated/CameraEventKind";
+export type { ProtectDiagnostics } from "../../shared/generated/ProtectDiagnostics";
+export type { ProtectManagementAccess } from "../../shared/generated/ProtectManagementAccess";
 export type { CameraDetectionKind } from "../../shared/generated/CameraDetectionKind";
 export type { MediaOverview } from "../../shared/generated/MediaOverview";
 export type { MediaSession } from "../../shared/generated/MediaSession";

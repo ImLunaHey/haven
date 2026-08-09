@@ -676,6 +676,28 @@ pub struct CameraRecordingInput {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
+pub enum ProtectManagementAccess {
+    Unknown,
+    Allowed,
+    Denied,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ProtectDiagnostics {
+    pub enabled: bool,
+    pub status: String,
+    pub camera_count: usize,
+    pub online_camera_count: usize,
+    pub live_view_available: bool,
+    pub event_timeline_available: bool,
+    pub management_access: ProtectManagementAccess,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
 pub enum CameraEventKind {
     Motion,
     SmartDetection,
