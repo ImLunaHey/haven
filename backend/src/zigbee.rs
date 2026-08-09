@@ -544,7 +544,9 @@ async fn handle_attribute_report(
     use apis_saltans_zcl::{Cluster, global};
 
     let cluster = indication.metadata().cluster_id();
-    let rssi = Some(i16::from(indication.metadata().link_quality()));
+    // EZSP exposes this field as link quality, not RSSI. Do not present a
+    // positive LQI value as dBm in the protocol-independent UI.
+    let rssi = None;
     let source = indication.metadata().source();
     let address = {
         let targets = service.targets.read().await;
