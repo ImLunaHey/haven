@@ -12,6 +12,8 @@ export type { Scene } from "../../shared/generated/Scene";
 export type { SceneAction } from "../../shared/generated/SceneAction";
 export type { SceneInput } from "../../shared/generated/SceneInput";
 export type { Automation } from "../../shared/generated/Automation";
+export type { AutomationExecutionMode } from "../../shared/generated/AutomationExecutionMode";
+export type { AutomationPolicy } from "../../shared/generated/AutomationPolicy";
 export type { AutomationTrigger } from "../../shared/generated/AutomationTrigger";
 export type { AutomationCondition } from "../../shared/generated/AutomationCondition";
 export type { AutomationAction } from "../../shared/generated/AutomationAction";

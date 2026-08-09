@@ -265,6 +265,14 @@ const data: AppData = {
         },
       ],
       cooldown_seconds: 300,
+      policy: {
+        for_seconds: 0,
+        hysteresis: 0,
+        execution_mode: "single",
+        max_runtime_seconds: 300,
+        retry_attempts: 0,
+        retry_delay_seconds: 5,
+      },
       last_run: null,
     },
   ],
@@ -599,6 +607,99 @@ describe("shared components", () => {
       ),
     );
     expect(close).toHaveBeenCalled();
+  });
+  it("builds strict automation reliability policies", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.clear(screen.getByLabelText("Trigger confirmation seconds"));
+    await userEvent.type(screen.getByLabelText("Trigger confirmation seconds"), "120");
+    await userEvent.clear(screen.getByLabelText("Trigger hysteresis"));
+    await userEvent.type(screen.getByLabelText("Trigger hysteresis"), "1.5");
+    await userEvent.selectOptions(screen.getByLabelText("Execution mode"), "restart");
+    await userEvent.clear(screen.getByLabelText("Maximum runtime seconds"));
+    await userEvent.type(screen.getByLabelText("Maximum runtime seconds"), "900");
+    await userEvent.selectOptions(screen.getByLabelText("Retry attempts"), "2");
+    await userEvent.clear(screen.getByLabelText("Retry delay seconds"));
+    await userEvent.type(screen.getByLabelText("Retry delay seconds"), "15");
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          policy: {
+            for_seconds: 120,
+            hysteresis: 1.5,
+            execution_mode: "restart",
+            max_runtime_seconds: 900,
+            retry_attempts: 2,
+            retry_delay_seconds: 15,
+          },
+        }),
+      ),
+    );
+  });
+  it("builds durable wait-until actions", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 type" }),
+      "wait_until",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Action 1 condition capability"),
+      "outside-temperature",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Action 1 condition operator"),
+      "less_than",
+    );
+    await userEvent.clear(screen.getByLabelText("Action 1 condition value"));
+    await userEvent.type(screen.getByLabelText("Action 1 condition value"), "18");
+    await userEvent.clear(screen.getByLabelText("Action 1 timeout"));
+    await userEvent.type(screen.getByLabelText("Action 1 timeout"), "600");
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actions: [{
+            type: "wait_until",
+            condition: {
+              type: "comparison",
+              capability_id: "outside-temperature",
+              operator: "less_than",
+              value: 18,
+            },
+            timeout_seconds: 600,
+          }],
+        }),
+      ),
+    );
+  });
+  it("builds conditional scene branches", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 type" }),
+      "choose",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Action 1 condition capability"),
+      "temperature",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actions: [{
+            type: "choose",
+            condition: {
+              type: "comparison",
+              capability_id: "temperature",
+              operator: "greater_than",
+              value: 20,
+            },
+            then_actions: [{ type: "activate_scene", scene_id: "scene" }],
+            else_actions: [],
+          }],
+        }),
+      ),
+    );
   });
   it("builds repeated device-event automation triggers", async () => {
     const close = vi.fn();

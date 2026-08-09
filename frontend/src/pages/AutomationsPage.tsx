@@ -1,11 +1,14 @@
 import { useState } from "react";
 import {
   Check,
+  Clock3,
   History as HistoryIcon,
+  LoaderCircle,
   Pencil,
   Plus,
   Trash2,
   Workflow,
+  XCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { AppData } from "../appTypes";
@@ -21,7 +24,8 @@ import { useSchedulesQuery } from "../queries/useSchedulesQuery";
 import { useUpdateAutomation } from "../queries/useUpdateAutomation";
 
 function describeTrigger(automation: Automation) {
-  switch (automation.trigger.type) {
+  const description = (() => {
+    switch (automation.trigger.type) {
     case "numeric_above":
       return `a value rises above ${automation.trigger.value}`;
     case "numeric_below":
@@ -48,7 +52,11 @@ function describeTrigger(automation: Automation) {
       return `${automation.trigger.device_name ?? "Jellyfin"} becomes ${automation.trigger.state}`;
     case "manual":
       return "you run it";
-  }
+    }
+  })();
+  return automation.policy.for_seconds > 0
+    ? `${description} for ${automation.policy.for_seconds} seconds`
+    : description;
 }
 
 export default function AutomationsPage({
@@ -79,6 +87,7 @@ export default function AutomationsPage({
         conditions: automation.conditions ?? [],
         actions: automation.actions,
         cooldown_seconds: automation.cooldown_seconds,
+        policy: automation.policy,
       },
     });
 
@@ -119,6 +128,11 @@ export default function AutomationsPage({
                 <b>{automation.name}</b>
                 <small>
                   {automation.enabled ? t("automation.active") : t("automation.paused")} · WHEN {describeTrigger(automation)}{automation.conditions.length ? ` · AND ${automation.conditions.length} ${automation.conditions.length === 1 ? "condition" : "conditions"}` : ""} → THEN {automation.actions.length} {automation.actions.length === 1 ? "action" : "actions"}
+                </small>
+                <small className="automation-policy-summary">
+                  {automation.policy.execution_mode === "single" ? "One run at a time" : automation.policy.execution_mode === "restart" ? "Latest trigger wins" : "Triggers queue"}
+                  {automation.policy.hysteresis > 0 ? ` · ${automation.policy.hysteresis} reset margin` : ""}
+                  {automation.policy.retry_attempts > 0 ? ` · ${automation.policy.retry_attempts} retries` : ""}
                 </small>
               </div>
               <div className="automation-controls">
@@ -166,10 +180,13 @@ export default function AutomationsPage({
                 ) : runs.length ? (
                   runs.map((item) => (
                     <div className="run-row" key={item.id}>
-                      <span className="run-success"><Check /></span>
+                      <span className={`run-status run-${item.status}`}>
+                        {item.status === "running" ? <LoaderCircle /> : item.status === "queued" ? <Clock3 /> : item.status === "succeeded" || item.status === "partially_succeeded" ? <Check /> : <XCircle />}
+                      </span>
                       <div>
                         <b>{item.status.replaceAll("_", " ")}</b>
                         <small>{item.trigger.replaceAll("_", " ")} · {item.actions_executed} {item.actions_executed === 1 ? "action" : "actions"}</small>
+                        {item.error && <small className="run-error">{item.error}</small>}
                       </div>
                       <time>{new Date(item.finished_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
                     </div>

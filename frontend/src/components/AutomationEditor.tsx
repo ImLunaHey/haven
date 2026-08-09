@@ -5,6 +5,7 @@ import type {
   Automation,
   AutomationAction,
   AutomationCondition,
+  AutomationExecutionMode,
   AutomationInput,
   AutomationTrigger,
   CameraDetectionKind,
@@ -28,6 +29,12 @@ type ActionDraft = {
   mediaCommand: MediaControlAction;
   seconds: number;
   value: Value;
+  conditionCapabilityId: string;
+  conditionOperator: "equal" | "not_equal" | "greater_than" | "less_than";
+  conditionValue: number;
+  timeoutSeconds: number;
+  thenSceneId: string;
+  elseSceneId: string;
 };
 
 export default function AutomationEditor({
@@ -172,42 +179,83 @@ export default function AutomationEditor({
   const [sunOffset, setSunOffset] = useState(
     existingCondition?.type === "sun_below_horizon" ? existingCondition.offset_minutes : 0,
   );
-  const initialActions = automation?.actions.map<ActionDraft>((action) => ({
-    type: action.type,
-    capabilityId: action.type === "set_capability" ? action.capability_id : "",
-    message:
-      action.type === "create_notification" || action.type === "log_event"
-        ? action.message
-        : "",
-    sceneId:
-      action.type === "activate_scene" || action.type === "activate_scene_with_restore"
-        ? action.scene_id
-        : "",
-    restoreKey:
-      action.type === "activate_scene_with_restore" || action.type === "restore_scene"
-        ? action.restore_key
-        : "media_lounge",
-    mediaDevice: action.type === "control_media" ? action.device_name ?? "" : "",
-    mediaCommand: action.type === "control_media" ? action.command : "pause",
-    seconds: action.type === "delay" ? action.seconds : 30,
-    value: action.type === "set_capability" ? action.value : true,
-  }));
+  const policy = automation?.policy;
+  const [forSeconds, setForSeconds] = useState(policy?.for_seconds ?? 0);
+  const [hysteresis, setHysteresis] = useState(policy?.hysteresis ?? 0);
+  const [executionMode, setExecutionMode] = useState<AutomationExecutionMode>(
+    policy?.execution_mode ?? "single",
+  );
+  const [maxRuntimeSeconds, setMaxRuntimeSeconds] = useState(
+    policy?.max_runtime_seconds ?? 300,
+  );
+  const [retryAttempts, setRetryAttempts] = useState(policy?.retry_attempts ?? 0);
+  const [retryDelaySeconds, setRetryDelaySeconds] = useState(
+    policy?.retry_delay_seconds ?? 5,
+  );
+  const initialActions = automation?.actions.map<ActionDraft>((action) => {
+    const actionCondition =
+      action.type === "wait_until" || action.type === "choose"
+        ? action.condition
+        : undefined;
+    const comparison = actionCondition?.type === "comparison" ? actionCondition : undefined;
+    const thenScene =
+      action.type === "choose"
+        ? action.then_actions.find((item) => item.type === "activate_scene")
+        : undefined;
+    const elseScene =
+      action.type === "choose"
+        ? action.else_actions.find((item) => item.type === "activate_scene")
+        : undefined;
+    return {
+      type: action.type,
+      capabilityId: action.type === "set_capability" ? action.capability_id : "",
+      message:
+        action.type === "create_notification" || action.type === "log_event"
+          ? action.message
+          : "",
+      sceneId:
+        action.type === "activate_scene" || action.type === "activate_scene_with_restore"
+          ? action.scene_id
+          : "",
+      restoreKey:
+        action.type === "activate_scene_with_restore" || action.type === "restore_scene"
+          ? action.restore_key
+          : "media_lounge",
+      mediaDevice: action.type === "control_media" ? action.device_name ?? "" : "",
+      mediaCommand: action.type === "control_media" ? action.command : "pause",
+      seconds: action.type === "delay" ? action.seconds : 30,
+      value: action.type === "set_capability" ? action.value : true,
+      conditionCapabilityId:
+        comparison?.capability_id ?? numericSensors[0]?.capability.id ?? "",
+      conditionOperator: comparison?.operator ?? "greater_than",
+      conditionValue:
+        typeof comparison?.value === "number" ? comparison.value : 20,
+      timeoutSeconds: action.type === "wait_until" ? action.timeout_seconds : 300,
+      thenSceneId: thenScene?.scene_id ?? data.scenes[0]?.id ?? "",
+      elseSceneId: elseScene?.scene_id ?? "",
+    };
+  });
+  const newActionDraft = (): ActionDraft => ({
+    type: "set_capability",
+    capabilityId: controls[0]?.capability.id ?? "",
+    message: "Haven took care of it.",
+    sceneId: data.scenes[0]?.id ?? "",
+    restoreKey: "media_lounge",
+    mediaDevice: media.data?.sessions[0]?.device_name ?? "",
+    mediaCommand: "pause",
+    seconds: 30,
+    value: true,
+    conditionCapabilityId: numericSensors[0]?.capability.id ?? "",
+    conditionOperator: "greater_than",
+    conditionValue: 20,
+    timeoutSeconds: 300,
+    thenSceneId: data.scenes[0]?.id ?? "",
+    elseSceneId: "",
+  });
   const [actions, setActions] = useState<ActionDraft[]>(
     initialActions?.length
       ? initialActions
-      : [
-          {
-            type: "set_capability",
-            capabilityId: controls[0]?.capability.id ?? "",
-            message: "Haven took care of it.",
-            sceneId: data.scenes[0]?.id ?? "",
-            restoreKey: "media_lounge",
-            mediaDevice: media.data?.sessions[0]?.device_name ?? "",
-            mediaCommand: "pause",
-            seconds: 30,
-            value: true,
-          },
-        ],
+      : [newActionDraft()],
   );
 
   const updateAction = (index: number, patch: Partial<ActionDraft>) =>
@@ -300,6 +348,27 @@ export default function AutomationEditor({
       if (action.type === "control_media")
         return [{ type: "control_media", device_name: action.mediaDevice || null, command: action.mediaCommand }];
       if (action.type === "delay") return [{ type: "delay", seconds: action.seconds }];
+      const actionCondition: AutomationCondition = {
+        type: "comparison",
+        capability_id: action.conditionCapabilityId,
+        operator: action.conditionOperator,
+        value: action.conditionValue,
+      };
+      if (action.type === "wait_until")
+        return [{
+          type: "wait_until",
+          condition: actionCondition,
+          timeout_seconds: action.timeoutSeconds,
+        }];
+      if (action.type === "choose")
+        return [{
+          type: "choose",
+          condition: actionCondition,
+          then_actions: [{ type: "activate_scene", scene_id: action.thenSceneId }],
+          else_actions: action.elseSceneId
+            ? [{ type: "activate_scene", scene_id: action.elseSceneId }]
+            : [],
+        }];
       return [{ type: action.type, message: action.message }];
     });
     const input: AutomationInput = {
@@ -309,6 +378,14 @@ export default function AutomationEditor({
       conditions,
       actions: mappedActions,
       cooldown_seconds: automation?.cooldown_seconds ?? 300,
+      policy: {
+        for_seconds: forSeconds,
+        hysteresis,
+        execution_mode: executionMode,
+        max_runtime_seconds: maxRuntimeSeconds,
+        retry_attempts: retryAttempts,
+        retry_delay_seconds: retryDelaySeconds,
+      },
     };
     if (automation) await update.mutateAsync({ id: automation.id, input });
     else await create.mutateAsync(input);
@@ -474,6 +551,50 @@ export default function AutomationEditor({
         {conditionType === "household_mode" && <select aria-label="Household mode" value={conditionMode} onChange={(event) => setConditionMode(event.target.value as typeof conditionMode)}><option value="home">Home</option><option value="away">Away</option><option value="night">Night</option><option value="holiday">Holiday</option></select>}
         {conditionType === "sun_below_horizon" && <><input aria-label="Sunset offset" type="number" min="-180" max="180" value={sunOffset} onChange={(event) => setSunOffset(Number(event.target.value))} /><span>minutes after sunset</span></>}
       </div>
+      <div className="rule-line reliability">
+        <strong>BEHAVIOUR</strong>
+        <div className="reliability-grid">
+          {(triggerType.startsWith("numeric") || triggerType.startsWith("boolean")) && (
+            <label>
+              Confirm for
+              <span><input aria-label="Trigger confirmation seconds" type="number" min="0" max="86400" value={forSeconds} onChange={(event) => setForSeconds(Number(event.target.value))} /> seconds</span>
+            </label>
+          )}
+          {triggerType.startsWith("numeric") && (
+            <label>
+              Reset margin
+              <span><input aria-label="Trigger hysteresis" type="number" min="0" step="0.1" value={hysteresis} onChange={(event) => setHysteresis(Number(event.target.value))} /> from threshold</span>
+            </label>
+          )}
+          <label>
+            If already running
+            <select aria-label="Execution mode" value={executionMode} onChange={(event) => setExecutionMode(event.target.value as AutomationExecutionMode)}>
+              <option value="single">Ignore the new trigger</option>
+              <option value="restart">Restart with the latest trigger</option>
+              <option value="queued">Queue every trigger</option>
+            </select>
+          </label>
+          <label>
+            Stop after
+            <span><input aria-label="Maximum runtime seconds" type="number" min="1" max="86400" value={maxRuntimeSeconds} onChange={(event) => setMaxRuntimeSeconds(Number(event.target.value))} /> seconds</span>
+          </label>
+          <label>
+            Retry failed actions
+            <select aria-label="Retry attempts" value={retryAttempts} onChange={(event) => setRetryAttempts(Number(event.target.value))}>
+              <option value={0}>Never</option>
+              <option value={1}>Once</option>
+              <option value={2}>Twice</option>
+              <option value={3}>Three times</option>
+            </select>
+          </label>
+          {retryAttempts > 0 && (
+            <label>
+              Wait between retries
+              <span><input aria-label="Retry delay seconds" type="number" min="0" max="3600" value={retryDelaySeconds} onChange={(event) => setRetryDelaySeconds(Number(event.target.value))} /> seconds</span>
+            </label>
+          )}
+        </div>
+      </div>
       <div className="rule-line then">
         <strong>THEN</strong>
         <div className="rule-stack">
@@ -487,6 +608,8 @@ export default function AutomationEditor({
                 <option value="control_media">control media playback</option>
                 <option value="create_notification">send a notification</option>
                 <option value="delay">wait</option>
+                <option value="wait_until">wait until a condition is true</option>
+                <option value="choose">choose a scene from a condition</option>
                 <option value="log_event">record an activity</option>
               </select>
               {action.type === "set_capability" && <select value={action.capabilityId} onChange={(event) => {
@@ -507,10 +630,20 @@ export default function AutomationEditor({
               {action.type === "control_media" && <><select aria-label={`Action ${index + 1} media player`} value={action.mediaDevice} onChange={(event) => updateAction(index, { mediaDevice: event.target.value })}><option value="">Any active player</option>{media.data?.sessions.map((session) => <option value={session.device_name} key={session.id}>{session.device_name}</option>)}</select><select aria-label={`Action ${index + 1} media command`} value={action.mediaCommand} onChange={(event) => updateAction(index, { mediaCommand: event.target.value as MediaControlAction })}><option value="pause">Pause</option><option value="resume">Resume</option><option value="stop">Stop</option></select></>}
               {(action.type === "create_notification" || action.type === "log_event") && <input aria-label={`Action ${index + 1} message`} value={action.message} onChange={(event) => updateAction(index, { message: event.target.value })} />}
               {action.type === "delay" && <><input aria-label={`Action ${index + 1} delay`} type="number" min="0" value={action.seconds} onChange={(event) => updateAction(index, { seconds: Number(event.target.value) })} /><span>seconds</span></>}
+              {(action.type === "wait_until" || action.type === "choose") && <>
+                <select aria-label={`Action ${index + 1} condition capability`} value={action.conditionCapabilityId} onChange={(event) => updateAction(index, { conditionCapabilityId: event.target.value })}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>
+                <select aria-label={`Action ${index + 1} condition operator`} value={action.conditionOperator} onChange={(event) => updateAction(index, { conditionOperator: event.target.value as ActionDraft["conditionOperator"] })}><option value="equal">equals</option><option value="not_equal">does not equal</option><option value="greater_than">is above</option><option value="less_than">is below</option></select>
+                <input aria-label={`Action ${index + 1} condition value`} type="number" value={action.conditionValue} onChange={(event) => updateAction(index, { conditionValue: Number(event.target.value) })} />
+              </>}
+              {action.type === "wait_until" && <><input aria-label={`Action ${index + 1} timeout`} type="number" min="1" max="86400" value={action.timeoutSeconds} onChange={(event) => updateAction(index, { timeoutSeconds: Number(event.target.value) })} /><span>second timeout</span></>}
+              {action.type === "choose" && <div className="branch-scenes">
+                <label>If true <select aria-label={`Action ${index + 1} then scene`} value={action.thenSceneId} onChange={(event) => updateAction(index, { thenSceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select></label>
+                <label>Otherwise <select aria-label={`Action ${index + 1} else scene`} value={action.elseSceneId} onChange={(event) => updateAction(index, { elseSceneId: event.target.value })}><option value="">Do nothing</option>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select></label>
+              </div>}
               {actions.length > 1 && <button className="rule-remove" onClick={() => setActions((current) => current.filter((_, item) => item !== index))} aria-label={`Remove action ${index + 1}`}><X /></button>}
             </div>
           ))}
-          <button className="rule-add" onClick={() => setActions((current) => [...current, { type: "set_capability", capabilityId: controls[0]?.capability.id ?? "", message: "Haven took care of it.", sceneId: data.scenes[0]?.id ?? "", restoreKey: "media_lounge", mediaDevice: media.data?.sessions[0]?.device_name ?? "", mediaCommand: "pause", seconds: 30, value: true }])}><Plus /> Add action</button>
+          <button className="rule-add" onClick={() => setActions((current) => [...current, newActionDraft()])}><Plus /> Add action</button>
         </div>
       </div>
       {(create.error || update.error) && <p role="alert">Haven couldn’t save this automation. Check each step and try again.</p>}

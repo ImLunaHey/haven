@@ -2839,6 +2839,18 @@ html[data-theme="dark"] .setting-action {
   }
 }
 
+@media (max-width: 720px) {
+  .reliability-grid,
+  .branch-scenes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reliability-grid input {
+    flex: 0 0 92px;
+    width: 92px;
+  }
+}
+
 /* Energy overview */
 .energy-source-grid {
   display: grid;
@@ -3748,6 +3760,95 @@ header p {
 .automation-controls .automation-toggle:disabled {
   cursor: wait;
   opacity: 0.55;
+}
+
+.automation-policy-summary {
+  color: var(--text-subtle) !important;
+}
+
+.reliability-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.reliability-grid label,
+.branch-scenes label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.reliability-grid label > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.reliability-grid input {
+  width: 84px;
+}
+
+.reliability-grid select {
+  width: 100%;
+}
+
+.branch-scenes {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.run-status {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--control-radius);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+
+.run-status svg {
+  width: 14px;
+}
+
+.run-succeeded,
+.run-partially_succeeded {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+}
+
+.run-running,
+.run-queued {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.run-running svg {
+  animation: spin 1s linear infinite;
+}
+
+.run-failed,
+.run-cancelled,
+.run-timed_out,
+.run-skipped {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+
+.run-error {
+  color: var(--danger) !important;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .schedule-panel,

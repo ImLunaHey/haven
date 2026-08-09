@@ -46,6 +46,14 @@ describe("device presentation", () => {
       conditions: [],
       actions: [{ type: "set_capability", device_id: device.id, capability_id: "lamp-switch", value: false }],
       cooldown_seconds: 0,
+      policy: {
+        for_seconds: 0,
+        hysteresis: 0,
+        execution_mode: "single",
+        max_runtime_seconds: 300,
+        retry_attempts: 0,
+        retry_delay_seconds: 5,
+      },
       last_run: null,
     }];
     const scenes: Scene[] = [{
