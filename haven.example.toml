@@ -32,6 +32,10 @@ away_grace_seconds = 900
 # UTC quiet hours used by automatic Night mode.
 quiet_hours_start = 22
 quiet_hours_end = 6
+# Optional coordinates enable exact sunrise/sunset automation conditions.
+# Configure both values together. They hot-reload without restarting Haven.
+# latitude = 51.5074
+# longitude = -0.1278
 
 [mqtt]
 enabled = false

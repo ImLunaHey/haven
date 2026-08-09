@@ -628,6 +628,15 @@ pub enum MediaCommand {
     PlayItem { item_id: String },
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaControlAction {
+    Pause,
+    Resume,
+    Stop,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {
@@ -859,6 +868,9 @@ pub enum AutomationCondition {
     HouseholdMode {
         mode: HouseholdMode,
     },
+    SunBelowHorizon {
+        offset_minutes: i32,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -879,6 +891,10 @@ pub enum AutomationAction {
     },
     RestoreScene {
         restore_key: String,
+    },
+    ControlMedia {
+        device_name: Option<String>,
+        command: MediaControlAction,
     },
     CreateNotification {
         message: String,

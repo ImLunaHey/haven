@@ -87,6 +87,8 @@ pub struct HouseholdConfig {
     pub away_grace_seconds: i64,
     pub quiet_hours_start: u32,
     pub quiet_hours_end: u32,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -252,6 +254,8 @@ impl Default for HouseholdConfig {
             away_grace_seconds: 900,
             quiet_hours_start: 22,
             quiet_hours_end: 6,
+            latitude: None,
+            longitude: None,
         }
     }
 }
@@ -427,6 +431,20 @@ impl Config {
             path.display()
         );
         anyhow::ensure!(
+            self.household.latitude.is_some() == self.household.longitude.is_some(),
+            "{}: household latitude and longitude must be configured together",
+            path.display()
+        );
+        if let (Some(latitude), Some(longitude)) =
+            (self.household.latitude, self.household.longitude)
+        {
+            anyhow::ensure!(
+                (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude),
+                "{}: household coordinates are outside valid bounds",
+                path.display()
+            );
+        }
+        anyhow::ensure!(
             self.devices.availability_timeout_seconds >= 10,
             "{}: devices.availability_timeout_seconds must be at least 10",
             path.display()
@@ -464,6 +482,17 @@ mod tests {
         assert_eq!(config.household.away_grace_seconds, 60);
         assert_eq!(config.server.bind, "0.0.0.0:8080");
         assert!(config.simulation.enabled);
+    }
+
+    #[test]
+    fn solar_coordinates_must_be_complete_and_bounded() {
+        let incomplete: Config =
+            toml::from_str("[household]\nlatitude = 51.5").expect("valid TOML shape");
+        assert!(incomplete.validate(Path::new("test.toml")).is_err());
+        let complete: Config =
+            toml::from_str("[household]\nlatitude = 51.5074\nlongitude = -0.1278")
+                .expect("valid coordinates");
+        assert!(complete.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]

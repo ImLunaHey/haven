@@ -39,6 +39,7 @@ use std::{
     },
     time::Instant,
 };
+use sunrise::{Coordinates, SolarDay, SolarEvent};
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
@@ -973,6 +974,11 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                 {
                     return Err(StatusCode::UNPROCESSABLE_ENTITY);
                 }
+                AutomationCondition::SunBelowHorizon { offset_minutes }
+                    if !(-180..=180).contains(offset_minutes) =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
                 _ => {}
             }
         }
@@ -1003,6 +1009,13 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                 AutomationAction::ActivateSceneWithRestore { restore_key, .. }
                 | AutomationAction::RestoreScene { restore_key }
                     if !valid_restore_key(restore_key) =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                AutomationAction::ControlMedia { device_name, .. }
+                    if device_name
+                        .as_ref()
+                        .is_some_and(|name| name.trim().is_empty()) =>
                 {
                     return Err(StatusCode::UNPROCESSABLE_ENTITY);
                 }
@@ -3144,6 +3157,9 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
                 && NaiveTime::parse_from_str(end, "%H:%M").is_ok()
         }
         AutomationCondition::HouseholdMode { .. } => true,
+        AutomationCondition::SunBelowHorizon { offset_minutes } => {
+            (-180..=180).contains(offset_minutes)
+        }
     });
     drop(home);
     let scene_ids = s
@@ -3167,6 +3183,9 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
             restore_key,
         } => scene_ids.contains(scene_id) && valid_restore_key(restore_key),
         AutomationAction::RestoreScene { restore_key } => valid_restore_key(restore_key),
+        AutomationAction::ControlMedia { device_name, .. } => device_name
+            .as_ref()
+            .is_none_or(|name| !name.trim().is_empty()),
         AutomationAction::CreateNotification { message }
         | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
         AutomationAction::Delay { seconds } => *seconds <= 86_400,
@@ -3303,6 +3322,37 @@ async fn restore_scene_point(s: &AppState, restore_key: &str) -> Result<(), Stat
     .await;
     Ok(())
 }
+
+async fn execute_media_automation_action(
+    s: &AppState,
+    device_name: Option<&str>,
+    command: &MediaControlAction,
+) -> Result<(), StatusCode> {
+    let session = s
+        .media
+        .read()
+        .await
+        .sessions
+        .iter()
+        .find(|session| {
+            session.supports_remote_control
+                && session.state != MediaPlaybackState::Stopped
+                && device_name
+                    .is_none_or(|expected| expected.eq_ignore_ascii_case(&session.device_name))
+        })
+        .cloned();
+    let Some(session) = session else {
+        return Ok(());
+    };
+    let command = match command {
+        MediaControlAction::Pause => MediaCommand::Pause,
+        MediaControlAction::Resume => MediaCommand::Resume,
+        MediaControlAction::Stop => MediaCommand::Stop,
+    };
+    media_session_command(State(s.clone()), Path(session.id), Json(command))
+        .await
+        .map(|_| ())
+}
 async fn run_automation(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
@@ -3356,6 +3406,10 @@ async fn execute_automation(s: &AppState, a: &Automation, trigger: &str, reason:
             AutomationAction::RestoreScene { restore_key } => {
                 restore_scene_point(s, restore_key).await
             }
+            AutomationAction::ControlMedia {
+                device_name,
+                command,
+            } => execute_media_automation_action(s, device_name.as_deref(), command).await,
             AutomationAction::CreateNotification { message } => {
                 create_notification(s, message.clone()).await;
                 Ok(())
@@ -5355,7 +5409,8 @@ async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver
 async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> bool {
     let home = s.home.read().await;
     let mode = s.context.read().await.mode.clone();
-    let now = Utc::now().time();
+    let now = Utc::now();
+    let household = s.config.load().household.clone();
     conditions.iter().all(|condition| match condition {
         AutomationCondition::Comparison {
             capability_id,
@@ -5426,14 +5481,41 @@ async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> b
                 .and_then(|start| NaiveTime::parse_from_str(end, "%H:%M").map(|end| (start, end)));
             range.is_ok_and(|(start, end)| {
                 if start <= end {
-                    now >= start && now <= end
+                    now.time() >= start && now.time() <= end
                 } else {
-                    now >= start || now <= end
+                    now.time() >= start || now.time() <= end
                 }
             })
         }
         AutomationCondition::HouseholdMode { mode: expected } => *expected == mode,
+        AutomationCondition::SunBelowHorizon { offset_minutes } => {
+            sun_below_horizon(&household, now, *offset_minutes)
+        }
     })
+}
+
+fn sun_below_horizon(
+    household: &config::HouseholdConfig,
+    now: chrono::DateTime<Utc>,
+    offset_minutes: i32,
+) -> bool {
+    let (Some(latitude), Some(longitude)) = (household.latitude, household.longitude) else {
+        return false;
+    };
+    let Some(coordinates) = Coordinates::new(latitude, longitude) else {
+        return false;
+    };
+    let solar_day = SolarDay::new(coordinates, now.date_naive());
+    let offset = Duration::minutes(i64::from(offset_minutes));
+    let Some(sunrise) = solar_day.event_time(SolarEvent::Sunrise) else {
+        return false;
+    };
+    let Some(sunset) = solar_day.event_time(SolarEvent::Sunset) else {
+        return false;
+    };
+    let sunrise = sunrise + offset;
+    let sunset = sunset + offset;
+    now < sunrise || now >= sunset
 }
 
 fn capability_comparison_matches(
@@ -5514,6 +5596,7 @@ mod tests {
     use super::*;
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
+    use chrono::TimeZone;
 
     #[test]
     fn auth_roles_enforce_mutation_boundaries() {
@@ -5963,6 +6046,25 @@ mod tests {
         }
         assert!(valid_restore_key("media_lounge"));
         assert!(!valid_restore_key("media lounge"));
+    }
+
+    #[test]
+    fn solar_condition_tracks_real_sunset_instead_of_a_fixed_hour() {
+        let household = config::HouseholdConfig {
+            latitude: Some(51.5074),
+            longitude: Some(-0.1278),
+            ..Default::default()
+        };
+        let midday = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid midday");
+        let night = Utc
+            .with_ymd_and_hms(2026, 8, 9, 22, 0, 0)
+            .single()
+            .expect("valid night");
+        assert!(!sun_below_horizon(&household, midday, 0));
+        assert!(sun_below_horizon(&household, night, 0));
     }
     #[test]
     fn capability_comparisons_apply_a_minimum_margin() {

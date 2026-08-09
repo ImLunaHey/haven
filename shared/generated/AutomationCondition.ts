@@ -3,4 +3,4 @@ import type { CapabilityValue } from "./CapabilityValue";
 import type { ComparisonOperator } from "./ComparisonOperator";
 import type { HouseholdMode } from "./HouseholdMode";
 
-export type AutomationCondition = { "type": "comparison", capability_id: string, operator: ComparisonOperator, value: CapabilityValue, } | { "type": "capability_comparison", left_capability_id: string, operator: ComparisonOperator, right_capability_id: string, margin: number, } | { "type": "room_occupancy", room_id: string, occupied: boolean, } | { "type": "time_range", start: string, end: string, } | { "type": "household_mode", mode: HouseholdMode, };
+export type AutomationCondition = { "type": "comparison", capability_id: string, operator: ComparisonOperator, value: CapabilityValue, } | { "type": "capability_comparison", left_capability_id: string, operator: ComparisonOperator, right_capability_id: string, margin: number, } | { "type": "room_occupancy", room_id: string, occupied: boolean, } | { "type": "time_range", start: string, end: string, } | { "type": "household_mode", mode: HouseholdMode, } | { "type": "sun_below_horizon", offset_minutes: number, };

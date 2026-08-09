@@ -711,6 +711,59 @@ describe("shared components", () => {
       ),
     );
   });
+  it("builds camera-driven media control actions", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger type" }),
+      "camera_event",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 type" }),
+      "control_media",
+    );
+    await screen.findByRole("option", { name: "Apple TV" });
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 media player" }),
+      "Apple TV",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 media command" }),
+      "pause",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: expect.objectContaining({ type: "camera_event" }),
+          actions: [{ type: "control_media", device_name: "Apple TV", command: "pause" }],
+        }),
+      ),
+    );
+  });
+  it("builds sunset-aware media scenes with a restore point", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Condition type" }),
+      "sun_below_horizon",
+    );
+    await userEvent.clear(screen.getByRole("spinbutton", { name: "Sunset offset" }));
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Sunset offset" }), "15");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Action 1 type" }),
+      "activate_scene_with_restore",
+    );
+    await userEvent.clear(screen.getByRole("textbox", { name: "Action 1 restore key" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Action 1 restore key" }), "media_lounge");
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conditions: [{ type: "sun_below_horizon", offset_minutes: 15 }],
+          actions: [{ type: "activate_scene_with_restore", scene_id: "scene", restore_key: "media_lounge" }],
+        }),
+      ),
+    );
+  });
   it("builds typed scene actions", async () => {
     wrap(<SceneEditor data={data} onClose={vi.fn()} />);
     await userEvent.clear(screen.getByLabelText("Scene name"));

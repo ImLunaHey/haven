@@ -45,6 +45,7 @@ export type { MediaSession } from "../../shared/generated/MediaSession";
 export type { MediaPlaybackState } from "../../shared/generated/MediaPlaybackState";
 export type { MediaItem } from "../../shared/generated/MediaItem";
 export type { MediaCommand } from "../../shared/generated/MediaCommand";
+export type { MediaControlAction } from "../../shared/generated/MediaControlAction";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

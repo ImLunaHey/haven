@@ -9,6 +9,7 @@ import type {
   AutomationTrigger,
   CameraDetectionKind,
   CameraEventKind,
+  MediaControlAction,
   MediaPlaybackState,
   Value,
 } from "../types";
@@ -22,6 +23,9 @@ type ActionDraft = {
   capabilityId: string;
   message: string;
   sceneId: string;
+  restoreKey: string;
+  mediaDevice: string;
+  mediaCommand: MediaControlAction;
   seconds: number;
   value: Value;
 };
@@ -165,6 +169,9 @@ export default function AutomationEditor({
   const [conditionEnd, setConditionEnd] = useState(
     existingCondition?.type === "time_range" ? existingCondition.end : "23:59",
   );
+  const [sunOffset, setSunOffset] = useState(
+    existingCondition?.type === "sun_below_horizon" ? existingCondition.offset_minutes : 0,
+  );
   const initialActions = automation?.actions.map<ActionDraft>((action) => ({
     type: action.type,
     capabilityId: action.type === "set_capability" ? action.capability_id : "",
@@ -172,7 +179,16 @@ export default function AutomationEditor({
       action.type === "create_notification" || action.type === "log_event"
         ? action.message
         : "",
-    sceneId: action.type === "activate_scene" ? action.scene_id : "",
+    sceneId:
+      action.type === "activate_scene" || action.type === "activate_scene_with_restore"
+        ? action.scene_id
+        : "",
+    restoreKey:
+      action.type === "activate_scene_with_restore" || action.type === "restore_scene"
+        ? action.restore_key
+        : "media_lounge",
+    mediaDevice: action.type === "control_media" ? action.device_name ?? "" : "",
+    mediaCommand: action.type === "control_media" ? action.command : "pause",
     seconds: action.type === "delay" ? action.seconds : 30,
     value: action.type === "set_capability" ? action.value : true,
   }));
@@ -185,6 +201,9 @@ export default function AutomationEditor({
             capabilityId: controls[0]?.capability.id ?? "",
             message: "Haven took care of it.",
             sceneId: data.scenes[0]?.id ?? "",
+            restoreKey: "media_lounge",
+            mediaDevice: media.data?.sessions[0]?.device_name ?? "",
+            mediaCommand: "pause",
             seconds: 30,
             value: true,
           },
@@ -253,6 +272,8 @@ export default function AutomationEditor({
         return [{ type: "time_range", start: conditionStart, end: conditionEnd }];
       if (conditionType === "household_mode")
         return [{ type: "household_mode", mode: conditionMode }];
+      if (conditionType === "sun_below_horizon")
+        return [{ type: "sun_below_horizon", offset_minutes: sunOffset }];
       return [];
     })();
     const mappedActions = actions.flatMap<AutomationAction>((action) => {
@@ -272,6 +293,12 @@ export default function AutomationEditor({
       }
       if (action.type === "activate_scene")
         return [{ type: "activate_scene", scene_id: action.sceneId }];
+      if (action.type === "activate_scene_with_restore")
+        return [{ type: "activate_scene_with_restore", scene_id: action.sceneId, restore_key: action.restoreKey }];
+      if (action.type === "restore_scene")
+        return [{ type: "restore_scene", restore_key: action.restoreKey }];
+      if (action.type === "control_media")
+        return [{ type: "control_media", device_name: action.mediaDevice || null, command: action.mediaCommand }];
       if (action.type === "delay") return [{ type: "delay", seconds: action.seconds }];
       return [{ type: action.type, message: action.message }];
     });
@@ -419,6 +446,7 @@ export default function AutomationEditor({
           <option value="room_occupancy">a room is occupied</option>
           <option value="time_range">it is within a time range</option>
           <option value="household_mode">the household is home</option>
+          <option value="sun_below_horizon">the sun is below the horizon</option>
         </select>
         {conditionType === "comparison" && <>
           <select value={conditionCapability} onChange={(event) => setConditionCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name}</option>)}</select>
@@ -444,6 +472,7 @@ export default function AutomationEditor({
         {conditionType === "room_occupancy" && <><select value={conditionRoom} onChange={(event) => setConditionRoom(event.target.value)}>{data.home.rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select><select aria-label="Occupancy state" value={conditionOccupied ? "occupied" : "empty"} onChange={(event) => setConditionOccupied(event.target.value === "occupied")}><option value="occupied">is occupied</option><option value="empty">is empty</option></select></>}
         {conditionType === "time_range" && <><input aria-label="Condition start" type="time" value={conditionStart} onChange={(event) => setConditionStart(event.target.value)} /><input aria-label="Condition end" type="time" value={conditionEnd} onChange={(event) => setConditionEnd(event.target.value)} /></>}
         {conditionType === "household_mode" && <select aria-label="Household mode" value={conditionMode} onChange={(event) => setConditionMode(event.target.value as typeof conditionMode)}><option value="home">Home</option><option value="away">Away</option><option value="night">Night</option><option value="holiday">Holiday</option></select>}
+        {conditionType === "sun_below_horizon" && <><input aria-label="Sunset offset" type="number" min="-180" max="180" value={sunOffset} onChange={(event) => setSunOffset(Number(event.target.value))} /><span>minutes after sunset</span></>}
       </div>
       <div className="rule-line then">
         <strong>THEN</strong>
@@ -453,6 +482,9 @@ export default function AutomationEditor({
               <select value={action.type} onChange={(event) => updateAction(index, { type: event.target.value as AutomationAction["type"] })} aria-label={`Action ${index + 1} type`}>
                 <option value="set_capability">set a device</option>
                 <option value="activate_scene">activate a scene</option>
+                <option value="activate_scene_with_restore">activate a scene and remember the room</option>
+                <option value="restore_scene">restore the remembered room</option>
+                <option value="control_media">control media playback</option>
                 <option value="create_notification">send a notification</option>
                 <option value="delay">wait</option>
                 <option value="log_event">record an activity</option>
@@ -470,13 +502,15 @@ export default function AutomationEditor({
                   ? <select aria-label={`Action ${index + 1} value`} value={action.value === false ? "off" : "on"} onChange={(event) => updateAction(index, { value: event.target.value === "on" })}><option value="on">On</option><option value="off">Off</option></select>
                   : <input aria-label={`Action ${index + 1} value`} type="number" value={typeof action.value === "number" ? action.value : 70} onChange={(event) => updateAction(index, { value: Number(event.target.value) })} />;
               })()}
-              {action.type === "activate_scene" && <select value={action.sceneId} onChange={(event) => updateAction(index, { sceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select>}
+              {(action.type === "activate_scene" || action.type === "activate_scene_with_restore") && <select aria-label={`Action ${index + 1} scene`} value={action.sceneId} onChange={(event) => updateAction(index, { sceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select>}
+              {(action.type === "activate_scene_with_restore" || action.type === "restore_scene") && <input aria-label={`Action ${index + 1} restore key`} value={action.restoreKey} onChange={(event) => updateAction(index, { restoreKey: event.target.value })} placeholder="media_lounge" />}
+              {action.type === "control_media" && <><select aria-label={`Action ${index + 1} media player`} value={action.mediaDevice} onChange={(event) => updateAction(index, { mediaDevice: event.target.value })}><option value="">Any active player</option>{media.data?.sessions.map((session) => <option value={session.device_name} key={session.id}>{session.device_name}</option>)}</select><select aria-label={`Action ${index + 1} media command`} value={action.mediaCommand} onChange={(event) => updateAction(index, { mediaCommand: event.target.value as MediaControlAction })}><option value="pause">Pause</option><option value="resume">Resume</option><option value="stop">Stop</option></select></>}
               {(action.type === "create_notification" || action.type === "log_event") && <input aria-label={`Action ${index + 1} message`} value={action.message} onChange={(event) => updateAction(index, { message: event.target.value })} />}
               {action.type === "delay" && <><input aria-label={`Action ${index + 1} delay`} type="number" min="0" value={action.seconds} onChange={(event) => updateAction(index, { seconds: Number(event.target.value) })} /><span>seconds</span></>}
               {actions.length > 1 && <button className="rule-remove" onClick={() => setActions((current) => current.filter((_, item) => item !== index))} aria-label={`Remove action ${index + 1}`}><X /></button>}
             </div>
           ))}
-          <button className="rule-add" onClick={() => setActions((current) => [...current, { type: "set_capability", capabilityId: controls[0]?.capability.id ?? "", message: "Haven took care of it.", sceneId: data.scenes[0]?.id ?? "", seconds: 30, value: true }])}><Plus /> Add action</button>
+          <button className="rule-add" onClick={() => setActions((current) => [...current, { type: "set_capability", capabilityId: controls[0]?.capability.id ?? "", message: "Haven took care of it.", sceneId: data.scenes[0]?.id ?? "", restoreKey: "media_lounge", mediaDevice: media.data?.sessions[0]?.device_name ?? "", mediaCommand: "pause", seconds: 30, value: true }])}><Plus /> Add action</button>
         </div>
       </div>
       {(create.error || update.error) && <p role="alert">Haven couldn’t save this automation. Check each step and try again.</p>}
