@@ -505,6 +505,8 @@ pub struct CameraDevice {
     pub model: String,
     pub online: bool,
     pub recording: bool,
+    pub recording_mode: CameraRecordingMode,
+    pub motion_detection: bool,
     pub firmware: Option<String>,
     pub ip_address: Option<String>,
     pub network_client_id: Option<String>,
@@ -517,6 +519,22 @@ pub struct CameraDevice {
     pub microphone_enabled: bool,
     pub last_seen: Option<DateTime<Utc>>,
     pub channels: Vec<CameraChannel>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraRecordingMode {
+    Never,
+    Detections,
+    Always,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CameraRecordingInput {
+    pub mode: CameraRecordingMode,
+    pub motion_detection: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]

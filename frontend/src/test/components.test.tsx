@@ -59,6 +59,7 @@ import NetworkPortGrid from "../components/NetworkPortGrid";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import CameraCard from "../components/CameraCard";
 import CameraDetailModal from "../components/CameraDetailModal";
+import CameraRecordingControls from "../components/CameraRecordingControls";
 import CameraLivePreview from "../components/CameraLivePreview";
 import CameraEventTimeline from "../components/CameraEventTimeline";
 import CameraEventModal from "../components/CameraEventModal";
@@ -85,6 +86,7 @@ vi.mock("../api", () => ({
     energy: vi.fn(),
     network: vi.fn(),
     cameras: vi.fn(),
+    updateCameraRecording: vi.fn(),
     cameraEvents: vi.fn(),
     media: vi.fn(),
     mediaLibrary: vi.fn(),
@@ -345,6 +347,8 @@ const protectCamera: CameraDevice = {
   model: "G5 Flex",
   online: true,
   recording: false,
+  recording_mode: "never",
+  motion_detection: false,
   firmware: "5.3.95",
   ip_address: "10.0.0.103",
   network_client_id: "camera-client",
@@ -454,6 +458,7 @@ beforeEach(() => {
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
+  vi.mocked(api.updateCameraRecording).mockResolvedValue();
   vi.mocked(api.cameraEvents).mockResolvedValue([protectEvent]);
   vi.mocked(api.media).mockResolvedValue(mediaOverview);
   vi.mocked(api.mediaLibrary).mockResolvedValue(mediaLibrary);
@@ -1341,6 +1346,14 @@ describe("page components", () => {
   it("renders a camera live preview from Haven's local proxy", () => {
     wrap(<CameraLivePreview cameraId={protectCamera.id} cameraName={protectCamera.name} online />);
     expect(screen.getByRole("img", { name: "Balcony camera live preview" })).toHaveAttribute("src", expect.stringContaining("/api/cameras/protect-camera/snapshot"));
+  });
+  it("changes Protect recording through the backend", async () => {
+    wrap(<CameraRecordingControls camera={protectCamera} />);
+    await userEvent.click(screen.getByRole("button", { name: "Detections" }));
+    expect(api.updateCameraRecording).toHaveBeenCalledWith(protectCamera.id, {
+      mode: "detections",
+      motion_detection: true,
+    });
   });
   it("opens camera details from a camera card", async () => {
     const onOpen = vi.fn();

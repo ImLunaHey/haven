@@ -408,6 +408,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/network", get(network))
         .route("/api/cameras", get(cameras))
         .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
+        .route("/api/cameras/{id}/recording", put(update_camera_recording))
         .route("/api/camera-events", get(camera_events))
         .route(
             "/api/camera-events/{id}/thumbnail",
@@ -708,7 +709,11 @@ async fn authorize_request(
 fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
     match role {
         UserRole::Owner => true,
-        UserRole::Member => method != Method::DELETE && path != "/api/backups/restore",
+        UserRole::Member => {
+            method != Method::DELETE
+                && path != "/api/backups/restore"
+                && !path.ends_with("/recording")
+        }
         UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
     }
 }
@@ -1340,6 +1345,70 @@ async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
 }
 async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
     Json(s.cameras.read().await.clone())
+}
+
+async fn update_camera_recording(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(input): Json<CameraRecordingInput>,
+) -> Result<StatusCode, StatusCode> {
+    if !safe_jellyfin_id(&id) || !s.cameras.read().await.iter().any(|camera| camera.id == id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let config = s.config.load().unifi.clone();
+    if !config.enabled || !config.protect_enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let (client, base) = shared_authenticated_unifi_client(&s, &config)
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mode = match input.mode {
+        CameraRecordingMode::Never => "never",
+        CameraRecordingMode::Detections => "detections",
+        CameraRecordingMode::Always => "always",
+    };
+    let response = client
+        .patch(format!("{base}/proxy/protect/api/cameras/{id}"))
+        .json(&serde_json::json!({
+            "recordingSettings": {
+                "mode": mode,
+                "enableMotionDetection": input.motion_detection
+            }
+        }))
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            *s.unifi_session.lock().await = None;
+            return Err(StatusCode::FORBIDDEN);
+        }
+        tracing::warn!(status = %response.status(), camera_id = %id, "Protect rejected camera recording settings");
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    if let Some(camera) = s
+        .cameras
+        .write()
+        .await
+        .iter_mut()
+        .find(|camera| camera.id == id)
+    {
+        camera.recording_mode = input.mode;
+        camera.motion_detection = input.motion_detection;
+    }
+    let _ = s.tx.send(RealtimeEvent::CamerasChanged);
+    record_activity(
+        &s,
+        "camera",
+        "Camera recording settings changed".into(),
+        "An owner updated a local Protect camera.".into(),
+        format!("Recording mode is now {mode}."),
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -5849,6 +5918,11 @@ mod tests {
             "/api/backups/restore"
         ));
         assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::PUT,
+            "/api/cameras/camera/recording"
+        ));
         assert!(!role_allows(
             &UserRole::Viewer,
             &Method::POST,

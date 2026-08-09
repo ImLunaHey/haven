@@ -1,5 +1,6 @@
 use crate::domain::{
-    CameraChannel, CameraDetectionKind, CameraDevice, CameraEvent, CameraEventKind, NetworkOverview,
+    CameraChannel, CameraDetectionKind, CameraDevice, CameraEvent, CameraEventKind,
+    CameraRecordingMode, NetworkOverview,
 };
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
@@ -170,6 +171,18 @@ fn parse_camera(camera: &Value, network: &NetworkOverview) -> Option<CameraDevic
             .get("isRecording")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        recording_mode: match camera
+            .pointer("/recordingSettings/mode")
+            .and_then(Value::as_str)
+        {
+            Some("always") => CameraRecordingMode::Always,
+            Some("detections") => CameraRecordingMode::Detections,
+            _ => CameraRecordingMode::Never,
+        },
+        motion_detection: camera
+            .pointer("/recordingSettings/enableMotionDetection")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         firmware: string(camera, "firmwareVersion"),
         ip_address,
         network_client_id: network_client.map(|client| client.id.clone()),
@@ -263,7 +276,7 @@ mod tests {
             download_bps: 0.0,
             upload_bps: 0.0,
         };
-        let payload = br#"{"cameras":[{"id":"camera","name":"Balcony camera","marketName":"G5 Flex","mac":"AABBCCDDEEFF","host":"10.0.0.10","isConnected":true,"isRecording":true,"isMicEnabled":true,"featureFlags":{"hasSmartDetect":true},"channels":[{"id":0,"name":"High","width":2688,"height":1512,"fps":30}]}]}"#;
+        let payload = br#"{"cameras":[{"id":"camera","name":"Balcony camera","marketName":"G5 Flex","mac":"AABBCCDDEEFF","host":"10.0.0.10","isConnected":true,"isRecording":true,"isMicEnabled":true,"recordingSettings":{"mode":"detections","enableMotionDetection":true},"featureFlags":{"hasSmartDetect":true},"channels":[{"id":0,"name":"High","width":2688,"height":1512,"fps":30}]}]}"#;
         let cameras = parse_cameras(payload, &network).expect("valid Protect payload");
         assert_eq!(cameras.len(), 1);
         assert_eq!(
@@ -273,6 +286,8 @@ mod tests {
         assert_eq!(cameras[0].connected_to.as_deref(), Some("Lounge switch"));
         assert_eq!(cameras[0].poe_power_w, Some(4.2));
         assert!(cameras[0].has_smart_detect);
+        assert_eq!(cameras[0].recording_mode, CameraRecordingMode::Detections);
+        assert!(cameras[0].motion_detection);
         assert_eq!(cameras[0].channels[0].width, 2688);
     }
 
@@ -284,6 +299,8 @@ mod tests {
             model: "G5 Flex".into(),
             online: true,
             recording: true,
+            recording_mode: CameraRecordingMode::Detections,
+            motion_detection: true,
             firmware: None,
             ip_address: None,
             network_client_id: None,

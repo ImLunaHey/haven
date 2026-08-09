@@ -32,6 +32,7 @@ import type {
   DeviceDetail,
   CameraDevice,
   CameraEvent,
+  CameraRecordingInput,
   MediaOverview,
   MediaItem,
   MediaCommand,
@@ -79,6 +80,12 @@ export const api = {
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
   cameras: () => request<CameraDevice[]>("/api/cameras"),
+  updateCameraRecording: (id: string, input: CameraRecordingInput) =>
+    requestStatus(`/api/cameras/${id}/recording`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
   cameraEvents: (cameraId?: string, limit = 100) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (cameraId) params.set("camera_id", cameraId);
