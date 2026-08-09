@@ -399,6 +399,51 @@ pub struct DeviceDiagnostic {
     pub detail: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum CertificationCheckStatus {
+    Passed,
+    NeedsEvidence,
+    Blocked,
+    NotApplicable,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceCertificationState {
+    Certified,
+    NeedsEvidence,
+    Blocked,
+    TestOnly,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct DeviceCertificationCheck {
+    pub id: String,
+    pub label: String,
+    pub status: CertificationCheckStatus,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct DeviceCertification {
+    pub id: Uuid,
+    pub device_id: Uuid,
+    pub device_name: String,
+    pub room_name: String,
+    pub manufacturer: Option<String>,
+    pub model: Option<String>,
+    pub protocol: Option<String>,
+    pub firmware: Option<String>,
+    pub state: DeviceCertificationState,
+    pub checks: Vec<DeviceCertificationCheck>,
+    pub completed_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DeviceTimelineEvent {

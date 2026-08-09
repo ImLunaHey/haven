@@ -63,6 +63,7 @@ struct AppState {
     context: Arc<RwLock<HouseholdContext>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     device_events: Arc<RwLock<VecDeque<DeviceTimelineEvent>>>,
+    certifications: Arc<RwLock<VecDeque<DeviceCertification>>>,
     cameras: Arc<RwLock<Vec<CameraDevice>>>,
     camera_events: Arc<RwLock<VecDeque<CameraEvent>>>,
     protect_events_initialized: Arc<AtomicBool>,
@@ -329,6 +330,7 @@ async fn main() -> anyhow::Result<()> {
                 calendar: vec![],
                 todos: vec![],
                 scene_restore_points: HashMap::new(),
+                certifications: VecDeque::new(),
                 pending_automations: VecDeque::new(),
             })
     } else {
@@ -343,6 +345,7 @@ async fn main() -> anyhow::Result<()> {
             calendar: vec![],
             todos: vec![],
             scene_restore_points: HashMap::new(),
+            certifications: VecDeque::new(),
             pending_automations: VecDeque::new(),
         }
     };
@@ -388,6 +391,7 @@ async fn main() -> anyhow::Result<()> {
         context: Arc::new(RwLock::new(initial_context)),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         device_events: Arc::new(RwLock::new(VecDeque::with_capacity(1000))),
+        certifications: Arc::new(RwLock::new(snapshot.certifications)),
         cameras: Arc::new(RwLock::new(Vec::new())),
         camera_events: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
         protect_events_initialized: Arc::new(AtomicBool::new(false)),
@@ -507,6 +511,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}", get(device))
         .route("/api/devices/{id}/details", get(device_detail))
+        .route(
+            "/api/devices/{id}/certification",
+            get(device_certification).post(run_device_certification),
+        )
+        .route("/api/certifications", get(device_certifications))
         .route(
             "/api/devices/{id}/firmware",
             get(zigbee_ota_status)
@@ -945,6 +954,7 @@ async fn restore_backup(
     *state.calendar.write().await = snapshot.calendar;
     *state.todos.write().await = snapshot.todos;
     *state.scene_restore_points.write().await = snapshot.scene_restore_points;
+    *state.certifications.write().await = snapshot.certifications;
     *state.pending_automations.write().await = snapshot.pending_automations;
     *state.history.write().await = bundle.history.into_iter().collect();
     if let Some(context) = snapshot.context {
@@ -968,6 +978,7 @@ async fn platform_snapshot(state: &AppState) -> storage::PlatformSnapshot {
         calendar: state.calendar.read().await.clone(),
         todos: state.todos.read().await.clone(),
         scene_restore_points: state.scene_restore_points.read().await.clone(),
+        certifications: state.certifications.read().await.clone(),
         pending_automations: state.pending_automations.read().await.clone(),
     }
 }
@@ -1007,6 +1018,14 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
         .iter()
         .any(|point| !point.value.is_finite() || !capability_ids.contains(&point.capability_id))
     {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let mut certification_ids = HashSet::new();
+    if bundle.snapshot.certifications.iter().any(|certification| {
+        !certification_ids.insert(certification.id)
+            || !device_ids.contains(&certification.device_id)
+            || certification.checks.is_empty()
+    }) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let mut scene_ids = HashSet::new();
@@ -1304,6 +1323,7 @@ async fn checkpoint_platform(state: AppState) {
             calendar: state.calendar.read().await.clone(),
             todos: state.todos.read().await.clone(),
             scene_restore_points: state.scene_restore_points.read().await.clone(),
+            certifications: state.certifications.read().await.clone(),
             pending_automations: state.pending_automations.read().await.clone(),
         };
         if let Err(error) = storage::save(&pool, &snapshot).await {
@@ -2752,6 +2772,304 @@ async fn device_detail(
     }))
 }
 
+async fn device_certifications(State(state): State<AppState>) -> Json<Vec<DeviceCertification>> {
+    Json(state.certifications.read().await.iter().cloned().collect())
+}
+
+async fn device_certification(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<DeviceCertification>, StatusCode> {
+    state
+        .certifications
+        .read()
+        .await
+        .iter()
+        .find(|certification| certification.device_id == id)
+        .cloned()
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+async fn run_device_certification(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<(StatusCode, Json<DeviceCertification>), StatusCode> {
+    let (device, room_name) = {
+        let home = state.home.read().await;
+        home.rooms
+            .iter()
+            .find_map(|room| {
+                room.devices
+                    .iter()
+                    .find(|device| device.id == id)
+                    .cloned()
+                    .map(|device| (device, room.name.clone()))
+            })
+            .ok_or(StatusCode::NOT_FOUND)?
+    };
+    let events = load_device_timeline(&state, &device).await;
+    let sensor_capability_ids = device
+        .capabilities
+        .iter()
+        .filter(|capability| !capability.writable && capability.value.number().is_some())
+        .map(|capability| capability.id)
+        .collect::<Vec<_>>();
+    let history_exists = if sensor_capability_ids.is_empty() {
+        false
+    } else if let Some(pool) = &state.pool {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM sensor_history WHERE capability_id = ANY($1))",
+        )
+        .bind(&sensor_capability_ids)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(false)
+    } else {
+        state
+            .history
+            .read()
+            .await
+            .iter()
+            .any(|point| sensor_capability_ids.contains(&point.capability_id))
+    };
+    let scenes = state.scenes.read().await.clone();
+    let scene_ids = related_scene_ids(&device, &scenes);
+    let automation_ids = related_automation_ids(
+        &device,
+        &state.automations.read().await,
+        &scene_ids.iter().copied().collect(),
+    );
+    let certification = build_device_certification(
+        &device,
+        room_name,
+        &events,
+        history_exists,
+        !automation_ids.is_empty(),
+    );
+    {
+        let mut certifications = state.certifications.write().await;
+        certifications.retain(|existing| existing.device_id != id);
+        certifications.push_front(certification.clone());
+        certifications.truncate(500);
+    }
+    persist_platform_now(&state).await;
+    record_activity(
+        &state,
+        "device",
+        format!("{} acceptance check completed", device.name),
+        "Haven inspected live evidence without changing device state.".into(),
+        format!("Result: {:?}.", certification.state),
+    )
+    .await;
+    Ok((StatusCode::CREATED, Json(certification)))
+}
+
+fn certification_check(
+    id: &str,
+    label: &str,
+    status: CertificationCheckStatus,
+    detail: impl Into<String>,
+) -> DeviceCertificationCheck {
+    DeviceCertificationCheck {
+        id: id.into(),
+        label: label.into(),
+        status,
+        detail: detail.into(),
+    }
+}
+
+fn build_device_certification(
+    device: &Device,
+    room_name: String,
+    events: &[DeviceTimelineEvent],
+    history_exists: bool,
+    automated: bool,
+) -> DeviceCertification {
+    let virtual_device = device.metadata.integration.as_deref() == Some("virtual")
+        || device.metadata.protocol.as_deref() == Some("virtual");
+    let identity_complete = device.metadata.protocol.is_some()
+        && device.metadata.manufacturer.is_some()
+        && device.metadata.model.is_some();
+    let telemetry_seen = events
+        .iter()
+        .any(|event| event.event_type == "device_state_changed");
+    let writable = device
+        .capabilities
+        .iter()
+        .any(|capability| capability.writable);
+    let command_seen = events.iter().any(|event| {
+        event.event_type == "device_command_sent"
+            || matches!(event.source.as_str(), "api" | "automation" | "scene")
+    });
+    let sensor = device
+        .capabilities
+        .iter()
+        .any(|capability| !capability.writable && capability.value.number().is_some());
+    let firmware = device.capabilities.iter().find_map(|capability| {
+        (capability.kind == CapabilityKind::UpdateVersion)
+            .then(|| match &capability.value {
+                CapabilityValue::Text(value) if !value.trim().is_empty() => Some(value.clone()),
+                _ => None,
+            })
+            .flatten()
+    });
+    let checks = vec![
+        certification_check(
+            "identity",
+            "Product identity",
+            if virtual_device {
+                CertificationCheckStatus::NotApplicable
+            } else if identity_complete {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::NeedsEvidence
+            },
+            if virtual_device {
+                "Virtual devices are test fixtures, not hardware models."
+            } else if identity_complete {
+                "Protocol, manufacturer, and model are known."
+            } else {
+                "Manufacturer or model identification has not arrived yet."
+            },
+        ),
+        certification_check(
+            "availability",
+            "Live availability",
+            if device.available {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::Blocked
+            },
+            if device.available {
+                "The integration currently reports this device online."
+            } else {
+                "The device must reconnect before acceptance can complete."
+            },
+        ),
+        certification_check(
+            "capabilities",
+            "Typed capability model",
+            if device.capabilities.is_empty() {
+                CertificationCheckStatus::Blocked
+            } else {
+                CertificationCheckStatus::Passed
+            },
+            format!(
+                "{} typed capabilities are available to the state and automation engines.",
+                device.capabilities.len()
+            ),
+        ),
+        certification_check(
+            "telemetry",
+            "Realtime event path",
+            if telemetry_seen {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::NeedsEvidence
+            },
+            if telemetry_seen {
+                "At least one state event passed through persistence and realtime delivery."
+            } else {
+                "Waiting for the device to produce its first persisted state event."
+            },
+        ),
+        certification_check(
+            "history",
+            "History persistence",
+            if !sensor {
+                CertificationCheckStatus::NotApplicable
+            } else if history_exists {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::NeedsEvidence
+            },
+            if !sensor {
+                "This device has no numeric sensor values that require time-series history."
+            } else if history_exists {
+                "Numeric telemetry is present in local time-series storage."
+            } else {
+                "Waiting for the first numeric history sample."
+            },
+        ),
+        certification_check(
+            "commands",
+            "Command acknowledgement",
+            if !writable {
+                CertificationCheckStatus::NotApplicable
+            } else if command_seen {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::NeedsEvidence
+            },
+            if !writable {
+                "This is a read-only device."
+            } else if command_seen {
+                "A command was accepted through Haven's integration boundary."
+            } else {
+                "Run one safe control or automation action to prove the command path."
+            },
+        ),
+        certification_check(
+            "automation",
+            "Automated behaviour",
+            if automated {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::NeedsEvidence
+            },
+            if automated {
+                "At least one automation or coordinated scene uses this device."
+            } else {
+                "Install a useful automation before treating this device as production-ready."
+            },
+        ),
+        certification_check(
+            "firmware",
+            "Firmware visibility",
+            if virtual_device {
+                CertificationCheckStatus::NotApplicable
+            } else if firmware.is_some() {
+                CertificationCheckStatus::Passed
+            } else {
+                CertificationCheckStatus::NeedsEvidence
+            },
+            firmware
+                .as_ref()
+                .map(|version| format!("Device reports firmware {version}."))
+                .unwrap_or_else(|| "The integration has not reported a firmware version.".into()),
+        ),
+    ];
+    let state = if virtual_device {
+        DeviceCertificationState::TestOnly
+    } else if checks
+        .iter()
+        .any(|check| check.status == CertificationCheckStatus::Blocked)
+    {
+        DeviceCertificationState::Blocked
+    } else if checks
+        .iter()
+        .any(|check| check.status == CertificationCheckStatus::NeedsEvidence)
+    {
+        DeviceCertificationState::NeedsEvidence
+    } else {
+        DeviceCertificationState::Certified
+    };
+    DeviceCertification {
+        id: Uuid::new_v4(),
+        device_id: device.id,
+        device_name: device.name.clone(),
+        room_name,
+        manufacturer: device.metadata.manufacturer.clone(),
+        model: device.metadata.model.clone(),
+        protocol: device.metadata.protocol.clone(),
+        firmware,
+        state,
+        checks,
+        completed_at: Utc::now(),
+    }
+}
+
 async fn device_automation_suggestions(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -3395,6 +3713,10 @@ async fn delete_virtual_device(
         serde_json::to_string(automation)
             .is_ok_and(|document| !ids.iter().any(|id| document.contains(id)))
     });
+    s.certifications
+        .write()
+        .await
+        .retain(|certification| certification.device_id != id);
     persist_platform_now(&s).await;
     let _ = s.tx.send(RealtimeEvent::DeviceRemoved { device_id: id });
     if device
@@ -3468,12 +3790,13 @@ async fn dispatch_capability_command(
             .clone()
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         s.zigbee
-            .command(address, integration.2.kind, value)
+            .command(address, integration.2.kind, value.clone())
             .await
             .map_err(|error| {
                 tracing::warn!(%error, "native Zigbee command failed");
                 StatusCode::BAD_GATEWAY
             })?;
+        record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
     if integration.0.as_deref() == Some("matter") {
@@ -3482,12 +3805,13 @@ async fn dispatch_capability_command(
             .clone()
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         s.matter
-            .command(&address, integration.2.kind, value)
+            .command(&address, integration.2.kind, value.clone())
             .await
             .map_err(|error| {
                 tracing::warn!(%error, "native Matter command failed");
                 StatusCode::BAD_GATEWAY
             })?;
+        record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
     if integration.0.as_deref() == Some("bluetooth_gatt") {
@@ -3522,6 +3846,7 @@ async fn dispatch_capability_command(
                 tracing::warn!(%error, "Bluetooth GATT command failed");
                 StatusCode::BAD_GATEWAY
             })?;
+        record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
     if integration.0.as_deref() == Some("zigbee2mqtt") {
@@ -3536,7 +3861,7 @@ async fn dispatch_capability_command(
             .as_deref()
             .and_then(|address| address.strip_prefix("zigbee2mqtt:"))
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-        let (property, value) = zigbee2mqtt_command(&integration.2.kind, &value)
+        let (property, payload_value) = zigbee2mqtt_command(&integration.2.kind, &value)
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         publisher
             .client
@@ -3545,12 +3870,13 @@ async fn dispatch_capability_command(
                 QoS::AtLeastOnce,
                 false,
                 serde_json::to_vec(&serde_json::Value::Object(
-                    [(property.to_owned(), value)].into_iter().collect(),
+                    [(property.to_owned(), payload_value)].into_iter().collect(),
                 ))
                 .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
             )
             .await
             .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
     if integration.0.as_deref() == Some("mqtt") {
@@ -3580,6 +3906,7 @@ async fn dispatch_capability_command(
             .publish(topic, QoS::AtLeastOnce, false, payload)
             .await
             .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
     if let Some(address) = integration.1.as_deref()
@@ -3590,17 +3917,41 @@ async fn dispatch_capability_command(
             adapter: adapter.into(),
             address: adapter_address.into(),
             capability: integration.2.kind,
-            value,
+            value: value.clone(),
             timestamp: Utc::now(),
         };
         s.adapter_tx
             .send(command)
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
     apply_local_capability_command(s, id, cap, &integration.2.kind, value, source)
         .await
         .map(Some)
+}
+
+async fn record_device_command(
+    state: &AppState,
+    device_id: Uuid,
+    capability_id: Uuid,
+    value: CapabilityValue,
+    source: &str,
+) {
+    persist_device_timeline(
+        state,
+        DeviceTimelineEvent {
+            id: Uuid::new_v4(),
+            device_id,
+            event_type: "device_command_sent".into(),
+            capability_id: Some(capability_id),
+            capability_name: None,
+            value: Some(value),
+            source: source.into(),
+            timestamp: Utc::now(),
+        },
+    )
+    .await;
 }
 
 async fn apply_local_capability_command(
@@ -8786,6 +9137,49 @@ mod tests {
     }
 
     #[test]
+    fn certification_never_presents_virtual_hardware_as_verified() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.metadata.integration = Some("virtual".into());
+        device.metadata.protocol = Some("virtual".into());
+        let certification = build_device_certification(&device, "Lounge".into(), &[], false, false);
+        assert_eq!(certification.state, DeviceCertificationState::TestOnly);
+        assert!(certification.checks.iter().any(|check| {
+            check.id == "identity" && check.status == CertificationCheckStatus::NotApplicable
+        }));
+    }
+
+    #[test]
+    fn physical_certification_requires_observed_event_history_and_automation_evidence() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.metadata.integration = Some("matter".into());
+        device.metadata.protocol = Some("matter".into());
+        device.metadata.manufacturer = Some("Test maker".into());
+        device.metadata.model = Some("Test sensor".into());
+        let event = DeviceTimelineEvent {
+            id: Uuid::new_v4(),
+            device_id: device.id,
+            event_type: "device_state_changed".into(),
+            capability_id: device.capabilities.first().map(|capability| capability.id),
+            capability_name: None,
+            value: device
+                .capabilities
+                .first()
+                .map(|capability| capability.value.clone()),
+            source: "matter".into(),
+            timestamp: Utc::now(),
+        };
+        let certification =
+            build_device_certification(&device, "Lounge".into(), &[event], true, true);
+        assert_ne!(certification.state, DeviceCertificationState::Blocked);
+        assert!(certification.checks.iter().any(|check| {
+            check.id == "telemetry" && check.status == CertificationCheckStatus::Passed
+        }));
+        assert!(certification.checks.iter().any(|check| {
+            check.id == "automation" && check.status == CertificationCheckStatus::Passed
+        }));
+    }
+
+    #[test]
     fn device_relationships_include_capability_rules_and_scene_actions() {
         let device = seed::seed().0.rooms[0].devices[0].clone();
         let capability_id = device.capabilities[0].id;
@@ -8850,6 +9244,7 @@ mod tests {
                 calendar: vec![],
                 todos: vec![],
                 scene_restore_points: HashMap::new(),
+                certifications: VecDeque::new(),
                 pending_automations: VecDeque::new(),
             },
             history: vec![],

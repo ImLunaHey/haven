@@ -1,6 +1,6 @@
 use crate::domain::{
-    ActivityEntry, Automation, AutomationRun, CalendarEvent, Home, HouseholdContext, Notification,
-    Scene, SceneAction, TodoItem,
+    ActivityEntry, Automation, AutomationRun, CalendarEvent, DeviceCertification, Home,
+    HouseholdContext, Notification, Scene, SceneAction, TodoItem,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -25,6 +25,8 @@ pub struct PlatformSnapshot {
     pub todos: Vec<TodoItem>,
     #[serde(default)]
     pub scene_restore_points: HashMap<String, Vec<SceneAction>>,
+    #[serde(default)]
+    pub certifications: VecDeque<DeviceCertification>,
     pub pending_automations: VecDeque<PendingAutomationExecution>,
 }
 
@@ -96,6 +98,7 @@ mod tests {
             calendar: Vec::new(),
             todos: Vec::new(),
             scene_restore_points: HashMap::from([("media_lounge".into(), vec![action.clone()])]),
+            certifications: VecDeque::new(),
             pending_automations: VecDeque::from([pending.clone()]),
         };
         let document = serde_json::to_value(&snapshot).expect("snapshot serializes");
