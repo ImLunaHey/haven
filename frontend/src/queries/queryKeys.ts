@@ -29,6 +29,7 @@ export const queryKeys = {
   deviceCertification: (deviceId?: string) => ["device-certifications", deviceId] as const,
   deviceAutomationSuggestions: (deviceId?: string) =>
     ["devices", deviceId, "automation-suggestions"] as const,
+  automationPacks: ["automation-packs"] as const,
   calendar: ["calendar"] as const,
   todos: ["todos"] as const,
   weather: (hours: number) => ["weather", hours] as const,

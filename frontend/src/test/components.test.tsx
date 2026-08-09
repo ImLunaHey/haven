@@ -136,6 +136,8 @@ vi.mock("../api", () => ({
     weather: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
+    automationPacks: vi.fn(),
+    installAutomationPack: vi.fn(),
     schedules: vi.fn(),
     discoveredDevices: vi.fn(),
     claimDiscoveredDevice: vi.fn(),
@@ -638,6 +640,8 @@ beforeEach(() => {
   });
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
+  vi.mocked(api.automationPacks).mockResolvedValue([]);
+  vi.mocked(api.installAutomationPack).mockResolvedValue([]);
   vi.mocked(api.schedules).mockResolvedValue([]);
   vi.mocked(api.discoveredDevices).mockResolvedValue([]);
   vi.mocked(api.claimDiscoveredDevice).mockResolvedValue(light);

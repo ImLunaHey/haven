@@ -48,6 +48,7 @@ import type {
   ZigbeeBackupStatus,
   ZigbeeOtaStatus,
   AutomationSuggestion,
+  AutomationPack,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
   MatterCommissioningStatus,
@@ -102,6 +103,9 @@ export const api = {
     request<Automation[]>(`/api/devices/${id}/automation-suggestions/${encodeURIComponent(key)}`, {
       method: "POST",
     }),
+  automationPacks: () => request<AutomationPack[]>("/api/automation-packs"),
+  installAutomationPack: (id: string) =>
+    request<Automation[]>(`/api/automation-packs/${encodeURIComponent(id)}/install`, { method: "POST" }),
   virtualDeviceTemplates: () =>
     request<VirtualDeviceTemplateInfo[]>("/api/virtual-devices/templates"),
   createVirtualDevice: (input: CreateVirtualDeviceInput) =>

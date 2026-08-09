@@ -22,6 +22,7 @@ import { useDeleteAutomation } from "../queries/useDeleteAutomation";
 import { useRunAutomation } from "../queries/useRunAutomation";
 import { useSchedulesQuery } from "../queries/useSchedulesQuery";
 import { useUpdateAutomation } from "../queries/useUpdateAutomation";
+import AutomationPacks from "../components/AutomationPacks";
 
 function describeTrigger(automation: Automation) {
   const description = (() => {
@@ -109,6 +110,7 @@ export default function AutomationsPage({
           onClose={() => setEditor({ open: false })}
         />
       )}
+      <AutomationPacks />
       <section className="panel schedule-panel">
         <div className="schedule-heading">
           <div>

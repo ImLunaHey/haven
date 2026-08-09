@@ -477,6 +477,26 @@ pub struct AutomationSuggestion {
     pub automation_count: usize,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum AutomationPackState {
+    Ready,
+    Installed,
+    MissingRequirements,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct AutomationPack {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub state: AutomationPackState,
+    pub automation_count: usize,
+    pub missing_requirements: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Room {
