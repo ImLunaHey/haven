@@ -136,6 +136,26 @@ poll_seconds = 30
 name = "Haven host"
 disk_path = "/"
 
+[local_sensors]
+# Small, entirely local service integrations. They publish the Haven startup
+# timestamp, route-selected LAN address, current CPU frequency, home season and
+# running version as normal typed devices. World clocks accept IANA timezones
+# and chrono formatting strings. All settings hot-reload.
+enabled = false
+poll_seconds = 30
+uptime = true
+local_ip = true
+cpu_speed = true
+season = true
+version = true
+season_type = "meteorological" # or astronomical
+
+# [[local_sensors.worldclocks]]
+# id = "tokyo"
+# name = "Tokyo"
+# timezone = "Asia/Tokyo"
+# format = "%H:%M"
+
 [generic_camera]
 # Proxy local HTTP(S) snapshot cameras without exposing source URLs or
 # credentials to browsers. Changes hot-reload. These cameras appear in the

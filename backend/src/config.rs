@@ -27,6 +27,7 @@ pub struct Config {
     pub rest: RestConfig,
     pub nut: NutConfig,
     pub moon: MoonConfig,
+    pub local_sensors: LocalSensorConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -472,6 +473,51 @@ impl Default for NutDeviceConfig {
 pub struct MoonConfig {
     pub enabled: bool,
     pub poll_seconds: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct LocalSensorConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub uptime: bool,
+    pub local_ip: bool,
+    pub cpu_speed: bool,
+    pub season: bool,
+    pub version: bool,
+    pub season_type: SeasonTrackingType,
+    pub worldclocks: Vec<WorldClockConfig>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SeasonTrackingType {
+    Meteorological,
+    Astronomical,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct WorldClockConfig {
+    pub id: String,
+    pub name: String,
+    pub timezone: String,
+    pub format: String,
+}
+
+impl Default for LocalSensorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 30,
+            uptime: true,
+            local_ip: true,
+            cpu_speed: true,
+            season: true,
+            version: true,
+            season_type: SeasonTrackingType::Meteorological,
+            worldclocks: Vec::new(),
+        }
+    }
 }
 
 impl Default for MoonConfig {
@@ -1327,6 +1373,30 @@ impl Config {
             "{}: moon.poll_seconds must be between 60 and 86400",
             path.display()
         );
+        anyhow::ensure!(
+            (5..=3_600).contains(&self.local_sensors.poll_seconds),
+            "{}: local_sensors.poll_seconds must be between 5 and 3600",
+            path.display()
+        );
+        let mut worldclock_ids = std::collections::HashSet::new();
+        for clock in &self.local_sensors.worldclocks {
+            let safe_id = !clock.id.is_empty()
+                && clock.id.len() <= 80
+                && clock.id.chars().all(|character| {
+                    character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
+                });
+            anyhow::ensure!(
+                safe_id
+                    && worldclock_ids.insert(clock.id.to_ascii_lowercase())
+                    && !clock.name.trim().is_empty()
+                    && clock.name.len() <= 100
+                    && clock.timezone.parse::<chrono_tz::Tz>().is_ok()
+                    && !clock.format.is_empty()
+                    && clock.format.len() <= 100,
+                "{}: world clocks require a unique safe id, name, IANA timezone and bounded format",
+                path.display()
+            );
+        }
         for schedule in &self.schedules {
             anyhow::ensure!(
                 !schedule.id.trim().is_empty(),

@@ -23,6 +23,7 @@ rpassword = "7.4"
 rand = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["cookies", "json", "query", "rustls", "stream"] }
 chrono = { version = "0.4.45", features = ["serde"] }
+chrono-tz = "0.10"
 futures = "0.3.33"
 hex = "0.4"
 hap-controller = { version = "3.1", features = ["ble"] }

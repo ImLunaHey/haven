@@ -31,7 +31,7 @@ use btleplug::{
     },
     platform::Manager,
 };
-use chrono::{Datelike, Duration, NaiveTime, Timelike, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveTime, Timelike, Utc};
 use config::Config;
 use domain::*;
 use futures::{SinkExt, StreamExt, future::BoxFuture};
@@ -76,6 +76,7 @@ struct AppState {
     adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
     pool: Option<PgPool>,
     started: Instant,
+    started_at: DateTime<Utc>,
     config: Arc<ArcSwap<Config>>,
     config_path: Option<Arc<PathBuf>>,
     config_write_lock: Arc<Mutex<()>>,
@@ -94,6 +95,7 @@ struct AppState {
     ping_status: Arc<RwLock<String>>,
     wake_on_lan_status: Arc<RwLock<String>>,
     system_monitor_status: Arc<RwLock<String>>,
+    local_sensors_status: Arc<RwLock<String>>,
     weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
     media: Arc<RwLock<MediaOverview>>,
     media_library: Arc<RwLock<Vec<MediaItem>>>,
@@ -421,6 +423,7 @@ async fn main() -> anyhow::Result<()> {
         adapter_tx,
         pool,
         started: Instant::now(),
+        started_at: Utc::now(),
         config: Arc::new(ArcSwap::from_pointee(config)),
         config_path: state_config_path,
         config_write_lock: Arc::new(Mutex::new(())),
@@ -439,6 +442,7 @@ async fn main() -> anyhow::Result<()> {
         ping_status: Arc::new(RwLock::new("disabled".into())),
         wake_on_lan_status: Arc::new(RwLock::new("disabled".into())),
         system_monitor_status: Arc::new(RwLock::new("disabled".into())),
+        local_sensors_status: Arc::new(RwLock::new("disabled".into())),
         weather_forecast: Arc::new(RwLock::new(None)),
         media: Arc::new(RwLock::new(MediaOverview {
             status: "disabled".into(),
@@ -527,6 +531,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(ping_adapter(state.clone()));
     tokio::spawn(wake_on_lan_adapter(state.clone()));
     tokio::spawn(system_monitor_adapter(state.clone()));
+    tokio::spawn(local_sensors_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
     tokio::spawn(resume_pending_automations(state.clone()));
     let protected = Router::new()
@@ -1376,13 +1381,18 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let ping = s.ping_status.read().await.clone();
     let wake_on_lan = s.wake_on_lan_status.read().await.clone();
     let system_monitor = s.system_monitor_status.read().await.clone();
+    let local_sensors = s.local_sensors_status.read().await.clone();
     let zigbee = s.zigbee.integration_status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"moon":moon,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"moon":moon,"uptime":local_sensor_health(config.local_sensors.enabled && config.local_sensors.uptime, &local_sensors),"local_ip":local_sensor_health(config.local_sensors.enabled && config.local_sensors.local_ip, &local_sensors),"cpuspeed":local_sensor_health(config.local_sensors.enabled && config.local_sensors.cpu_speed, &local_sensors),"season":local_sensor_health(config.local_sensors.enabled && config.local_sensors.season, &local_sensors),"version":local_sensor_health(config.local_sensors.enabled && config.local_sensors.version, &local_sensors),"worldclock":local_sensor_health(config.local_sensors.enabled && !config.local_sensors.worldclocks.is_empty(), &local_sensors),"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
+}
+
+fn local_sensor_health(enabled: bool, status: &str) -> &str {
+    if enabled { status } else { "disabled" }
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(2));
@@ -8567,6 +8577,66 @@ async fn system_monitor_adapter(state: AppState) {
                 )
                 .await;
                 *state.system_monitor_status.write().await = "connected".into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn local_sensors_adapter(state: AppState) {
+    const PROTOCOLS: [&str; 6] = [
+        "uptime",
+        "local_ip",
+        "cpuspeed",
+        "season",
+        "version",
+        "worldclock",
+    ];
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().local_sensors.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if changed || !config.enabled {
+            state
+                .discoveries
+                .write()
+                .await
+                .retain(|device| !PROTOCOLS.contains(&device.protocol.as_str()));
+        }
+        if !config.enabled {
+            *state.local_sensors_status.write().await = "disabled".into();
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed()
+                        >= integrations::local_sensors::polling_delay(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let latitude = state.config.load().household.latitude;
+                let (devices, failures) =
+                    integrations::local_sensors::sample(&config, latitude, state.started_at).await;
+                for device in devices {
+                    ingest_observations_with_metadata(
+                        &state,
+                        &device.address,
+                        &device.name,
+                        &device.protocol,
+                        None,
+                        Some(device.manufacturer),
+                        Some(device.model),
+                        device.observations,
+                    )
+                    .await;
+                }
+                *state.local_sensors_status.write().await = if failures == 0 {
+                    "connected"
+                } else {
+                    "degraded"
+                }
+                .into();
             }
         }
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;

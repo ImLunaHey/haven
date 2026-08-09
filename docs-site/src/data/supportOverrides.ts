@@ -130,6 +130,42 @@ export const supportOverrides = {
       "A local lunar calendar publishes Home Assistant's same eight phase values through typed discovery and automation-ready state without a cloud service.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  uptime: {
+    level: "supported",
+    summary:
+      "Haven publishes its exact UTC startup timestamp locally through typed discovery, state and automations.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  local_ip: {
+    level: "supported",
+    summary:
+      "The backend reports the LAN address selected by the operating system's active route without an external service.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  cpuspeed: {
+    level: "supported",
+    summary:
+      "Current per-core CPU frequency is sampled locally and published as a typed frequency sensor with host metadata.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  season: {
+    level: "supported",
+    summary:
+      "Meteorological and astronomical four-season tracking follows the configured home hemisphere and runs locally.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  version: {
+    level: "supported",
+    summary:
+      "The running Haven service version is exposed locally through typed discovery and realtime state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  worldclock: {
+    level: "supported",
+    summary:
+      "Hot-reloaded IANA timezone clocks support configurable display formats and flow through the normal state pipeline.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   thread: {
     level: "partial",
     summary:
