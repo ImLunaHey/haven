@@ -45,6 +45,12 @@ Haven now has a native Matter controller: persistent fabric state, production at
 
 If the exact Apple TV is not a Thread border router, run the SLZB-MR1's other radio as a standards-compliant OpenThread Border Router before testing a Thread device. Haven can provision a new Thread device directly when an operational dataset is configured, but multi-admin is the cleaner first test in this apartment.
 
+### Phase 4 â€” optional Z-Wave acceptance, not an apartment rollout
+
+Do not buy a roomful of Z-Wave devices for this apartment. If you want to certify Haven's new direct controller lane before the move, buy one **UK/EU 868 MHz 700- or 800-series USB controller** plus one region-matched S2/SmartStart mains plug with energy metering and one S2 leak or contact sensor. Check the exact SKU and frequency on the label before ordering; North American 908 MHz products are incompatible and must not be imported as substitutes.
+
+Attach the radio to the Haven host, enable Z-Wave in Settings, download an NVM backup, then follow [`ZWAVE_ACCEPTANCE.md`](ZWAVE_ACCEPTANCE.md). Haven owns the serial port and supervises its bundled driver directly; it does not require Z-Wave JS UI, MQTT or Home Assistant. Keep this as a small acceptance lane until inclusion, secure commands, restart recovery, healing and backup/restore pass with the actual controller. Those portable test devices can move to the house, but choose fixed switches, locks and heating devices only after surveying the property.
+
 ## Use the hardware you already own
 
 - Run Haven, PostgreSQL and Mosquitto on the storage or Jellyfin server. Native Zigbee does not require Zigbee2MQTT. Do not buy a dedicated mini PC yet.
@@ -75,6 +81,7 @@ PIR motion is activity evidence, not reliable â€œsomeone is still sitting hereâ€
 - Fixed wall switches, in-wall relays, radiator valves, smart locks, blind motors, a wired alarm panel or a whole-home energy meter. The house wiring, neutral availability, heating system, consumer unit and door hardware determine those choices.
 - DIRIGERA, Hue Bridge, Aqara Hub or a Shelly BLU Gateway solely for Haven. The native BTHome sensors talk directly to the Haven host; Zigbee uses the open coordinator.
 - A roomful of Matter-over-Thread bulbs or sensors before the single-device acceptance test passes. Haven supports commissioning and secure sessions, but real products still need per-model certification, subscription-recovery and command testing.
+- A large Z-Wave mesh before one region-correct controller, one mains device and one battery sensor complete the acceptance checklist. Never buy a controller or device for the wrong radio region.
 - Another UniFi Protect camera solely for Haven. The existing G5 Flex already has local live preview, Network/PoE identity, event timelines, retained thumbnail/clip playback and person-detection automation triggers. Add cameras only where they serve a real security need. Talkback remains unsupported, and the dedicated controller account must be granted Protect management permission before Haven can switch the current camera to detection-only recording.
 - Smart power control for the PS5, Apple TV, servers or network. Presence/playback and graceful shutdown are software integration tasks, not relay tasks.
 - Cheap mains relays of uncertain certification. Anything inside a wall or consumer unit should be selected for the final property and installed by a qualified electrician.
@@ -85,8 +92,9 @@ PIR motion is activity evidence, not reliable â€œsomeone is still sitting hereâ€
 2. Complete the Phase 1 sensor/button set only after that range test.
 3. Buy the SLZB-MR1, one INSPELNING and one leak sensor. Give the EFR32 radio exclusively to Haven, create the network from Settings, then run a one-week native Zigbee soak test before expanding.
 4. Add one Matter-labelled Eve Energy through Apple Home multi-admin. Verify live state, command acknowledgement, restart recovery and at least 48 hours of stable subscriptions before trying another Matter model.
-5. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
-6. Stop. Learn from the apartment for at least a month before buying another device family.
+5. Optionally certify native Z-Wave with only the three-item Phase 4 kit; this is not required for the apartment plan.
+6. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
+7. Stop. Learn from the apartment for at least a month before buying another device family.
 
 Before installing movie-lighting routines, add the apartment latitude and longitude under `[household]` in `haven.toml`, then create real Movie Night and attention scenes after the first controllable lamps are paired. The config hot-reloads. Haven can then dim only after local sunset, capture the exact existing light state, restore it when Apple TV/Jellyfin playback stops, and pause playback when the balcony camera reports a person. No simulated light is substituted when those prerequisites are absent.
 
