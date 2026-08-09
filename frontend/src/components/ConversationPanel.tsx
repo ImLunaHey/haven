@@ -14,7 +14,7 @@ export default function ConversationPanel() {
         if (request) conversation.mutate(request, { onSuccess: () => setText("") });
       }}>
         <input aria-label="Ask Haven" placeholder="What is the Lounge temperature?" value={text} onChange={(event) => setText(event.target.value)} />
-        <button className="primary" type="submit" disabled={!text.trim() || conversation.isPending}><Send /></button>
+        <button aria-label="Send message" className="primary" type="submit" disabled={!text.trim() || conversation.isPending}><Send /></button>
       </form>
       {conversation.data && <div className="assistant-response" role="status">{conversation.data.speech}</div>}
       {conversation.isError && <div className="quiet-error">Haven couldn't process that request.</div>}

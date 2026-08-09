@@ -1237,7 +1237,7 @@ describe("shared components", () => {
   it("sends natural-language home intents", async () => {
     wrap(<ConversationPanel />);
     await userEvent.type(screen.getByRole("textbox", { name: "Ask Haven" }), "What is the Lounge temperature?");
-    await userEvent.click(screen.getByRole("button"));
+    await userEvent.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() => expect(api.conversation).toHaveBeenCalledWith("What is the Lounge temperature?", expect.anything()));
     expect(await screen.findByRole("status")).toHaveTextContent("22.1°C");
   });
