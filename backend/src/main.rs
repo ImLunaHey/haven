@@ -1,6 +1,7 @@
 mod config;
 mod domain;
 pub mod integrations;
+mod matter;
 mod seed;
 mod storage;
 mod zigbee;
@@ -90,6 +91,7 @@ struct AppState {
     automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
     pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
     zigbee: zigbee::ZigbeeService,
+    matter: matter::MatterService,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -355,6 +357,7 @@ async fn main() -> anyhow::Result<()> {
     });
     let (tx, _) = broadcast::channel(256);
     let zigbee = zigbee::ZigbeeService::new(&config.zigbee, tx.clone());
+    let matter = matter::MatterService::new(&config.matter);
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();
     let (zigbee_observation_tx, zigbee_observation_rx) = mpsc::unbounded_channel();
     let (adapter_tx, _) = broadcast::channel(256);
@@ -416,6 +419,7 @@ async fn main() -> anyhow::Result<()> {
         automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
         pending_automations: Arc::new(RwLock::new(snapshot.pending_automations)),
         zigbee,
+        matter,
     };
     tokio::spawn(virtual_device_engine(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -431,6 +435,10 @@ async fn main() -> anyhow::Result<()> {
         state.config.clone(),
         state.discoveries.clone(),
         zigbee_observation_tx,
+    ));
+    tokio::spawn(matter::supervise(
+        state.matter.clone(),
+        state.config.clone(),
     ));
     tokio::spawn(zigbee_observation_engine(
         state.clone(),
@@ -531,6 +539,10 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/api/integrations/controllers",
             get(integration_controllers),
+        )
+        .route(
+            "/api/integrations/matter/commissioning",
+            get(matter_commissioning_status).post(commission_matter_device),
         )
         .route(
             "/api/integrations/zigbee/commissioning",
@@ -799,6 +811,7 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
                 && path != "/api/backups/restore"
                 && path != "/api/integrations/zigbee/network"
                 && path != "/api/integrations/zigbee/backup/export"
+                && !(method == Method::POST && path == "/api/integrations/matter/commissioning")
                 && !(method == Method::POST && path == "/api/integrations/zigbee/backup")
                 && !(method == Method::POST && path.ends_with("/firmware"))
                 && !path.ends_with("/recording")
@@ -1218,8 +1231,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let protect = s.protect_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
     let zigbee = s.zigbee.integration_status().await;
+    let matter = s.matter.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -1930,11 +1944,10 @@ async fn integration_controllers(
     State(s): State<AppState>,
 ) -> Json<Vec<IntegrationControllerStatus>> {
     let config = s.config.load();
-    let matter = config.matter.clone();
     let bluetooth_enabled = config.bluetooth.enabled;
     drop(config);
     let zigbee = s.zigbee.status().await;
-    let matter_storage = std::path::Path::new(&matter.fabric_storage).exists();
+    let matter = s.matter.status().await;
     let bluetooth_status = s.bluetooth_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
@@ -1951,20 +1964,11 @@ async fn integration_controllers(
             id: "matter".into(),
             name: "Matter controller".into(),
             enabled: matter.enabled,
-            status: if !matter.enabled {
-                "disabled"
-            } else {
-                "transport_pending"
-            }
-            .into(),
-            detail: if !matter.enabled {
-                "Enable it after a Thread border router or Wi-Fi Matter fabric is available.".into()
-            } else if matter_storage {
-                "Fabric storage exists; commissioning/session transport is not implemented yet."
-                    .into()
-            } else {
-                "Fabric storage will be created when commissioning support is enabled.".into()
-            },
+            status: serde_json::to_value(&matter.state)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "error".into()),
+            detail: matter.detail,
         },
         IntegrationControllerStatus {
             id: "bluetooth".into(),
@@ -1974,6 +1978,32 @@ async fn integration_controllers(
             detail: "Direct local advertisements, including encrypted BTHome devices.".into(),
         },
     ])
+}
+
+async fn matter_commissioning_status(
+    State(state): State<AppState>,
+) -> Json<MatterCommissioningStatus> {
+    Json(state.matter.status().await)
+}
+
+async fn commission_matter_device(
+    State(state): State<AppState>,
+    Json(input): Json<MatterCommissionInput>,
+) -> Result<Json<MatterCommissioningStatus>, (StatusCode, String)> {
+    let status = state.matter.commission(input).await.map_err(|error| {
+        let code = match error {
+            matter::MatterServiceError::InvalidInput
+            | matter::MatterServiceError::ThreadCredentialsMissing
+            | matter::MatterServiceError::WifiCredentialsMissing => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            matter::MatterServiceError::ControllerUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            matter::MatterServiceError::Commissioning(_) => StatusCode::BAD_GATEWAY,
+        };
+        (code, error.to_string())
+    })?;
+    let _ = state.tx.send(RealtimeEvent::MatterChanged);
+    Ok(Json(status))
 }
 
 async fn zigbee_commissioning_status(

@@ -47,6 +47,8 @@ import type {
   AutomationSuggestion,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
+  MatterCommissioningStatus,
+  MatterCommissionInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -129,6 +131,13 @@ export const api = {
       body: JSON.stringify(input),
     }),
   integrationControllers: () => request<IntegrationControllerStatus[]>("/api/integrations/controllers"),
+  matterCommissioning: () =>
+    request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
+  commissionMatterDevice: (input: MatterCommissionInput) =>
+    request<MatterCommissioningStatus>("/api/integrations/matter/commissioning", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   zigbeeCommissioning: () =>
     request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/commissioning"),
   startZigbeeCommissioning: (input: StartZigbeeCommissioningInput) =>

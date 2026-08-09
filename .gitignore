@@ -8,3 +8,4 @@ frontend/dist/
 *.log
 data/zigbee-network.json
 data/zigbee-ota/
+data/matter/

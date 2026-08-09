@@ -15,6 +15,7 @@ import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
+import MatterCommissioningPanel from "../components/MatterCommissioningPanel";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
@@ -95,6 +96,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           ))}
           <IntegrationControllerReadiness />
           <ZigbeeCommissioningPanel />
+          <MatterCommissioningPanel />
           <NativeDiscovery rooms={rooms} />
         </section>
         <section className="panel settings-section">

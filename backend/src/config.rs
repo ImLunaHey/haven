@@ -190,13 +190,31 @@ impl Default for ZigbeeConfig {
 pub struct MatterConfig {
     pub enabled: bool,
     pub fabric_storage: String,
+    pub paa_roots: String,
+    pub cd_roots: String,
+    pub allow_test_roots: bool,
+    pub admin_vendor_id: u16,
+    pub fabric_id: u64,
+    pub commissioner_node_id: u64,
+    pub thread_dataset_hex: String,
+    pub wifi_ssid: String,
+    pub wifi_password: String,
 }
 
 impl Default for MatterConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            fabric_storage: "data/matter".into(),
+            fabric_storage: "data/matter/controller-state.bin".into(),
+            paa_roots: String::new(),
+            cd_roots: String::new(),
+            allow_test_roots: false,
+            admin_vendor_id: 0xFFF1,
+            fabric_id: 1,
+            commissioner_node_id: 1,
+            thread_dataset_hex: String::new(),
+            wifi_ssid: String::new(),
+            wifi_password: String::new(),
         }
     }
 }
@@ -518,6 +536,37 @@ impl Config {
             path.display()
         );
         anyhow::ensure!(
+            !self.matter.fabric_storage.trim().is_empty(),
+            "{}: matter.fabric_storage cannot be empty",
+            path.display()
+        );
+        anyhow::ensure!(
+            self.matter.fabric_id != 0 && self.matter.commissioner_node_id != 0,
+            "{}: Matter fabric and commissioner node IDs must be non-zero",
+            path.display()
+        );
+        if self.matter.enabled {
+            anyhow::ensure!(
+                self.matter.allow_test_roots
+                    || (!self.matter.paa_roots.trim().is_empty()
+                        && !self.matter.cd_roots.trim().is_empty()),
+                "{}: enabled Matter requires paa_roots and cd_roots; allow_test_roots is only for development devices",
+                path.display()
+            );
+        }
+        if !self.matter.thread_dataset_hex.trim().is_empty() {
+            anyhow::ensure!(
+                hex::decode(self.matter.thread_dataset_hex.trim()).is_ok(),
+                "{}: matter.thread_dataset_hex must be hexadecimal",
+                path.display()
+            );
+        }
+        anyhow::ensure!(
+            self.matter.wifi_ssid.len() <= 32 && self.matter.wifi_password.len() <= 64,
+            "{}: Matter Wi-Fi SSID/password exceed protocol limits",
+            path.display()
+        );
+        anyhow::ensure!(
             self.household.quiet_hours_start < 24 && self.household.quiet_hours_end < 24,
             "{}: quiet hours must be between 0 and 23",
             path.display()
@@ -646,6 +695,25 @@ network_client_ids = ["CLIENT:PHONE"]"#,
         let missing: Config =
             toml::from_str("[notifications.brrr]\nenabled = true").expect("valid TOML shape");
         assert!(missing.validate(Path::new("test.toml")).is_err());
+    }
+
+    #[test]
+    fn matter_requires_explicit_attestation_trust() {
+        let production: Config = toml::from_str(
+            "[matter]\nenabled = true\npaa_roots = 'certs/paa'\ncd_roots = 'certs/cd'",
+        )
+        .expect("valid Matter config");
+        assert!(production.validate(Path::new("test.toml")).is_ok());
+
+        let unsafe_default: Config =
+            toml::from_str("[matter]\nenabled = true").expect("valid TOML shape");
+        assert!(unsafe_default.validate(Path::new("test.toml")).is_err());
+
+        let development: Config = toml::from_str(
+            "[matter]\nenabled = true\nallow_test_roots = true\nthread_dataset_hex = '0a0b'",
+        )
+        .expect("valid development config");
+        assert!(development.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]

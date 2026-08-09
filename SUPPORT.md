@@ -64,13 +64,13 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | Direct EFR32 ASHv2/EZSP TCP/serial transport, owner-confirmed encrypted network formation, atomic checksummed backup before formation, owner-only export and confirmed restore, safe resume-by-default startup, hot-reload reconnect, bounded pairing, endpoint and Basic identity interview, cluster binding, standard attribute-report configuration and typed reports, On/Off, Level and color-temperature commands, validated bounded OTA offers/cancellation, an isolated Aqara/IKEA/Sonoff quirk registry, realtime onboarding and suggested automations are software-tested. Exporting a network formed outside Haven is blocked by the current driver; the long tail of model quirks and real-radio/OTA verification remain |
 
 Native Zigbee exposes live reconnect/report/command diagnostics and includes a 24-hour acceptance runner in [`docs/ZIGBEE_SOAK.md`](docs/ZIGBEE_SOAK.md). No compatible radio is currently visible in this installation, so the hardware result remains deliberately unclaimed.
-| Matter | 🟡 | ✅ | Cluster mappings/config plus fabric-storage readiness diagnostics exist; controller commissioning/session transport pending |
-| Thread | ❌ | ✅ | Border-router discovery and credentials pending |
+| Matter | 🟡 | ✅ | Native in-process controller persists a stable local fabric, requires explicit production attestation roots, commissions QR/manual codes over IP or BLE, supports multi-admin and enumerates nodes. Attribute discovery/subscriptions and command projection into Haven capabilities are next |
+| Thread | 🟡 | ✅ | Native Matter BLE commissioning provisions a validated operational dataset. Apple border routers do not export that dataset, so their practical path is Matter multi-admin/IP commissioning; automatic border-router discovery remains |
 | Z-Wave | ❌ | ✅ | No controller adapter yet |
 | HomeKit Controller | ❌ | ✅ | No HAP controller yet |
 | Vendor/cloud integrations | 🟡 | ✅, extensive | Bidirectional authenticated adapter API is stable; individual vendor drivers remain a catalogue programme |
 
-Home Assistant’s own [Matter documentation](https://www.home-assistant.io/integrations/matter/) uses a separate Matter controller service, while its [ZHA integration](https://www.home-assistant.io/integrations/zha/) builds on zigpy and device-specific quirks. Haven will keep one Rust application where practical, but may use a narrowly scoped controller process when a mature protocol stack makes that safer than reimplementing a security-critical standard.
+Home Assistant’s own [Matter documentation](https://www.home-assistant.io/integrations/matter/) uses a separate Matter controller service, while its [ZHA integration](https://www.home-assistant.io/integrations/zha/) builds on zigpy and device-specific quirks. Haven keeps the Matter controller in the Rust service through the audited crate boundary while preserving its own protocol-neutral device model.
 
 ## Platform features
 

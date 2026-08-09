@@ -98,7 +98,21 @@ ota_storage = "data/zigbee-ota"
 
 [matter]
 enabled = false
-fabric_storage = "data/matter"
+fabric_storage = "data/matter/controller-state.bin"
+# Production commissioning verifies the device attestation certificate and
+# certification declaration against these DER trust stores.
+paa_roots = ""
+cd_roots = ""
+# Development/test devices only. Never enable this for production products.
+allow_test_roots = false
+admin_vendor_id = 65521 # 0xFFF1, CSA test vendor ID
+fabric_id = 1
+commissioner_node_id = 1
+# Optional BLE provisioning credentials. An Apple Thread border router does
+# not expose its operational dataset; use multi-admin/IP commissioning there.
+thread_dataset_hex = ""
+wifi_ssid = ""
+wifi_password = ""
 
 [bluetooth]
 enabled = false
