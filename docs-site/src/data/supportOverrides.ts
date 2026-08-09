@@ -334,6 +334,86 @@ export const supportOverrides = {
     summary: "Direct Prometheus polling publishes monitor totals and problem state.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  emby: {
+    level: "supported",
+    summary: "Direct local API polling publishes media-server identity, version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  overseerr: {
+    level: "supported",
+    summary: "Direct API-key polling publishes Seerr request-server version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  ombi: {
+    level: "supported",
+    summary: "Direct API-key polling publishes request-server version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  paperless_ngx: {
+    level: "supported",
+    summary: "Direct token-authenticated polling publishes document totals and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  volumio: {
+    level: "supported",
+    summary: "Direct local API polling publishes music-server version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  forked_daapd: {
+    level: "supported",
+    summary: "Direct local OwnTone API polling publishes library identity, version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  plex: {
+    level: "supported",
+    summary: "Direct token-authenticated identity polling publishes claimed state and server version.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  uptimerobot: {
+    level: "supported",
+    summary: "Direct authenticated API polling publishes monitor capacity and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  prometheus: {
+    level: "supported",
+    summary: "Direct API polling publishes build version, revision and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  influxdb: {
+    level: "supported",
+    summary: "Direct health polling publishes database status and version with optional token auth.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  sentry: {
+    level: "supported",
+    summary: "Direct bearer-authenticated API polling publishes service version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  cloudflare: {
+    level: "supported",
+    summary: "Direct bearer-authenticated token verification publishes status and problem state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  tailscale: {
+    level: "supported",
+    summary: "Direct API polling publishes tailnet device count and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  opnsense: {
+    level: "supported",
+    summary: "Direct local API authentication publishes firewall status and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  syncthing: {
+    level: "supported",
+    summary: "Direct API-key polling publishes node identity, uptime and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  qbittorrent: {
+    level: "supported",
+    summary: "Native Web API login retains its session and publishes application version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   jellyfin: {
     level: "supported",
     summary:

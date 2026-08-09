@@ -9030,6 +9030,7 @@ async fn local_sensors_adapter(state: AppState) {
 async fn service_monitor_adapter(state: AppState) {
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
+        .cookie_store(true)
         .build()
     {
         Ok(client) => client,

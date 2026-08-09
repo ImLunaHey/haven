@@ -130,6 +130,22 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | GitHub | ✅ | ✅ | Direct repository API polling publishes identity, open issues and last update with optional token auth |
 | GitLab CI | ✅ | ✅ | Direct project API polling publishes identity, open issues and last activity with optional token auth |
 | Uptime Kuma | ✅ | ✅ | Direct Prometheus polling publishes monitor totals and problem state |
+| Emby | ✅ | ✅ | Direct local API polling publishes media-server identity, version and connectivity |
+| Seerr | ✅ | ✅ | Direct API-key polling publishes request-server version and connectivity |
+| Ombi | ✅ | ✅ | Direct API-key polling publishes request-server version and connectivity |
+| Paperless-ngx | ✅ | ✅ | Direct token-authenticated API polling publishes document totals and connectivity |
+| Volumio | ✅ | ✅ | Direct local API polling publishes music-server version and connectivity |
+| OwnTone | ✅ | ✅ | Direct local API polling publishes library identity, version and connectivity |
+| Plex Media Server | ✅ | ✅ | Direct token-authenticated identity polling publishes claimed state and server version |
+| UptimeRobot | ✅ | ✅ | Direct authenticated API polling publishes account monitor capacity and connectivity |
+| Prometheus | ✅ | ✅ | Direct API polling publishes build version, revision and connectivity |
+| InfluxDB | ✅ | ✅ | Direct health polling publishes database status and version with optional token auth |
+| Sentry | ✅ | ✅ | Direct bearer-authenticated API polling publishes service version and connectivity |
+| Cloudflare | ✅ | ✅ | Direct bearer-authenticated token verification publishes status and problem state |
+| Tailscale | ✅ | ✅ | Direct API polling publishes tailnet device count and connectivity |
+| OPNsense | ✅ | ✅ | Direct local API-key authentication publishes firewall status and connectivity |
+| Syncthing | ✅ | ✅ | Direct API-key polling publishes node identity, uptime and connectivity |
+| qBittorrent | ✅ | ✅ | Native Web API login retains its session and publishes application version and connectivity |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

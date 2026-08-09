@@ -19,6 +19,9 @@ pub struct ServiceSample {
 }
 
 pub async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<ServiceSample> {
+    if target.kind == ServiceKind::Qbittorrent {
+        return poll_qbittorrent(client, target).await;
+    }
     let (request, format) = request(client, target)?;
     let response = request
         .send()
@@ -36,6 +39,7 @@ pub async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<Servi
             parse_json(target.kind, &value)
         }
         ResponseFormat::Text => parse_metrics(&String::from_utf8_lossy(&bytes)),
+        ResponseFormat::PlexXml => parse_plex(&String::from_utf8_lossy(&bytes)),
     };
     Ok(ServiceSample {
         protocol: domain(target.kind),
@@ -49,6 +53,7 @@ pub async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<Servi
 enum ResponseFormat {
     Json,
     Text,
+    PlexXml,
 }
 
 fn request(
@@ -135,6 +140,60 @@ fn request(
             }
             ResponseFormat::Text
         }
+        Emby => {
+            if !target.token.trim().is_empty() {
+                request = request.header("X-Emby-Token", target.token.trim());
+            }
+            ResponseFormat::Json
+        }
+        Seerr => {
+            request = request.header("X-Api-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Ombi => {
+            request = request.header("ApiKey", required_token(target)?);
+            ResponseFormat::Json
+        }
+        PaperlessNgx => {
+            request = request.header(
+                "Authorization",
+                format!("Token {}", required_token(target)?),
+            );
+            ResponseFormat::Json
+        }
+        Volumio | Owntone => ResponseFormat::Json,
+        Plex => {
+            url.query_pairs_mut()
+                .append_pair("X-Plex-Token", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::PlexXml
+        }
+        UptimeRobot => {
+            request = client
+                .post(url)
+                .form(&[("api_key", required_token(target)?), ("format", "json")]);
+            ResponseFormat::Json
+        }
+        Prometheus => ResponseFormat::Json,
+        Influxdb => {
+            if !target.token.trim().is_empty() {
+                request = request.header("Authorization", format!("Token {}", target.token.trim()));
+            }
+            ResponseFormat::Json
+        }
+        Sentry | Cloudflare | Tailscale => {
+            request = request.bearer_auth(required_token(target)?);
+            ResponseFormat::Json
+        }
+        Opnsense => {
+            request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
+            ResponseFormat::Json
+        }
+        Syncthing => {
+            request = request.header("X-API-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Qbittorrent => unreachable!("qBittorrent uses its authenticated two-step poll"),
     };
     Ok((request, format))
 }
@@ -155,6 +214,22 @@ fn path(kind: ServiceKind) -> &'static str {
         Adguard => "control/stats",
         Github | GitlabCi => "",
         UptimeKuma => "metrics",
+        Emby => "emby/System/Info/Public",
+        Seerr => "api/v1/status",
+        Ombi => "api/v1/Status",
+        PaperlessNgx => "api/statistics/",
+        Volumio => "api/v1/getSystemVersion",
+        Owntone => "api/config",
+        Plex => "identity",
+        UptimeRobot => "v2/getAccountDetails",
+        Prometheus => "api/v1/status/buildinfo",
+        Influxdb => "health",
+        Sentry => "api/0/",
+        Cloudflare => "client/v4/user/tokens/verify",
+        Tailscale => "api/v2/tailnet/-/devices",
+        Opnsense => "api/core/system/status",
+        Syncthing => "rest/system/status",
+        Qbittorrent => "api/v2/app/version",
     }
 }
 
@@ -370,6 +445,122 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
             );
         }
         UptimeKuma => {}
+        Emby => {
+            push_text(&mut result, value, &["/ServerName"], CapabilityKind::Text);
+            push_text(
+                &mut result,
+                value,
+                &["/Version"],
+                CapabilityKind::SettingsRevision,
+            );
+        }
+        Seerr | Ombi => {
+            push_text(
+                &mut result,
+                value,
+                &["/version", "/versionString"],
+                CapabilityKind::Text,
+            );
+        }
+        PaperlessNgx => {
+            push_number(
+                &mut result,
+                value,
+                &["/documents_total", "/documents_inbox"],
+                CapabilityKind::Count,
+                None,
+            );
+        }
+        Volumio => {
+            push_text(
+                &mut result,
+                value,
+                &["/systemversion", "/version"],
+                CapabilityKind::Text,
+            );
+        }
+        Owntone => {
+            push_text(
+                &mut result,
+                value,
+                &["/library_name", "/name"],
+                CapabilityKind::Text,
+            );
+            push_text(
+                &mut result,
+                value,
+                &["/version"],
+                CapabilityKind::SettingsRevision,
+            );
+        }
+        Plex => {}
+        UptimeRobot => {
+            push_number(
+                &mut result,
+                value,
+                &["/account/monitor_limit"],
+                CapabilityKind::Count,
+                None,
+            );
+        }
+        Prometheus => {
+            push_text(&mut result, value, &["/data/version"], CapabilityKind::Text);
+            push_text(
+                &mut result,
+                value,
+                &["/data/revision"],
+                CapabilityKind::SettingsRevision,
+            );
+        }
+        Influxdb => {
+            push_text(
+                &mut result,
+                value,
+                &["/status"],
+                CapabilityKind::Enumeration,
+            );
+            push_text(&mut result, value, &["/version"], CapabilityKind::Text);
+        }
+        Sentry => {
+            push_text(&mut result, value, &["/version"], CapabilityKind::Text);
+        }
+        Cloudflare => {
+            let success = value
+                .pointer("/success")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            result.push(boolean(CapabilityKind::Problem, !success));
+            push_text(
+                &mut result,
+                value,
+                &["/result/status"],
+                CapabilityKind::Enumeration,
+            );
+        }
+        Tailscale => {
+            if let Some(devices) = value.pointer("/devices").and_then(Value::as_array) {
+                result.push(number(CapabilityKind::Count, devices.len() as f64, None));
+            }
+        }
+        Opnsense => {
+            push_text(
+                &mut result,
+                value,
+                &["/status"],
+                CapabilityKind::Enumeration,
+            );
+        }
+        Syncthing => {
+            push_text(&mut result, value, &["/myID"], CapabilityKind::Text);
+            push_number(
+                &mut result,
+                value,
+                &["/uptime"],
+                CapabilityKind::Uptime,
+                Some("s"),
+            );
+        }
+        Qbittorrent => {}
     }
     result
 }
@@ -396,6 +587,66 @@ fn parse_metrics(body: &str) -> Vec<ObservedCapability> {
     result.push(number(CapabilityKind::Count, up, None));
     result.push(boolean(CapabilityKind::Problem, down > 0.0));
     result
+}
+
+fn parse_plex(body: &str) -> Vec<ObservedCapability> {
+    let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
+    for (attribute, kind) in [
+        ("version", CapabilityKind::Text),
+        ("claimed", CapabilityKind::Enumeration),
+    ] {
+        if let Some(start) = body.find(&format!("{attribute}=\"")) {
+            let value = &body[start + attribute.len() + 2..];
+            if let Some(end) = value.find('"') {
+                result.push(text(kind, value[..end].to_owned()));
+            }
+        }
+    }
+    result
+}
+
+async fn poll_qbittorrent(client: &Client, target: &ServiceTargetConfig) -> Result<ServiceSample> {
+    let login_url = endpoint(target, "api/v2/auth/login")?;
+    let login = client
+        .post(login_url)
+        .form(&[
+            ("username", target.username.trim()),
+            ("password", target.password.trim()),
+        ])
+        .send()
+        .await
+        .context("qBittorrent login failed")?
+        .error_for_status()
+        .context("qBittorrent rejected login")?;
+    let login_body = login
+        .text()
+        .await
+        .context("invalid qBittorrent login response")?;
+    if !login_body.trim().eq_ignore_ascii_case("ok.") {
+        bail!("qBittorrent rejected credentials");
+    }
+    let version = client
+        .get(endpoint(target, "api/v2/app/version")?)
+        .send()
+        .await
+        .context("qBittorrent version request failed")?
+        .error_for_status()
+        .context("qBittorrent version request was rejected")?
+        .text()
+        .await
+        .context("invalid qBittorrent version response")?;
+    if version.len() > 128 {
+        bail!("qBittorrent version response was too large");
+    }
+    Ok(ServiceSample {
+        protocol: domain(target.kind),
+        manufacturer: manufacturer(target.kind),
+        model: model(target.kind),
+        observations: vec![
+            boolean(CapabilityKind::Connectivity, true),
+            text(CapabilityKind::Text, version.trim().to_owned()),
+        ],
+    })
 }
 
 fn push_text(
@@ -490,6 +741,22 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Github => "github",
         GitlabCi => "gitlab_ci",
         UptimeKuma => "uptime_kuma",
+        Emby => "emby",
+        Seerr => "overseerr",
+        Ombi => "ombi",
+        PaperlessNgx => "paperless_ngx",
+        Volumio => "volumio",
+        Owntone => "forked_daapd",
+        Plex => "plex",
+        UptimeRobot => "uptimerobot",
+        Prometheus => "prometheus",
+        Influxdb => "influxdb",
+        Sentry => "sentry",
+        Cloudflare => "cloudflare",
+        Tailscale => "tailscale",
+        Opnsense => "opnsense",
+        Syncthing => "syncthing",
+        Qbittorrent => "qbittorrent",
     }
 }
 
@@ -510,6 +777,22 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Github => "GitHub",
         GitlabCi => "GitLab",
         UptimeKuma => "Uptime Kuma",
+        Emby => "Emby",
+        Seerr => "Seerr",
+        Ombi => "Ombi",
+        PaperlessNgx => "Paperless-ngx",
+        Volumio => "Volumio",
+        Owntone => "OwnTone",
+        Plex => "Plex",
+        UptimeRobot => "UptimeRobot",
+        Prometheus => "Prometheus",
+        Influxdb => "InfluxData",
+        Sentry => "Sentry",
+        Cloudflare => "Cloudflare",
+        Tailscale => "Tailscale",
+        Opnsense => "OPNsense",
+        Syncthing => "Syncthing",
+        Qbittorrent => "qBittorrent",
     }
 }
 
@@ -530,6 +813,16 @@ fn model(kind: ServiceKind) -> &'static str {
         PiHole | Adguard => "DNS filtering",
         Github | GitlabCi => "Source repository",
         UptimeKuma => "Service monitor",
+        Emby | Plex => "Media server",
+        Seerr | Ombi => "Media request manager",
+        PaperlessNgx => "Document archive",
+        Volumio | Owntone => "Music server",
+        UptimeRobot | Prometheus | Influxdb | Sentry => "Observability service",
+        Cloudflare => "Network edge",
+        Tailscale => "Private network",
+        Opnsense => "Network firewall",
+        Syncthing => "File synchronisation",
+        Qbittorrent => "Torrent downloader",
     }
 }
 
@@ -569,6 +862,21 @@ mod tests {
             ServiceKind::Github,
             ServiceKind::GitlabCi,
             ServiceKind::UptimeKuma,
+            ServiceKind::Emby,
+            ServiceKind::Seerr,
+            ServiceKind::Ombi,
+            ServiceKind::PaperlessNgx,
+            ServiceKind::Volumio,
+            ServiceKind::Owntone,
+            ServiceKind::Plex,
+            ServiceKind::UptimeRobot,
+            ServiceKind::Prometheus,
+            ServiceKind::Influxdb,
+            ServiceKind::Sentry,
+            ServiceKind::Cloudflare,
+            ServiceKind::Tailscale,
+            ServiceKind::Opnsense,
+            ServiceKind::Syncthing,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();
@@ -597,6 +905,8 @@ mod tests {
             "monitor_status{monitor_name=\"Haven\"} 1\nmonitor_status{monitor_name=\"NAS\"} 0\n",
         );
         assert_eq!(metrics.len(), 3);
+        let plex = parse_plex(r#"<MediaContainer version="1.41.3" claimed="1"/>"#);
+        assert_eq!(plex.len(), 3);
     }
 
     #[tokio::test]
@@ -631,6 +941,44 @@ mod tests {
         let sample = poll(&Client::new(), &target).await.unwrap();
         assert_eq!(sample.protocol, "sonarr");
         assert_eq!(sample.observations.len(), 3);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn qbittorrent_login_session_precedes_version_poll() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut login, _) = listener.accept().await.unwrap();
+            let mut request = vec![0_u8; 2_048];
+            let length = login.read(&mut request).await.unwrap();
+            let request_text = String::from_utf8_lossy(&request[..length]);
+            assert!(request_text.starts_with("POST /api/v2/auth/login HTTP/1.1"));
+            login
+                .write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\nSet-Cookie: SID=test; Path=/\r\nContent-Length: 3\r\n\r\nOk.")
+                .await
+                .unwrap();
+
+            let (mut version, _) = listener.accept().await.unwrap();
+            let length = version.read(&mut request).await.unwrap();
+            let request_text = String::from_utf8_lossy(&request[..length]);
+            assert!(request_text.starts_with("GET /api/v2/app/version HTTP/1.1"));
+            assert!(request_text.contains("SID=test"));
+            version
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nv5.0.1")
+                .await
+                .unwrap();
+        });
+
+        let mut target = target(ServiceKind::Qbittorrent);
+        target.base_url = format!("http://{address}");
+        let client = Client::builder().cookie_store(true).build().unwrap();
+        let sample = poll(&client, &target).await.unwrap();
+        assert_eq!(sample.protocol, "qbittorrent");
+        assert_eq!(sample.observations.len(), 2);
         server.await.unwrap();
     }
 }

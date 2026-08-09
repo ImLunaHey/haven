@@ -46,7 +46,10 @@ poll_seconds = 60
 
 # Other kinds: radarr, lidarr, sabnzbd, tautulli, octoprint, nextcloud,
 # proxmoxve, portainer, glances, pi_hole, adguard, github, gitlab_ci and
-# uptime_kuma. GitHub/GitLab targets use the complete repository API URL.
+# uptime_kuma, emby, seerr, ombi, paperless_ngx, volumio, owntone, plex,
+# uptime_robot, prometheus, influxdb, sentry, cloudflare, tailscale, opnsense,
+# syncthing and qbittorrent. GitHub/GitLab targets use the complete repository
+# API URL.
 
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;

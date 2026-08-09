@@ -102,6 +102,22 @@ pub enum ServiceKind {
     Github,
     GitlabCi,
     UptimeKuma,
+    Emby,
+    Seerr,
+    Ombi,
+    PaperlessNgx,
+    Volumio,
+    Owntone,
+    Plex,
+    UptimeRobot,
+    Prometheus,
+    Influxdb,
+    Sentry,
+    Cloudflare,
+    Tailscale,
+    Opnsense,
+    Syncthing,
+    Qbittorrent,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1124,15 +1140,31 @@ impl Config {
                     | ServiceKind::Tautulli
                     | ServiceKind::Octoprint
                     | ServiceKind::Immich
-                    | ServiceKind::Proxmoxve => has_token,
-                    ServiceKind::Adguard => has_credentials,
+                    | ServiceKind::Proxmoxve
+                    | ServiceKind::Seerr
+                    | ServiceKind::Ombi
+                    | ServiceKind::PaperlessNgx
+                    | ServiceKind::Plex
+                    | ServiceKind::UptimeRobot
+                    | ServiceKind::Sentry
+                    | ServiceKind::Cloudflare
+                    | ServiceKind::Tailscale
+                    | ServiceKind::Syncthing => has_token,
+                    ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
+                        has_credentials
+                    }
                     ServiceKind::Nextcloud
                     | ServiceKind::Portainer
                     | ServiceKind::Glances
                     | ServiceKind::PiHole
                     | ServiceKind::Github
                     | ServiceKind::GitlabCi
-                    | ServiceKind::UptimeKuma => true,
+                    | ServiceKind::UptimeKuma
+                    | ServiceKind::Emby
+                    | ServiceKind::Volumio
+                    | ServiceKind::Owntone
+                    | ServiceKind::Prometheus
+                    | ServiceKind::Influxdb => true,
                 };
                 anyhow::ensure!(
                     authenticated,
