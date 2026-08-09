@@ -388,6 +388,51 @@ pub struct EnergyOverview {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
+pub struct NetworkInfrastructure {
+    pub id: String,
+    pub name: String,
+    pub model: String,
+    pub kind: String,
+    pub ip_address: Option<String>,
+    pub online: bool,
+    pub firmware: Option<String>,
+    pub uptime_seconds: Option<u64>,
+    pub client_count: u32,
+    pub poe_power_w: f64,
+    pub download_bps: f64,
+    pub upload_bps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NetworkClient {
+    pub id: String,
+    pub name: String,
+    pub vendor: Option<String>,
+    pub ip_address: Option<String>,
+    pub connection: String,
+    pub network: Option<String>,
+    pub connected_to: Option<String>,
+    pub signal_dbm: Option<i16>,
+    pub uptime_seconds: Option<u64>,
+    pub download_bps: f64,
+    pub upload_bps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NetworkOverview {
+    pub generated_at: DateTime<Utc>,
+    pub status: String,
+    pub devices: Vec<NetworkInfrastructure>,
+    pub clients: Vec<NetworkClient>,
+    pub total_poe_power_w: f64,
+    pub download_bps: f64,
+    pub upload_bps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct CalendarEvent {
     pub id: Uuid,
     pub title: String,

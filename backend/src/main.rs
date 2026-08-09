@@ -61,6 +61,7 @@ struct AppState {
     bluetooth_status: Arc<RwLock<String>>,
     mqtt_status: Arc<RwLock<String>>,
     unifi_status: Arc<RwLock<String>>,
+    network: Arc<RwLock<NetworkOverview>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
     mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
     bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
@@ -312,6 +313,15 @@ async fn main() -> anyhow::Result<()> {
         bluetooth_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         unifi_status: Arc::new(RwLock::new("disabled".into())),
+        network: Arc::new(RwLock::new(NetworkOverview {
+            generated_at: Utc::now(),
+            status: "starting".into(),
+            devices: vec![],
+            clients: vec![],
+            total_poe_power_w: 0.0,
+            download_bps: 0.0,
+            upload_bps: 0.0,
+        })),
         mqtt_client: Arc::new(RwLock::new(None)),
         mqtt_discovery: Arc::new(RwLock::new(HashMap::new())),
         bthome_counters: Arc::new(RwLock::new(HashMap::new())),
@@ -333,6 +343,7 @@ async fn main() -> anyhow::Result<()> {
     let protected = Router::new()
         .route("/api/home", get(home))
         .route("/api/energy", get(energy))
+        .route("/api/network", get(network))
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
         .route("/api/rooms", get(rooms))
@@ -1166,6 +1177,9 @@ fn build_energy_overview(home: &Home) -> EnergyOverview {
 
 async fn energy(State(s): State<AppState>) -> Json<EnergyOverview> {
     Json(build_energy_overview(&*s.home.read().await))
+}
+async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
+    Json(s.network.read().await.clone())
 }
 async fn areas(State(s): State<AppState>) -> Json<Vec<Area>> {
     Json(s.home.read().await.areas.clone())
@@ -3310,13 +3324,15 @@ async fn unifi_adapter(s: AppState) {
         let config = s.config.load().unifi.clone();
         if !config.enabled {
             *s.unifi_status.write().await = "disabled".into();
+            s.network.write().await.status = "disabled".into();
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             continue;
         }
-        match fetch_unifi_poe(&config).await {
-            Ok(readings) => {
+        match fetch_unifi_snapshot(&config).await {
+            Ok(snapshot) => {
                 *s.unifi_status.write().await = "connected".into();
-                for reading in readings {
+                *s.network.write().await = snapshot.network;
+                for reading in snapshot.readings {
                     ingest_observations(
                         &s,
                         &reading.address(),
@@ -3336,16 +3352,22 @@ async fn unifi_adapter(s: AppState) {
             }
             Err(error) => {
                 *s.unifi_status.write().await = "error".into();
-                tracing::warn!(%error, "UniFi PoE polling failed");
+                let mut network = s.network.write().await;
+                network.status = "error".into();
+                network.generated_at = Utc::now();
+                tracing::warn!(%error, "UniFi network polling failed");
             }
         }
         tokio::time::sleep(std::time::Duration::from_secs(config.poll_seconds)).await;
     }
 }
 
-async fn fetch_unifi_poe(
-    config: &config::UnifiConfig,
-) -> anyhow::Result<Vec<integrations::unifi::PoeReading>> {
+struct UnifiSnapshot {
+    readings: Vec<integrations::unifi::PoeReading>,
+    network: NetworkOverview,
+}
+
+async fn fetch_unifi_snapshot(config: &config::UnifiConfig) -> anyhow::Result<UnifiSnapshot> {
     // UniFi's supported Integration API does not currently publish per-port
     // wattage. These local controller paths are deliberately isolated here so
     // a controller update cannot leak protocol changes into Haven's domain.
@@ -3377,9 +3399,48 @@ async fn fetch_unifi_poe(
         }
     }
 
+    let device_payload = fetch_unifi_payload(&client, base, config, "device").await?;
+    let client_payload = fetch_unifi_payload(&client, base, config, "sta").await?;
+    let readings = integrations::unifi::parse_poe_readings(&device_payload)?;
+    let network_data = integrations::unifi::parse_network_data(&device_payload, &client_payload)?;
+    let total_poe_power_w = network_data
+        .devices
+        .iter()
+        .map(|device| device.poe_power_w)
+        .sum();
+    let download_bps = network_data
+        .clients
+        .iter()
+        .map(|client| client.download_bps)
+        .sum();
+    let upload_bps = network_data
+        .clients
+        .iter()
+        .map(|client| client.upload_bps)
+        .sum();
+    Ok(UnifiSnapshot {
+        readings,
+        network: NetworkOverview {
+            generated_at: Utc::now(),
+            status: "connected".into(),
+            devices: network_data.devices,
+            clients: network_data.clients,
+            total_poe_power_w,
+            download_bps,
+            upload_bps,
+        },
+    })
+}
+
+async fn fetch_unifi_payload(
+    client: &reqwest::Client,
+    base: &str,
+    config: &config::UnifiConfig,
+    resource: &str,
+) -> anyhow::Result<Vec<u8>> {
     let paths = [
-        format!("/proxy/network/api/s/{}/stat/device", config.site),
-        format!("/api/s/{}/stat/device", config.site),
+        format!("/proxy/network/api/s/{}/stat/{resource}", config.site),
+        format!("/api/s/{}/stat/{resource}", config.site),
     ];
     let mut last_error = None;
     for path in paths {
@@ -3391,19 +3452,19 @@ async fn fetch_unifi_poe(
         }
         match request.send().await {
             Ok(response) if response.status().is_success() => {
-                let payload = response.bytes().await?;
-                return integrations::unifi::parse_poe_readings(&payload);
+                return Ok(response.bytes().await?.to_vec());
             }
             Ok(response) => {
                 last_error = Some(anyhow::anyhow!(
-                    "UniFi statistics returned HTTP {}",
-                    response.status()
+                    "UniFi {resource} statistics returned HTTP {}",
+                    response.status(),
                 ));
             }
             Err(error) => last_error = Some(error.into()),
         }
     }
-    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("UniFi statistics were unavailable")))
+    Err(last_error
+        .unwrap_or_else(|| anyhow::anyhow!("UniFi {resource} statistics were unavailable")))
 }
 
 async fn availability_monitor(s: AppState) {
@@ -4411,7 +4472,7 @@ mod tests {
 
     #[tokio::test]
     async fn unifi_client_authenticates_and_reads_poe_statistics() {
-        async fn statistics(headers: HeaderMap) -> Json<serde_json::Value> {
+        async fn devices(headers: HeaderMap) -> Json<serde_json::Value> {
             assert_eq!(
                 headers
                     .get("x-api-key")
@@ -4424,7 +4485,22 @@ mod tests {
                 "port_table":[{"port_idx":4,"name":"Office AP","poe_power":"7.25"}]
             }]}))
         }
-        let app = Router::new().route("/proxy/network/api/s/default/stat/device", get(statistics));
+        async fn clients(headers: HeaderMap) -> Json<serde_json::Value> {
+            assert_eq!(
+                headers
+                    .get("x-api-key")
+                    .and_then(|value| value.to_str().ok()),
+                Some("test-key")
+            );
+            Json(serde_json::json!({"data":[{
+                "mac":"00:11:22:33:44:55",
+                "hostname":"Office Mac",
+                "is_wired":true
+            }]}))
+        }
+        let app = Router::new()
+            .route("/proxy/network/api/s/default/stat/device", get(devices))
+            .route("/proxy/network/api/s/default/stat/sta", get(clients));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("test listener");
@@ -4439,9 +4515,11 @@ mod tests {
             verify_tls: true,
             ..config::UnifiConfig::default()
         };
-        let readings = fetch_unifi_poe(&config).await.expect("PoE readings");
-        assert_eq!(readings.len(), 1);
-        assert_eq!(readings[0].name, "Office AP");
-        assert_eq!(readings[0].power_w, 7.25);
+        let snapshot = fetch_unifi_snapshot(&config).await.expect("UniFi snapshot");
+        assert_eq!(snapshot.readings.len(), 1);
+        assert_eq!(snapshot.readings[0].name, "Office AP");
+        assert_eq!(snapshot.readings[0].power_w, 7.25);
+        assert_eq!(snapshot.network.devices.len(), 1);
+        assert_eq!(snapshot.network.clients[0].name, "Office Mac");
     }
 }
