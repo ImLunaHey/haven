@@ -94,6 +94,10 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({
             queryKey: queryKeys.householdContext,
           });
+        if (e.type === "automation_run_changed")
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.automationRuns(e.automation_id),
+          });
         if (e.type === "calendar_changed")
           void queryClient.invalidateQueries({ queryKey: queryKeys.calendar });
         if (e.type === "todos_changed")

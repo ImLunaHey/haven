@@ -25,6 +25,20 @@ pub struct PlatformSnapshot {
     pub todos: Vec<TodoItem>,
     #[serde(default)]
     pub scene_restore_points: HashMap<String, Vec<SceneAction>>,
+    pub pending_automations: VecDeque<PendingAutomationExecution>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PendingAutomationExecution {
+    pub id: uuid::Uuid,
+    pub automation: Automation,
+    pub trigger: String,
+    pub reason: String,
+    pub started_at: chrono::DateTime<chrono::Utc>,
+    pub next_action_index: usize,
+    pub resume_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub actions_executed: usize,
+    pub errors: Vec<String>,
 }
 
 pub async fn load(pool: &PgPool) -> Result<Option<PlatformSnapshot>, sqlx::Error> {
@@ -60,6 +74,17 @@ mod tests {
     fn platform_snapshot_round_trips_scene_restore_points() {
         let (home, scenes, automations) = crate::seed::seed();
         let action = scenes[0].actions[0].clone();
+        let pending = PendingAutomationExecution {
+            id: uuid::Uuid::new_v4(),
+            automation: automations[0].clone(),
+            trigger: "state_transition".into(),
+            reason: "Humidity stayed high.".into(),
+            started_at: chrono::Utc::now(),
+            next_action_index: 1,
+            resume_at: Some(chrono::Utc::now() + chrono::Duration::minutes(2)),
+            actions_executed: 1,
+            errors: Vec::new(),
+        };
         let snapshot = PlatformSnapshot {
             home,
             scenes,
@@ -71,6 +96,7 @@ mod tests {
             calendar: Vec::new(),
             todos: Vec::new(),
             scene_restore_points: HashMap::from([("media_lounge".into(), vec![action.clone()])]),
+            pending_automations: VecDeque::from([pending.clone()]),
         };
         let document = serde_json::to_value(&snapshot).expect("snapshot serializes");
         let restored: PlatformSnapshot =
@@ -79,5 +105,9 @@ mod tests {
         assert_eq!(restored_action.device_id, action.device_id);
         assert_eq!(restored_action.capability_id, action.capability_id);
         assert_eq!(restored_action.value, action.value);
+        let restored_pending = &restored.pending_automations[0];
+        assert_eq!(restored_pending.id, pending.id);
+        assert_eq!(restored_pending.next_action_index, 1);
+        assert_eq!(restored_pending.automation.policy.for_seconds, 180);
     }
 }

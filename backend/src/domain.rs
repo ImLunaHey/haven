@@ -752,6 +752,11 @@ pub enum RealtimeEvent {
         automation_id: Uuid,
         name: String,
     },
+    AutomationRunChanged {
+        automation_id: Uuid,
+        run_id: Uuid,
+        status: String,
+    },
     SceneActivated {
         scene_id: Uuid,
         name: String,
@@ -978,6 +983,15 @@ pub enum AutomationAction {
     Delay {
         seconds: u64,
     },
+    WaitUntil {
+        condition: AutomationCondition,
+        timeout_seconds: u64,
+    },
+    Choose {
+        condition: AutomationCondition,
+        then_actions: Vec<AutomationAction>,
+        else_actions: Vec<AutomationAction>,
+    },
     LogEvent {
         message: String,
     },
@@ -1076,6 +1090,29 @@ mod tests {
             "conditions": [],
             "actions": [{ "type": "log_event", "message": "done" }],
             "cooldown_seconds": 0,
+            "last_run": null
+        });
+
+        assert!(serde_json::from_value::<Automation>(document).is_err());
+    }
+
+    #[test]
+    fn automation_cooldown_is_required_in_serialized_rules() {
+        let document = serde_json::json!({
+            "id": Uuid::new_v4(),
+            "name": "New rule",
+            "enabled": true,
+            "trigger": { "type": "manual" },
+            "conditions": [],
+            "actions": [{ "type": "log_event", "message": "done" }],
+            "policy": {
+                "for_seconds": 0,
+                "hysteresis": 0.0,
+                "execution_mode": "single",
+                "max_runtime_seconds": 300,
+                "retry_attempts": 0,
+                "retry_delay_seconds": 5
+            },
             "last_run": null
         });
 
