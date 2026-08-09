@@ -40,6 +40,10 @@ function describeTrigger(automation: Automation) {
       return `it is ${automation.trigger.time}`;
     case "household_mode_changed":
       return `the household becomes ${automation.trigger.mode}`;
+    case "camera_event": {
+      const subject = automation.trigger.detection?.replaceAll("_", " ") ?? automation.trigger.kind?.replaceAll("_", " ") ?? "activity";
+      return `a camera reports ${subject}`;
+    }
     case "manual":
       return "you run it";
   }

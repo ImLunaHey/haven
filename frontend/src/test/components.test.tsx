@@ -60,10 +60,12 @@ import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import CameraCard from "../components/CameraCard";
 import CameraDetailModal from "../components/CameraDetailModal";
 import CameraLivePreview from "../components/CameraLivePreview";
+import CameraEventTimeline from "../components/CameraEventTimeline";
+import CameraEventModal from "../components/CameraEventModal";
 import CamerasPage from "../pages/CamerasPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
-import type { CameraDevice, Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
+import type { CameraDevice, CameraEvent, Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
 import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
@@ -78,6 +80,7 @@ vi.mock("../api", () => ({
     energy: vi.fn(),
     network: vi.fn(),
     cameras: vi.fn(),
+    cameraEvents: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -344,6 +347,19 @@ const protectCamera: CameraDevice = {
   last_seen: new Date().toISOString(),
   channels: [{ id: 0, name: "High", width: 2688, height: 1512, fps: 30 }],
 };
+const protectEvent: CameraEvent = {
+  id: "protect-event",
+  camera_id: protectCamera.id,
+  camera_name: protectCamera.name,
+  kind: "smart_detection",
+  detections: ["person"],
+  score: 92,
+  started_at: new Date().toISOString(),
+  ended_at: new Date().toISOString(),
+  has_thumbnail: true,
+  has_clip: true,
+  source_type: "smartDetectZone",
+};
 const wrap = (ui: ReactNode, path = "/") =>
   render(
     <QueryClientProvider
@@ -394,6 +410,7 @@ beforeEach(() => {
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
+  vi.mocked(api.cameraEvents).mockResolvedValue([protectEvent]);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -591,6 +608,35 @@ describe("shared components", () => {
       expect(api.createAutomation).toHaveBeenCalledWith(
         expect.objectContaining({
           trigger: { type: "household_mode_changed", mode: "night" },
+        }),
+      ),
+    );
+  });
+  it("builds camera detection automation triggers", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger type" }),
+      "camera_event",
+    );
+    await screen.findByText("Balcony camera");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger camera" }),
+      protectCamera.id,
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Camera detection" }),
+      "person",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: {
+            type: "camera_event",
+            camera_id: protectCamera.id,
+            kind: "smart_detection",
+            detection: "person",
+          },
         }),
       ),
     );
@@ -1135,11 +1181,32 @@ describe("page components", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
+  it("filters and opens camera timeline events", async () => {
+    const onSelect = vi.fn();
+    const systemEvent: CameraEvent = { ...protectEvent, id: "system-event", kind: "camera_connected", detections: [], has_thumbnail: false, has_clip: false };
+    wrap(<CameraEventTimeline events={[protectEvent, systemEvent]} loading={false} onSelect={onSelect} />);
+    await userEvent.click(screen.getByRole("button", { name: /detections/i }));
+    expect(screen.getByText("person")).toBeInTheDocument();
+    expect(screen.queryByText("camera connected")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("person"));
+    expect(onSelect).toHaveBeenCalledWith(protectEvent);
+  });
+  it("plays retained camera events through Haven's media proxy", async () => {
+    const onClose = vi.fn();
+    const { container } = wrap(<CameraEventModal event={protectEvent} onClose={onClose} />);
+    const video = container.querySelector("video");
+    expect(video).toHaveAttribute("src", "/api/camera-events/protect-event/clip");
+    expect(video).toHaveAttribute("poster", expect.stringContaining("/api/camera-events/protect-event/thumbnail"));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
   it("renders the dedicated CamerasPage", async () => {
     wrap(<CamerasPage />);
     expect(await screen.findByRole("heading", { name: "Balcony camera" })).toBeInTheDocument();
     expect(screen.getByText("1/1 online")).toBeInTheDocument();
     expect(screen.getAllByText("4.2 W")).toHaveLength(2);
+    await userEvent.click(await screen.findByText("person"));
+    expect(screen.getByRole("dialog", { name: "person" })).toBeInTheDocument();
   });
   it("filters live clients on NetworkPage", async () => {
     wrap(<NetworkPage />);

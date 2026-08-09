@@ -7,10 +7,13 @@ import type {
   AutomationCondition,
   AutomationInput,
   AutomationTrigger,
+  CameraDetectionKind,
+  CameraEventKind,
   Value,
 } from "../types";
 import { useCreateAutomation } from "../queries/useCreateAutomation";
 import { useUpdateAutomation } from "../queries/useUpdateAutomation";
+import { useCamerasQuery } from "../queries/useCamerasQuery";
 
 type ActionDraft = {
   type: AutomationAction["type"];
@@ -32,6 +35,7 @@ export default function AutomationEditor({
 }) {
   const create = useCreateAutomation();
   const update = useUpdateAutomation();
+  const cameras = useCamerasQuery();
   const sensors = useMemo(
     () =>
       data.home.rooms.flatMap((room) =>
@@ -78,6 +82,15 @@ export default function AutomationEditor({
     existingTrigger?.type === "household_mode_changed"
       ? existingTrigger.mode
       : "away",
+  );
+  const [triggerCamera, setTriggerCamera] = useState(
+    existingTrigger?.type === "camera_event" ? existingTrigger.camera_id ?? "" : "",
+  );
+  const [cameraEventKind, setCameraEventKind] = useState<CameraEventKind>(
+    existingTrigger?.type === "camera_event" ? existingTrigger.kind ?? "smart_detection" : "smart_detection",
+  );
+  const [cameraDetection, setCameraDetection] = useState<CameraDetectionKind | "any">(
+    existingTrigger?.type === "camera_event" ? existingTrigger.detection ?? "any" : "person",
   );
   const [days, setDays] = useState(
     existingTrigger?.type === "time" ? existingTrigger.days : [],
@@ -179,6 +192,13 @@ export default function AutomationEditor({
       if (triggerType === "time") return { type: "time", time, days };
       if (triggerType === "household_mode_changed")
         return { type: "household_mode_changed", mode: triggerMode };
+      if (triggerType === "camera_event")
+        return {
+          type: "camera_event",
+          camera_id: triggerCamera || null,
+          kind: cameraEventKind,
+          detection: cameraEventKind === "smart_detection" && cameraDetection !== "any" ? cameraDetection : null,
+        };
       if (triggerType === "manual") return { type: "manual" };
       if (triggerType === "event_received")
         return {
@@ -296,6 +316,7 @@ export default function AutomationEditor({
           <option value="event_received">a device event is received</option>
           <option value="time">it is a scheduled time</option>
           <option value="household_mode_changed">the household mode changes</option>
+          <option value="camera_event">a camera reports activity</option>
           <option value="manual">I run it manually</option>
         </select>
         {triggerType === "time" ? (
@@ -320,6 +341,30 @@ export default function AutomationEditor({
             <option value="night">Night</option>
             <option value="holiday">Holiday</option>
           </select>
+        ) : triggerType === "camera_event" ? (
+          <div className="rule-stack">
+            <select aria-label="Trigger camera" value={triggerCamera} onChange={(event) => setTriggerCamera(event.target.value)}>
+              <option value="">Any camera</option>
+              {(cameras.data ?? []).map((camera) => <option value={camera.id} key={camera.id}>{camera.name}</option>)}
+            </select>
+            <select aria-label="Camera event type" value={cameraEventKind} onChange={(event) => setCameraEventKind(event.target.value as CameraEventKind)}>
+              <option value="smart_detection">detects an object or sound</option>
+              <option value="motion">detects motion</option>
+              <option value="doorbell">doorbell rings</option>
+              <option value="camera_connected">comes online</option>
+              <option value="camera_disconnected">goes offline</option>
+            </select>
+            {cameraEventKind === "smart_detection" && <select aria-label="Camera detection" value={cameraDetection} onChange={(event) => setCameraDetection(event.target.value as CameraDetectionKind | "any")}>
+              <option value="any">anything recognised</option>
+              <option value="person">a person</option>
+              <option value="vehicle">a vehicle</option>
+              <option value="animal">an animal</option>
+              <option value="package">a package</option>
+              <option value="smoke_alarm">a smoke alarm</option>
+              <option value="carbon_monoxide_alarm">a carbon monoxide alarm</option>
+              <option value="baby_cry">a baby crying</option>
+            </select>}
+          </div>
         ) : triggerType !== "manual" ? (
           <>
             <select value={triggerCapability} onChange={(event) => setTriggerCapability(event.target.value)}>

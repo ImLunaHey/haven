@@ -100,6 +100,8 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.todos });
         if (e.type === "cameras_changed")
           void queryClient.invalidateQueries({ queryKey: queryKeys.cameras });
+        if (e.type === "camera_event_created")
+          void queryClient.invalidateQueries({ queryKey: queryKeys.cameraEventsRoot });
       }
     };
     const connect = () => {

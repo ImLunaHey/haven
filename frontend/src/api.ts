@@ -31,6 +31,7 @@ import type {
   NetworkOverview,
   DeviceDetail,
   CameraDevice,
+  CameraEvent,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -72,6 +73,11 @@ export const api = {
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
   cameras: () => request<CameraDevice[]>("/api/cameras"),
+  cameraEvents: (cameraId?: string, limit = 100) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cameraId) params.set("camera_id", cameraId);
+    return request<CameraEvent[]>(`/api/camera-events?${params}`);
+  },
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>
