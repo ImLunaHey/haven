@@ -57,6 +57,9 @@ export function formatCapabilityValue(capability?: Capability) {
   if (typeof capability.value === "number") {
     return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(capability.value)}${capability.unit ?? ""}`;
   }
+  if (Array.isArray(capability.value)) {
+    return capability.value.map((value) => value.replaceAll("_", " ")).join(", ");
+  }
   return capability.value.replaceAll("_", " ");
 }
 

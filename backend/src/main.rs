@@ -6633,6 +6633,7 @@ fn capability_value_label(value: &CapabilityValue) -> String {
         CapabilityValue::Number(value) => format!("{value:.1}"),
         CapabilityValue::Boolean(value) => value.to_string(),
         CapabilityValue::Text(value) => value.clone(),
+        CapabilityValue::TextList(values) => values.join(", "),
     }
 }
 

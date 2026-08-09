@@ -35,6 +35,7 @@ pub enum CapabilityValue {
     Number(f64),
     Boolean(bool),
     Text(String),
+    TextList(Vec<String>),
 }
 
 impl CapabilityValue {
@@ -203,8 +204,11 @@ pub enum CapabilityKind {
     TargetTemperatureHigh,
     TargetTemperatureLow,
     VacuumState,
+    VacuumCommand,
     VacuumFanSpeed,
+    VacuumAreas,
     LawnMowerState,
+    LawnMowerCommand,
     Latitude,
     Longitude,
     Location,
@@ -247,6 +251,7 @@ impl Capability {
             (CapabilityValue::Number(_), CapabilityValue::Number(_))
                 | (CapabilityValue::Boolean(_), CapabilityValue::Boolean(_))
                 | (CapabilityValue::Text(_), CapabilityValue::Text(_))
+                | (CapabilityValue::TextList(_), CapabilityValue::TextList(_))
         );
         if !same_type {
             return false;
@@ -272,6 +277,18 @@ impl Capability {
             }
             CapabilityValue::Text(value) if !self.options.is_empty() => {
                 self.options.iter().any(|option| option == value)
+            }
+            CapabilityValue::TextList(values) => {
+                !values.is_empty()
+                    && values.len() <= 32
+                    && values.iter().all(|value| {
+                        value.len() <= 128
+                            && (self.options.is_empty() || self.options.contains(value))
+                    })
+                    && values
+                        .iter()
+                        .enumerate()
+                        .all(|(index, value)| !values[..index].contains(value))
             }
             _ => true,
         }
@@ -1134,5 +1151,32 @@ mod tests {
         assert!(capability.accepts(&CapabilityValue::Number(100.0)));
         assert!(!capability.accepts(&CapabilityValue::Number(101.0)));
         assert!(!capability.accepts(&CapabilityValue::Boolean(true)));
+    }
+
+    #[test]
+    fn cleaner_area_capability_accepts_only_unique_known_areas() {
+        let capability = Capability {
+            id: Uuid::new_v4(),
+            kind: CapabilityKind::VacuumAreas,
+            name: "Clean areas".into(),
+            writable: true,
+            unit: None,
+            value: CapabilityValue::TextList(vec!["Lounge".into()]),
+            state_class: None,
+            options: vec!["Lounge".into(), "Kitchen".into(), "Bedroom".into()],
+        };
+
+        assert!(capability.accepts(&CapabilityValue::TextList(vec![
+            "Lounge".into(),
+            "Kitchen".into(),
+        ])));
+        assert!(!capability.accepts(&CapabilityValue::TextList(vec![])));
+        assert!(!capability.accepts(&CapabilityValue::TextList(vec![
+            "Garage".into(),
+        ])));
+        assert!(!capability.accepts(&CapabilityValue::TextList(vec![
+            "Lounge".into(),
+            "Lounge".into(),
+        ])));
     }
 }

@@ -107,6 +107,11 @@ impl AdapterEvent {
                     && match &observation.value {
                         CapabilityValue::Number(value) => value.is_finite(),
                         CapabilityValue::Text(value) => value.len() <= 4096,
+                        CapabilityValue::TextList(values) => {
+                            !values.is_empty()
+                                && values.len() <= 32
+                                && values.iter().all(|value| value.len() <= 128)
+                        }
                         CapabilityValue::Boolean(_) => true,
                     }
             })
@@ -629,6 +634,16 @@ impl MqttDiscoveryEntity {
                     .parse::<f64>()
                     .map(CapabilityValue::Number)
                     .unwrap_or(CapabilityValue::Text(value)),
+                serde_json::Value::Array(values)
+                    if values.iter().all(serde_json::Value::is_string) =>
+                {
+                    CapabilityValue::TextList(
+                        values
+                            .into_iter()
+                            .filter_map(|value| value.as_str().map(str::to_owned))
+                            .collect(),
+                    )
+                }
                 value => CapabilityValue::Text(value.to_string()),
             },
             MqttValueType::Boolean => CapabilityValue::Boolean(mqtt_state_boolean(
@@ -680,6 +695,9 @@ impl MqttDiscoveryEntity {
                 return Some(raw.to_string().into_bytes());
             }
             CapabilityValue::Text(value) => value,
+            CapabilityValue::TextList(values) => {
+                return serde_json::to_vec(values).ok();
+            }
             _ => return None,
         };
         Some(text.as_bytes().to_vec())
