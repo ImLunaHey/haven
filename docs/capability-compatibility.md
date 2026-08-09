@@ -25,12 +25,16 @@ same important distinction as Home Assistant long-term statistics.
 
 ## Native protocol direction
 
-Zigbee2MQTT remains optional. Native adapters normalise standard Zigbee ZCL,
-Matter cluster attributes, and BTHome v2 advertisement objects directly into
-the core model. The protocol boundary lives in backend/src/integrations.rs;
-manufacturer-specific handlers can extend it without changing normal UI code.
+Zigbee2MQTT remains optional. The native EFR32 adapter receives standard Zigbee
+ZCL reports and sends On/Off and Level commands directly over ASHv2/EZSP.
+Native adapters also normalise Matter cluster attributes and BTHome v2
+advertisement objects into the core model. The protocol boundary lives in
+backend/src/integrations.rs; manufacturer-specific handlers can extend it
+without changing normal UI code.
 
-The first native coordinator targets are Silicon Labs EmberZNet and Texas
-Instruments ZNP radios. Matter requires fabric persistence and a Thread border
-router for Thread devices. Bluetooth uses the host's adapter and supports
-passive BTHome observations before connected GATT device profiles.
+The implemented coordinator target is Silicon Labs EmberZNet/EFR32. Texas
+Instruments ZNP remains a future transport. Haven currently resumes an existing
+radio network and deliberately does not form or overwrite one. Matter requires
+fabric persistence and a Thread border router for Thread devices. Bluetooth
+uses the host's adapter and supports passive BTHome observations before
+connected GATT device profiles.

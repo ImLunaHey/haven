@@ -7,9 +7,9 @@ See [SUPPORT.md](SUPPORT.md) for the maintained Haven versus Home Assistant comp
 External drivers and remote scanners use the documented bidirectional [adapter API](docs/ADAPTER_API.md).
 
 For a portable real-device setup, see the
-[apartment hardware test kit](docs/APARTMENT_TEST_KIT.md). It separates devices
-that work through Haven's native BTHome path today from Zigbee hardware that
-still uses Zigbee2MQTT as a temporary radio driver.
+[apartment hardware test kit](docs/APARTMENT_TEST_KIT.md). It separates the
+native BTHome lane from the direct Zigbee coordinator lane and calls out the
+remaining first-network bootstrap limitation before recommending hardware.
 
 Core frontend API types are generated from Rust DTOs with `ts-rs` into
 [`shared/generated`](shared/generated). `cargo test` refreshes them, so contract changes are
@@ -56,6 +56,6 @@ Automation inputs use a strict generated contract. Every rule explicitly defines
 
 ## Current integration boundary
 
-Virtual devices, native BTHome, UniFi Network/Protect, Jellyfin and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. Virtual devices are added individually from Settings—there is no global simulation mode and physical devices are never implicitly simulated. Discovered BTHome sensors can be assigned to rooms without a bridge. UniFi infrastructure appears as infrastructure, Protect cameras appear in Cameras and Devices, active PoE ports feed Energy as internal loads instead of fake devices, and Jellyfin playback changes can drive normal automations. UniFi per-port wattage currently comes from an undocumented local controller response—not Ubiquiti's supported Integration API—and is isolated behind its adapter. Native Zigbee and Matter configuration and capability mappings exist, while their full controller transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.
+Virtual devices, native BTHome, native Zigbee, UniFi Network/Protect, Jellyfin and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. Virtual devices are added individually from Settings—there is no global simulation mode and physical devices are never implicitly simulated. Discovered BTHome and Zigbee sensors can be assigned to rooms without a bridge. Native Zigbee connects directly to Silicon Labs EFR32 coordinators over ASHv2/EZSP TCP or serial, opens bounded pairing windows, interviews endpoints, decodes standard reports and sends On/Off or Level commands through the coordinator. Creating a brand-new Zigbee network, radio backup/restore, reporting configuration, OTA and real-hardware verification remain tracked in `SUPPORT.md`; the service only resumes an existing radio network so it cannot accidentally erase one. UniFi infrastructure appears as infrastructure, Protect cameras appear in Cameras and Devices, active PoE ports feed Energy as internal loads instead of fake devices, and Jellyfin playback changes can drive normal automations. UniFi per-port wattage currently comes from an undocumented local controller response—not Ubiquiti's supported Integration API—and is isolated behind its adapter. Matter configuration and capability mappings exist while its controller transport remains pending. Protocol metadata belongs in advanced device details, never in normal UI state.
 
 Internal alerts are always persisted locally. Optional brrr delivery is configured under `[notifications.brrr]`; its webhook key hot-reloads and is sent in the `Authorization` header rather than a logged URL. Settings includes a delivery test. See the [brrr webhook documentation](https://brrr.now/docs/) for obtaining a shared or device-specific key.

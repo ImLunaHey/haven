@@ -10,10 +10,10 @@ Legend: ✅ working · 🟡 partially working/modelled · ❌ not implemented ·
 
 | Capability family | Haven model | Haven transports | Home Assistant |
 | --- | --- | --- | --- |
-| Temperature, humidity, dew point, pressure, illuminance | ✅ | Virtual devices ✅ · BTHome ✅ · Zigbee/Matter mappings 🟡 | ✅ |
+| Temperature, humidity, dew point, pressure, illuminance | ✅ | Virtual devices ✅ · BTHome ✅ · native Zigbee standard reports 🟡 · Matter mappings 🟡 | ✅ |
 | Air quality, AQI, CO₂, CO, VOC, PM1/2.5/4/10, radon, ozone, NO/NO₂/N₂O/SO₂ | ✅ | BTHome CO₂/VOC/PM2.5/PM10 ✅ · other adapters 🟡 | ✅ |
-| Power, apparent/reactive power, current, voltage, frequency, power factor | ✅ | Virtual devices/BTHome common values ✅ · Zigbee/Matter mappings 🟡 | ✅ |
-| Energy, energy storage/distance, gas, water, volume/storage/flow | ✅ | BTHome common values ✅ · Zigbee/Matter mappings 🟡 | ✅ |
+| Power, apparent/reactive power, current, voltage, frequency, power factor | ✅ | Virtual devices/BTHome common values ✅ · native Zigbee standard electrical reports 🟡 · Matter mappings 🟡 | ✅ |
+| Energy, energy storage/distance, gas, water, volume/storage/flow | ✅ | BTHome common values ✅ · native Zigbee metering reports 🟡 · Matter mappings 🟡 | ✅ |
 | Battery, conductivity, data rate/size, distance, duration, irradiance, monetary, pH, precipitation, signal, sound, speed, weight, wind | ✅ | BTHome applicable values ✅ · other adapters 🟡 | ✅ |
 | Date, timestamp, uptime, enum and text values | ✅ | BTHome timestamp/text ✅ · other adapters 🟡 | ✅ |
 | Battery low/charging, cold/heat, connectivity, door/window/garage/opening | ✅ | BTHome ✅ · Zigbee mappings 🟡 | ✅ |
@@ -61,7 +61,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | UniFi Protect | 🟡 | ✅ | Verified against the local console: discovers real cameras, reconciles Network client/switch/PoE identity, reports health, serves private live JPEG previews, persists an event timeline, proxies retained thumbnails/clips and exposes typed camera-event automation triggers. Owner-only recording/motion controls use the local controller and preserve smart zones. Talkback remains. The dedicated account currently lacks Protect management permission, so the controller rejects configuration changes until that role is granted |
 | Jellyfin | ✅ | ✅ | Verified against a real Jellyfin 10.11 server: hot-reloaded API-key configuration, server/session and library polling, search, metadata/progress/artwork, realtime UI, playback controls, play-to-player and playing/paused/stopped automation triggers all work through the local API. Haven also installs sunset-aware movie routines that restore the exact pre-playback light state and can pause for a Protect person detection; compare Home Assistant’s [Jellyfin integration](https://www.home-assistant.io/integrations/jellyfin/) |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan speed/oscillation/direction, target humidity, valves, light colour/effects and button events have bidirectional typed mappings; live-broker hardware verification pending |
-| Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config and hardware-path readiness diagnostics exist; coordinator network stack, pairing and backups pending |
+| Native Zigbee coordinator | 🟡 | ✅ through ZHA | Direct EFR32 ASHv2/EZSP TCP/serial transport, hot-reload reconnect, bounded pairing, endpoint interview, standard typed reports, On/Off and Level commands, realtime onboarding and suggested automations are software-tested. First-network formation, radio backup/restore, reporting configuration, OTA, manufacturer quirks and real-hardware verification remain |
 | Matter | 🟡 | ✅ | Cluster mappings/config plus fabric-storage readiness diagnostics exist; controller commissioning/session transport pending |
 | Thread | ❌ | ✅ | Border-router discovery and credentials pending |
 | Z-Wave | ❌ | ✅ | No controller adapter yet |

@@ -20,7 +20,7 @@ The [Shelly BLU H&T](https://www.shelly.com/products/shelly-blu-h-t-black) publi
 
 Start with one H&T and one Motion before ordering the rest. Confirm that the Haven host sees both from their intended locations. Bluetooth advertisements are not a mesh; five good sensors are useless if the server is in a metal rack at the far end of the flat.
 
-### Phase 2 — reusable coordinator and temporary Zigbee driver
+### Phase 2 — reusable coordinator and direct Zigbee testing
 
 | Qty | Buy | Put it here | What it proves |
 | ---: | --- | --- | --- |
@@ -31,13 +31,13 @@ Start with one H&T and one Motion before ordering the rest. Confirm that the Hav
 | 1 | IKEA VINDSTYRKA, exact Zigbee model | Lounge/kitchen | PM2.5/VOC-driven ventilation and air-quality history |
 | 1–2 optional | A bulb whose exact model is listed by Zigbee2MQTT | Floor and desk lamps only | Brightness, scenes and adaptive evening light |
 
-The [SLZB-MR1](https://smlight.tech/global/slzb-mr1) has separate CC2652P7 and EFR32MG21 radios, Ethernet/USB, 802.3af PoE and simultaneous Zigbee/Thread capability. That makes it worth buying even though Haven currently uses Zigbee2MQTT as its radio driver: the coordinator is not tied to that software and moves to the house.
+The [SLZB-MR1](https://smlight.tech/global/slzb-mr1) has separate CC2652P7 and EFR32MG21 radios, Ethernet/USB, 802.3af PoE and simultaneous Zigbee/Thread capability. Haven's native driver targets its EFR32 radio directly over ASHv2/EZSP. Native pairing, endpoint interview, standard sensor reports and On/Off/Level commands are implemented, but Haven cannot form a brand-new radio network yet. Until that lands, bootstrap the coordinator once with Zigbee2MQTT, stop Zigbee2MQTT completely, then let Haven resume the network on that same radio. Never run two coordinators against one radio concurrently.
 
 IKEA currently lists INSPELNING at a low UK price and documents energy monitoring. Verify the label and model before buying because IKEA is replacing much of its range. Its new [KAJPLATS bulbs use Matter over Thread](https://www.ikea.com/gb/en/p/kajplats-led-bulb-e27-806-lumen-smart-white-spectrum-clear-globe-10611482/), so do not assume a current IKEA bulb is Zigbee. Haven cannot commission those bulbs directly yet.
 
 ## Use the hardware you already own
 
-- Run Haven, PostgreSQL, Mosquitto and, for Phase 2, Zigbee2MQTT on the storage or Jellyfin server. Do not buy a dedicated mini PC yet.
+- Run Haven, PostgreSQL and Mosquitto on the storage or Jellyfin server. Zigbee2MQTT is needed only as a temporary first-network bootstrap until Haven can form and back up its own network. Do not buy a dedicated mini PC yet.
 - Do not power-cycle the Apple TV, PS5, storage server, Jellyfin server, UniFi gateway, switch or AP with a controllable plug. Their normal shutdown and activity state belong in software adapters.
 - Treat the desk as an Office room inside the Bedroom area. Separate sensors let automations distinguish working at the desk from sleeping without pretending there is another physical wall.
 - Keep the SLZB-MR1 on a normal trusted-infrastructure or dedicated automation VLAN that the Haven host can reach. Zigbee end devices are not IP clients and do not belong on the Wi-Fi IoT VLAN.
@@ -73,7 +73,7 @@ PIR motion is activity evidence, not reliable “someone is still sitting here�
 
 1. One BLU H&T and one BLU Motion; verify native discovery, room claiming, encrypted updates and range.
 2. Complete the Phase 1 sensor/button set only after that range test.
-3. Buy the SLZB-MR1, one INSPELNING and one leak sensor; run a one-week Zigbee2MQTT soak test.
+3. Buy the SLZB-MR1, one INSPELNING and one leak sensor. Bootstrap the radio network once if necessary, switch the EFR32 radio exclusively to Haven, then run a one-week native Zigbee soak test before expanding.
 4. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
 5. Stop. Learn from the apartment for at least a month before buying another device family.
 
