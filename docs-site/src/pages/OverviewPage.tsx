@@ -17,7 +17,7 @@ const cards = [
   {
     eyebrow: "Verify it",
     title: "Check integration coverage",
-    description: "Search all 1,215 named Home Assistant integrations and see exactly what Haven does today.",
+    description: "Search the maintained integration catalogue and see exactly what Haven does today.",
     to: "/compatibility",
   },
 ];

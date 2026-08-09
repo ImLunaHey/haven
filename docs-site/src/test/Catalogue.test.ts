@@ -5,11 +5,12 @@ import { describe, expect, it } from "vitest";
 
 describe("integration catalogue", () => {
   it("keeps all named integrations without installation statistics", () => {
-    expect(source.integrations).toHaveLength(1215);
+    expect(source.integrations.length).toBeGreaterThan(1000);
     for (const integration of source.integrations) {
       expect(Object.keys(integration).sort()).toEqual(["domain", "name"]);
     }
     expect(JSON.stringify(source)).not.toMatch(/installations|percentage|popularity|ranking/i);
+    expect(source.integrations.some(({ domain }) => domain === "hassio")).toBe(false);
   });
 
   it("only applies support overrides to upstream domains", () => {

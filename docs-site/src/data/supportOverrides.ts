@@ -18,11 +18,6 @@ export const supportOverrides = {
       "BTHome v2 discovery, the current object table, encrypted advertisements and replay protection work natively.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
-  hassio: {
-    level: "not-applicable",
-    summary:
-      "Haven is one Rust service with normal host and container deployment; it does not have Home Assistant's Supervisor/add-on architecture.",
-  },
   homekit_controller: {
     level: "partial",
     summary:
