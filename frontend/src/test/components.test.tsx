@@ -22,6 +22,7 @@ import LocalePicker from "../components/LocalePicker";
 import ScheduleList from "../components/ScheduleList";
 import NativeDiscovery from "../components/NativeDiscovery";
 import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
+import NativeDiscoveryModal from "../components/NativeDiscoveryModal";
 import AutomationEditor from "../components/AutomationEditor";
 import AutomationToggle from "../components/AutomationToggle";
 import DeviceCapabilityControl from "../components/DeviceCapabilityControl";
@@ -69,6 +70,7 @@ vi.mock("../api", () => ({
     restoreBackup: vi.fn(),
     health: vi.fn(),
     home: vi.fn(),
+    deviceDetail: vi.fn(),
     energy: vi.fn(),
     network: vi.fn(),
     createArea: vi.fn(),
@@ -357,6 +359,14 @@ beforeEach(() => {
     integrations: { simulation: "connected" },
   });
   vi.mocked(api.home).mockResolvedValue(data.home);
+  vi.mocked(api.deviceDetail).mockResolvedValue({
+    device: light,
+    room_name: lounge.name,
+    diagnostics: [{ code: "healthy", severity: "info", label: "Working normally", detail: "No device issues are currently detected." }],
+    events: [{ id: "event-1", device_id: light.id, event_type: "device_state_changed", capability_id: "switch", capability_name: "Switch", value: false, source: "simulator", timestamp: new Date().toISOString() }],
+    automation_ids: ["automation"],
+    scene_ids: ["scene"],
+  });
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
@@ -612,19 +622,18 @@ describe("shared components", () => {
       last_seen: new Date().toISOString(),
       observations: [{ kind: "humidity", value: 48, unit: "%" }],
     };
-    wrap(
-      <NativeDiscoveryDevice
-        device={discovered}
-        rooms={[lounge]}
-        pending={false}
-        onClaim={(roomId) => api.claimDiscoveredDevice({ address: discovered.address, room_id: roomId })}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(api.claimDiscoveredDevice).toHaveBeenCalledWith({
-      address: "sensor-2",
-      room_id: "r1",
-    });
+    const onClaim = vi.fn();
+    wrap(<NativeDiscoveryModal device={discovered} rooms={[lounge]} pending={false} error={false} onClaim={onClaim} onClose={vi.fn()} />);
+    await userEvent.clear(screen.getByRole("textbox", { name: "Device name" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Device name" }), "Bathroom humidity");
+    await userEvent.click(screen.getByRole("button", { name: "Add to Haven" }));
+    expect(onClaim).toHaveBeenCalledWith({ address: "sensor-2", room_id: "r1", name: "Bathroom humidity" });
+  });
+  it("opens setup from a discovered-device row", async () => {
+    const onReview = vi.fn();
+    wrap(<NativeDiscoveryDevice device={{ address: "sensor-3", name: "BLE sensor", protocol: "bthome_v2", last_seen: new Date().toISOString(), rssi: -58, observations: [{ kind: "temperature", value: 20.2, unit: "°C" }] }} onReview={onReview} />);
+    await userEvent.click(screen.getByRole("button", { name: /BLE sensor/ }));
+    expect(onReview).toHaveBeenCalledOnce();
   });
   it("renders scheduled routines", () => {
     wrap(
@@ -789,6 +798,8 @@ describe("shared components", () => {
     expect(dialog).toHaveTextContent("Lamp rule");
     expect(dialog).toHaveTextContent("Movie Night");
     expect(dialog).toHaveTextContent("Manual override");
+    expect(await screen.findByText("Working normally")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Recent activity");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
   });

@@ -56,6 +56,9 @@ export default function useAppData(enabled = true) {
               }
             : old,
         );
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.deviceDetail(event.device_id),
+        });
         if (
           changedCapability &&
           ["power", "energy", "battery", "energy_storage"].includes(
@@ -76,6 +79,10 @@ export default function useAppData(enabled = true) {
           window.setTimeout(() => setNotice(""), 4500);
         }
         void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
+        if (e.type === "device_availability_changed" && "device_id" in e)
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.deviceDetail(e.device_id),
+          });
         if (e.type === "alert_created")
           void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
         if (

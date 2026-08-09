@@ -9,6 +9,7 @@ export const queryKeys = {
   schedules: ["schedules"] as const,
   health: ["health"] as const,
   nativeDiscovery: ["native-discovery"] as const,
+  deviceDetail: (deviceId?: string) => ["devices", deviceId, "details"] as const,
   calendar: ["calendar"] as const,
   todos: ["todos"] as const,
   weather: (hours: number) => ["weather", hours] as const,

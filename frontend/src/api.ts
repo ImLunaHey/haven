@@ -29,6 +29,7 @@ import type {
   WeatherForecast,
   EnergyOverview,
   NetworkOverview,
+  DeviceDetail,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -66,6 +67,7 @@ export const api = {
   },
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
+  deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
   createArea: (input: AreaInput) =>

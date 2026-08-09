@@ -1,0 +1,77 @@
+import { Bluetooth, Check, Radio, Signal, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { ClaimDeviceInput, DiscoveredDevice, Room } from "../types";
+
+export default function NativeDiscoveryModal({
+  device,
+  rooms,
+  pending,
+  error,
+  onClaim,
+  onClose,
+}: {
+  device: DiscoveredDevice;
+  rooms: Room[];
+  pending: boolean;
+  error: boolean;
+  onClaim: (input: ClaimDeviceInput) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(device.name);
+  const [roomId, setRoomId] = useState(rooms[0]?.id ?? "");
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
+      <button type="button" className="absolute inset-0 border-0 bg-black/45 backdrop-blur-[2px]" aria-label="Close device setup" onClick={onClose} />
+      <section className="relative z-1 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="native-device-title">
+        <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg">
+          <span className="grid size-10 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Bluetooth className="size-5" /></span>
+          <div className="min-w-0 flex-1"><h2 id="native-device-title" className="m-0 truncate text-base font-semibold">Add {device.name}</h2><p className="m-0 mt-0.5 text-[10px] text-[var(--text-muted)]">Review what Haven found before adding it</p></div>
+          <button type="button" className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
+        </header>
+
+        <form className="p-4" onSubmit={(event) => { event.preventDefault(); onClaim({ address: device.address, room_id: roomId, name: name.trim() }); }}>
+          <div className="mb-5 flex gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-4">
+            <Radio className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+            <div><strong className="block text-xs">Direct local connection</strong><p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">This device connects through Haven’s native {device.protocol} adapter. It does not require Home Assistant, Zigbee2MQTT, or a cloud account.</p></div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+            <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Device name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]" /></label>
+            <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Room<select required value={roomId} onChange={(event) => setRoomId(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"><option value="" disabled>Choose a room</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+          </div>
+
+          <section className="mt-5 rounded-lg border border-[var(--separator)]">
+            <div className="border-b border-[var(--separator)] px-4 py-3"><h3 className="m-0 text-xs font-semibold">Detected capabilities</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Every value becomes a typed, automation-ready capability</p></div>
+            <div className="grid grid-cols-2 gap-px bg-[var(--separator)] max-sm:grid-cols-1">
+              {device.observations.map((observation, index) => (
+                <div key={`${observation.kind}-${index}`} className="flex items-center justify-between gap-3 bg-[var(--surface)] px-4 py-3"><div className="min-w-0"><strong className="block truncate text-[11px] capitalize">{observation.kind.replaceAll("_", " ")}</strong><small className="text-[9px] text-[var(--text-muted)]">{observation.writable ? "Sensor and control" : "Sensor"}</small></div><span className="shrink-0 text-xs font-semibold">{String(observation.value)}{observation.unit ?? ""}</span></div>
+              ))}
+            </div>
+          </section>
+
+          <details className="mt-4 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
+            <summary className="cursor-pointer list-none text-xs font-semibold">Connection details</summary>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-[10px] max-sm:grid-cols-1"><div><dt className="text-[var(--text-muted)]">Protocol</dt><dd className="mt-1 capitalize">{device.protocol}</dd></div><div><dt className="text-[var(--text-muted)]">Signal</dt><dd className="mt-1 flex items-center gap-1"><Signal className="size-3" />{device.rssi !== undefined ? `${device.rssi} dBm` : "Not reported"}</dd></div><div className="col-span-2 max-sm:col-span-1"><dt className="text-[var(--text-muted)]">Address</dt><dd className="mt-1 break-all font-mono">{device.address}</dd></div></dl>
+          </details>
+
+          {error && <p role="alert" className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-[10px] text-red-600">Haven couldn’t add this device. Check its room and connection, then try again.</p>}
+          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-4 text-xs font-medium text-[var(--text)]">Cancel</button><button type="submit" disabled={pending || !roomId || !name.trim()} className="inline-flex min-h-10 items-center gap-2 rounded-md border-0 bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:opacity-50"><Check className="size-4" />{pending ? "Adding…" : "Add to Haven"}</button></div>
+        </form>
+      </section>
+    </div>
+  );
+}

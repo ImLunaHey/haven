@@ -1,6 +1,10 @@
 export type { CapabilityValue as Value } from "../../shared/generated/CapabilityValue";
 export type { Capability } from "../../shared/generated/Capability";
 export type { Device } from "../../shared/generated/Device";
+export type { DeviceDetail } from "../../shared/generated/DeviceDetail";
+export type { DeviceDiagnostic } from "../../shared/generated/DeviceDiagnostic";
+export type { DeviceDiagnosticSeverity } from "../../shared/generated/DeviceDiagnosticSeverity";
+export type { DeviceTimelineEvent } from "../../shared/generated/DeviceTimelineEvent";
 export type { Room } from "../../shared/generated/Room";
 export type { Area } from "../../shared/generated/Area";
 export type { Home } from "../../shared/generated/Home";

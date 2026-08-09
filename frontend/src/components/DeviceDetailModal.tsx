@@ -1,4 +1,4 @@
-import { Activity, Battery, Clock, Cpu, MapPin, Radio, Workflow, X } from "lucide-react";
+import { Activity, AlertTriangle, Battery, CheckCircle2, Clock, Cpu, History, MapPin, Radio, Workflow, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Automation, Device, Room, Scene } from "../types";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../devicePresentation";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
 import MiniChart from "./MiniChart";
+import { useDeviceDetailQuery } from "../queries/useDeviceDetailQuery";
 
 export default function DeviceDetailModal({
   device,
@@ -25,10 +26,15 @@ export default function DeviceDetailModal({
   onClose: () => void;
 }) {
   const historyCapabilities = historicalCapabilities(device);
+  const detail = useDeviceDetailQuery(device.id);
   const [historyCapabilityId, setHistoryCapabilityId] = useState(historyCapabilities[0]?.id ?? null);
   const historyCapability = historyCapabilities.find((capability) => capability.id === historyCapabilityId) ?? historyCapabilities[0];
-  const linkedAutomations = relatedAutomations(device, automations);
-  const linkedScenes = relatedScenes(device, scenes);
+  const linkedAutomations = detail.data
+    ? automations.filter((automation) => detail.data.automation_ids.includes(automation.id))
+    : relatedAutomations(device, automations);
+  const linkedScenes = detail.data
+    ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
+    : relatedScenes(device, scenes);
   const writable = device.capabilities.filter((capability) => capability.writable);
   const battery = device.capabilities.find((capability) => capability.kind === "battery");
   const DeviceIcon = deviceIcon(device);
@@ -82,6 +88,27 @@ export default function DeviceDetailModal({
             })}
           </div>
 
+          <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
+            <div className="border-b border-[var(--separator)] px-4 py-3">
+              <h3 className="m-0 text-xs font-semibold">Device health</h3>
+              <p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Local diagnostics from live telemetry and the integration</p>
+            </div>
+            <div className="grid gap-px bg-[var(--separator)] sm:grid-cols-2">
+              {detail.isLoading && <p className="m-0 bg-[var(--surface)] p-4 text-[11px] text-[var(--text-muted)]">Checking this device…</p>}
+              {detail.isError && <p className="m-0 bg-[var(--surface)] p-4 text-[11px] text-amber-600">Diagnostics will return when the backend reconnects.</p>}
+              {detail.data?.diagnostics.map((diagnostic) => {
+                const healthy = diagnostic.severity === "info";
+                const DiagnosticIcon = healthy ? CheckCircle2 : AlertTriangle;
+                return (
+                  <div key={`${diagnostic.code}-${diagnostic.label}`} className="flex gap-3 bg-[var(--surface)] p-4">
+                    <DiagnosticIcon className={`mt-0.5 size-4 shrink-0 ${healthy ? "text-emerald-500" : diagnostic.severity === "critical" ? "text-red-500" : "text-amber-500"}`} />
+                    <div className="min-w-0"><strong className="block text-xs">{diagnostic.label}</strong><p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">{diagnostic.detail}</p></div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
           <section className="mt-5">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="m-0 text-xs font-semibold">Live state</h3>
@@ -129,6 +156,22 @@ export default function DeviceDetailModal({
               <div className="h-40"><MiniChart capability={historyCapability} /></div>
             </section>
           )}
+
+          <section className="mt-5 rounded-lg border border-[var(--separator)]">
+            <div className="flex items-center justify-between border-b border-[var(--separator)] px-4 py-3">
+              <div><h3 className="m-0 flex items-center gap-2 text-xs font-semibold"><History className="size-3.5 text-[var(--accent)]" />Recent activity</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Commands, telemetry, and availability from the local event stream</p></div>
+              <span className="text-[9px] text-[var(--text-muted)]">{detail.data?.events.length ?? 0} events</span>
+            </div>
+            <div className="max-h-64 overflow-y-auto">
+              {detail.data?.events.map((event) => (
+                <div key={event.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-[var(--separator)] px-4 py-3 last:border-b-0">
+                  <div className="min-w-0"><strong className="block truncate text-[11px]">{event.capability_name ?? event.event_type.replaceAll("_", " ")}</strong><span className="mt-0.5 block truncate text-[9px] capitalize text-[var(--text-muted)]">{event.source.replaceAll("_", " ")}{event.value !== null ? ` · ${String(event.value)}` : ""}</span></div>
+                  <time className="text-[9px] text-[var(--text-muted)]" dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+                </div>
+              ))}
+              {!detail.isLoading && !detail.data?.events.length && <p className="m-0 px-4 py-6 text-center text-[11px] text-[var(--text-muted)]">Activity will appear as this device reports and Haven acts.</p>}
+            </div>
+          </section>
 
           {writable.length > 0 && (
             <section className="mt-5">

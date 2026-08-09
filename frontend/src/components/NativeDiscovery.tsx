@@ -1,53 +1,47 @@
 import { Radio } from "lucide-react";
+import { useState } from "react";
 import { useNativeDiscoveryQuery } from "../queries/useNativeDiscoveryQuery";
 import { useClaimDiscoveredDevice } from "../queries/useClaimDiscoveredDevice";
 import type { Room } from "../types";
 import NativeDiscoveryDevice from "./NativeDiscoveryDevice";
+import NativeDiscoveryModal from "./NativeDiscoveryModal";
 
 export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
   const { data: devices = [], isLoading } = useNativeDiscoveryQuery();
   const claim = useClaimDiscoveredDevice();
+  const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
   const targetRooms = rooms.filter((room) => room.name !== "Outside");
+  const selectedDevice = devices.find((device) => device.address === selectedAddress);
   return (
-    <div className="native-discovery">
-      <div className="native-discovery-head">
-        <span>
-          <Radio />
+    <div className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--separator)] p-4">
+        <span className="grid size-9 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+          <Radio className="size-4" />
         </span>
-        <div>
-          <b>Native device discovery</b>
-          <small>Direct adapters · no MQTT bridge required</small>
+        <div className="min-w-0">
+          <b className="block text-xs">Native device discovery</b>
+          <small className="mt-0.5 block text-[10px] text-[var(--text-muted)]">Direct adapters · no bridge required</small>
         </div>
-        <i>{devices.length} nearby</i>
+        <span className="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[9px] text-[var(--text-muted)]">{devices.length} nearby</span>
       </div>
       {devices.length ? (
-        <div className="native-device-list">
+        <div>
           {devices.map((device) => (
             <NativeDiscoveryDevice
               key={device.address}
               device={device}
-              rooms={targetRooms}
-              pending={claim.isPending}
-              onClaim={(roomId) =>
-                claim.mutate({
-                  address: device.address,
-                  room_id: roomId,
-                  name: device.name,
-                })
-              }
+              onReview={() => setSelectedAddress(device.address)}
             />
           ))}
         </div>
       ) : (
-        <p className="native-empty">
+        <p className="m-0 px-4 py-8 text-center text-[11px] text-[var(--text-muted)]">
           {isLoading
             ? "Checking nearby adapters…"
             : "No native Bluetooth sensors discovered yet. Enable Bluetooth in haven.toml to scan."}
         </p>
       )}
-      {claim.isError && (
-        <p className="native-error">Couldn’t add that device. It may already belong to your home.</p>
-      )}
+      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: () => setSelectedAddress(null) })} />}
     </div>
   );
 }
