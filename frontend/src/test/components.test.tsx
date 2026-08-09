@@ -107,6 +107,7 @@ vi.mock("../api", () => ({
     zigbeeCommissioning: vi.fn(),
     startZigbeeCommissioning: vi.fn(),
     stopZigbeeCommissioning: vi.fn(),
+    createZigbeeNetwork: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -536,6 +537,16 @@ beforeEach(() => {
     permit_join_until: null,
     discovered_devices: 0,
     detail: "Coordinator connected. Pairing is closed.",
+  });
+  vi.mocked(api.createZigbeeNetwork).mockResolvedValue({
+    enabled: true,
+    state: "connecting",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Creating a new encrypted Zigbee network…",
   });
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
@@ -1440,6 +1451,26 @@ describe("page components", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Close pairing" }));
     expect(api.stopZigbeeCommissioning).toHaveBeenCalledOnce();
     expect(await screen.findByRole("button", { name: "Pair a device" })).toBeInTheDocument();
+  });
+  it("requires a second explicit action before replacing a failed Zigbee network", async () => {
+    vi.mocked(api.zigbeeCommissioning).mockResolvedValueOnce({
+      enabled: true,
+      state: "error",
+      transport: "tcp://zigbee.local:6638",
+      channel: 15,
+      session_id: null,
+      permit_join_until: null,
+      discovered_devices: 0,
+      detail: "The radio does not contain a network.",
+    });
+    wrap(<ZigbeeCommissioningPanel />);
+    await userEvent.click(await screen.findByRole("button", { name: "Create network" }));
+    expect(api.createZigbeeNetwork).not.toHaveBeenCalled();
+    expect(screen.getByText(/devices on that network would need pairing again/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Replace and create" }));
+    expect(api.createZigbeeNetwork).toHaveBeenCalledWith({
+      confirmation: "CREATE NEW ZIGBEE NETWORK",
+    });
   });
   it("installs a capability-aware automation after onboarding", async () => {
     wrap(<DeviceAutomationSuggestionsModal deviceId="presence" deviceName="Presence sensor" onClose={vi.fn()} />);

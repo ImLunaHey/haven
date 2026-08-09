@@ -533,6 +533,10 @@ async fn main() -> anyhow::Result<()> {
                 .delete(stop_zigbee_commissioning),
         )
         .route(
+            "/api/integrations/zigbee/network",
+            post(create_zigbee_network),
+        )
+        .route(
             "/api/integrations/discovered/claim",
             post(claim_discovered_device),
         )
@@ -775,6 +779,7 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
         UserRole::Member => {
             method != Method::DELETE
                 && path != "/api/backups/restore"
+                && path != "/api/integrations/zigbee/network"
                 && !path.ends_with("/recording")
         }
         UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
@@ -1983,6 +1988,26 @@ async fn stop_zigbee_commissioning(
         .await
         .map(Json)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+}
+
+async fn create_zigbee_network(
+    State(s): State<AppState>,
+    Json(input): Json<CreateZigbeeNetworkInput>,
+) -> Result<Json<ZigbeeCommissioningStatus>, (StatusCode, String)> {
+    s.zigbee
+        .create_network(&input.confirmation)
+        .await
+        .map(Json)
+        .map_err(|error| {
+            let status = match error {
+                zigbee::CreateNetworkError::ConfirmationRequired => {
+                    StatusCode::UNPROCESSABLE_ENTITY
+                }
+                zigbee::CreateNetworkError::Disabled => StatusCode::SERVICE_UNAVAILABLE,
+                zigbee::CreateNetworkError::ControllerNotFailed => StatusCode::CONFLICT,
+            };
+            (status, error.to_string())
+        })
 }
 
 async fn media_session_command(
@@ -7798,6 +7823,11 @@ mod tests {
             &UserRole::Member,
             &Method::POST,
             "/api/backups/restore"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/integrations/zigbee/network"
         ));
         assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
         assert!(!role_allows(

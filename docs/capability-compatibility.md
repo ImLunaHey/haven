@@ -33,8 +33,9 @@ backend/src/integrations.rs; manufacturer-specific handlers can extend it
 without changing normal UI code.
 
 The implemented coordinator target is Silicon Labs EmberZNet/EFR32. Texas
-Instruments ZNP remains a future transport. Haven currently resumes an existing
-radio network and deliberately does not form or overwrite one. Matter requires
-fabric persistence and a Thread border router for Thread devices. Bluetooth
-uses the host's adapter and supports passive BTHome observations before
-connected GATT device profiles.
+Instruments ZNP remains a future transport. Normal startup resumes the radio's
+existing network. A separate owner-only, two-step action can intentionally
+replace it with fresh random network credentials; config reloads and service
+restarts never trigger formation. Matter requires fabric persistence and a
+Thread border router for Thread devices. Bluetooth uses the host's adapter and
+supports passive BTHome observations before connected GATT device profiles.

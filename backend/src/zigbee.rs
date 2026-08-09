@@ -1,7 +1,10 @@
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
     num::NonZeroUsize,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -12,7 +15,11 @@ use apis_saltans_coordinator::{
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
 use chrono::Utc;
-use ezsp::{Builder, Client, Startup, ezsp::network::InitBitmask};
+use ezsp::{
+    Builder, Client, InitializationParameters, NetworkCredentials, Startup,
+    ember::{join::Method, security::initial::Bitmask},
+    ezsp::network::InitBitmask,
+};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     sync::{RwLock, broadcast, mpsc, oneshot},
@@ -33,6 +40,8 @@ use crate::{
 const ACTOR_CAPACITY: usize = 128;
 const MIN_COMMISSIONING_SECONDS: u64 = 30;
 const MAX_COMMISSIONING_SECONDS: u64 = 254;
+const FORM_NETWORK_CONFIRMATION: &str = "CREATE NEW ZIGBEE NETWORK";
+const ZIGBEE_ALLIANCE_LINK_KEY: [u8; 16] = *b"ZigBeeAlliance09";
 
 #[derive(Debug)]
 pub struct ObservationBatch {
@@ -65,6 +74,7 @@ pub struct ZigbeeService {
     status: Arc<RwLock<ZigbeeCommissioningStatus>>,
     commands: Arc<RwLock<Option<mpsc::Sender<Command>>>>,
     targets: Arc<RwLock<HashMap<String, ZigbeeTarget>>>,
+    formation_requested: Arc<AtomicBool>,
     realtime: broadcast::Sender<RealtimeEvent>,
 }
 
@@ -74,6 +84,7 @@ impl ZigbeeService {
             status: Arc::new(RwLock::new(status_for_config(config))),
             commands: Arc::new(RwLock::new(None)),
             targets: Arc::new(RwLock::new(HashMap::new())),
+            formation_requested: Arc::new(AtomicBool::new(false)),
             realtime,
         }
     }
@@ -90,6 +101,34 @@ impl ZigbeeService {
             ZigbeeControllerState::Error => "error",
         }
         .into()
+    }
+
+    pub async fn create_network(
+        &self,
+        confirmation: &str,
+    ) -> Result<ZigbeeCommissioningStatus, CreateNetworkError> {
+        if confirmation != FORM_NETWORK_CONFIRMATION {
+            return Err(CreateNetworkError::ConfirmationRequired);
+        }
+        let status = self.status.read().await;
+        if !status.enabled {
+            return Err(CreateNetworkError::Disabled);
+        }
+        if status.state != ZigbeeControllerState::Error {
+            return Err(CreateNetworkError::ControllerNotFailed);
+        }
+        drop(status);
+        self.formation_requested.store(true, Ordering::Release);
+        self.update(|status| {
+            status.state = ZigbeeControllerState::Connecting;
+            status.detail = "Creating a new encrypted Zigbee network…".into();
+        })
+        .await;
+        Ok(self.status().await)
+    }
+
+    fn take_formation_request(&self) -> bool {
+        self.formation_requested.swap(false, Ordering::AcqRel)
     }
 
     pub async fn start_commissioning(
@@ -262,6 +301,16 @@ pub enum StartCommissioningError {
     Coordinator(String),
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum CreateNetworkError {
+    #[error("type the required confirmation before creating a Zigbee network")]
+    ConfirmationRequired,
+    #[error("native Zigbee is disabled")]
+    Disabled,
+    #[error("a new network can only be created after network startup fails")]
+    ControllerNotFailed,
+}
+
 pub async fn supervise(
     service: ZigbeeService,
     config: Arc<ArcSwap<Config>>,
@@ -274,8 +323,9 @@ pub async fn supervise(
     loop {
         tick.tick().await;
         let next = config.load().zigbee.clone();
+        let form_network = service.take_formation_request();
         let finished = controller.as_ref().is_some_and(JoinHandle::is_finished);
-        if active_config.as_ref() == Some(&next) && !finished {
+        if active_config.as_ref() == Some(&next) && !finished && !form_network {
             continue;
         }
         if let Some(task) = controller.take() {
@@ -303,6 +353,7 @@ pub async fn supervise(
                     next,
                     runtime_discoveries,
                     runtime_observations,
+                    form_network,
                 )
                 .await
             }));
@@ -315,6 +366,7 @@ async fn run_controller(
     config: ZigbeeConfig,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
     observations: mpsc::UnboundedSender<ObservationBatch>,
+    form_network: bool,
 ) -> Result<(), String> {
     if let Some(address) = config.transport.strip_prefix("tcp://") {
         let stream = tokio::net::TcpStream::connect(address)
@@ -323,13 +375,29 @@ async fn run_controller(
         stream
             .set_nodelay(true)
             .map_err(|error| format!("cannot configure coordinator socket: {error}"))?;
-        return run_ash_transport(stream, service, discoveries, observations).await;
+        return run_ash_transport(
+            stream,
+            service,
+            discoveries,
+            observations,
+            form_network,
+            config.channel,
+        )
+        .await;
     }
     if let Some(path) = config.transport.strip_prefix("serial://") {
         let stream = tokio_serial::new(path, config.baud_rate)
             .open_native_async()
             .map_err(|error| format!("cannot open {path}: {error}"))?;
-        return run_ash_transport(stream, service, discoveries, observations).await;
+        return run_ash_transport(
+            stream,
+            service,
+            discoveries,
+            observations,
+            form_network,
+            config.channel,
+        )
+        .await;
     }
     Err("transport must start with tcp:// or serial://".into())
 }
@@ -339,6 +407,8 @@ async fn run_ash_transport<T>(
     service: ZigbeeService,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
     observations: mpsc::UnboundedSender<ObservationBatch>,
+    form_network: bool,
+    channel: u8,
 ) -> Result<(), String>
 where
     T: AsyncRead + AsyncWrite + Send + Sync + Unpin + 'static,
@@ -356,16 +426,24 @@ where
     tasks.spawn(ezsp_futures.receiver);
 
     let (hardware_events, hardware_event_rx) = mpsc::channel(ACTOR_CAPACITY);
+    let startup = if form_network {
+        let credentials: NetworkCredentials = rand::random();
+        Startup::Initialize(InitializationParameters::new(
+            credentials,
+            ZIGBEE_ALLIANCE_LINK_KEY,
+            channel,
+            Method::MacAssociation,
+            Bitmask::STANDARD_SECURITY_MODE,
+        ))
+    } else {
+        Startup::Resume(InitBitmask::NO_OPTIONS)
+    };
     let build = tokio::time::timeout(
         Duration::from_secs(20),
         Builder::new(client)
             .enable_route_discovery()
             .enable_address_discovery()
-            .start(
-                Startup::Resume(InitBitmask::NO_OPTIONS),
-                coordinator_endpoints(),
-                hardware_events,
-            ),
+            .start(startup, coordinator_endpoints(), hardware_events),
     )
     .await
     .map_err(|_| "EZSP startup timed out; the radio may not contain a Zigbee network".to_owned())?
@@ -938,6 +1016,55 @@ mod tests {
         assert_eq!(service.integration_status().await, "connected");
         service.mark_error("radio disconnected").await;
         assert_eq!(service.integration_status().await, "error");
+    }
+
+    #[tokio::test]
+    async fn network_formation_is_explicit_and_consumed_once() {
+        let (realtime, _) = broadcast::channel(4);
+        let service = ZigbeeService::new(
+            &ZigbeeConfig {
+                enabled: true,
+                ..ZigbeeConfig::default()
+            },
+            realtime,
+        );
+        service.mark_error("no network").await;
+        assert!(matches!(
+            service.create_network("yes").await,
+            Err(CreateNetworkError::ConfirmationRequired)
+        ));
+        assert!(!service.take_formation_request());
+
+        let status = service
+            .create_network(FORM_NETWORK_CONFIRMATION)
+            .await
+            .expect("explicit formation request");
+        assert_eq!(status.state, ZigbeeControllerState::Connecting);
+        assert!(service.take_formation_request());
+        assert!(!service.take_formation_request());
+    }
+
+    #[tokio::test]
+    async fn healthy_or_disabled_radios_cannot_be_reformed() {
+        let (realtime, _) = broadcast::channel(4);
+        let disabled = ZigbeeService::new(&ZigbeeConfig::default(), realtime.clone());
+        assert!(matches!(
+            disabled.create_network(FORM_NETWORK_CONFIRMATION).await,
+            Err(CreateNetworkError::Disabled)
+        ));
+
+        let healthy = ZigbeeService::new(
+            &ZigbeeConfig {
+                enabled: true,
+                ..ZigbeeConfig::default()
+            },
+            realtime,
+        );
+        healthy.mark_ready().await;
+        assert!(matches!(
+            healthy.create_network(FORM_NETWORK_CONFIRMATION).await,
+            Err(CreateNetworkError::ControllerNotFailed)
+        ));
     }
 
     #[tokio::test]

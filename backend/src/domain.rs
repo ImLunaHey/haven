@@ -772,6 +772,12 @@ pub struct StartZigbeeCommissioningInput {
     pub duration_seconds: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct CreateZigbeeNetworkInput {
+    pub confirmation: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {

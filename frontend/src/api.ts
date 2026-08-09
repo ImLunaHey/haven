@@ -41,6 +41,7 @@ import type {
   IntegrationControllerStatus,
   ZigbeeCommissioningStatus,
   StartZigbeeCommissioningInput,
+  CreateZigbeeNetworkInput,
   AutomationSuggestion,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
@@ -136,6 +137,11 @@ export const api = {
   stopZigbeeCommissioning: () =>
     request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/commissioning", {
       method: "DELETE",
+    }),
+  createZigbeeNetwork: (input: CreateZigbeeNetworkInput) =>
+    request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/network", {
+      method: "POST",
+      body: JSON.stringify(input),
     }),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),

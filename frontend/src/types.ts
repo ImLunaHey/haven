@@ -58,6 +58,7 @@ export type { IntegrationControllerStatus } from "../../shared/generated/Integra
 export type { ZigbeeCommissioningStatus } from "../../shared/generated/ZigbeeCommissioningStatus";
 export type { ZigbeeControllerState } from "../../shared/generated/ZigbeeControllerState";
 export type { StartZigbeeCommissioningInput } from "../../shared/generated/StartZigbeeCommissioningInput";
+export type { CreateZigbeeNetworkInput } from "../../shared/generated/CreateZigbeeNetworkInput";
 export type { AutomationSuggestion } from "../../shared/generated/AutomationSuggestion";
 export type { VirtualDeviceTemplate } from "../../shared/generated/VirtualDeviceTemplate";
 export type { VirtualDeviceTemplateInfo } from "../../shared/generated/VirtualDeviceTemplateInfo";

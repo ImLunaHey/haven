@@ -339,6 +339,7 @@ dependencies = [
  "ezsp",
  "futures",
  "hex",
+ "rand 0.10.2",
  "reqwest",
  "rpassword",
  "rumqttc",
