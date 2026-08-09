@@ -421,6 +421,14 @@ async fn main() -> anyhow::Result<()> {
             post(media_session_command),
         )
         .route("/api/media/items/{id}/image", get(media_item_image))
+        .route(
+            "/api/automations/presets/media/readiness",
+            get(media_automation_readiness),
+        )
+        .route(
+            "/api/automations/presets/media",
+            post(create_media_automation_preset),
+        )
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
         .route("/api/rooms", get(rooms))
@@ -456,6 +464,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/weather", get(weather))
         .route("/api/schedules", get(schedules))
         .route("/api/integrations/discovered", get(discovered_devices))
+        .route(
+            "/api/integrations/controllers",
+            get(integration_controllers),
+        )
         .route(
             "/api/integrations/discovered/claim",
             post(claim_discovered_device),
@@ -1460,6 +1472,212 @@ async fn media(State(s): State<AppState>) -> Json<MediaOverview> {
 
 async fn media_library(State(s): State<AppState>) -> Json<Vec<MediaItem>> {
     Json(s.media_library.read().await.clone())
+}
+
+async fn media_automation_readiness(State(s): State<AppState>) -> Json<MediaAutomationReadiness> {
+    let config = s.config.load();
+    let location_configured =
+        config.household.latitude.is_some() && config.household.longitude.is_some();
+    drop(config);
+    Json(MediaAutomationReadiness {
+        location_configured,
+        scenes_available: !s.scenes.read().await.is_empty(),
+        players_available: !s.media.read().await.sessions.is_empty(),
+        cameras_available: !s.cameras.read().await.is_empty(),
+    })
+}
+
+async fn create_media_automation_preset(
+    State(s): State<AppState>,
+    Json(preset): Json<MediaAutomationPresetInput>,
+) -> Result<(StatusCode, Json<Vec<Automation>>), StatusCode> {
+    let config = s.config.load();
+    if config.household.latitude.is_none() || config.household.longitude.is_none() {
+        return Err(StatusCode::CONFLICT);
+    }
+    drop(config);
+    let player = preset
+        .device_name
+        .as_ref()
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty());
+    if let Some(name) = player.as_ref()
+        && !s
+            .media
+            .read()
+            .await
+            .sessions
+            .iter()
+            .any(|session| session.device_name == *name)
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    if let Some(camera_id) = preset.camera_id.as_ref()
+        && !s
+            .cameras
+            .read()
+            .await
+            .iter()
+            .any(|camera| camera.id == *camera_id)
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let inputs = media_automation_preset_inputs(&preset, player);
+    for input in &inputs {
+        validate_automation(&s, input).await?;
+    }
+    let names = inputs
+        .iter()
+        .map(|input| input.name.clone())
+        .collect::<HashSet<_>>();
+    let created = inputs
+        .into_iter()
+        .map(|input| Automation {
+            id: Uuid::new_v4(),
+            name: input.name,
+            enabled: input.enabled,
+            trigger: input.trigger,
+            conditions: input.conditions,
+            actions: input.actions,
+            cooldown_seconds: input.cooldown_seconds,
+            last_run: None,
+        })
+        .collect::<Vec<_>>();
+    let mut automations = s.automations.write().await;
+    automations.retain(|automation| !names.contains(&automation.name));
+    automations.extend(created.iter().cloned());
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+fn media_automation_preset_inputs(
+    preset: &MediaAutomationPresetInput,
+    player: Option<String>,
+) -> Vec<AutomationInput> {
+    let label = player.clone().unwrap_or_else(|| "Media".into());
+    let restore_key = format!(
+        "media_{}",
+        label
+            .chars()
+            .filter(|character| character.is_ascii_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .take(48)
+            .collect::<String>()
+    );
+    let mut inputs = vec![
+        AutomationInput {
+            name: format!("{label} movie lighting"),
+            enabled: true,
+            trigger: AutomationTrigger::MediaPlayback {
+                device_name: player.clone(),
+                state: MediaPlaybackState::Playing,
+            },
+            conditions: vec![AutomationCondition::SunBelowHorizon { offset_minutes: 0 }],
+            actions: vec![AutomationAction::ActivateSceneWithRestore {
+                scene_id: preset.scene_id,
+                restore_key: restore_key.clone(),
+            }],
+            cooldown_seconds: 300,
+        },
+        AutomationInput {
+            name: format!("Restore lights after {label}"),
+            enabled: true,
+            trigger: AutomationTrigger::MediaPlayback {
+                device_name: player.clone(),
+                state: MediaPlaybackState::Stopped,
+            },
+            conditions: Vec::new(),
+            actions: vec![AutomationAction::RestoreScene {
+                restore_key: restore_key.clone(),
+            }],
+            cooldown_seconds: 5,
+        },
+    ];
+    if let Some(camera_id) = preset.camera_id.clone() {
+        let mut actions = vec![AutomationAction::ControlMedia {
+            device_name: player,
+            command: MediaControlAction::Pause,
+        }];
+        if let Some(scene_id) = preset.attention_scene_id {
+            actions.push(AutomationAction::ActivateScene { scene_id });
+        }
+        actions.push(AutomationAction::CreateNotification {
+            message: "A person was detected outside. Playback has been paused.".into(),
+        });
+        inputs.push(AutomationInput {
+            name: "Pause media for balcony activity".into(),
+            enabled: true,
+            trigger: AutomationTrigger::CameraEvent {
+                camera_id: Some(camera_id),
+                kind: Some(CameraEventKind::SmartDetection),
+                detection: Some(CameraDetectionKind::Person),
+            },
+            conditions: vec![AutomationCondition::SunBelowHorizon { offset_minutes: 0 }],
+            actions,
+            cooldown_seconds: 60,
+        });
+    }
+    inputs
+}
+
+async fn integration_controllers(
+    State(s): State<AppState>,
+) -> Json<Vec<IntegrationControllerStatus>> {
+    let config = s.config.load();
+    let zigbee = config.zigbee.clone();
+    let matter = config.matter.clone();
+    let bluetooth_enabled = config.bluetooth.enabled;
+    drop(config);
+    let zigbee_present = std::path::Path::new(&zigbee.coordinator).exists();
+    let matter_storage = std::path::Path::new(&matter.fabric_storage).exists();
+    let bluetooth_status = s.bluetooth_status.read().await.clone();
+    Json(vec![
+        IntegrationControllerStatus {
+            id: "zigbee".into(),
+            name: "Native Zigbee".into(),
+            enabled: zigbee.enabled,
+            status: if !zigbee.enabled {
+                "disabled"
+            } else if !zigbee_present {
+                "missing_hardware"
+            } else {
+                "transport_pending"
+            }
+            .into(),
+            detail: if !zigbee.enabled {
+                "Enable it after connecting a supported USB coordinator.".into()
+            } else if !zigbee_present {
+                format!("Coordinator not found at {}.", zigbee.coordinator)
+            } else {
+                "Coordinator found; the native network transport is not implemented yet.".into()
+            },
+        },
+        IntegrationControllerStatus {
+            id: "matter".into(),
+            name: "Matter controller".into(),
+            enabled: matter.enabled,
+            status: if !matter.enabled {
+                "disabled"
+            } else {
+                "transport_pending"
+            }
+            .into(),
+            detail: if !matter.enabled {
+                "Enable it after a Thread border router or Wi-Fi Matter fabric is available.".into()
+            } else if matter_storage {
+                "Fabric storage exists; commissioning/session transport is not implemented yet."
+                    .into()
+            } else {
+                "Fabric storage will be created when commissioning support is enabled.".into()
+            },
+        },
+        IntegrationControllerStatus {
+            id: "bluetooth".into(),
+            name: "Bluetooth / BTHome".into(),
+            enabled: bluetooth_enabled,
+            status: bluetooth_status,
+            detail: "Direct local advertisements, including encrypted BTHome devices.".into(),
+        },
+    ])
 }
 
 async fn media_session_command(
@@ -6215,6 +6433,48 @@ mod tests {
         assert!(automation_in_cooldown(&a, now));
         a.last_run = Some(now - Duration::seconds(301));
         assert!(!automation_in_cooldown(&a, now));
+    }
+
+    #[test]
+    fn media_preset_builds_sunset_restore_and_camera_attention_routines() {
+        let movie_scene = Uuid::new_v4();
+        let attention_scene = Uuid::new_v4();
+        let inputs = media_automation_preset_inputs(
+            &MediaAutomationPresetInput {
+                scene_id: movie_scene,
+                attention_scene_id: Some(attention_scene),
+                device_name: Some("Apple TV".into()),
+                camera_id: Some("balcony-camera".into()),
+            },
+            Some("Apple TV".into()),
+        );
+        assert_eq!(inputs.len(), 3);
+        assert!(matches!(
+            inputs[0].conditions.as_slice(),
+            [AutomationCondition::SunBelowHorizon { offset_minutes: 0 }]
+        ));
+        assert!(matches!(
+            inputs[0].actions.as_slice(),
+            [AutomationAction::ActivateSceneWithRestore { scene_id, restore_key }]
+                if *scene_id == movie_scene && restore_key == "media_appletv"
+        ));
+        assert!(matches!(
+            inputs[1].actions.as_slice(),
+            [AutomationAction::RestoreScene { restore_key }]
+                if restore_key == "media_appletv"
+        ));
+        assert!(inputs[2].actions.iter().any(|action| matches!(
+            action,
+            AutomationAction::ControlMedia {
+                command: MediaControlAction::Pause,
+                ..
+            }
+        )));
+        assert!(inputs[2].actions.iter().any(|action| matches!(
+            action,
+            AutomationAction::ActivateScene { scene_id } if *scene_id == attention_scene
+        )));
+        assert_eq!(inputs[2].cooldown_seconds, 60);
     }
     #[test]
     fn maps_haven_commands_to_zigbee2mqtt_payload_values() {

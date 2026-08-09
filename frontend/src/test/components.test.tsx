@@ -64,6 +64,8 @@ import CameraEventTimeline from "../components/CameraEventTimeline";
 import CameraEventModal from "../components/CameraEventModal";
 import MediaActivityCard from "../components/MediaActivityCard";
 import MediaSessionCard from "../components/MediaSessionCard";
+import MediaAutomationSetup from "../components/MediaAutomationSetup";
+import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
@@ -87,6 +89,9 @@ vi.mock("../api", () => ({
     media: vi.fn(),
     mediaLibrary: vi.fn(),
     mediaCommand: vi.fn(),
+    mediaAutomationReadiness: vi.fn(),
+    createMediaAutomationPreset: vi.fn(),
+    integrationControllers: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -453,6 +458,13 @@ beforeEach(() => {
   vi.mocked(api.media).mockResolvedValue(mediaOverview);
   vi.mocked(api.mediaLibrary).mockResolvedValue(mediaLibrary);
   vi.mocked(api.mediaCommand).mockResolvedValue();
+  vi.mocked(api.mediaAutomationReadiness).mockResolvedValue({ location_configured: true, scenes_available: true, players_available: true, cameras_available: true });
+  vi.mocked(api.createMediaAutomationPreset).mockResolvedValue([]);
+  vi.mocked(api.integrationControllers).mockResolvedValue([
+    { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Enable after connecting a coordinator." },
+    { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Enable after a fabric is available." },
+    { id: "bluetooth", name: "Bluetooth / BTHome", enabled: true, status: "connected", detail: "Direct local advertisements." },
+  ]);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -1168,6 +1180,25 @@ describe("page components", () => {
     expect(await screen.findByRole("img", { name: "Arrival artwork" })).toHaveAttribute("src", "/api/media/items/movie/image?width=480");
     await userEvent.click(screen.getByRole("button", { name: "Play Arrival" }));
     expect(api.mediaCommand).toHaveBeenCalledWith("media-session", { type: "play_item", item_id: "movie" });
+  });
+  it("installs an automated movie-night routine from real scenes and players", async () => {
+    wrap(<MediaAutomationSetup />);
+    await screen.findByRole("option", { name: "Apple TV" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Automate movie night" })).toBeEnabled());
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Attention scene" }), "scene");
+    await userEvent.click(screen.getByRole("button", { name: "Automate movie night" }));
+    await waitFor(() => expect(api.createMediaAutomationPreset).toHaveBeenCalledWith({
+      scene_id: "scene",
+      attention_scene_id: "scene",
+      device_name: "Apple TV",
+      camera_id: protectCamera.id,
+    }));
+  });
+  it("explains native controller readiness without claiming unfinished transports", async () => {
+    wrap(<IntegrationControllerReadiness />);
+    expect(await screen.findByText("Native Zigbee")).toBeInTheDocument();
+    expect(screen.queryByText("transport pending", { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByText("Direct local advertisements.")).toBeInTheDocument();
   });
   it("renders Dashboard when real rooms have no climate sensors yet", () => {
     wrap(

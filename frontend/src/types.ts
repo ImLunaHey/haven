@@ -46,6 +46,9 @@ export type { MediaPlaybackState } from "../../shared/generated/MediaPlaybackSta
 export type { MediaItem } from "../../shared/generated/MediaItem";
 export type { MediaCommand } from "../../shared/generated/MediaCommand";
 export type { MediaControlAction } from "../../shared/generated/MediaControlAction";
+export type { MediaAutomationPresetInput } from "../../shared/generated/MediaAutomationPresetInput";
+export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutomationReadiness";
+export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

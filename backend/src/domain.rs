@@ -639,6 +639,34 @@ pub enum MediaControlAction {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
+pub struct MediaAutomationPresetInput {
+    pub scene_id: Uuid,
+    pub attention_scene_id: Option<Uuid>,
+    pub device_name: Option<String>,
+    pub camera_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MediaAutomationReadiness {
+    pub location_configured: bool,
+    pub scenes_available: bool,
+    pub players_available: bool,
+    pub cameras_available: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct IntegrationControllerStatus {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub status: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct CalendarEvent {
     pub id: Uuid,
     pub title: String,

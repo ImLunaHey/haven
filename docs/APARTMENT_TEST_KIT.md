@@ -64,7 +64,7 @@ PIR motion is activity evidence, not reliable â€œsomeone is still sitting hereâ€
 - Fixed wall switches, in-wall relays, radiator valves, smart locks, blind motors, a wired alarm panel or a whole-home energy meter. The house wiring, neutral availability, heating system, consumer unit and door hardware determine those choices.
 - DIRIGERA, Hue Bridge, Aqara Hub or a Shelly BLU Gateway solely for Haven. The native BTHome sensors talk directly to the Haven host; Zigbee uses the open coordinator.
 - New Matter-over-Thread bulbs or sensors for Haven testing yet. They are sensible future products, but current Haven support stops before commissioning and secure sessions.
-- Another UniFi Protect camera solely for Haven. The existing G5 Flex is already discovered with a private local live preview, Network/PoE identity and health details, so add cameras only where they serve an actual security or automation need. Recording playback, event timelines and talkback are not implemented yet.
+- Another UniFi Protect camera solely for Haven. The existing G5 Flex already has local live preview, Network/PoE identity, event timelines, retained thumbnail/clip playback and person-detection automation triggers. Add cameras only where they serve a real security need. Talkback remains unsupported, and the dedicated controller account must be granted Protect management permission before Haven can switch the current camera to detection-only recording.
 - Smart power control for the PS5, Apple TV, servers or network. Presence/playback and graceful shutdown are software integration tasks, not relay tasks.
 - Cheap mains relays of uncertain certification. Anything inside a wall or consumer unit should be selected for the final property and installed by a qualified electrician.
 
@@ -75,6 +75,8 @@ PIR motion is activity evidence, not reliable â€œsomeone is still sitting hereâ€
 3. Buy the SLZB-MR1, one INSPELNING and one leak sensor; run a one-week Zigbee2MQTT soak test.
 4. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
 5. Stop. Learn from the apartment for at least a month before buying another device family.
+
+Before installing movie-lighting routines, add the apartment latitude and longitude under `[household]` in `haven.toml`, then create real Movie Night and attention scenes after the first controllable lamps are paired. The config hot-reloads. Haven can then dim only after local sunset, capture the exact existing light state, restore it when Apple TV/Jellyfin playback stops, and pause playback when the balcony camera reports a person. No simulated light is substituted when those prerequisites are absent.
 
 ## Move-to-house plan
 

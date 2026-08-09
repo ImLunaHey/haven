@@ -10,6 +10,7 @@ import type { Room } from "../types";
 import { useAuthStatusQuery } from "../queries/useAuthStatusQuery";
 import { useLogout } from "../queries/useLogout";
 import BackupControls from "../components/BackupControls";
+import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
@@ -85,6 +86,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
               good={status === "connected"}
             />
           ))}
+          <IntegrationControllerReadiness />
           <NativeDiscovery rooms={rooms} />
         </section>
         <section className="panel settings-section">

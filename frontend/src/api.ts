@@ -35,6 +35,9 @@ import type {
   MediaOverview,
   MediaItem,
   MediaCommand,
+  MediaAutomationPresetInput,
+  MediaAutomationReadiness,
+  IntegrationControllerStatus,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -89,6 +92,13 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(command),
     }),
+  mediaAutomationReadiness: () => request<MediaAutomationReadiness>("/api/automations/presets/media/readiness"),
+  createMediaAutomationPreset: (input: MediaAutomationPresetInput) =>
+    request<Automation[]>("/api/automations/presets/media", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  integrationControllers: () => request<IntegrationControllerStatus[]>("/api/integrations/controllers"),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

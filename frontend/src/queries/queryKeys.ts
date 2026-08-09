@@ -9,6 +9,8 @@ export const queryKeys = {
     ["camera-events", cameraId ?? "all", limit] as const,
   media: ["media"] as const,
   mediaLibrary: ["media-library"] as const,
+  mediaAutomationReadiness: ["media-automation-readiness"] as const,
+  integrationControllers: ["integration-controllers"] as const,
   notifications: ["notifications"] as const,
   activity: ["activity"] as const,
   householdContext: ["household-context"] as const,
