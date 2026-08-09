@@ -2,9 +2,11 @@ import { ArrowDownUp, Network, Search, Users, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import NetworkClientRow from "../components/NetworkClientRow";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
+import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import Page from "../components/Page";
 import { formatDataRate } from "../network";
 import { useNetworkQuery } from "../queries/useNetworkQuery";
+import type { NetworkInfrastructure, NetworkPort } from "../types";
 
 type ConnectionFilter = "all" | "wired" | "wireless";
 
@@ -12,6 +14,8 @@ export default function NetworkPage() {
   const network = useNetworkQuery();
   const [filter, setFilter] = useState<ConnectionFilter>("all");
   const [search, setSearch] = useState("");
+  const [selectedDevice, setSelectedDevice] = useState<NetworkInfrastructure | null>(null);
+  const [selectedPort, setSelectedPort] = useState<NetworkPort | null>(null);
   const clients = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (network.data?.clients ?? []).filter(
@@ -74,7 +78,18 @@ export default function NetworkPage() {
       </div>
       <section className="grid grid-cols-3 gap-3 max-xl:grid-cols-2 max-md:grid-cols-1">
         {overview.devices.map((device) => (
-          <NetworkDeviceCard key={device.id} device={device} />
+          <NetworkDeviceCard
+            key={device.id}
+            device={device}
+            onOpen={() => {
+              setSelectedDevice(device);
+              setSelectedPort(null);
+            }}
+            onPortOpen={(port) => {
+              setSelectedDevice(device);
+              setSelectedPort(port);
+            }}
+          />
         ))}
       </section>
 
@@ -118,6 +133,19 @@ export default function NetworkPage() {
           )}
         </div>
       </section>
+      {selectedDevice && (
+        <NetworkDeviceModal
+          device={selectedDevice}
+          selectedPort={selectedPort}
+          onSelectPort={setSelectedPort}
+          onClose={() => {
+            setSelectedDevice(null);
+            setSelectedPort(null);
+          }}
+          onRefresh={() => void network.refetch()}
+          refreshing={network.isFetching}
+        />
+      )}
     </Page>
   );
 }

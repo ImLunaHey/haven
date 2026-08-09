@@ -53,6 +53,7 @@ import NetworkPage from "../pages/NetworkPage";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
 import NetworkClientRow from "../components/NetworkClientRow";
 import NetworkPortGrid from "../components/NetworkPortGrid";
+import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
 import type { Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
@@ -837,16 +838,41 @@ describe("shared components", () => {
     wrap(<SettingRow label="Database" value="Connected" good />);
     expect(screen.getByText("Connected")).toBeInTheDocument();
   });
-  it("renders a live network infrastructure card", () => {
-    wrap(<NetworkDeviceCard device={networkOverview.devices[0]} />);
+  it("renders and opens a live network infrastructure card", async () => {
+    const onOpen = vi.fn();
+    wrap(<NetworkDeviceCard device={networkOverview.devices[0]} onOpen={onOpen} />);
     expect(screen.getByText("Cloud Gateway")).toBeInTheDocument();
     expect(screen.getByText("1d 1h")).toBeInTheDocument();
     expect(screen.getByLabelText(/Port 1, up, 1000 megabits per second/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Open Cloud Gateway details" }));
+    expect(onOpen).toHaveBeenCalledOnce();
   });
-  it("renders network ports and their active count", () => {
-    wrap(<NetworkPortGrid ports={networkOverview.devices[0].ports} />);
+  it("renders compact network ports and selects one", async () => {
+    const onSelectPort = vi.fn();
+    wrap(<NetworkPortGrid ports={networkOverview.devices[0].ports} onSelectPort={onSelectPort} />);
     expect(screen.getByText("1 active")).toBeInTheDocument();
-    expect(screen.getByText("Apple TV")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Port 1, up/ }));
+    expect(onSelectPort).toHaveBeenCalledWith(networkOverview.devices[0].ports[0]);
+  });
+  it("shows network device and selected port details in a modal", async () => {
+    const onClose = vi.fn();
+    const onRefresh = vi.fn();
+    wrap(
+      <NetworkDeviceModal
+        device={networkOverview.devices[0]}
+        selectedPort={networkOverview.devices[0].ports[0]}
+        onSelectPort={vi.fn()}
+        onClose={onClose}
+        onRefresh={onRefresh}
+        refreshing={false}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Cloud Gateway" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Port 1 details")).toHaveTextContent("Apple TV");
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
   it("renders a connected network client row", () => {
     wrap(<NetworkClientRow client={networkOverview.clients[0]} />);

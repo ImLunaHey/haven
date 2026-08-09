@@ -13,7 +13,13 @@ function portLabel(port: NetworkPort): string {
   return details.join(", ");
 }
 
-export default function NetworkPortGrid({ ports }: { ports: NetworkPort[] }) {
+export default function NetworkPortGrid({
+  ports,
+  onSelectPort,
+}: {
+  ports: NetworkPort[];
+  onSelectPort?: (port: NetworkPort) => void;
+}) {
   if (!ports.length) return null;
 
   return (
@@ -22,38 +28,33 @@ export default function NetworkPortGrid({ ports }: { ports: NetworkPort[] }) {
         <span className="font-medium text-[var(--text)]">Ports</span>
         <span>{ports.filter((port) => port.up).length} active</span>
       </div>
-      <ul className="grid grid-cols-4 gap-1.5 max-sm:grid-cols-3">
+      <ul className="flex flex-wrap gap-1.5">
         {ports.map((port) => (
           <li
             key={port.index}
-            aria-label={portLabel(port)}
-            title={portLabel(port)}
-            className={`min-w-0 rounded-md border px-2 py-1.5 ${
-              port.up
-                ? "border-emerald-500/25 bg-emerald-500/8"
-                : "border-[var(--separator)] bg-[var(--surface-muted)]"
-            }`}
+            className="size-11"
           >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-semibold tabular-nums text-[var(--text)]">
-                {port.index}
+            <button
+              type="button"
+              aria-label={portLabel(port)}
+              title={portLabel(port)}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSelectPort?.(port);
+              }}
+              className={`grid size-11 grid-cols-2 content-center rounded-md border px-1.5 py-1 text-left transition hover:border-[var(--accent)] ${
+                port.up
+                  ? "border-emerald-500/25 bg-emerald-500/8"
+                  : "border-[var(--separator)] bg-[var(--surface-muted)]"
+              }`}
+            >
+              <span className="text-[10px] font-semibold tabular-nums text-[var(--text)]">{port.index}</span>
+              <span className={`ml-auto size-1.5 rounded-full ${port.up ? "bg-emerald-500" : "bg-[var(--text-faint)]"}`} />
+              <span className="col-span-2 mt-0.5 flex items-center text-[8px] leading-none text-[var(--text-muted)]">
+                {port.up ? formatPortSpeed(port.speed_mbps) : "—"}
+                {port.poe_enabled && <Zap className="ml-auto size-2.5 text-amber-500" aria-hidden="true" />}
               </span>
-              <span className={`size-1.5 rounded-full ${port.up ? "bg-emerald-500" : "bg-[var(--text-faint)]"}`} />
-            </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1 text-[9px] leading-none text-[var(--text-muted)]">
-              <span>{formatPortSpeed(port.speed_mbps)}</span>
-              {port.poe_enabled && (
-                <span className="ml-auto inline-flex items-center gap-0.5 text-amber-500">
-                  <Zap className="size-2.5" aria-hidden="true" />
-                  {port.poe_power_w != null && port.poe_power_w > 0
-                    ? port.poe_power_w.toFixed(1)
-                    : "PoE"}
-                </span>
-              )}
-            </div>
-            <p className="mt-1.5 truncate text-[9px] leading-none text-[var(--text-muted)]">
-              {port.client_name ?? port.name}
-            </p>
+            </button>
           </li>
         ))}
       </ul>

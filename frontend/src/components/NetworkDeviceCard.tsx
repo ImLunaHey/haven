@@ -1,12 +1,16 @@
 import { Cable, Router, Server, Wifi } from "lucide-react";
-import type { NetworkInfrastructure } from "../types";
+import type { NetworkInfrastructure, NetworkPort } from "../types";
 import { formatDataRate, formatNetworkKind, formatUptime } from "../network";
 import NetworkPortGrid from "./NetworkPortGrid";
 
 export default function NetworkDeviceCard({
   device,
+  onOpen,
+  onPortOpen,
 }: {
   device: NetworkInfrastructure;
+  onOpen?: () => void;
+  onPortOpen?: (port: NetworkPort) => void;
 }) {
   const Icon =
     device.kind === "gateway"
@@ -18,7 +22,19 @@ export default function NetworkDeviceCard({
           : Server;
 
   return (
-    <article className="min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm">
+    <article
+      className={`min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm transition ${onOpen ? "cursor-pointer hover:border-[color-mix(in_srgb,var(--accent)_45%,var(--separator))] hover:bg-[var(--surface-hover)]" : ""}`}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      aria-label={onOpen ? `Open ${device.name} details` : undefined}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (onOpen && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+    >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]">
           <Icon className="size-5" />
@@ -66,7 +82,7 @@ export default function NetworkDeviceCard({
           </dd>
         </div>
       </dl>
-      <NetworkPortGrid ports={device.ports} />
+      <NetworkPortGrid ports={device.ports} onSelectPort={onPortOpen} />
       <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-[var(--text-muted)]">
         <span>{device.ip_address ?? "Address unavailable"}</span>
         <span className="truncate">{device.firmware ?? "Firmware unavailable"}</span>
