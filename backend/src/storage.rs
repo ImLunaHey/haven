@@ -1,10 +1,10 @@
 use crate::domain::{
     ActivityEntry, Automation, AutomationRun, CalendarEvent, Home, HouseholdContext, Notification,
-    Scene, TodoItem,
+    Scene, SceneAction, TodoItem,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformSnapshot {
@@ -23,6 +23,8 @@ pub struct PlatformSnapshot {
     pub calendar: Vec<CalendarEvent>,
     #[serde(default)]
     pub todos: Vec<TodoItem>,
+    #[serde(default)]
+    pub scene_restore_points: HashMap<String, Vec<SceneAction>>,
 }
 
 pub async fn load(pool: &PgPool) -> Result<Option<PlatformSnapshot>, sqlx::Error> {
@@ -111,6 +113,7 @@ pub async fn save(pool: &PgPool, snapshot: &PlatformSnapshot) -> Result<(), sqlx
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     #[test]
     fn migrates_threshold_automations_without_losing_actions() {
@@ -130,5 +133,30 @@ mod tests {
         assert_eq!(automation["trigger"]["type"], "numeric_above");
         assert_eq!(automation["actions"][0]["type"], "set_capability");
         assert!(automation.get("action").is_none());
+    }
+
+    #[test]
+    fn platform_snapshot_round_trips_scene_restore_points() {
+        let (home, scenes, automations) = crate::seed::seed();
+        let action = scenes[0].actions[0].clone();
+        let snapshot = PlatformSnapshot {
+            home,
+            scenes,
+            automations,
+            runs: VecDeque::new(),
+            notifications: VecDeque::new(),
+            activity: VecDeque::new(),
+            context: None,
+            calendar: Vec::new(),
+            todos: Vec::new(),
+            scene_restore_points: HashMap::from([("media_lounge".into(), vec![action.clone()])]),
+        };
+        let document = serde_json::to_value(&snapshot).expect("snapshot serializes");
+        let restored: PlatformSnapshot =
+            serde_json::from_value(document).expect("snapshot deserializes");
+        let restored_action = &restored.scene_restore_points["media_lounge"][0];
+        assert_eq!(restored_action.device_id, action.device_id);
+        assert_eq!(restored_action.capability_id, action.capability_id);
+        assert_eq!(restored_action.value, action.value);
     }
 }

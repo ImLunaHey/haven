@@ -295,6 +295,7 @@ async fn main() -> anyhow::Result<()> {
                 context: None,
                 calendar: vec![],
                 todos: vec![],
+                scene_restore_points: HashMap::new(),
             })
     } else {
         storage::PlatformSnapshot {
@@ -307,6 +308,7 @@ async fn main() -> anyhow::Result<()> {
             context: None,
             calendar: vec![],
             todos: vec![],
+            scene_restore_points: HashMap::new(),
         }
     };
     if config.simulation.enabled {
@@ -372,7 +374,7 @@ async fn main() -> anyhow::Result<()> {
         })),
         media_library: Arc::new(RwLock::new(Vec::new())),
         jellyfin_initialized: Arc::new(AtomicBool::new(false)),
-        scene_restore_points: Arc::new(RwLock::new(HashMap::new())),
+        scene_restore_points: Arc::new(RwLock::new(snapshot.scene_restore_points)),
         unifi_session: Arc::new(Mutex::new(None)),
         network: Arc::new(RwLock::new(NetworkOverview {
             generated_at: Utc::now(),
@@ -814,6 +816,7 @@ async fn restore_backup(
     *state.activity.write().await = snapshot.activity;
     *state.calendar.write().await = snapshot.calendar;
     *state.todos.write().await = snapshot.todos;
+    *state.scene_restore_points.write().await = snapshot.scene_restore_points;
     *state.history.write().await = bundle.history.into_iter().collect();
     if let Some(context) = snapshot.context {
         *state.context.write().await = context;
@@ -835,6 +838,7 @@ async fn platform_snapshot(state: &AppState) -> storage::PlatformSnapshot {
         context: Some(state.context.read().await.clone()),
         calendar: state.calendar.read().await.clone(),
         todos: state.todos.read().await.clone(),
+        scene_restore_points: state.scene_restore_points.read().await.clone(),
     }
 }
 
@@ -881,6 +885,22 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
         for action in &scene.actions {
+            let Some((device_id, capability)) = capability_index.get(&action.capability_id) else {
+                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            };
+            if *device_id != action.device_id
+                || !capability.writable
+                || !capability.accepts(&action.value)
+            {
+                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            }
+        }
+    }
+    for (restore_key, actions) in &bundle.snapshot.scene_restore_points {
+        if !valid_restore_key(restore_key) {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        for action in actions {
             let Some((device_id, capability)) = capability_index.get(&action.capability_id) else {
                 return Err(StatusCode::UNPROCESSABLE_ENTITY);
             };
@@ -1151,6 +1171,7 @@ async fn checkpoint_platform(state: AppState) {
             context: Some(state.context.read().await.clone()),
             calendar: state.calendar.read().await.clone(),
             todos: state.todos.read().await.clone(),
+            scene_restore_points: state.scene_restore_points.read().await.clone(),
         };
         if let Err(error) = storage::save(&pool, &snapshot).await {
             tracing::warn!(%error, "platform checkpoint failed");
@@ -6057,6 +6078,7 @@ mod tests {
                 context: None,
                 calendar: vec![],
                 todos: vec![],
+                scene_restore_points: HashMap::new(),
             },
             history: vec![],
         };
