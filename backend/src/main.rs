@@ -36,7 +36,7 @@ use std::{
     sync::Arc,
     time::Instant,
 };
-use tokio::sync::{RwLock, broadcast, mpsc};
+use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
 
@@ -66,6 +66,7 @@ struct AppState {
     mqtt_status: Arc<RwLock<String>>,
     unifi_status: Arc<RwLock<String>>,
     protect_status: Arc<RwLock<String>>,
+    unifi_session: Arc<Mutex<Option<UnifiSession>>>,
     network: Arc<RwLock<NetworkOverview>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
     mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
@@ -77,6 +78,12 @@ struct AppState {
 struct AuthSession {
     username: String,
     expires_at: chrono::DateTime<Utc>,
+}
+#[derive(Clone)]
+struct UnifiSession {
+    config: config::UnifiConfig,
+    client: reqwest::Client,
+    base: String,
 }
 #[derive(Clone)]
 struct MqttPublisher {
@@ -342,6 +349,7 @@ async fn main() -> anyhow::Result<()> {
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         unifi_status: Arc::new(RwLock::new("disabled".into())),
         protect_status: Arc::new(RwLock::new("disabled".into())),
+        unifi_session: Arc::new(Mutex::new(None)),
         network: Arc::new(RwLock::new(NetworkOverview {
             generated_at: Utc::now(),
             status: "starting".into(),
@@ -1266,18 +1274,22 @@ async fn camera_snapshot(
     let width = query.width.unwrap_or(1280).clamp(320, 2688);
     let height = query.height.unwrap_or(720).clamp(180, 1512);
     let config = s.config.load().unifi.clone();
-    let (client, base) = authenticated_unifi_client(&config).await.map_err(|error| {
-        tracing::warn!(%error, "Protect snapshot authentication failed");
-        StatusCode::BAD_GATEWAY
-    })?;
-    let mut request = client.get(format!(
-        "{base}/proxy/protect/api/cameras/{id}/snapshot?width={width}&height={height}"
-    ));
-    if !config.api_key.trim().is_empty() {
-        request = request.header("X-API-Key", config.api_key.trim());
-    }
-    let response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let (client, base) = shared_authenticated_unifi_client(&s, &config)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Protect snapshot authentication failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+    let response = request_camera_snapshot(&client, &base, &config, &id, width, height)
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
     if !response.status().is_success() {
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            *s.unifi_session.lock().await = None;
+        }
         return Err(StatusCode::BAD_GATEWAY);
     }
     let bytes = response
@@ -1290,6 +1302,23 @@ async fn camera_snapshot(
         .header(header::CACHE_CONTROL, "no-store, max-age=0")
         .body(Body::from(bytes))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn request_camera_snapshot(
+    client: &reqwest::Client,
+    base: &str,
+    config: &config::UnifiConfig,
+    id: &str,
+    width: u32,
+    height: u32,
+) -> Result<reqwest::Response, reqwest::Error> {
+    let mut request = client.get(format!(
+        "{base}/proxy/protect/api/cameras/{id}/snapshot?width={width}&height={height}"
+    ));
+    if !config.api_key.trim().is_empty() {
+        request = request.header("X-API-Key", config.api_key.trim());
+    }
+    request.send().await
 }
 async fn areas(State(s): State<AppState>) -> Json<Vec<Area>> {
     Json(s.home.read().await.areas.clone())
@@ -3802,7 +3831,7 @@ async fn unifi_adapter(s: AppState) {
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             continue;
         }
-        match fetch_unifi_snapshot(&config).await {
+        match fetch_shared_unifi_snapshot(&s, &config).await {
             Ok(snapshot) => {
                 *s.unifi_status.write().await = "connected".into();
                 *s.protect_status.write().await = snapshot.protect_status;
@@ -3846,14 +3875,34 @@ struct UnifiSnapshot {
     protect_status: String,
 }
 
+#[cfg(test)]
 async fn fetch_unifi_snapshot(config: &config::UnifiConfig) -> anyhow::Result<UnifiSnapshot> {
     // UniFi's supported Integration API does not currently publish per-port
     // wattage. These local controller paths are deliberately isolated here so
     // a controller update cannot leak protocol changes into Haven's domain.
     let (client, base) = authenticated_unifi_client(config).await?;
+    fetch_unifi_snapshot_with_client(config, &client, &base).await
+}
 
-    let device_payload = fetch_unifi_payload(&client, &base, config, "device").await?;
-    let client_payload = fetch_unifi_payload(&client, &base, config, "sta").await?;
+async fn fetch_shared_unifi_snapshot(
+    state: &AppState,
+    config: &config::UnifiConfig,
+) -> anyhow::Result<UnifiSnapshot> {
+    let (client, base) = shared_authenticated_unifi_client(state, config).await?;
+    let result = fetch_unifi_snapshot_with_client(config, &client, &base).await;
+    if result.is_err() {
+        *state.unifi_session.lock().await = None;
+    }
+    result
+}
+
+async fn fetch_unifi_snapshot_with_client(
+    config: &config::UnifiConfig,
+    client: &reqwest::Client,
+    base: &str,
+) -> anyhow::Result<UnifiSnapshot> {
+    let device_payload = fetch_unifi_payload(client, base, config, "device").await?;
+    let client_payload = fetch_unifi_payload(client, base, config, "sta").await?;
     let readings = integrations::unifi::parse_poe_readings(&device_payload)?;
     let network_data = integrations::unifi::parse_network_data(&device_payload, &client_payload)?;
     let total_poe_power_w = network_data
@@ -3916,6 +3965,32 @@ async fn fetch_unifi_snapshot(config: &config::UnifiConfig) -> anyhow::Result<Un
         cameras,
         protect_status,
     })
+}
+
+async fn shared_authenticated_unifi_client(
+    state: &AppState,
+    config: &config::UnifiConfig,
+) -> anyhow::Result<(reqwest::Client, String)> {
+    cached_authenticated_unifi_client(&state.unifi_session, config).await
+}
+
+async fn cached_authenticated_unifi_client(
+    cache: &Mutex<Option<UnifiSession>>,
+    config: &config::UnifiConfig,
+) -> anyhow::Result<(reqwest::Client, String)> {
+    let mut session = cache.lock().await;
+    if let Some(current) = session.as_ref()
+        && current.config == *config
+    {
+        return Ok((current.client.clone(), current.base.clone()));
+    }
+    let (client, base) = authenticated_unifi_client(config).await?;
+    *session = Some(UnifiSession {
+        config: config.clone(),
+        client: client.clone(),
+        base: base.clone(),
+    });
+    Ok((client, base))
 }
 
 async fn authenticated_unifi_client(
@@ -5287,5 +5362,45 @@ mod tests {
         assert_eq!(snapshot.network.clients[0].name, "Office Mac");
         assert_eq!(snapshot.cameras[0].name, "Office Camera");
         assert_eq!(snapshot.protect_status, "connected");
+    }
+
+    #[tokio::test]
+    async fn unifi_session_cache_reuses_one_controller_login() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        async fn login(State(logins): State<Arc<AtomicUsize>>) -> StatusCode {
+            logins.fetch_add(1, Ordering::SeqCst);
+            StatusCode::OK
+        }
+
+        let logins = Arc::new(AtomicUsize::new(0));
+        let app = Router::new()
+            .route("/api/auth/login", post(login))
+            .with_state(logins.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("test listener");
+        let address = listener.local_addr().expect("listener address");
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("test server");
+        });
+        let config = config::UnifiConfig {
+            enabled: true,
+            base_url: format!("http://{address}"),
+            username: "haven".into(),
+            password: "secret".into(),
+            verify_tls: true,
+            ..config::UnifiConfig::default()
+        };
+        let cache = Mutex::new(None);
+
+        cached_authenticated_unifi_client(&cache, &config)
+            .await
+            .expect("first session");
+        cached_authenticated_unifi_client(&cache, &config)
+            .await
+            .expect("reused session");
+
+        assert_eq!(logins.load(Ordering::SeqCst), 1);
     }
 }
