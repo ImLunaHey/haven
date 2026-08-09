@@ -35,8 +35,8 @@ use crate::{
     config::{Config, ZigbeeConfig},
     domain::{
         CapabilityKind, CapabilityValue, RealtimeEvent, RestoreZigbeeNetworkInput,
-        ZigbeeBackupStatus, ZigbeeCommissioningStatus, ZigbeeControllerState, ZigbeeNetworkBackup,
-        ZigbeeOtaState, ZigbeeOtaStatus,
+        ZigbeeBackupStatus, ZigbeeCommissioningStatus, ZigbeeControllerState, ZigbeeDiagnostics,
+        ZigbeeNetworkBackup, ZigbeeOtaState, ZigbeeOtaStatus,
     },
     integrations::{DiscoveredDevice, ObservedCapability},
 };
@@ -127,6 +127,7 @@ pub struct ZigbeeService {
     ota_storage: Arc<RwLock<PathBuf>>,
     ota_statuses: Arc<RwLock<HashMap<String, ZigbeeOtaStatus>>>,
     ota_cancellations: Arc<tokio::sync::Mutex<HashMap<String, oneshot::Sender<()>>>>,
+    diagnostics: Arc<RwLock<ZigbeeDiagnostics>>,
     realtime: broadcast::Sender<RealtimeEvent>,
 }
 
@@ -141,6 +142,16 @@ impl ZigbeeService {
             ota_storage: Arc::new(RwLock::new(PathBuf::from(&config.ota_storage))),
             ota_statuses: Arc::new(RwLock::new(HashMap::new())),
             ota_cancellations: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
+            diagnostics: Arc::new(RwLock::new(ZigbeeDiagnostics {
+                controller_state: status_for_config(config).state,
+                connected_since: None,
+                reconnect_attempts: 0,
+                reports_received: 0,
+                last_report_at: None,
+                commands_succeeded: 0,
+                commands_failed: 0,
+                last_error: None,
+            })),
             realtime,
         }
     }
@@ -157,6 +168,12 @@ impl ZigbeeService {
             ZigbeeControllerState::Error => "error",
         }
         .into()
+    }
+
+    pub async fn diagnostics(&self) -> ZigbeeDiagnostics {
+        let mut diagnostics = self.diagnostics.read().await.clone();
+        diagnostics.controller_state = self.status.read().await.state.clone();
+        diagnostics
     }
 
     pub async fn create_network(
@@ -437,6 +454,10 @@ impl ZigbeeService {
         self.targets.write().await.clear();
         *self.backup_path.write().await = PathBuf::from(&config.network_backup);
         *self.ota_storage.write().await = PathBuf::from(&config.ota_storage);
+        if config.enabled {
+            let mut diagnostics = self.diagnostics.write().await;
+            diagnostics.reconnect_attempts = diagnostics.reconnect_attempts.saturating_add(1);
+        }
         self.update(|status| {
             status.enabled = config.enabled;
             status.transport = display_transport(&config.transport);
@@ -455,6 +476,11 @@ impl ZigbeeService {
     }
 
     async fn mark_ready(&self) {
+        {
+            let mut diagnostics = self.diagnostics.write().await;
+            diagnostics.connected_since.get_or_insert_with(Utc::now);
+            diagnostics.last_error = None;
+        }
         self.update(|status| {
             status.state = ZigbeeControllerState::Ready;
             status.session_id = None;
@@ -465,6 +491,12 @@ impl ZigbeeService {
     }
 
     async fn mark_error(&self, error: impl std::fmt::Display) {
+        let error = error.to_string();
+        {
+            let mut diagnostics = self.diagnostics.write().await;
+            diagnostics.connected_since = None;
+            diagnostics.last_error = Some(error.clone());
+        }
         self.set_commands(None).await;
         self.update(|status| {
             status.state = ZigbeeControllerState::Error;
@@ -473,6 +505,21 @@ impl ZigbeeService {
             status.detail = format!("Coordinator unavailable: {error}");
         })
         .await;
+    }
+
+    async fn record_command(&self, result: &Result<(), String>) {
+        let mut diagnostics = self.diagnostics.write().await;
+        if result.is_ok() {
+            diagnostics.commands_succeeded = diagnostics.commands_succeeded.saturating_add(1);
+        } else {
+            diagnostics.commands_failed = diagnostics.commands_failed.saturating_add(1);
+        }
+    }
+
+    async fn record_report(&self) {
+        let mut diagnostics = self.diagnostics.write().await;
+        diagnostics.reports_received = diagnostics.reports_received.saturating_add(1);
+        diagnostics.last_report_at = Some(Utc::now());
     }
 
     async fn mark_network(&self, event: CoordinatorNetworkEvent) {
@@ -889,6 +936,7 @@ where
                     }
                     Command::SetCapability { address, kind, value, response } => {
                         let result = execute_device_command(&coordinator, &service, &address, kind, value).await;
+                        service.record_command(&result).await;
                         let _ = response.send(result);
                     }
                     Command::StartOta { address, image, image_path, status, response } => {
@@ -1003,6 +1051,7 @@ async fn handle_attribute_report(
     if decoded.is_empty() {
         return;
     }
+    service.record_report().await;
     if observations
         .send(ObservationBatch {
             address,
@@ -2030,6 +2079,34 @@ mod tests {
         assert_eq!(service.integration_status().await, "connected");
         service.mark_error("radio disconnected").await;
         assert_eq!(service.integration_status().await, "error");
+        assert_eq!(
+            service.diagnostics().await.last_error.as_deref(),
+            Some("radio disconnected")
+        );
+    }
+
+    #[tokio::test]
+    async fn diagnostics_count_reports_commands_and_reconnects() {
+        let (realtime, _) = broadcast::channel(4);
+        let config = ZigbeeConfig {
+            enabled: true,
+            ..ZigbeeConfig::default()
+        };
+        let service = ZigbeeService::new(&config, realtime);
+        service.configure(&config).await;
+        service.mark_ready().await;
+        service.record_report().await;
+        service.record_command(&Ok(())).await;
+        service.record_command(&Err("offline".into())).await;
+
+        let diagnostics = service.diagnostics().await;
+        assert_eq!(diagnostics.controller_state, ZigbeeControllerState::Ready);
+        assert_eq!(diagnostics.reconnect_attempts, 1);
+        assert_eq!(diagnostics.reports_received, 1);
+        assert_eq!(diagnostics.commands_succeeded, 1);
+        assert_eq!(diagnostics.commands_failed, 1);
+        assert!(diagnostics.connected_since.is_some());
+        assert!(diagnostics.last_report_at.is_some());
     }
 
     #[tokio::test]

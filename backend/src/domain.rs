@@ -844,6 +844,19 @@ pub struct ZigbeeOtaStatus {
     pub updated_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZigbeeDiagnostics {
+    pub controller_state: ZigbeeControllerState,
+    pub connected_since: Option<DateTime<Utc>>,
+    pub reconnect_attempts: u64,
+    pub reports_received: u64,
+    pub last_report_at: Option<DateTime<Utc>>,
+    pub commands_succeeded: u64,
+    pub commands_failed: u64,
+    pub last_error: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {

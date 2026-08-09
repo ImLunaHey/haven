@@ -539,6 +539,10 @@ async fn main() -> anyhow::Result<()> {
                 .delete(stop_zigbee_commissioning),
         )
         .route(
+            "/api/integrations/zigbee/diagnostics",
+            get(zigbee_diagnostics),
+        )
+        .route(
             "/api/integrations/zigbee/network",
             post(create_zigbee_network),
         )
@@ -1976,6 +1980,10 @@ async fn zigbee_commissioning_status(
     State(state): State<AppState>,
 ) -> Json<ZigbeeCommissioningStatus> {
     Json(state.zigbee.status().await)
+}
+
+async fn zigbee_diagnostics(State(state): State<AppState>) -> Json<ZigbeeDiagnostics> {
+    Json(state.zigbee.diagnostics().await)
 }
 
 async fn start_zigbee_commissioning(
