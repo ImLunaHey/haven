@@ -1171,9 +1171,7 @@ mod tests {
             "Kitchen".into(),
         ])));
         assert!(!capability.accepts(&CapabilityValue::TextList(vec![])));
-        assert!(!capability.accepts(&CapabilityValue::TextList(vec![
-            "Garage".into(),
-        ])));
+        assert!(!capability.accepts(&CapabilityValue::TextList(vec!["Garage".into(),])));
         assert!(!capability.accepts(&CapabilityValue::TextList(vec![
             "Lounge".into(),
             "Lounge".into(),
