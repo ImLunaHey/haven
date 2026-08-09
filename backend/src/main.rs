@@ -2592,8 +2592,7 @@ async fn dispatch_capability_command(
             .find(|entity| entity.address == address && entity.kind == integration.2.kind)
             .ok_or(StatusCode::NOT_FOUND)?;
         let topic = entity
-            .command_topic
-            .as_deref()
+            .command_topic_for(&value)
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         let payload = entity
             .command_payload(&value)
@@ -5412,15 +5411,29 @@ async fn set_external_availability(s: &AppState, address: &str, available: bool)
 fn mqtt_default_observation(
     entity: &integrations::MqttDiscoveryEntity,
 ) -> integrations::ObservedCapability {
+    if entity.kind == CapabilityKind::VacuumAreas {
+        return integrations::ObservedCapability {
+            kind: CapabilityKind::VacuumAreas,
+            value: CapabilityValue::TextList(vec!["whole_home".into()]),
+            unit: None,
+            writable: entity.writable(),
+            options: entity.options.clone(),
+        };
+    }
     entity
         .observation(b"0")
         .or_else(|| entity.observation(b"OFF"))
         .or_else(|| entity.observation(b"unknown"))
         .unwrap_or(integrations::ObservedCapability {
             kind: entity.kind.clone(),
-            value: CapabilityValue::Text("unknown".into()),
+            value: entity
+                .options
+                .first()
+                .cloned()
+                .map(CapabilityValue::Text)
+                .unwrap_or_else(|| CapabilityValue::Text("unknown".into())),
             unit: entity.unit.clone(),
-            writable: entity.command_topic.is_some(),
+            writable: entity.writable(),
             options: entity.options.clone(),
         })
 }

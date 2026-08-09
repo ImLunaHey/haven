@@ -146,6 +146,8 @@ pub struct MqttDiscoveryEntity {
     payload_off: String,
     numeric_multiplier: f64,
     command_payload: Option<String>,
+    command_topics: std::collections::HashMap<String, String>,
+    command_payloads: std::collections::HashMap<String, String>,
     payload_available: String,
     payload_not_available: String,
 }
@@ -162,6 +164,10 @@ struct MqttDiscoveryPayload {
     state_topic: Option<String>,
     #[serde(alias = "cmd_t")]
     command_topic: Option<String>,
+    #[serde(alias = "act_stat_t")]
+    activity_state_topic: Option<String>,
+    #[serde(alias = "act_val_tpl")]
+    activity_value_template: Option<String>,
     #[serde(alias = "dev_cla")]
     device_class: Option<String>,
     #[serde(alias = "unit_of_meas")]
@@ -250,6 +256,21 @@ struct MqttDiscoveryPayload {
     target_humidity_state_topic: Option<String>,
     #[serde(alias = "target_hum_cmd_t")]
     target_humidity_command_topic: Option<String>,
+    #[serde(default)]
+    supported_features: Vec<String>,
+    #[serde(default)]
+    fan_speed_list: Vec<String>,
+    set_fan_speed_topic: Option<String>,
+    clean_segments_command_topic: Option<String>,
+    payload_start: Option<String>,
+    payload_pause: Option<String>,
+    payload_stop: Option<String>,
+    payload_return_to_base: Option<String>,
+    payload_clean_spot: Option<String>,
+    payload_locate: Option<String>,
+    dock_command_topic: Option<String>,
+    pause_command_topic: Option<String>,
+    start_mowing_command_topic: Option<String>,
 }
 
 fn mqtt_available() -> String {
@@ -349,18 +370,37 @@ pub fn mqtt_discovery_entities(
                 .unwrap_or_else(|| default_off.into()),
             numeric_multiplier: multiplier,
             command_payload: None,
+            command_topics: std::collections::HashMap::new(),
+            command_payloads: std::collections::HashMap::new(),
             payload_available: config.payload_available.clone(),
             payload_not_available: config.payload_not_available.clone(),
         })
     };
     let mut entities = vec![];
+    let primary_state_topic = if component == "lawn_mower" {
+        config.activity_state_topic.clone()
+    } else {
+        config.state_topic.clone()
+    };
+    let primary_command_topic = if matches!(component, "vacuum" | "lawn_mower") {
+        None
+    } else {
+        config.command_topic.clone()
+    };
+    let primary_template = if component == "vacuum" && config.value_template.is_none() {
+        Some("{{ value_json.state }}".into())
+    } else if component == "lawn_mower" {
+        config.activity_value_template.clone()
+    } else {
+        config.value_template.clone()
+    };
     if let Some(entity) = make(
         kind,
-        config.state_topic.clone(),
-        config.command_topic.clone(),
+        primary_state_topic,
+        primary_command_topic,
         config.unit_of_measurement.clone(),
         config.options.clone(),
-        config.value_template.clone(),
+        primary_template,
         1.0,
     ) {
         entities.push(entity);
@@ -580,6 +620,172 @@ pub fn mqtt_discovery_entities(
             entities.push(entity);
         }
     }
+    if component == "vacuum" {
+        let features = if config.supported_features.is_empty() {
+            vec!["start", "stop", "return_home", "clean_spot"]
+        } else {
+            config
+                .supported_features
+                .iter()
+                .map(String::as_str)
+                .collect()
+        };
+        let options = features
+            .into_iter()
+            .filter(|feature| {
+                matches!(
+                    *feature,
+                    "start" | "pause" | "stop" | "return_home" | "clean_spot" | "locate"
+                )
+            })
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+        if let Some(command_topic) =
+            resolve_topic(config.command_topic.clone()).filter(|topic| !topic.trim().is_empty())
+            && !options.is_empty()
+        {
+            let command_payloads = [
+                ("start", config.payload_start.as_deref().unwrap_or("start")),
+                ("pause", config.payload_pause.as_deref().unwrap_or("pause")),
+                ("stop", config.payload_stop.as_deref().unwrap_or("stop")),
+                (
+                    "return_home",
+                    config
+                        .payload_return_to_base
+                        .as_deref()
+                        .unwrap_or("return_to_base"),
+                ),
+                (
+                    "clean_spot",
+                    config.payload_clean_spot.as_deref().unwrap_or("clean_spot"),
+                ),
+                (
+                    "locate",
+                    config.payload_locate.as_deref().unwrap_or("locate"),
+                ),
+            ]
+            .into_iter()
+            .map(|(command, payload)| (command.to_string(), payload.to_string()))
+            .collect();
+            entities.push(MqttDiscoveryEntity {
+                address: address.clone(),
+                name: name.clone(),
+                state_topic: None,
+                command_topic: Some(command_topic),
+                availability_topic: resolve_topic(config.availability_topic.clone())
+                    .filter(|topic| !topic.trim().is_empty()),
+                kind: CapabilityKind::VacuumCommand,
+                unit: None,
+                options,
+                value_field: None,
+                payload_on: default_on.into(),
+                payload_off: default_off.into(),
+                numeric_multiplier: 1.0,
+                command_payload: None,
+                command_topics: std::collections::HashMap::new(),
+                command_payloads,
+                payload_available: config.payload_available.clone(),
+                payload_not_available: config.payload_not_available.clone(),
+            });
+        }
+        if let Some(command_topic) = resolve_topic(config.set_fan_speed_topic.clone())
+            .filter(|topic| !topic.trim().is_empty())
+            && !config.fan_speed_list.is_empty()
+        {
+            entities.push(MqttDiscoveryEntity {
+                address: address.clone(),
+                name: name.clone(),
+                state_topic: resolve_topic(config.state_topic.clone()),
+                command_topic: Some(command_topic),
+                availability_topic: resolve_topic(config.availability_topic.clone())
+                    .filter(|topic| !topic.trim().is_empty()),
+                kind: CapabilityKind::VacuumFanSpeed,
+                unit: None,
+                options: config.fan_speed_list.clone(),
+                value_field: Some("fan_speed".into()),
+                payload_on: default_on.into(),
+                payload_off: default_off.into(),
+                numeric_multiplier: 1.0,
+                command_payload: None,
+                command_topics: std::collections::HashMap::new(),
+                command_payloads: std::collections::HashMap::new(),
+                payload_available: config.payload_available.clone(),
+                payload_not_available: config.payload_not_available.clone(),
+            });
+        }
+        if let Some(command_topic) = resolve_topic(config.clean_segments_command_topic.clone())
+            .filter(|topic| !topic.trim().is_empty())
+        {
+            entities.push(MqttDiscoveryEntity {
+                address: address.clone(),
+                name: name.clone(),
+                state_topic: None,
+                command_topic: Some(command_topic),
+                availability_topic: resolve_topic(config.availability_topic.clone())
+                    .filter(|topic| !topic.trim().is_empty()),
+                kind: CapabilityKind::VacuumAreas,
+                unit: None,
+                options: vec![],
+                value_field: None,
+                payload_on: default_on.into(),
+                payload_off: default_off.into(),
+                numeric_multiplier: 1.0,
+                command_payload: None,
+                command_topics: std::collections::HashMap::new(),
+                command_payloads: std::collections::HashMap::new(),
+                payload_available: config.payload_available.clone(),
+                payload_not_available: config.payload_not_available.clone(),
+            });
+        }
+    }
+    if component == "lawn_mower" {
+        let common_topic = resolve_topic(config.command_topic.clone());
+        let command_topics = [
+            (
+                "start_mowing",
+                resolve_topic(config.start_mowing_command_topic.clone())
+                    .or_else(|| common_topic.clone()),
+            ),
+            (
+                "pause",
+                resolve_topic(config.pause_command_topic.clone()).or_else(|| common_topic.clone()),
+            ),
+            (
+                "dock",
+                resolve_topic(config.dock_command_topic.clone()).or_else(|| common_topic.clone()),
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(command, topic)| {
+            topic
+                .filter(|topic| !topic.trim().is_empty())
+                .map(|topic| (command.to_string(), topic))
+        })
+        .collect::<std::collections::HashMap<_, _>>();
+        if !command_topics.is_empty() {
+            let options = command_topics.keys().cloned().collect();
+            entities.push(MqttDiscoveryEntity {
+                address: address.clone(),
+                name: name.clone(),
+                state_topic: None,
+                command_topic: common_topic,
+                availability_topic: resolve_topic(config.availability_topic.clone())
+                    .filter(|topic| !topic.trim().is_empty()),
+                kind: CapabilityKind::LawnMowerCommand,
+                unit: None,
+                options,
+                value_field: None,
+                payload_on: default_on.into(),
+                payload_off: default_off.into(),
+                numeric_multiplier: 1.0,
+                command_payload: None,
+                command_topics,
+                command_payloads: std::collections::HashMap::new(),
+                payload_available: config.payload_available.clone(),
+                payload_not_available: config.payload_not_available.clone(),
+            });
+        }
+    }
     if component == "button"
         && entities.is_empty()
         && let Some(command_topic) =
@@ -605,6 +811,8 @@ pub fn mqtt_discovery_entities(
                     .clone()
                     .unwrap_or_else(|| "PRESS".into()),
             ),
+            command_topics: std::collections::HashMap::new(),
+            command_payloads: std::collections::HashMap::new(),
             payload_available: config.payload_available.clone(),
             payload_not_available: config.payload_not_available.clone(),
         });
@@ -613,6 +821,19 @@ pub fn mqtt_discovery_entities(
 }
 
 impl MqttDiscoveryEntity {
+    pub fn writable(&self) -> bool {
+        self.command_topic.is_some() || !self.command_topics.is_empty()
+    }
+
+    pub fn command_topic_for(&self, value: &CapabilityValue) -> Option<&str> {
+        if let CapabilityValue::Text(command) = value
+            && let Some(topic) = self.command_topics.get(command)
+        {
+            return Some(topic);
+        }
+        self.command_topic.as_deref()
+    }
+
     pub fn availability(&self, payload: &[u8]) -> Option<bool> {
         let payload = std::str::from_utf8(payload).ok()?.trim();
         if payload.eq_ignore_ascii_case(&self.payload_available) {
@@ -668,7 +889,7 @@ impl MqttDiscoveryEntity {
             kind: self.kind.clone(),
             value,
             unit: self.unit.clone(),
-            writable: self.command_topic.is_some(),
+            writable: self.writable(),
             options: self.options.clone(),
         })
     }
@@ -694,7 +915,7 @@ impl MqttDiscoveryEntity {
                 };
                 return Some(raw.to_string().into_bytes());
             }
-            CapabilityValue::Text(value) => value,
+            CapabilityValue::Text(value) => self.command_payloads.get(value).unwrap_or(value),
             CapabilityValue::TextList(values) => {
                 return serde_json::to_vec(values).ok();
             }
@@ -1984,6 +2205,92 @@ mod tests {
         assert_eq!(
             button.command_payload(&CapabilityValue::Text("press".into())),
             Some(b"RING".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_mqtt_vacuum_state_commands_fan_speed_and_segments() {
+        let entities = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/vacuum/cleaner/main/config",
+            br#"{"name":"Cleaner","unique_id":"cleaner","state_topic":"cleaner/state","command_topic":"cleaner/command","supported_features":["start","pause","stop","return_home","locate","clean_spot","fan_speed"],"payload_return_to_base":"dock_now","set_fan_speed_topic":"cleaner/fan","fan_speed_list":["quiet","balanced","max"],"clean_segments_command_topic":"cleaner/segments"}"#,
+        );
+
+        assert_eq!(entities.len(), 4);
+        let state = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumState)
+            .expect("vacuum state");
+        assert_eq!(
+            state
+                .observation(br#"{"state":"cleaning","fan_speed":"balanced"}"#)
+                .map(|observation| observation.value),
+            Some(CapabilityValue::Text("cleaning".into()))
+        );
+        assert!(!state.writable());
+
+        let command = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumCommand)
+            .expect("vacuum command");
+        assert!(command.options.contains(&"pause".into()));
+        assert_eq!(
+            command.command_payload(&CapabilityValue::Text("return_home".into())),
+            Some(b"dock_now".to_vec())
+        );
+
+        let fan = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumFanSpeed)
+            .expect("vacuum fan speed");
+        assert_eq!(fan.command_topic.as_deref(), Some("cleaner/fan"));
+        assert_eq!(
+            fan.observation(br#"{"state":"cleaning","fan_speed":"balanced"}"#)
+                .map(|observation| observation.value),
+            Some(CapabilityValue::Text("balanced".into()))
+        );
+
+        let areas = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumAreas)
+            .expect("clean segments");
+        assert_eq!(
+            areas.command_payload(&CapabilityValue::TextList(vec!["1".into(), "3".into()])),
+            Some(br#"["1","3"]"#.to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_mqtt_lawn_mower_activity_and_per_action_topics() {
+        let entities = mqtt_discovery_entities(
+            "homeassistant",
+            "homeassistant/lawn_mower/mower/main/config",
+            br#"{"name":"Mower","unique_id":"mower","activity_state_topic":"mower/activity","start_mowing_command_topic":"mower/start","pause_command_topic":"mower/pause","dock_command_topic":"mower/dock"}"#,
+        );
+
+        assert_eq!(entities.len(), 2);
+        let state = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::LawnMowerState)
+            .expect("mower state");
+        assert_eq!(
+            state
+                .observation(b"mowing")
+                .map(|observation| observation.value),
+            Some(CapabilityValue::Text("mowing".into()))
+        );
+        let command = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::LawnMowerCommand)
+            .expect("mower command");
+        assert!(command.writable());
+        assert_eq!(
+            command.command_topic_for(&CapabilityValue::Text("dock".into())),
+            Some("mower/dock")
+        );
+        assert_eq!(
+            command.command_payload(&CapabilityValue::Text("start_mowing".into())),
+            Some(b"start_mowing".to_vec())
         );
     }
 
