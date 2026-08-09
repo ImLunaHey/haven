@@ -333,6 +333,7 @@ impl HomeKitService {
             .map_err(|error| HomeKitError::Protocol(error.to_string()))?
             .to_vec();
         let mut event_targets = HashMap::new();
+        let mut poll_ids = Vec::new();
         let mut batches = Vec::new();
         for accessory in &accessories {
             let address = accessory_address(&accessory_id, accessory.aid);
@@ -360,6 +361,9 @@ impl HomeKitService {
                         (accessory.aid, characteristic.iid),
                         (address.clone(), kind.clone(), writable),
                     );
+                    if characteristic.perms.read {
+                        poll_ids.push((accessory.aid, characteristic.iid));
+                    }
                     if writable {
                         self.commands.write().await.insert(
                             command_key(&address, &kind),
@@ -390,40 +394,76 @@ impl HomeKitService {
             }
         }
         let mut events = Box::pin(handle.events());
-        let sender = self.observations.clone();
+        let event_sender = self.observations.clone();
+        let event_map = event_targets.clone();
         tokio::spawn(async move {
             while let Some(event) = events.next().await {
-                let Some((address, kind, writable)) = event_targets.get(&(event.aid, event.iid))
-                else {
-                    continue;
-                };
-                let Some((_, value, unit)) = observation_from_value(kind, &event.value) else {
-                    continue;
-                };
-                let _ = sender.send(HomeKitObservationBatch {
-                    address: address.clone(),
-                    name: "HomeKit accessory".into(),
-                    manufacturer: None,
-                    model: None,
-                    observations: vec![integrations::ObservedCapability {
-                        kind: kind.clone(),
-                        value,
-                        unit,
-                        writable: *writable,
-                        options: Vec::new(),
-                    }],
-                });
+                emit_observation(
+                    &event_sender,
+                    &event_map,
+                    event.aid,
+                    event.iid,
+                    &event.value,
+                );
             }
         });
+        let handle = Arc::new(Mutex::new(handle));
         self.handles
             .write()
             .await
-            .insert(accessory_id, Arc::new(Mutex::new(handle)));
+            .insert(accessory_id, handle.clone());
+        let poll_sender = self.observations.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(60));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                let readings = handle.lock().await.read_many(&poll_ids).await;
+                match readings {
+                    Ok(readings) => {
+                        for ((aid, iid), value) in readings {
+                            emit_observation(&poll_sender, &event_targets, aid, iid, &value);
+                        }
+                    }
+                    Err(error) => {
+                        tracing::debug!(%error, "HomeKit heartbeat read failed");
+                    }
+                }
+            }
+        });
         for batch in batches {
             let _ = self.observations.send(batch);
         }
         Ok(())
     }
+}
+
+fn emit_observation(
+    sender: &mpsc::UnboundedSender<HomeKitObservationBatch>,
+    targets: &HashMap<(u64, u64), (String, CapabilityKind, bool)>,
+    aid: u64,
+    iid: u64,
+    raw: &CharValue,
+) {
+    let Some((address, kind, writable)) = targets.get(&(aid, iid)) else {
+        return;
+    };
+    let Some((_, value, unit)) = observation_from_value(kind, raw) else {
+        return;
+    };
+    let _ = sender.send(HomeKitObservationBatch {
+        address: address.clone(),
+        name: "HomeKit accessory".into(),
+        manufacturer: None,
+        model: None,
+        observations: vec![integrations::ObservedCapability {
+            kind: kind.clone(),
+            value,
+            unit,
+            writable: *writable,
+            options: Vec::new(),
+        }],
+    });
 }
 
 pub async fn supervise(service: HomeKitService, config: Arc<ArcSwap<crate::config::Config>>) {
