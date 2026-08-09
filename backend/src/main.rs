@@ -86,6 +86,7 @@ struct AppState {
     protect_status: Arc<RwLock<String>>,
     generic_camera_status: Arc<RwLock<String>>,
     rest_status: Arc<RwLock<String>>,
+    nut_status: Arc<RwLock<String>>,
     protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
     jellyfin_status: Arc<RwLock<String>>,
     weather_status: Arc<RwLock<String>>,
@@ -429,6 +430,7 @@ async fn main() -> anyhow::Result<()> {
         protect_status: Arc::new(RwLock::new("disabled".into())),
         generic_camera_status: Arc::new(RwLock::new("disabled".into())),
         rest_status: Arc::new(RwLock::new("disabled".into())),
+        nut_status: Arc::new(RwLock::new("disabled".into())),
         protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
         jellyfin_status: Arc::new(RwLock::new("disabled".into())),
         weather_status: Arc::new(RwLock::new("disabled".into())),
@@ -516,6 +518,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(unifi_adapter(state.clone()));
     tokio::spawn(generic_camera_adapter(state.clone()));
     tokio::spawn(rest_adapter(state.clone()));
+    tokio::spawn(nut_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));
     tokio::spawn(open_meteo_adapter(state.clone()));
     tokio::spawn(ping_adapter(state.clone()));
@@ -1363,6 +1366,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let protect = s.protect_status.read().await.clone();
     let generic_camera = s.generic_camera_status.read().await.clone();
     let rest = s.rest_status.read().await.clone();
+    let nut = s.nut_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
     let weather = s.weather_status.read().await.clone();
     let ping = s.ping_status.read().await.clone();
@@ -1373,7 +1377,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -8744,6 +8748,70 @@ async fn rest_adapter(state: AppState) {
                 *state.rest_status.write().await = match failures {
                     0 => "connected",
                     count if count == config.resources.len() => "error",
+                    _ => "degraded",
+                }
+                .into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn nut_adapter(state: AppState) {
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().nut.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if changed {
+            let addresses = config
+                .devices
+                .iter()
+                .map(|device| integrations::nut::address(&device.id))
+                .collect::<HashSet<_>>();
+            state
+                .discoveries
+                .write()
+                .await
+                .retain(|device| device.protocol != "nut" || addresses.contains(&device.address));
+        }
+        if !config.enabled {
+            *state.nut_status.write().await = "disabled".into();
+        } else if config.devices.is_empty() {
+            *state.nut_status.write().await = "unconfigured".into();
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let mut failures = 0;
+                for device in &config.devices {
+                    match integrations::nut::poll(device, config.timeout_seconds).await {
+                        Ok(snapshot) => {
+                            ingest_observations_with_metadata(
+                                &state,
+                                &integrations::nut::address(&device.id),
+                                &device.name,
+                                "nut",
+                                None,
+                                snapshot.manufacturer,
+                                snapshot.model,
+                                snapshot.observations,
+                            )
+                            .await;
+                        }
+                        Err(error) => {
+                            failures += 1;
+                            tracing::warn!(device = %device.id, %error, "NUT UPS poll failed");
+                        }
+                    }
+                }
+                *state.nut_status.write().await = match failures {
+                    0 => "connected",
+                    count if count == config.devices.len() => "error",
                     _ => "degraded",
                 }
                 .into();

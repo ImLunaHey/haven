@@ -187,6 +187,23 @@ timeout_seconds = 10
 # value_field = "value" # omit to send the capability value as the JSON body
 # headers = {}
 
+[nut]
+# Native Network UPS Tools (upsd) monitoring for servers, network racks and
+# storage. Each UPS is discovered as one capability-rich device. Config changes
+# reconnect without restarting Haven.
+enabled = false
+poll_seconds = 30
+timeout_seconds = 5
+
+# [[nut.devices]]
+# id = "rack-ups"
+# name = "Rack UPS"
+# host = "10.0.0.50"
+# port = 3493
+# ups = "ups"
+# username = "" # optional; provide username and password together
+# password = ""
+
 [zigbee]
 # Direct ASHv2/EZSP access; Zigbee2MQTT is not required. SMLIGHT network
 # coordinators can use tcp://HOST:6638; USB coordinators use serial:///dev/ttyUSB0.

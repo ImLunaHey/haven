@@ -93,6 +93,7 @@ pub enum CapabilityKind {
     MemoryUsage,
     DiskUsage,
     LoadAverage,
+    LoadPercentage,
     Date,
     Distance,
     Duration,

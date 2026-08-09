@@ -118,6 +118,12 @@ export const supportOverrides = {
       "Structured POST, PUT and PATCH commands send raw typed values or named JSON fields through the normal device path; arbitrary templates, forms and multipart payloads remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  nut: {
+    level: "partial",
+    summary:
+      "Native authenticated upsd polling maps core UPS status, battery, mains, load and electrical telemetry into typed devices; outlet, beeper and test controls remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   thread: {
     level: "partial",
     summary:
