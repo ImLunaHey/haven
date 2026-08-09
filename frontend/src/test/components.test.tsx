@@ -62,10 +62,13 @@ import CameraDetailModal from "../components/CameraDetailModal";
 import CameraLivePreview from "../components/CameraLivePreview";
 import CameraEventTimeline from "../components/CameraEventTimeline";
 import CameraEventModal from "../components/CameraEventModal";
+import MediaActivityCard from "../components/MediaActivityCard";
+import MediaSessionCard from "../components/MediaSessionCard";
 import CamerasPage from "../pages/CamerasPage";
+import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
-import type { CameraDevice, CameraEvent, Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
+import type { CameraDevice, CameraEvent, Capability, Device, EnergyOverview, MediaOverview, NetworkOverview, Room } from "../types";
 import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
@@ -81,6 +84,7 @@ vi.mock("../api", () => ({
     network: vi.fn(),
     cameras: vi.fn(),
     cameraEvents: vi.fn(),
+    media: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -360,6 +364,28 @@ const protectEvent: CameraEvent = {
   has_clip: true,
   source_type: "smartDetectZone",
 };
+const mediaOverview: MediaOverview = {
+  status: "connected",
+  server_name: "nova",
+  version: "10.11.6",
+  updated_at: new Date().toISOString(),
+  sessions: [{
+    id: "media-session",
+    user_name: "Luna",
+    device_name: "Apple TV",
+    client: "Jellyfin tvOS",
+    state: "playing",
+    item_id: "movie",
+    title: "Arrival",
+    series_name: null,
+    season_name: null,
+    media_type: "Movie",
+    position_seconds: 300,
+    duration_seconds: 6_000,
+    last_activity: new Date().toISOString(),
+    supports_remote_control: true,
+  }],
+};
 const wrap = (ui: ReactNode, path = "/") =>
   render(
     <QueryClientProvider
@@ -411,6 +437,7 @@ beforeEach(() => {
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
   vi.mocked(api.cameraEvents).mockResolvedValue([protectEvent]);
+  vi.mocked(api.media).mockResolvedValue(mediaOverview);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -636,6 +663,34 @@ describe("shared components", () => {
             camera_id: protectCamera.id,
             kind: "smart_detection",
             detection: "person",
+          },
+        }),
+      ),
+    );
+  });
+  it("builds Jellyfin playback automation triggers", async () => {
+    wrap(<AutomationEditor data={data} onClose={vi.fn()} />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Trigger type" }),
+      "media_playback",
+    );
+    await screen.findByText("Apple TV");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Media player" }),
+      "Apple TV",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Playback state" }),
+      "playing",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save automation" }));
+    await waitFor(() =>
+      expect(api.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: {
+            type: "media_playback",
+            device_name: "Apple TV",
+            state: "playing",
           },
         }),
       ),
@@ -1021,6 +1076,24 @@ describe("page components", () => {
       screen.getByRole("button", { name: "Open notifications" }),
     );
     expect(fn).toHaveBeenCalled();
+  });
+  it("shows active Jellyfin playback on the home screen", async () => {
+    wrap(<MediaActivityCard />);
+    expect(await screen.findByText("Now playing")).toBeInTheDocument();
+    expect(screen.getByText("Arrival")).toBeInTheDocument();
+    expect(screen.getByText(/Apple TV/)).toBeInTheDocument();
+  });
+  it("renders a detailed Jellyfin player card", () => {
+    wrap(<MediaSessionCard session={mediaOverview.sessions[0]} />);
+    expect(screen.getByRole("heading", { name: "Arrival" })).toBeInTheDocument();
+    expect(screen.getByText("playing")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Arrival artwork" })).toHaveAttribute("src", "/api/media/items/movie/image?width=264");
+  });
+  it("renders the Media page and automation path", async () => {
+    wrap(<MediaPage />);
+    expect(await screen.findByText("Playback aware")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Arrival" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Build automation" })).toHaveAttribute("href", "/automations");
   });
   it("renders Dashboard when real rooms have no climate sensors yet", () => {
     wrap(

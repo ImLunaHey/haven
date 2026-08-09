@@ -7,6 +7,7 @@ export const queryKeys = {
   cameraEventsRoot: ["camera-events"] as const,
   cameraEvents: (cameraId?: string, limit = 100) =>
     ["camera-events", cameraId ?? "all", limit] as const,
+  media: ["media"] as const,
   notifications: ["notifications"] as const,
   activity: ["activity"] as const,
   householdContext: ["household-context"] as const,

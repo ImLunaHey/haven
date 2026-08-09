@@ -14,6 +14,7 @@ import {
   HousePlug,
   Network as NetworkIcon,
   Radio,
+  Tv,
   Workflow,
   X,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const ScenesPage = lazy(() => import("./pages/ScenesPage"));
 const EnergyPage = lazy(() => import("./pages/EnergyPage"));
 const NetworkPage = lazy(() => import("./pages/NetworkPage"));
 const CamerasPage = lazy(() => import("./pages/CamerasPage"));
+const MediaPage = lazy(() => import("./pages/MediaPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const PlannerPage = lazy(() => import("./pages/PlannerPage"));
@@ -47,6 +49,7 @@ const nav = [
   [BatteryCharging, "energy", "/energy"],
   [NetworkIcon, "network", "/network"],
   [Cctv, "cameras", "/cameras"],
+  [Tv, "media", "/media"],
   [HistoryIcon, "history", "/history"],
   [CalendarDays, "planner", "/planner"],
   [Cog, "settings", "/settings"],
@@ -194,6 +197,7 @@ export default function Shell() {
             />
             <Route path="/network" element={<NetworkPage />} />
             <Route path="/cameras" element={<CamerasPage />} />
+            <Route path="/media" element={<MediaPage />} />
             <Route
               path="/history"
               element={<HistoryPage rooms={data.home.rooms} />}
@@ -214,10 +218,10 @@ export default function Shell() {
             <span />
           </div>
         )}
-        <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-7 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
+        <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-8 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
-              ["home", "rooms", "automations", "energy", "network", "cameras", "settings"].includes(label),
+              ["home", "rooms", "automations", "energy", "network", "cameras", "media", "settings"].includes(label),
             )
             .map(([Icon, label, to]) => (
             <NavLink

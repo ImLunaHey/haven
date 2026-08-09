@@ -9,11 +9,13 @@ import type {
   AutomationTrigger,
   CameraDetectionKind,
   CameraEventKind,
+  MediaPlaybackState,
   Value,
 } from "../types";
 import { useCreateAutomation } from "../queries/useCreateAutomation";
 import { useUpdateAutomation } from "../queries/useUpdateAutomation";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
+import { useMediaQuery } from "../queries/useMediaQuery";
 
 type ActionDraft = {
   type: AutomationAction["type"];
@@ -36,6 +38,7 @@ export default function AutomationEditor({
   const create = useCreateAutomation();
   const update = useUpdateAutomation();
   const cameras = useCamerasQuery();
+  const media = useMediaQuery();
   const sensors = useMemo(
     () =>
       data.home.rooms.flatMap((room) =>
@@ -91,6 +94,12 @@ export default function AutomationEditor({
   );
   const [cameraDetection, setCameraDetection] = useState<CameraDetectionKind | "any">(
     existingTrigger?.type === "camera_event" ? existingTrigger.detection ?? "any" : "person",
+  );
+  const [mediaDevice, setMediaDevice] = useState(
+    existingTrigger?.type === "media_playback" ? existingTrigger.device_name ?? "" : "",
+  );
+  const [mediaState, setMediaState] = useState<MediaPlaybackState>(
+    existingTrigger?.type === "media_playback" ? existingTrigger.state : "playing",
   );
   const [days, setDays] = useState(
     existingTrigger?.type === "time" ? existingTrigger.days : [],
@@ -199,6 +208,8 @@ export default function AutomationEditor({
           kind: cameraEventKind,
           detection: cameraEventKind === "smart_detection" && cameraDetection !== "any" ? cameraDetection : null,
         };
+      if (triggerType === "media_playback")
+        return { type: "media_playback", device_name: mediaDevice || null, state: mediaState };
       if (triggerType === "manual") return { type: "manual" };
       if (triggerType === "event_received")
         return {
@@ -317,6 +328,7 @@ export default function AutomationEditor({
           <option value="time">it is a scheduled time</option>
           <option value="household_mode_changed">the household mode changes</option>
           <option value="camera_event">a camera reports activity</option>
+          <option value="media_playback">Jellyfin playback changes</option>
           <option value="manual">I run it manually</option>
         </select>
         {triggerType === "time" ? (
@@ -364,6 +376,18 @@ export default function AutomationEditor({
               <option value="carbon_monoxide_alarm">a carbon monoxide alarm</option>
               <option value="baby_cry">a baby crying</option>
             </select>}
+          </div>
+        ) : triggerType === "media_playback" ? (
+          <div className="rule-stack">
+            <select aria-label="Media player" value={mediaDevice} onChange={(event) => setMediaDevice(event.target.value)}>
+              <option value="">Any Jellyfin player</option>
+              {[...new Set((media.data?.sessions ?? []).map((session) => session.device_name))].map((device) => <option value={device} key={device}>{device}</option>)}
+            </select>
+            <select aria-label="Playback state" value={mediaState} onChange={(event) => setMediaState(event.target.value as MediaPlaybackState)}>
+              <option value="playing">starts playing</option>
+              <option value="paused">is paused</option>
+              <option value="stopped">stops playing</option>
+            </select>
           </div>
         ) : triggerType !== "manual" ? (
           <>

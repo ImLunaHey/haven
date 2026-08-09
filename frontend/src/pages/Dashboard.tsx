@@ -21,6 +21,7 @@ import SectionTitle from "../components/SectionTitle";
 import RoomCard from "../components/RoomCard";
 import ActivityFeed from "../components/ActivityFeed";
 import HouseholdContextCard from "../components/HouseholdContextCard";
+import MediaActivityCard from "../components/MediaActivityCard";
 import { useTranslation } from "react-i18next";
 export default function Dashboard({
   data,
@@ -113,6 +114,7 @@ export default function Dashboard({
         />
       </section>
       <HouseholdContextCard context={context} loading={contextLoading} />
+      <MediaActivityCard />
       <SectionTitle title={t("home.activity")} action={t("nav.automations")} actionTo="/automations" />
       <section className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm">
         <div className="flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--success)_8%,var(--surface))] px-4 py-3">

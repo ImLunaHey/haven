@@ -44,6 +44,8 @@ function describeTrigger(automation: Automation) {
       const subject = automation.trigger.detection?.replaceAll("_", " ") ?? automation.trigger.kind?.replaceAll("_", " ") ?? "activity";
       return `a camera reports ${subject}`;
     }
+    case "media_playback":
+      return `${automation.trigger.device_name ?? "Jellyfin"} becomes ${automation.trigger.state}`;
     case "manual":
       return "you run it";
   }
