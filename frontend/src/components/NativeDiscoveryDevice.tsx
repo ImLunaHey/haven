@@ -33,7 +33,7 @@ export default function NativeDiscoveryDevice({
         </small>
       </div>
       <span className="flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
-        {device.rssi !== undefined && <><Signal className="size-3" />{device.rssi} dBm</>}
+        {typeof device.rssi === "number" && <><Signal className="size-3" />{device.rssi} dBm</>}
         <ChevronRight className="size-4" />
       </span>
     </button>

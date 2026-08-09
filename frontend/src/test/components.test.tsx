@@ -620,6 +620,7 @@ describe("shared components", () => {
       name: "BTHome sensor",
       protocol: "bthome_v2",
       last_seen: new Date().toISOString(),
+      rssi: null,
       observations: [{ kind: "humidity", value: 48, unit: "%" }],
     };
     const onClaim = vi.fn();

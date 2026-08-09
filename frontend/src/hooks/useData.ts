@@ -17,12 +17,10 @@ export default function useAppData(enabled = true) {
       setConnected(false);
       return;
     }
-    const ws = new WebSocket(
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`,
-    );
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
-    ws.onmessage = (m) => {
+    let disposed = false;
+    let reconnectTimer: number | undefined;
+    let ws: WebSocket | undefined;
+    const handleMessage = (m: MessageEvent) => {
       const e = JSON.parse(m.data) as RealtimeEvent;
       if (e.type === "state_changed" && "event" in e) {
         const event = e.event;
@@ -102,7 +100,23 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.todos });
       }
     };
-    return () => ws.close();
+    const connect = () => {
+      ws = new WebSocket(
+        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`,
+      );
+      ws.onopen = () => setConnected(true);
+      ws.onmessage = handleMessage;
+      ws.onclose = () => {
+        setConnected(false);
+        if (!disposed) reconnectTimer = window.setTimeout(connect, 2_000);
+      };
+    };
+    connect();
+    return () => {
+      disposed = true;
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      ws?.close();
+    };
   }, [enabled, queryClient]);
   return {
     data,

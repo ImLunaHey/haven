@@ -50,8 +50,8 @@ export default function NativeDiscoveryModal({
           </div>
 
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-            <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Device name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]" /></label>
-            <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Room<select required value={roomId} onChange={(event) => setRoomId(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"><option value="" disabled>Choose a room</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+            <label htmlFor="native-device-name" className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Device name<input id="native-device-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]" /></label>
+            <label htmlFor="native-device-room" className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Room<select id="native-device-room" required value={roomId} onChange={(event) => setRoomId(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"><option value="" disabled>Choose a room</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
           </div>
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]">
@@ -65,7 +65,7 @@ export default function NativeDiscoveryModal({
 
           <details className="mt-4 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
             <summary className="cursor-pointer list-none text-xs font-semibold">Connection details</summary>
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-[10px] max-sm:grid-cols-1"><div><dt className="text-[var(--text-muted)]">Protocol</dt><dd className="mt-1 capitalize">{device.protocol}</dd></div><div><dt className="text-[var(--text-muted)]">Signal</dt><dd className="mt-1 flex items-center gap-1"><Signal className="size-3" />{device.rssi !== undefined ? `${device.rssi} dBm` : "Not reported"}</dd></div><div className="col-span-2 max-sm:col-span-1"><dt className="text-[var(--text-muted)]">Address</dt><dd className="mt-1 break-all font-mono">{device.address}</dd></div></dl>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-[10px] max-sm:grid-cols-1"><div><dt className="text-[var(--text-muted)]">Protocol</dt><dd className="mt-1 capitalize">{device.protocol}</dd></div><div><dt className="text-[var(--text-muted)]">Signal</dt><dd className="mt-1 flex items-center gap-1"><Signal className="size-3" />{typeof device.rssi === "number" ? `${device.rssi} dBm` : "Not reported"}</dd></div><div className="col-span-2 max-sm:col-span-1"><dt className="text-[var(--text-muted)]">Address</dt><dd className="mt-1 break-all font-mono">{device.address}</dd></div></dl>
           </details>
 
           {error && <p role="alert" className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-[10px] text-red-600">Haven couldn’t add this device. Check its room and connection, then try again.</p>}

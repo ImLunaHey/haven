@@ -58,7 +58,7 @@ export type DiscoveredDevice = {
   name: string;
   protocol: string;
   last_seen: string;
-  rssi?: number;
+  rssi: number | null;
   observations: {
     kind: string;
     value: CapabilityValue;
