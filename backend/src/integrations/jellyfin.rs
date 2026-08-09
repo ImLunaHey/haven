@@ -1,4 +1,4 @@
-use crate::domain::{MediaOverview, MediaPlaybackState, MediaSession};
+use crate::domain::{MediaItem, MediaOverview, MediaPlaybackState, MediaSession};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -21,6 +21,37 @@ pub fn parse_overview(system_payload: &[u8], sessions_payload: &[u8]) -> Result<
         version: string(&system, "Version"),
         sessions,
         updated_at: Utc::now(),
+    })
+}
+
+pub fn parse_library(payload: &[u8]) -> Result<Vec<MediaItem>> {
+    let response: Value =
+        serde_json::from_slice(payload).context("invalid Jellyfin library response")?;
+    let values = response
+        .get("Items")
+        .and_then(Value::as_array)
+        .context("Jellyfin library response did not contain items")?;
+    Ok(values.iter().filter_map(parse_item).collect())
+}
+
+fn parse_item(item: &Value) -> Option<MediaItem> {
+    Some(MediaItem {
+        id: string(item, "Id")?,
+        name: string(item, "Name")?,
+        media_type: string(item, "Type").unwrap_or_else(|| "Media".into()),
+        series_name: string(item, "SeriesName"),
+        season_name: string(item, "SeasonName"),
+        production_year: item.get("ProductionYear").and_then(Value::as_i64),
+        duration_seconds: item
+            .get("RunTimeTicks")
+            .and_then(Value::as_u64)
+            .map(|ticks| ticks / TICKS_PER_SECOND),
+        community_rating: item.get("CommunityRating").and_then(Value::as_f64),
+        has_image: item
+            .get("ImageTags")
+            .and_then(|tags| tags.get("Primary"))
+            .and_then(Value::as_str)
+            .is_some(),
     })
 }
 
@@ -90,5 +121,20 @@ mod tests {
         assert_eq!(overview.sessions[1].state, MediaPlaybackState::Stopped);
         assert_eq!(overview.sessions[2].state, MediaPlaybackState::Paused);
         assert_eq!(overview.sessions[2].series_name.as_deref(), Some("Haven"));
+    }
+
+    #[test]
+    fn parses_bounded_library_items() {
+        let payload = br#"{"Items":[
+            {"Id":"movie","Name":"Arrival","Type":"Movie","ProductionYear":2016,"RunTimeTicks":69600000000,"CommunityRating":7.9,"ImageTags":{"Primary":"tag"}},
+            {"Id":"series","Name":"Severance","Type":"Series"},
+            {"Name":"Missing id","Type":"Movie"}
+        ],"TotalRecordCount":3}"#;
+        let items = parse_library(payload).expect("valid library payload");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].name, "Arrival");
+        assert_eq!(items[0].duration_seconds, Some(6960));
+        assert!(items[0].has_image);
+        assert!(!items[1].has_image);
     }
 }

@@ -43,6 +43,8 @@ export type { CameraDetectionKind } from "../../shared/generated/CameraDetection
 export type { MediaOverview } from "../../shared/generated/MediaOverview";
 export type { MediaSession } from "../../shared/generated/MediaSession";
 export type { MediaPlaybackState } from "../../shared/generated/MediaPlaybackState";
+export type { MediaItem } from "../../shared/generated/MediaItem";
+export type { MediaCommand } from "../../shared/generated/MediaCommand";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

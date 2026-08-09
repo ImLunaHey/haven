@@ -73,7 +73,9 @@ struct AppState {
     protect_status: Arc<RwLock<String>>,
     jellyfin_status: Arc<RwLock<String>>,
     media: Arc<RwLock<MediaOverview>>,
+    media_library: Arc<RwLock<Vec<MediaItem>>>,
     jellyfin_initialized: Arc<AtomicBool>,
+    scene_restore_points: Arc<RwLock<HashMap<String, Vec<SceneAction>>>>,
     unifi_session: Arc<Mutex<Option<UnifiSession>>>,
     network: Arc<RwLock<NetworkOverview>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
@@ -367,7 +369,9 @@ async fn main() -> anyhow::Result<()> {
             sessions: vec![],
             updated_at: Utc::now(),
         })),
+        media_library: Arc::new(RwLock::new(Vec::new())),
         jellyfin_initialized: Arc::new(AtomicBool::new(false)),
+        scene_restore_points: Arc::new(RwLock::new(HashMap::new())),
         unifi_session: Arc::new(Mutex::new(None)),
         network: Arc::new(RwLock::new(NetworkOverview {
             generated_at: Utc::now(),
@@ -410,6 +414,11 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/api/camera-events/{id}/clip", get(camera_event_clip))
         .route("/api/media", get(media))
+        .route("/api/media/library", get(media_library))
+        .route(
+            "/api/media/sessions/{id}/command",
+            post(media_session_command),
+        )
         .route("/api/media/items/{id}/image", get(media_item_image))
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
@@ -985,7 +994,16 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                         return Err(StatusCode::UNPROCESSABLE_ENTITY);
                     }
                 }
-                AutomationAction::ActivateScene { scene_id } if !scene_ids.contains(scene_id) => {
+                AutomationAction::ActivateScene { scene_id }
+                | AutomationAction::ActivateSceneWithRestore { scene_id, .. }
+                    if !scene_ids.contains(scene_id) =>
+                {
+                    return Err(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                AutomationAction::ActivateSceneWithRestore { restore_key, .. }
+                | AutomationAction::RestoreScene { restore_key }
+                    if !valid_restore_key(restore_key) =>
+                {
                     return Err(StatusCode::UNPROCESSABLE_ENTITY);
                 }
                 AutomationAction::CreateNotification { message }
@@ -1427,19 +1445,125 @@ async fn media(State(s): State<AppState>) -> Json<MediaOverview> {
     Json(s.media.read().await.clone())
 }
 
-async fn media_item_image(
+async fn media_library(State(s): State<AppState>) -> Json<Vec<MediaItem>> {
+    Json(s.media_library.read().await.clone())
+}
+
+async fn media_session_command(
     State(s): State<AppState>,
     Path(id): Path<String>,
-    Query(query): Query<CameraSnapshotQuery>,
-) -> Result<Response, StatusCode> {
-    if !s
+    Json(command): Json<MediaCommand>,
+) -> Result<StatusCode, StatusCode> {
+    let session = s
         .media
         .read()
         .await
         .sessions
         .iter()
-        .any(|session| session.item_id.as_deref() == Some(&id))
-    {
+        .find(|session| session.id == id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if !session.supports_remote_control {
+        return Err(StatusCode::CONFLICT);
+    }
+    if !safe_jellyfin_id(&id) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let config = s.config.load().jellyfin.clone();
+    if !config.enabled || config.api_key.trim().is_empty() {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let base = config.base_url.trim_end_matches('/');
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut request = match command {
+        MediaCommand::PlayPause => client.post(format!("{base}/Sessions/{id}/Playing/PlayPause")),
+        MediaCommand::Pause => client.post(format!("{base}/Sessions/{id}/Playing/Pause")),
+        MediaCommand::Resume => client.post(format!("{base}/Sessions/{id}/Playing/Unpause")),
+        MediaCommand::Stop => client.post(format!("{base}/Sessions/{id}/Playing/Stop")),
+        MediaCommand::Next => client.post(format!("{base}/Sessions/{id}/Playing/NextTrack")),
+        MediaCommand::Previous => {
+            client.post(format!("{base}/Sessions/{id}/Playing/PreviousTrack"))
+        }
+        MediaCommand::Seek { position_seconds } => {
+            let ticks = position_seconds
+                .checked_mul(10_000_000)
+                .ok_or(StatusCode::BAD_REQUEST)?;
+            client
+                .post(format!("{base}/Sessions/{id}/Playing/Seek"))
+                .query(&[("SeekPositionTicks", ticks)])
+        }
+        MediaCommand::PlayItem { item_id } => {
+            if !safe_jellyfin_id(&item_id)
+                || !s
+                    .media_library
+                    .read()
+                    .await
+                    .iter()
+                    .any(|item| item.id == item_id)
+            {
+                return Err(StatusCode::NOT_FOUND);
+            }
+            client
+                .post(format!("{base}/Sessions/{id}/Playing"))
+                .query(&[("PlayCommand", "PlayNow"), ("ItemIds", item_id.as_str())])
+        }
+    };
+    request = request.header("X-Emby-Token", config.api_key.trim());
+    let response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        tracing::warn!(status = %response.status(), session = %session.device_name, "Jellyfin rejected a media command");
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    record_activity(
+        &s,
+        "media",
+        format!("{} received a playback command", session.device_name),
+        "A household media control was requested.".into(),
+        "Jellyfin accepted the command through its local API.".into(),
+    )
+    .await;
+    let refresh_state = s.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let config = refresh_state.config.load().jellyfin.clone();
+        if let Ok(overview) = fetch_jellyfin_overview(&config).await {
+            *refresh_state.media.write().await = overview;
+            let _ = refresh_state.tx.send(RealtimeEvent::MediaChanged);
+        }
+    });
+    Ok(StatusCode::ACCEPTED)
+}
+
+fn safe_jellyfin_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+async fn media_item_image(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<CameraSnapshotQuery>,
+) -> Result<Response, StatusCode> {
+    let session_item = s
+        .media
+        .read()
+        .await
+        .sessions
+        .iter()
+        .any(|session| session.item_id.as_deref() == Some(&id));
+    let library_item = s
+        .media_library
+        .read()
+        .await
+        .iter()
+        .any(|item| item.id == id);
+    if !safe_jellyfin_id(&id) || (!session_item && !library_item) {
         return Err(StatusCode::NOT_FOUND);
     }
     let config = s.config.load().jellyfin.clone();
@@ -1912,7 +2036,10 @@ fn related_automation_ids(
                 });
             let action_related = automation.actions.iter().any(|action| match action {
                 AutomationAction::SetCapability { device_id, .. } => *device_id == device.id,
-                AutomationAction::ActivateScene { scene_id } => device_scene_ids.contains(scene_id),
+                AutomationAction::ActivateScene { scene_id }
+                | AutomationAction::ActivateSceneWithRestore { scene_id, .. } => {
+                    device_scene_ids.contains(scene_id)
+                }
                 _ => false,
             });
             trigger_related || condition_related || action_related
@@ -2300,9 +2427,13 @@ async fn delete_scene(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     if s.automations.read().await.iter().any(|automation| {
-        automation.actions.iter().any(
-            |action| matches!(action, AutomationAction::ActivateScene { scene_id } if *scene_id == id),
-        )
+        automation.actions.iter().any(|action| {
+            matches!(action,
+                AutomationAction::ActivateScene { scene_id }
+                | AutomationAction::ActivateSceneWithRestore { scene_id, .. }
+                if *scene_id == id
+            )
+        })
     }) {
         return Err(StatusCode::CONFLICT);
     }
@@ -3031,6 +3162,11 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
             .get(capability_id)
             .is_some_and(|capability| capability.writable && capability.accepts(value)),
         AutomationAction::ActivateScene { scene_id } => scene_ids.contains(scene_id),
+        AutomationAction::ActivateSceneWithRestore {
+            scene_id,
+            restore_key,
+        } => scene_ids.contains(scene_id) && valid_restore_key(restore_key),
+        AutomationAction::RestoreScene { restore_key } => valid_restore_key(restore_key),
         AutomationAction::CreateNotification { message }
         | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
         AutomationAction::Delay { seconds } => *seconds <= 86_400,
@@ -3069,6 +3205,100 @@ async fn execute_scene(s: &AppState, id: Uuid, reason: &str) -> Result<(), Statu
         format!("{} scene activated", scene.name),
         reason.into(),
         format!("Haven applied {} coordinated actions.", scene.actions.len()),
+    )
+    .await;
+    Ok(())
+}
+
+fn valid_restore_key(key: &str) -> bool {
+    let trimmed = key.trim();
+    !trimmed.is_empty()
+        && trimmed.len() <= 64
+        && trimmed
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+async fn execute_scene_with_restore(
+    s: &AppState,
+    scene_id: Uuid,
+    restore_key: &str,
+) -> Result<(), StatusCode> {
+    let scene = s
+        .scenes
+        .read()
+        .await
+        .iter()
+        .find(|scene| scene.id == scene_id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if !s
+        .scene_restore_points
+        .read()
+        .await
+        .contains_key(restore_key)
+    {
+        let home = s.home.read().await;
+        let restore = scene_restore_actions(&home, &scene);
+        drop(home);
+        s.scene_restore_points
+            .write()
+            .await
+            .entry(restore_key.into())
+            .or_insert(restore);
+    }
+    execute_scene(
+        s,
+        scene_id,
+        "An automation activated this scene and remembered the previous state.",
+    )
+    .await
+}
+
+fn scene_restore_actions(home: &Home, scene: &Scene) -> Vec<SceneAction> {
+    scene
+        .actions
+        .iter()
+        .filter_map(|action| {
+            home.rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .find(|device| device.id == action.device_id)
+                .and_then(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .find(|capability| capability.id == action.capability_id)
+                        .map(|capability| SceneAction {
+                            device_id: action.device_id,
+                            capability_id: action.capability_id,
+                            value: capability.value.clone(),
+                        })
+                })
+        })
+        .collect()
+}
+
+async fn restore_scene_point(s: &AppState, restore_key: &str) -> Result<(), StatusCode> {
+    let Some(actions) = s.scene_restore_points.write().await.remove(restore_key) else {
+        return Ok(());
+    };
+    for action in &actions {
+        apply_event(
+            s,
+            action.device_id,
+            action.capability_id,
+            action.value.clone(),
+            "scene_restore",
+        )
+        .await?;
+    }
+    record_activity(
+        s,
+        "scene",
+        "Previous room state restored".into(),
+        "A context-aware automation finished.".into(),
+        format!("Haven restored {} remembered values.", actions.len()),
     )
     .await;
     Ok(())
@@ -3118,6 +3348,13 @@ async fn execute_automation(s: &AppState, a: &Automation, trigger: &str, reason:
                 .map(|_| ()),
             AutomationAction::ActivateScene { scene_id } => {
                 execute_scene(s, *scene_id, "An automation activated this scene.").await
+            }
+            AutomationAction::ActivateSceneWithRestore {
+                scene_id,
+                restore_key,
+            } => execute_scene_with_restore(s, *scene_id, restore_key).await,
+            AutomationAction::RestoreScene { restore_key } => {
+                restore_scene_point(s, restore_key).await
             }
             AutomationAction::CreateNotification { message } => {
                 create_notification(s, message.clone()).await;
@@ -4103,14 +4340,21 @@ async fn unifi_adapter(s: AppState) {
 }
 
 async fn jellyfin_adapter(state: AppState) {
+    let mut library_refreshed_at: Option<Instant> = None;
+    let mut library_config: Option<config::JellyfinConfig> = None;
     loop {
         let config = state.config.load().jellyfin.clone();
+        if library_config.as_ref() != Some(&config) {
+            library_refreshed_at = None;
+            library_config = Some(config.clone());
+        }
         if !config.enabled {
             *state.jellyfin_status.write().await = "disabled".into();
             let mut media = state.media.write().await;
             media.status = "disabled".into();
             media.sessions.clear();
             media.updated_at = Utc::now();
+            state.media_library.write().await.clear();
             state.jellyfin_initialized.store(false, Ordering::Release);
             drop(media);
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
@@ -4132,6 +4376,22 @@ async fn jellyfin_adapter(state: AppState) {
                 if initialized {
                     evaluate_media_changes(&state, &previous.sessions, &overview.sessions).await;
                 }
+                if library_refreshed_at.is_none_or(|refreshed| refreshed.elapsed().as_secs() >= 300)
+                {
+                    match fetch_jellyfin_library(&config).await {
+                        Ok(library) => {
+                            let changed = *state.media_library.read().await != library;
+                            *state.media_library.write().await = library;
+                            library_refreshed_at = Some(Instant::now());
+                            if changed {
+                                let _ = state.tx.send(RealtimeEvent::MediaChanged);
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, "Jellyfin library refresh failed");
+                        }
+                    }
+                }
             }
             Err(error) => {
                 *state.jellyfin_status.write().await = "error".into();
@@ -4143,6 +4403,33 @@ async fn jellyfin_adapter(state: AppState) {
         }
         tokio::time::sleep(std::time::Duration::from_secs(config.poll_seconds)).await;
     }
+}
+
+async fn fetch_jellyfin_library(config: &config::JellyfinConfig) -> anyhow::Result<Vec<MediaItem>> {
+    let base = config.base_url.trim_end_matches('/');
+    let response = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()?
+        .get(format!("{base}/Items"))
+        .header("X-Emby-Token", config.api_key.trim())
+        .query(&[
+            ("Recursive", "true"),
+            ("IncludeItemTypes", "Movie,Series,Episode,Audio,MusicAlbum"),
+            (
+                "Fields",
+                "PrimaryImageAspectRatio,RunTimeTicks,ProductionYear,CommunityRating,SeriesName,SeasonName",
+            ),
+            ("SortBy", "DateCreated"),
+            ("SortOrder", "Descending"),
+            ("Limit", "60"),
+        ])
+        .send()
+        .await?;
+    anyhow::ensure!(
+        response.status().is_success(),
+        "Jellyfin rejected the library request"
+    );
+    integrations::jellyfin::parse_library(&response.bytes().await?)
 }
 
 async fn fetch_jellyfin_overview(config: &config::JellyfinConfig) -> anyhow::Result<MediaOverview> {
@@ -5648,6 +5935,34 @@ mod tests {
             &session,
             &MediaPlaybackState::Stopped,
         ));
+    }
+
+    #[test]
+    fn scene_restore_points_capture_previous_values_instead_of_scene_targets() {
+        let (home, scenes, _) = seed::seed();
+        let scene = scenes
+            .iter()
+            .find(|scene| scene.name == "Movie Night")
+            .expect("seeded movie scene");
+        let restore = scene_restore_actions(&home, scene);
+        assert_eq!(restore.len(), scene.actions.len());
+        for action in &restore {
+            let current = home
+                .rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .find(|device| device.id == action.device_id)
+                .and_then(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .find(|capability| capability.id == action.capability_id)
+                })
+                .expect("scene capability exists");
+            assert_eq!(action.value, current.value);
+        }
+        assert!(valid_restore_key("media_lounge"));
+        assert!(!valid_restore_key("media lounge"));
     }
     #[test]
     fn capability_comparisons_apply_a_minimum_margin() {

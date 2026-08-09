@@ -33,6 +33,8 @@ import type {
   CameraDevice,
   CameraEvent,
   MediaOverview,
+  MediaItem,
+  MediaCommand,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -80,6 +82,13 @@ export const api = {
     return request<CameraEvent[]>(`/api/camera-events?${params}`);
   },
   media: () => request<MediaOverview>("/api/media"),
+  mediaLibrary: () => request<MediaItem[]>("/api/media/library"),
+  mediaCommand: (sessionId: string, command: MediaCommand) =>
+    requestStatus(`/api/media/sessions/${sessionId}/command`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(command),
+    }),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

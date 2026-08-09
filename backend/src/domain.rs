@@ -600,6 +600,34 @@ pub struct MediaOverview {
     pub updated_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct MediaItem {
+    pub id: String,
+    pub name: String,
+    pub media_type: String,
+    pub series_name: Option<String>,
+    pub season_name: Option<String>,
+    pub production_year: Option<i64>,
+    pub duration_seconds: Option<u64>,
+    pub community_rating: Option<f64>,
+    pub has_image: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MediaCommand {
+    PlayPause,
+    Pause,
+    Resume,
+    Stop,
+    Next,
+    Previous,
+    Seek { position_seconds: u64 },
+    PlayItem { item_id: String },
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {
@@ -844,6 +872,13 @@ pub enum AutomationAction {
     },
     ActivateScene {
         scene_id: Uuid,
+    },
+    ActivateSceneWithRestore {
+        scene_id: Uuid,
+        restore_key: String,
+    },
+    RestoreScene {
+        restore_key: String,
     },
     CreateNotification {
         message: String,
