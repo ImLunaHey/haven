@@ -164,6 +164,96 @@ export const supportOverrides = {
     summary: "Boolean sources create one-shot internal and configured external notifications on activation.",
     evidence: "SUPPORT.md#platform-features",
   },
+  discord: {
+    level: "supported",
+    summary: "Hot-reloaded webhooks deliver Haven automation and system notifications with backend-only credentials.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  slack: {
+    level: "supported",
+    summary: "Hot-reloaded incoming webhooks deliver Haven automation and system notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  telegram_bot: {
+    level: "supported",
+    summary: "Bot-token and chat-ID routes deliver plain-text notifications through Telegram's HTTPS API.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  pushover: {
+    level: "supported",
+    summary: "Application-token and user-key routes deliver titled Pushover notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  pushbullet: {
+    level: "supported",
+    summary: "Access-token routes deliver titled note pushes through Pushbullet's HTTPS API.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  ntfy: {
+    level: "supported",
+    summary: "Public or authenticated topics work with ntfy.sh and self-hosted ntfy servers.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  apprise: {
+    level: "supported",
+    summary: "Hot-reloaded Apprise API routes fan Haven alerts into configured Apprise services.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  mailgun: {
+    level: "supported",
+    summary: "Authenticated domain endpoints deliver plain-text email notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  sendgrid: {
+    level: "supported",
+    summary: "Authenticated sender and recipient routes deliver plain-text email notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  twilio_sms: {
+    level: "supported",
+    summary: "Account SID, auth token and phone routes deliver SMS notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  clicksend: {
+    level: "supported",
+    summary: "Username, API key and recipient routes deliver SMS notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  simplepush: {
+    level: "supported",
+    summary: "Simplepush keys deliver titled automation and system notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  pushsafer: {
+    level: "supported",
+    summary: "Private-key routes deliver titled Pushsafer notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  signal_messenger: {
+    level: "supported",
+    summary: "A local signal-cli-rest-api endpoint sends notifications between configured numbers.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  matrix: {
+    level: "supported",
+    summary: "Homeserver, room and access-token routes send Matrix text messages with unique transaction IDs.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  mastodon: {
+    level: "supported",
+    summary: "Instance URL and access-token routes publish notification statuses through the Mastodon API.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  prowl: {
+    level: "supported",
+    summary: "API-key routes deliver titled Prowl notifications.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  joaoapps_join: {
+    level: "supported",
+    summary: "API-key and device-ID routes deliver titled Join pushes.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   jellyfin: {
     level: "supported",
     summary:

@@ -41,6 +41,34 @@ max_attempts = 3
 retry_seconds = 2
 expiration_minutes = 15
 
+# Additional notification routes use the same internal-first alert pipeline and
+# hot-reload with the rest of this file. Add as many uniquely named routes as
+# needed. Supported kinds: discord, slack, telegram_bot, pushover, pushbullet,
+# ntfy, apprise, mailgun, sendgrid, twilio_sms, clicksend_sms, simplepush,
+# pushsafer, signal_messenger, matrix, mastodon, prowl and join.
+#
+# [[notifications.providers]]
+# id = "family-ntfy"
+# enabled = true
+# kind = "ntfy"
+# base_url = "https://ntfy.sh" # may be a self-hosted ntfy server
+# topic = "haven-family"
+# token = "" # optional for public topics
+#
+# [[notifications.providers]]
+# id = "home-discord"
+# enabled = true
+# kind = "discord"
+# base_url = "https://discord.com/api/webhooks/WEBHOOK_ID/WEBHOOK_TOKEN"
+#
+# [[notifications.providers]]
+# id = "signal"
+# enabled = true
+# kind = "signal_messenger"
+# base_url = "http://127.0.0.1:8080" # signal-cli-rest-api
+# sender = "+441234567890"
+# recipient = "+449876543210"
+
 [household]
 # Time without any room or trusted-person presence before Haven enters Away mode.
 away_grace_seconds = 900

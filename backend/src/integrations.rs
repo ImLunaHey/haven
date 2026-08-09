@@ -3,6 +3,7 @@ pub mod generic_camera;
 pub mod jellyfin;
 pub mod local_sensors;
 pub mod moon;
+pub mod notifications;
 pub mod nut;
 pub mod open_meteo;
 pub mod ping;

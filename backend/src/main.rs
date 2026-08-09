@@ -6773,7 +6773,13 @@ async fn store_internal_notification(s: &AppState, message: &str) {
 }
 
 async fn test_notification_delivery(State(s): State<AppState>) -> Result<StatusCode, StatusCode> {
-    if !s.config.load().notifications.brrr.enabled {
+    let notifications = s.config.load().notifications.clone();
+    if !notifications.brrr.enabled
+        && !notifications
+            .providers
+            .iter()
+            .any(|provider| provider.enabled)
+    {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let message = "Haven notifications are connected.";
@@ -6882,37 +6888,27 @@ struct BrrrNotification<'a> {
 }
 
 async fn deliver_external_notification(s: &AppState, message: &str) -> Result<(), String> {
-    let config = s.config.load().notifications.brrr.clone();
-    if !config.enabled {
+    let notifications = s.config.load().notifications.clone();
+    let configured = usize::from(notifications.brrr.enabled)
+        + notifications
+            .providers
+            .iter()
+            .filter(|provider| provider.enabled)
+            .count();
+    if configured == 0 {
         return Ok(());
     }
-    let household = s.config.load().household.clone();
-    let interruption_level =
-        notification_interruption_level(message, &config, &household, Utc::now().hour());
-    let payload = BrrrNotification {
-        title: &config.title,
-        message,
-        thread_id: "haven-home",
-        sound: &config.sound,
-        interruption_level,
-        volume: (interruption_level == "critical").then_some(config.critical_volume),
-        expiration_date: (Utc::now() + Duration::minutes(config.expiration_minutes)).to_rfc3339(),
-    };
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|error| error.to_string())?;
-    let mut last_error = "notification delivery failed".to_owned();
-    for attempt in 1..=config.max_attempts {
-        match client
-            .post("https://api.brrr.now/v1/send")
-            .bearer_auth(&config.webhook_key)
-            .json(&payload)
-            .send()
-            .await
-        {
-            Ok(response) if response.status().is_success() => {
-                tracing::debug!(attempt, interruption_level, "brrr notification delivered");
+    let mut delivered = 0_usize;
+    let mut errors = Vec::new();
+
+    if notifications.brrr.enabled {
+        match deliver_brrr_notification(s, &client, &notifications.brrr, message).await {
+            Ok((attempt, interruption_level)) => {
+                delivered += 1;
                 record_activity(
                     s,
                     "notification",
@@ -6925,7 +6921,90 @@ async fn deliver_external_notification(s: &AppState, message: &str) -> Result<()
                     },
                 )
                 .await;
-                return Ok(());
+            }
+            Err(error) => errors.push(format!("brrr: {error}")),
+        }
+    }
+
+    for provider in notifications
+        .providers
+        .iter()
+        .filter(|provider| provider.enabled)
+    {
+        let domain = integrations::notifications::provider_domain(provider.kind);
+        match integrations::notifications::send(
+            &client,
+            provider,
+            &notifications.brrr.title,
+            message,
+        )
+        .await
+        {
+            Ok(()) => {
+                delivered += 1;
+                record_activity(
+                    s,
+                    "notification",
+                    "Alert delivered".into(),
+                    format!("Routed through {domain}."),
+                    format!("Provider route {} confirmed delivery.", provider.id),
+                )
+                .await;
+            }
+            Err(error) => {
+                tracing::warn!(provider_id = %provider.id, domain, error = %error, "notification provider delivery failed");
+                errors.push(format!("{domain} ({}): {error}", provider.id));
+            }
+        }
+    }
+
+    if delivered > 0 {
+        return Ok(());
+    }
+
+    let last_error = errors.join("; ");
+    tracing::warn!(error = %last_error, "all external notification deliveries failed");
+    record_activity(
+        s,
+        "notification",
+        "Alert stayed in Haven".into(),
+        "External delivery could not be confirmed.".into(),
+        "Haven kept the alert locally and will continue normal monitoring.".into(),
+    )
+    .await;
+    Err(last_error)
+}
+
+async fn deliver_brrr_notification(
+    s: &AppState,
+    client: &reqwest::Client,
+    config: &config::BrrrConfig,
+    message: &str,
+) -> Result<(u8, String), String> {
+    let household = s.config.load().household.clone();
+    let interruption_level =
+        notification_interruption_level(message, config, &household, Utc::now().hour());
+    let payload = BrrrNotification {
+        title: &config.title,
+        message,
+        thread_id: "haven-home",
+        sound: &config.sound,
+        interruption_level,
+        volume: (interruption_level == "critical").then_some(config.critical_volume),
+        expiration_date: (Utc::now() + Duration::minutes(config.expiration_minutes)).to_rfc3339(),
+    };
+    let mut last_error = "notification delivery failed".to_owned();
+    for attempt in 1..=config.max_attempts {
+        match client
+            .post("https://api.brrr.now/v1/send")
+            .bearer_auth(&config.webhook_key)
+            .json(&payload)
+            .send()
+            .await
+        {
+            Ok(response) if response.status().is_success() => {
+                tracing::debug!(attempt, interruption_level, "brrr notification delivered");
+                return Ok((attempt, interruption_level.to_owned()));
             }
             Ok(response) => {
                 let status = response.status();
@@ -6944,14 +7023,6 @@ async fn deliver_external_notification(s: &AppState, message: &str) -> Result<()
         }
     }
     tracing::warn!(error = %last_error, "brrr notification delivery failed");
-    record_activity(
-        s,
-        "notification",
-        "Alert stayed in Haven".into(),
-        "External delivery could not be confirmed.".into(),
-        "Haven kept the alert locally and will continue normal monitoring.".into(),
-    )
-    .await;
     Err(last_error)
 }
 

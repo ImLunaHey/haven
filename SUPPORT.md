@@ -96,6 +96,24 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Generic Hygrostat | ✅ | ✅ | Writable humidity targets and two-sided hysteresis command real boolean actuators |
 | Timer | ✅ | ✅ | Persisted active/paused/idle countdowns resume from platform checkpoints |
 | Alert | ✅ | ✅ | Boolean activation creates one-shot internal and configured external notifications |
+| Discord | ✅ | ✅ | Hot-reloaded webhook routes deliver automation and system notifications with backend-only credentials |
+| Slack | ✅ | ✅ | Hot-reloaded incoming-webhook routes deliver automation and system notifications |
+| Telegram Bot | ✅ | ✅ | Bot-token and chat-ID routes deliver plain-text notifications through Telegram's HTTPS API |
+| Pushover | ✅ | ✅ | Application-token and user-key routes deliver titled notifications through Pushover's HTTPS API |
+| Pushbullet | ✅ | ✅ | Access-token routes deliver titled note pushes through Pushbullet's HTTPS API |
+| ntfy | ✅ | ✅ | Public or bearer-authenticated topics work with ntfy.sh or a hot-reloaded self-hosted server URL |
+| Apprise | ✅ | ✅ | Hot-reloaded Apprise API URLs and configuration keys route local Haven alerts through configured Apprise services |
+| Mailgun | ✅ | ✅ | Domain endpoint, API key, sender and recipient routes deliver plain-text email notifications |
+| SendGrid | ✅ | ✅ | API key, sender and recipient routes deliver plain-text email notifications |
+| Twilio SMS | ✅ | ✅ | Account SID, auth token and phone routes deliver SMS notifications |
+| ClickSend | ✅ | ✅ | Username, API key and recipient routes deliver SMS notifications |
+| Simplepush | ✅ | ✅ | Simplepush keys deliver titled notifications through its HTTPS API |
+| Pushsafer | ✅ | ✅ | Private-key routes deliver titled notifications through its HTTPS API |
+| Signal Messenger | ✅ | ✅ | A local signal-cli-rest-api endpoint sends notifications between configured numbers |
+| Matrix | ✅ | ✅ | Homeserver, room and access-token routes send `m.room.message` notifications with unique transaction IDs |
+| Mastodon | ✅ | ✅ | Instance URL and access-token routes publish notification statuses through the Mastodon API |
+| Prowl | ✅ | ✅ | API-key routes deliver titled Prowl notifications |
+| Joaoapps Join | ✅ | ✅ | API-key and device-ID routes deliver titled Join pushes |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
