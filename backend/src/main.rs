@@ -5130,31 +5130,72 @@ async fn authenticated_unifi_client(
 
 async fn update_claimed_unifi_power(state: &AppState, reading: &integrations::unifi::PoeReading) {
     let address = reading.address();
-    let target = state
-        .home
-        .read()
-        .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .find(|device| device.metadata.address.as_deref() == Some(address.as_str()))
-        .and_then(|device| {
-            device
+    let timestamp = Utc::now();
+    let target = {
+        let mut home = state.home.write().await;
+        refresh_claimed_unifi_heartbeat(&mut home, &address, timestamp)
+    };
+    if let Some((device_id, capability_id, recovered, device_name)) = target {
+        clear_resolved_unavailable_activity(state, &device_name).await;
+        if recovered {
+            let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
+                device_id,
+                available: true,
+                timestamp,
+            });
+            record_availability_event(state, device_id, true, "unifi", timestamp).await;
+            record_activity(
+                state,
+                "system",
+                format!("{device_name} is available again"),
+                "A fresh UniFi telemetry update arrived.".into(),
+                "Live power monitoring has resumed.".into(),
+            )
+            .await;
+        }
+        if let Some(capability_id) = capability_id {
+            let _ = apply_event(
+                state,
+                device_id,
+                capability_id,
+                CapabilityValue::Number(reading.power_w),
+                "unifi",
+            )
+            .await;
+        }
+    }
+}
+
+async fn clear_resolved_unavailable_activity(state: &AppState, device_name: &str) {
+    let mut activity = state.activity.write().await;
+    remove_resolved_unavailable_activity(&mut activity, device_name);
+}
+
+fn remove_resolved_unavailable_activity(activity: &mut VecDeque<ActivityEntry>, device_name: &str) {
+    let unavailable_title = format!("{device_name} is unavailable");
+    activity.retain(|entry| entry.title != unavailable_title);
+}
+
+fn refresh_claimed_unifi_heartbeat(
+    home: &mut Home,
+    address: &str,
+    timestamp: chrono::DateTime<Utc>,
+) -> Option<(Uuid, Option<Uuid>, bool, String)> {
+    home.rooms
+        .iter_mut()
+        .flat_map(|room| &mut room.devices)
+        .find(|device| device.metadata.address.as_deref() == Some(address))
+        .map(|device| {
+            let recovered = !device.available;
+            device.available = true;
+            device.metadata.last_seen = Some(timestamp);
+            let capability_id = device
                 .capabilities
                 .iter()
                 .find(|capability| capability.kind == CapabilityKind::Power)
-                .map(|capability| (device.id, capability.id))
-        });
-    if let Some((device_id, capability_id)) = target {
-        let _ = apply_event(
-            state,
-            device_id,
-            capability_id,
-            CapabilityValue::Number(reading.power_w),
-            "unifi",
-        )
-        .await;
-    }
+                .map(|capability| capability.id);
+            (device.id, capability_id, recovered, device.name.clone())
+        })
 }
 
 fn build_poe_energy_loads(
@@ -6705,6 +6746,75 @@ mod tests {
                 .rooms
                 .iter()
                 .any(|energy_room| energy_room.id == room.id && energy_room.power_w >= 4.2)
+        );
+    }
+
+    #[test]
+    fn claimed_unifi_power_readings_refresh_availability_heartbeat() {
+        let mut home = seed::seed().0;
+        let device = &mut home.rooms[0].devices[0];
+        let device_id = device.id;
+        let power_id = Uuid::new_v4();
+        device.available = false;
+        device.metadata.address = Some("unifi-poe:switch:1".into());
+        device.metadata.last_seen = Utc.with_ymd_and_hms(2026, 8, 9, 10, 0, 0).single();
+        device.capabilities.push(Capability {
+            id: power_id,
+            kind: CapabilityKind::Power,
+            name: "Power".into(),
+            writable: false,
+            unit: Some("W".into()),
+            value: CapabilityValue::Number(2.1),
+            state_class: Some(CapabilityStateClass::Measurement),
+            options: vec![],
+        });
+        let observed_at = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid observation time");
+
+        let target = refresh_claimed_unifi_heartbeat(&mut home, "unifi-poe:switch:1", observed_at)
+            .expect("claimed UniFi port");
+
+        assert_eq!(target.0, device_id);
+        assert_eq!(target.1, Some(power_id));
+        assert!(
+            target.2,
+            "unavailable device should be reported as recovered"
+        );
+        let refreshed = &home.rooms[0].devices[0];
+        assert!(refreshed.available);
+        assert_eq!(refreshed.metadata.last_seen, Some(observed_at));
+    }
+
+    #[test]
+    fn recovered_device_clears_only_its_resolved_unavailable_activity() {
+        let entry = |title: &str| ActivityEntry {
+            id: Uuid::new_v4(),
+            kind: "system".into(),
+            title: title.into(),
+            reason: "No update arrived for 180 seconds.".into(),
+            outcome: "Waiting for a fresh reading.".into(),
+            created_at: Utc::now(),
+        };
+        let mut activity = VecDeque::from([
+            entry("UniFi PoE · Port 1 is unavailable"),
+            entry("UniFi PoE · Port 6 is unavailable"),
+            entry("Movie Night activated"),
+        ]);
+
+        remove_resolved_unavailable_activity(&mut activity, "UniFi PoE · Port 1");
+
+        assert_eq!(activity.len(), 2);
+        assert!(
+            activity
+                .iter()
+                .all(|entry| entry.title != "UniFi PoE · Port 1 is unavailable")
+        );
+        assert!(
+            activity
+                .iter()
+                .any(|entry| entry.title == "UniFi PoE · Port 6 is unavailable")
         );
     }
 
