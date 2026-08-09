@@ -9,6 +9,7 @@ import {
   relatedScenes,
 } from "../devicePresentation";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
+import CleanerControls from "./CleanerControls";
 import MiniChart from "./MiniChart";
 import { useDeviceDetailQuery } from "../queries/useDeviceDetailQuery";
 
@@ -35,7 +36,9 @@ export default function DeviceDetailModal({
   const linkedScenes = detail.data
     ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
     : relatedScenes(device, scenes);
-  const writable = device.capabilities.filter((capability) => capability.writable);
+  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command"]);
+  const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
+  const writable = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind));
   const battery = device.capabilities.find((capability) => capability.kind === "battery");
   const DeviceIcon = deviceIcon(device);
 
@@ -123,6 +126,8 @@ export default function DeviceDetailModal({
               ))}
             </div>
           </section>
+
+          {isCleaner && <CleanerControls device={device} automationCount={linkedAutomations.filter((automation) => automation.enabled).length} />}
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]">
             <div className="flex items-center justify-between border-b border-[var(--separator)] px-4 py-3">

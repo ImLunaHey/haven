@@ -4,9 +4,10 @@ import { deviceIcon } from "../devicePresentation";
 import type { Device } from "../types";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
 export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?: () => void }) {
-  const controls = device.capabilities.filter((capability) => capability.writable);
+  const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
+  const controls = device.capabilities.filter((capability) => capability.writable && !isCleaner);
   const control = controls[0];
-  const reading = device.capabilities[0];
+  const reading = device.capabilities.find((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind)) ?? device.capabilities[0];
   const active =
     typeof control?.value === "number" ? control.value > 0 : control?.value === true;
   const status = !device.available

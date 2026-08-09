@@ -37,6 +37,17 @@ type ActionDraft = {
   elseSceneId: string;
 };
 
+function initialControlValue(capability?: { value: Value; options: string[] }): Value {
+  if (!capability) return true;
+  if (Array.isArray(capability.value)) {
+    return capability.value.length ? capability.value : capability.options.slice(0, 1);
+  }
+  if (typeof capability.value === "string" && capability.options.length) {
+    return capability.options[0];
+  }
+  return capability.value;
+}
+
 export default function AutomationEditor({
   data,
   automation,
@@ -244,7 +255,7 @@ export default function AutomationEditor({
     mediaDevice: media.data?.sessions[0]?.device_name ?? "",
     mediaCommand: "pause",
     seconds: 30,
-    value: true,
+    value: initialControlValue(controls[0]?.capability),
     conditionCapabilityId: numericSensors[0]?.capability.id ?? "",
     conditionOperator: "greater_than",
     conditionValue: 20,
@@ -616,14 +627,25 @@ export default function AutomationEditor({
                 const selected = controls.find(({ capability }) => capability.id === event.target.value);
                 updateAction(index, {
                   capabilityId: event.target.value,
-                  value: typeof selected?.capability.value === "boolean" ? true : 70,
+                  value: initialControlValue(selected?.capability),
                 });
               }}>{controls.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>}
               {action.type === "set_capability" && (() => {
                 const control = controls.find(({ capability }) => capability.id === action.capabilityId);
-                return typeof control?.capability.value === "boolean"
-                  ? <select aria-label={`Action ${index + 1} value`} value={action.value === false ? "off" : "on"} onChange={(event) => updateAction(index, { value: event.target.value === "on" })}><option value="on">On</option><option value="off">Off</option></select>
-                  : <input aria-label={`Action ${index + 1} value`} type="number" value={typeof action.value === "number" ? action.value : 70} onChange={(event) => updateAction(index, { value: Number(event.target.value) })} />;
+                if (!control) return null;
+                if (typeof control.capability.value === "boolean") {
+                  return <select aria-label={`Action ${index + 1} value`} value={action.value === false ? "off" : "on"} onChange={(event) => updateAction(index, { value: event.target.value === "on" })}><option value="on">On</option><option value="off">Off</option></select>;
+                }
+                if (typeof control.capability.value === "number") {
+                  return <input aria-label={`Action ${index + 1} value`} type="number" value={typeof action.value === "number" ? action.value : control.capability.value} onChange={(event) => updateAction(index, { value: Number(event.target.value) })} />;
+                }
+                if (Array.isArray(control.capability.value)) {
+                  return <select multiple aria-label={`Action ${index + 1} value`} value={Array.isArray(action.value) ? action.value : []} onChange={(event) => updateAction(index, { value: Array.from(event.target.selectedOptions, (option) => option.value) })}>{control.capability.options.map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select>;
+                }
+                if (control.capability.options.length) {
+                  return <select aria-label={`Action ${index + 1} value`} value={typeof action.value === "string" ? action.value : control.capability.options[0]} onChange={(event) => updateAction(index, { value: event.target.value })}>{control.capability.options.map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select>;
+                }
+                return <input aria-label={`Action ${index + 1} value`} type="text" value={typeof action.value === "string" ? action.value : ""} onChange={(event) => updateAction(index, { value: event.target.value })} />;
               })()}
               {(action.type === "activate_scene" || action.type === "activate_scene_with_restore") && <select aria-label={`Action ${index + 1} scene`} value={action.sceneId} onChange={(event) => updateAction(index, { sceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select>}
               {(action.type === "activate_scene_with_restore" || action.type === "restore_scene") && <input aria-label={`Action ${index + 1} restore key`} value={action.restoreKey} onChange={(event) => updateAction(index, { restoreKey: event.target.value })} placeholder="media_lounge" />}

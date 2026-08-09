@@ -1,6 +1,7 @@
 import {
   Battery,
   Blinds,
+  Bot,
   Camera,
   CircleGauge,
   Droplets,
@@ -65,6 +66,7 @@ export function formatCapabilityValue(capability?: Capability) {
 
 export function deviceIcon(device: Device): LucideIcon {
   const kinds = new Set(device.capabilities.map((capability) => capability.kind));
+  if (kinds.has("vacuum_state") || kinds.has("lawn_mower_state")) return Bot;
   if (kinds.has("camera_stream") || kinds.has("snapshot")) return Camera;
   if (kinds.has("lock")) return LockKeyhole;
   if (kinds.has("cover_position") || kinds.has("cover_tilt")) return Blinds;
