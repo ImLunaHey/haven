@@ -3474,7 +3474,7 @@ async fn simulator(s: AppState) {
                 .iter()
                 .flat_map(|room| &room.devices)
                 .filter(|device| device.metadata.energy_role == Some(EnergyRole::Load))
-                .map(|device| simulated_load_power(device, n))
+                .map(|device| load_power_for_simulation_balance(device, n))
                 .sum::<f64>();
             let solar_w = (((n / 34.0).sin() + 0.28).max(0.0) * 920.0).min(1_850.0);
             let battery_w = if solar_w > load_power_w + 160.0 {
@@ -3486,54 +3486,57 @@ async fn simulator(s: AppState) {
             h.rooms
                 .iter()
                 .flat_map(|r| {
-                    r.devices.iter().flat_map(move |d| {
-                        d.capabilities.iter().filter_map(move |c| {
-                            if matches!(c.kind, CapabilityKind::Temperature) {
-                                let base = if r.name == "Outside" {
-                                    14.8
-                                } else if r.name == "Bathroom" {
-                                    23.1
+                    r.devices
+                        .iter()
+                        .filter(|device| device_uses_simulator(device))
+                        .flat_map(move |d| {
+                            d.capabilities.iter().filter_map(move |c| {
+                                if matches!(c.kind, CapabilityKind::Temperature) {
+                                    let base = if r.name == "Outside" {
+                                        14.8
+                                    } else if r.name == "Bathroom" {
+                                        23.1
+                                    } else {
+                                        22.0
+                                    };
+                                    Some((d.id, c.id, base + (n / 18.0).sin() * 0.7))
+                                } else if matches!(c.kind, CapabilityKind::Humidity) {
+                                    let base = if r.name == "Bathroom" {
+                                        55.0 + if (n as i64 % 90) > 65 { 22.0 } else { 0.0 }
+                                    } else {
+                                        47.0
+                                    };
+                                    Some((d.id, c.id, base + (n / 11.0).sin() * 2.0))
+                                } else if matches!(c.kind, CapabilityKind::Power) {
+                                    let watts = match d.metadata.energy_role {
+                                        Some(EnergyRole::Solar) => solar_w,
+                                        Some(EnergyRole::Battery) => battery_w,
+                                        Some(EnergyRole::Grid) => grid_w,
+                                        _ => simulated_load_power(d, n),
+                                    };
+                                    let value = if c.unit.as_deref() == Some("kW") {
+                                        watts / 1_000.0
+                                    } else {
+                                        watts
+                                    };
+                                    Some((d.id, c.id, value))
+                                } else if matches!(c.kind, CapabilityKind::Energy) {
+                                    let watts = match d.metadata.energy_role {
+                                        Some(EnergyRole::Solar) => solar_w,
+                                        Some(EnergyRole::Grid) => grid_w.max(0.0),
+                                        _ => simulated_load_power(d, n),
+                                    };
+                                    let current = c.value.number().unwrap_or_default();
+                                    Some((d.id, c.id, current + watts.max(0.0) * 4.0 / 3_600_000.0))
+                                } else if matches!(c.kind, CapabilityKind::Battery) {
+                                    Some((d.id, c.id, 68.0 + (n / 80.0).sin() * 8.0))
+                                } else if matches!(c.kind, CapabilityKind::EnergyStorage) {
+                                    Some((d.id, c.id, (68.0 + (n / 80.0).sin() * 8.0) * 0.135))
                                 } else {
-                                    22.0
-                                };
-                                Some((d.id, c.id, base + (n / 18.0).sin() * 0.7))
-                            } else if matches!(c.kind, CapabilityKind::Humidity) {
-                                let base = if r.name == "Bathroom" {
-                                    55.0 + if (n as i64 % 90) > 65 { 22.0 } else { 0.0 }
-                                } else {
-                                    47.0
-                                };
-                                Some((d.id, c.id, base + (n / 11.0).sin() * 2.0))
-                            } else if matches!(c.kind, CapabilityKind::Power) {
-                                let watts = match d.metadata.energy_role {
-                                    Some(EnergyRole::Solar) => solar_w,
-                                    Some(EnergyRole::Battery) => battery_w,
-                                    Some(EnergyRole::Grid) => grid_w,
-                                    _ => simulated_load_power(d, n),
-                                };
-                                let value = if c.unit.as_deref() == Some("kW") {
-                                    watts / 1_000.0
-                                } else {
-                                    watts
-                                };
-                                Some((d.id, c.id, value))
-                            } else if matches!(c.kind, CapabilityKind::Energy) {
-                                let watts = match d.metadata.energy_role {
-                                    Some(EnergyRole::Solar) => solar_w,
-                                    Some(EnergyRole::Grid) => grid_w.max(0.0),
-                                    _ => simulated_load_power(d, n),
-                                };
-                                let current = c.value.number().unwrap_or_default();
-                                Some((d.id, c.id, current + watts.max(0.0) * 4.0 / 3_600_000.0))
-                            } else if matches!(c.kind, CapabilityKind::Battery) {
-                                Some((d.id, c.id, 68.0 + (n / 80.0).sin() * 8.0))
-                            } else if matches!(c.kind, CapabilityKind::EnergyStorage) {
-                                Some((d.id, c.id, (68.0 + (n / 80.0).sin() * 8.0) * 0.135))
-                            } else {
-                                None
-                            }
+                                    None
+                                }
+                            })
                         })
-                    })
                 })
                 .collect()
         };
@@ -3573,6 +3576,24 @@ async fn simulator(s: AppState) {
                 .await;
             }
         }
+    }
+}
+
+fn device_uses_simulator(device: &Device) -> bool {
+    device
+        .metadata
+        .integration
+        .as_deref()
+        .is_none_or(|integration| integration == "simulation")
+}
+
+fn load_power_for_simulation_balance(device: &Device, n: f64) -> f64 {
+    if device_uses_simulator(device) {
+        simulated_load_power(device, n)
+    } else {
+        capability_number(device, CapabilityKind::Power)
+            .map(|(capability, value)| power_in_watts(capability, value))
+            .unwrap_or_default()
     }
 }
 
@@ -4364,6 +4385,28 @@ mod tests {
         power.value = CapabilityValue::Number(1.5);
         let overview = build_energy_overview(&home);
         assert_eq!(overview.grid_import_w, 1_500.0);
+    }
+
+    #[test]
+    fn simulator_preserves_power_reported_by_physical_integrations() {
+        let mut home = seed::seed().0;
+        seed::ensure_energy_devices(&mut home);
+        let device = home
+            .rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.energy_role == Some(EnergyRole::Load))
+            .expect("seeded load device");
+        device.metadata.integration = Some("unifi".into());
+        let power = device
+            .capabilities
+            .iter_mut()
+            .find(|capability| capability.kind == CapabilityKind::Power)
+            .expect("load power capability");
+        power.value = CapabilityValue::Number(13.4);
+
+        assert!(!device_uses_simulator(device));
+        assert_eq!(load_power_for_simulation_balance(device, 12.0), 13.4);
     }
 
     #[tokio::test]
