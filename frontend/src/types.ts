@@ -23,6 +23,10 @@ export type { CalendarEvent } from "../../shared/generated/CalendarEvent";
 export type { TodoItem } from "../../shared/generated/TodoItem";
 export type { ConversationResponse } from "../../shared/generated/ConversationResponse";
 export type { WeatherForecast } from "../../shared/generated/WeatherForecast";
+export type { EnergyRole } from "../../shared/generated/EnergyRole";
+export type { EnergySource } from "../../shared/generated/EnergySource";
+export type { EnergyBreakdown } from "../../shared/generated/EnergyBreakdown";
+export type { EnergyOverview } from "../../shared/generated/EnergyOverview";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

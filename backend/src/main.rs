@@ -237,7 +237,7 @@ async fn main() -> anyhow::Result<()> {
         None => None,
     };
     let seeded = seed::seed();
-    let snapshot = if let Some(database) = &pool {
+    let mut snapshot = if let Some(database) = &pool {
         storage::load(database)
             .await?
             .unwrap_or(storage::PlatformSnapshot {
@@ -264,6 +264,9 @@ async fn main() -> anyhow::Result<()> {
             todos: vec![],
         }
     };
+    if config.simulation.enabled {
+        seed::ensure_energy_devices(&mut snapshot.home);
+    }
     let initial_activity = if snapshot.activity.is_empty() {
         VecDeque::from([ActivityEntry {
             id: Uuid::new_v4(),
@@ -326,6 +329,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(availability_monitor(state.clone()));
     let protected = Router::new()
         .route("/api/home", get(home))
+        .route("/api/energy", get(energy))
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
         .route("/api/rooms", get(rooms))
@@ -1009,6 +1013,155 @@ async fn checkpoint_platform(state: AppState) {
 }
 async fn home(State(s): State<AppState>) -> Json<Home> {
     Json(s.home.read().await.clone())
+}
+
+fn capability_number(device: &Device, kind: CapabilityKind) -> Option<(&Capability, f64)> {
+    device
+        .capabilities
+        .iter()
+        .find(|capability| capability.kind == kind)
+        .and_then(|capability| capability.value.number().map(|value| (capability, value)))
+}
+
+fn power_in_watts(capability: &Capability, value: f64) -> f64 {
+    match capability.unit.as_deref() {
+        Some("kW") => value * 1_000.0,
+        Some("mW") => value / 1_000.0,
+        _ => value,
+    }
+}
+
+fn energy_in_kwh(capability: &Capability, value: f64) -> f64 {
+    match capability.unit.as_deref() {
+        Some("Wh") => value / 1_000.0,
+        Some("MWh") => value * 1_000.0,
+        _ => value,
+    }
+}
+
+fn build_energy_overview(home: &Home) -> EnergyOverview {
+    let mut sources = Vec::new();
+    let mut devices = Vec::new();
+    let mut room_totals = HashMap::<Uuid, (String, f64, f64, bool)>::new();
+    let mut solar_generation_w = 0.0;
+    let mut grid_power_w = 0.0;
+    let mut battery_power_w = 0.0;
+    let mut battery_charge_percent = None;
+    let mut load_energy_kwh = 0.0;
+    let mut load_energy_known = false;
+    let mut grid_energy_kwh = 0.0;
+
+    for room in &home.rooms {
+        for device in &room.devices {
+            let Some((power_capability, raw_power)) =
+                capability_number(device, CapabilityKind::Power)
+            else {
+                continue;
+            };
+            let power_w = if device.available {
+                power_in_watts(power_capability, raw_power)
+            } else {
+                0.0
+            };
+            let energy_today_kwh = capability_number(device, CapabilityKind::Energy)
+                .map(|(capability, value)| energy_in_kwh(capability, value));
+            let role = device.metadata.energy_role.unwrap_or(EnergyRole::Load);
+
+            match role {
+                EnergyRole::Load => {
+                    if let Some(energy) = energy_today_kwh {
+                        load_energy_kwh += energy;
+                        load_energy_known = true;
+                    }
+                    devices.push(EnergyBreakdown {
+                        id: device.id,
+                        name: device.name.clone(),
+                        power_w: power_w.max(0.0),
+                        energy_today_kwh,
+                        share_percent: 0.0,
+                    });
+                    let entry = room_totals
+                        .entry(room.id)
+                        .or_insert_with(|| (room.name.clone(), 0.0, 0.0, false));
+                    entry.1 += power_w.max(0.0);
+                    if let Some(energy) = energy_today_kwh {
+                        entry.2 += energy;
+                        entry.3 = true;
+                    }
+                }
+                EnergyRole::Solar => solar_generation_w += power_w.max(0.0),
+                EnergyRole::Grid => {
+                    grid_power_w += power_w;
+                    grid_energy_kwh += energy_today_kwh.unwrap_or(0.0);
+                }
+                EnergyRole::Battery => {
+                    battery_power_w += power_w;
+                    battery_charge_percent =
+                        capability_number(device, CapabilityKind::Battery).map(|(_, value)| value);
+                }
+            }
+
+            if role != EnergyRole::Load {
+                sources.push(EnergySource {
+                    device_id: device.id,
+                    capability_id: power_capability.id,
+                    name: device.name.clone(),
+                    role,
+                    power_w,
+                    energy_today_kwh,
+                    charge_percent: capability_number(device, CapabilityKind::Battery)
+                        .map(|(_, value)| value),
+                    available: device.available,
+                });
+            }
+        }
+    }
+
+    let home_consumption_w = devices.iter().map(|device| device.power_w).sum::<f64>();
+    let denominator = home_consumption_w.max(1.0);
+    for device in &mut devices {
+        device.share_percent = device.power_w / denominator * 100.0;
+    }
+    devices.sort_by(|left, right| right.power_w.total_cmp(&left.power_w));
+    let mut rooms = room_totals
+        .into_iter()
+        .map(
+            |(id, (name, power_w, energy, energy_known))| EnergyBreakdown {
+                id,
+                name,
+                power_w,
+                energy_today_kwh: energy_known.then_some(energy),
+                share_percent: power_w / denominator * 100.0,
+            },
+        )
+        .collect::<Vec<_>>();
+    rooms.sort_by(|left, right| right.power_w.total_cmp(&left.power_w));
+
+    EnergyOverview {
+        generated_at: Utc::now(),
+        home_consumption_w,
+        solar_generation_w,
+        grid_import_w: grid_power_w.max(0.0),
+        grid_export_w: (-grid_power_w).max(0.0),
+        battery_power_w,
+        battery_charge_percent,
+        energy_today_kwh: if load_energy_known {
+            load_energy_kwh
+        } else {
+            grid_energy_kwh
+        },
+        self_sufficiency_percent: (home_consumption_w > 0.0).then_some(
+            ((solar_generation_w + battery_power_w.max(0.0)) / home_consumption_w * 100.0)
+                .clamp(0.0, 100.0),
+        ),
+        sources,
+        devices,
+        rooms,
+    }
+}
+
+async fn energy(State(s): State<AppState>) -> Json<EnergyOverview> {
+    Json(build_energy_overview(&*s.home.read().await))
 }
 async fn areas(State(s): State<AppState>) -> Json<Vec<Area>> {
     Json(s.home.read().await.areas.clone())
@@ -3210,6 +3363,20 @@ async fn simulator(s: AppState) {
         n += 1.0;
         let targets: Vec<(Uuid, Uuid, f64)> = {
             let h = s.home.read().await;
+            let load_power_w = h
+                .rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .filter(|device| device.metadata.energy_role == Some(EnergyRole::Load))
+                .map(|device| simulated_load_power(device, n))
+                .sum::<f64>();
+            let solar_w = (((n / 34.0).sin() + 0.28).max(0.0) * 920.0).min(1_850.0);
+            let battery_w = if solar_w > load_power_w + 160.0 {
+                -(solar_w - load_power_w).min(430.0)
+            } else {
+                (load_power_w - solar_w).clamp(0.0, 320.0)
+            };
+            let grid_w = load_power_w - solar_w - battery_w;
             h.rooms
                 .iter()
                 .flat_map(|r| {
@@ -3232,10 +3399,30 @@ async fn simulator(s: AppState) {
                                 };
                                 Some((d.id, c.id, base + (n / 11.0).sin() * 2.0))
                             } else if matches!(c.kind, CapabilityKind::Power) {
-                                let value = 1.75 + (n / 9.0).sin() * 0.32 + (n / 3.7).sin() * 0.12;
-                                Some((d.id, c.id, value.max(0.3)))
+                                let watts = match d.metadata.energy_role {
+                                    Some(EnergyRole::Solar) => solar_w,
+                                    Some(EnergyRole::Battery) => battery_w,
+                                    Some(EnergyRole::Grid) => grid_w,
+                                    _ => simulated_load_power(d, n),
+                                };
+                                let value = if c.unit.as_deref() == Some("kW") {
+                                    watts / 1_000.0
+                                } else {
+                                    watts
+                                };
+                                Some((d.id, c.id, value))
                             } else if matches!(c.kind, CapabilityKind::Energy) {
-                                Some((d.id, c.id, 4.82 + n * 0.0008))
+                                let watts = match d.metadata.energy_role {
+                                    Some(EnergyRole::Solar) => solar_w,
+                                    Some(EnergyRole::Grid) => grid_w.max(0.0),
+                                    _ => simulated_load_power(d, n),
+                                };
+                                let current = c.value.number().unwrap_or_default();
+                                Some((d.id, c.id, current + watts.max(0.0) * 4.0 / 3_600_000.0))
+                            } else if matches!(c.kind, CapabilityKind::Battery) {
+                                Some((d.id, c.id, 68.0 + (n / 80.0).sin() * 8.0))
+                            } else if matches!(c.kind, CapabilityKind::EnergyStorage) {
+                                Some((d.id, c.id, (68.0 + (n / 80.0).sin() * 8.0) * 0.135))
                             } else {
                                 None
                             }
@@ -3249,7 +3436,7 @@ async fn simulator(s: AppState) {
                 &s,
                 d,
                 c,
-                CapabilityValue::Number((v * 10.0).round() / 10.0),
+                CapabilityValue::Number((v * 100.0).round() / 100.0),
                 "simulation",
             )
             .await;
@@ -3279,6 +3466,38 @@ async fn simulator(s: AppState) {
                 )
                 .await;
             }
+        }
+    }
+}
+
+fn simulated_load_power(device: &Device, n: f64) -> f64 {
+    match device.name.as_str() {
+        "Refrigerator" => 94.0 + (n / 7.0).sin() * 18.0,
+        "Network Rack" => 72.0 + (n / 13.0).sin() * 5.0,
+        "Entertainment" => 38.0 + (n / 9.0).sin() * 4.0,
+        _ => {
+            let active = device.capabilities.iter().any(|capability| {
+                matches!(
+                    capability.kind,
+                    CapabilityKind::Switch | CapabilityKind::Fan
+                ) && capability.value.boolean() == Some(true)
+            });
+            if !active {
+                return 0.3;
+            }
+            let brightness = capability_number(device, CapabilityKind::Brightness)
+                .map(|(_, value)| value / 100.0)
+                .unwrap_or(1.0);
+            let maximum = if device.name.contains("Fan") {
+                34.0
+            } else if device.name.contains("Ceiling") {
+                28.0
+            } else if device.name.contains("Backlight") {
+                12.0
+            } else {
+                18.0
+            };
+            1.2 + maximum * brightness.max(0.15)
         }
     }
 }
@@ -3989,5 +4208,55 @@ mod tests {
             ),
             Some(("target_humidity", serde_json::json!(55.0)))
         );
+    }
+
+    #[test]
+    fn energy_overview_includes_generation_storage_and_load_breakdowns() {
+        let mut home = seed::seed().0;
+        seed::ensure_energy_devices(&mut home);
+        let overview = build_energy_overview(&home);
+        assert!(
+            overview
+                .sources
+                .iter()
+                .any(|source| source.role == EnergyRole::Solar)
+        );
+        assert!(
+            overview
+                .sources
+                .iter()
+                .any(|source| source.role == EnergyRole::Battery)
+        );
+        assert!(!overview.devices.is_empty());
+        assert!(!overview.rooms.is_empty());
+        assert!(overview.home_consumption_w > 0.0);
+        assert!(overview.battery_charge_percent.is_some());
+        let device_total = overview
+            .devices
+            .iter()
+            .map(|device| device.power_w)
+            .sum::<f64>();
+        assert!((device_total - overview.home_consumption_w).abs() < 0.01);
+    }
+
+    #[test]
+    fn energy_overview_normalizes_power_units() {
+        let mut home = seed::seed().0;
+        seed::ensure_energy_devices(&mut home);
+        let grid = home
+            .rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.energy_role == Some(EnergyRole::Grid))
+            .expect("grid meter");
+        let power = grid
+            .capabilities
+            .iter_mut()
+            .find(|capability| capability.kind == CapabilityKind::Power)
+            .expect("grid power");
+        power.unit = Some("kW".into());
+        power.value = CapabilityValue::Number(1.5);
+        let overview = build_energy_overview(&home);
+        assert_eq!(overview.grid_import_w, 1_500.0);
     }
 }

@@ -2839,6 +2839,325 @@ html[data-theme="dark"] .setting-action {
   }
 }
 
+/* Energy overview */
+.energy-source-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.energy-source-card {
+  display: flex;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--separator);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.energy-source-icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+
+.energy-source-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.energy-source-card.solar .energy-source-icon {
+  color: #b36a00;
+  background: #fff4d8;
+}
+
+.energy-source-card.battery .energy-source-icon {
+  color: #16835f;
+  background: #e5f7ef;
+}
+
+.energy-source-card.grid .energy-source-icon {
+  color: #7658c4;
+  background: #f0ebff;
+}
+
+.energy-source-card > div {
+  min-width: 0;
+}
+
+.energy-source-card small,
+.energy-source-card p {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.energy-source-card strong {
+  display: block;
+  margin: 2px 0;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -.35px;
+}
+
+.energy-source-card p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.energy-insight-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--separator);
+  border-radius: var(--control-radius);
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+
+.energy-insight-row > div,
+.energy-insight-row span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.energy-insight-row svg {
+  width: 17px;
+  color: #16835f;
+}
+
+.energy-insight-row span {
+  gap: 5px;
+}
+
+.energy-insight-row b {
+  color: var(--text);
+}
+
+.energy-insight-row p,
+.energy-insight-row small {
+  font-size: 11px;
+}
+
+.energy-flow {
+  display: grid;
+  grid-template-areas:
+    ". solar . . ."
+    ". solar-arrow . . ."
+    "grid grid-arrow home battery-arrow battery";
+  grid-template-columns: minmax(125px, 1fr) 34px minmax(145px, 1.15fr) 34px minmax(125px, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 22px;
+}
+
+.flow-node {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.flow-node.solar { grid-area: solar; }
+.flow-node.grid { grid-area: grid; }
+.flow-node.home { grid-area: home; }
+.flow-node.battery { grid-area: battery; }
+.solar-arrow { grid-area: solar-arrow; justify-self: center; }
+.grid-arrow { grid-area: grid-arrow; }
+.battery-arrow { grid-area: battery-arrow; }
+
+.flow-node > svg {
+  flex: 0 0 20px;
+  width: 20px;
+  color: var(--text-muted);
+}
+
+.flow-node.solar > svg { color: #d18300; }
+.flow-node.battery > svg { color: #16835f; }
+.flow-node.home > svg { color: var(--accent); }
+
+.flow-node span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.flow-node small,
+.flow-node em {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-style: normal;
+}
+
+.flow-node b {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.flow-arrow {
+  width: 16px;
+  color: var(--text-muted);
+}
+
+.flow-arrow.reverse {
+  transform: rotate(180deg);
+}
+
+.energy-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.energy-breakdown {
+  min-width: 0;
+}
+
+.energy-breakdown-head,
+.energy-breakdown-label,
+.energy-breakdown-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.energy-breakdown-head {
+  margin-bottom: 6px;
+}
+
+.energy-breakdown-head h2 {
+  font-size: 14px;
+}
+
+.energy-breakdown-head > span {
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: #16835f;
+  background: #e5f7ef;
+  font-size: 9px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.energy-breakdown-rows article {
+  padding: 11px 0;
+  border-top: 1px solid var(--separator);
+}
+
+.energy-breakdown-label b,
+.energy-breakdown-label span {
+  font-size: 12px;
+}
+
+.energy-breakdown-label span {
+  color: var(--text-muted);
+}
+
+.energy-bar {
+  height: 4px;
+  margin: 7px 0 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.energy-bar span {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.energy-breakdown-meta small,
+.energy-breakdown-empty {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+html[data-theme="dark"] .energy-source-card.solar .energy-source-icon,
+html[data-theme="dark"] .energy-source-card.battery .energy-source-icon,
+html[data-theme="dark"] .energy-source-card.grid .energy-source-icon,
+html[data-theme="dark"] .energy-breakdown-head > span {
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+
+@media (max-width: 900px) {
+  .energy-source-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .energy-source-grid {
+    gap: 7px;
+  }
+
+  .energy-source-card {
+    gap: 9px;
+    padding: 12px;
+  }
+
+  .energy-source-card strong {
+    font-size: 16px;
+  }
+
+  .energy-insight-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .energy-flow {
+    grid-template-areas:
+      "solar"
+      "solar-arrow"
+      "home"
+      "grid-arrow"
+      "grid"
+      "battery-arrow"
+      "battery";
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .energy-flow .grid-arrow,
+  .energy-flow .battery-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+
+  .energy-flow .grid-arrow.reverse,
+  .energy-flow .battery-arrow.reverse {
+    transform: rotate(270deg);
+  }
+
+  .energy-breakdown-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+}
+
 /* UniFi-inspired control surface ----------------------------------------- */
 :root {
   --canvas: #f5f6f8;

@@ -26,6 +26,11 @@ export default function useAppData(enabled = true) {
       const e = JSON.parse(m.data) as RealtimeEvent;
       if (e.type === "state_changed" && "event" in e) {
         const event = e.event;
+        const current = queryClient.getQueryData<AppData>(queryKeys.homeShell);
+        const changedCapability = current?.home.rooms
+          .flatMap((room) => room.devices)
+          .flatMap((device) => device.capabilities)
+          .find((capability) => capability.id === event.capability_id);
         queryClient.setQueryData<AppData>(queryKeys.homeShell, (old) =>
           old
             ? {
@@ -51,6 +56,16 @@ export default function useAppData(enabled = true) {
               }
             : old,
         );
+        if (
+          changedCapability &&
+          ["power", "energy", "battery", "energy_storage"].includes(
+            changedCapability.kind,
+          )
+        ) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.energyOverview,
+          });
+        }
       } else {
         if (
           e.type === "alert_created" &&

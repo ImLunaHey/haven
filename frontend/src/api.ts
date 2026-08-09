@@ -27,6 +27,7 @@ import type {
   TodoInput,
   ConversationResponse,
   WeatherForecast,
+  EnergyOverview,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -64,6 +65,7 @@ export const api = {
   },
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
+  energy: () => request<EnergyOverview>("/api/energy"),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

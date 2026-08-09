@@ -175,7 +175,7 @@ export default function Shell() {
             />
             <Route
               path="/energy"
-              element={<EnergyPage rooms={data.home.rooms} />}
+              element={<EnergyPage />}
             />
             <Route
               path="/history"

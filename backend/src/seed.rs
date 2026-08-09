@@ -56,8 +56,18 @@ fn light(room: Uuid, name: &str) -> Device {
                 Some("%"),
                 true,
             ),
+            cap(
+                CapabilityKind::Power,
+                "Power draw",
+                CapabilityValue::Number(0.3),
+                Some("W"),
+                false,
+            ),
         ],
-        metadata: DeviceMetadata::default(),
+        metadata: DeviceMetadata {
+            energy_role: Some(EnergyRole::Load),
+            ..DeviceMetadata::default()
+        },
     }
 }
 fn presence(room: Uuid) -> Device {
@@ -158,7 +168,10 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                         false,
                     ),
                 ],
-                metadata: DeviceMetadata::default(),
+                metadata: DeviceMetadata {
+                    energy_role: Some(EnergyRole::Grid),
+                    ..DeviceMetadata::default()
+                },
             });
             devices.push(Device {
                 id: Uuid::new_v4(),
@@ -211,14 +224,26 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 room_id: id,
                 name: "Fan".into(),
                 available: true,
-                capabilities: vec![cap(
-                    CapabilityKind::Fan,
-                    "Fan",
-                    CapabilityValue::Boolean(false),
-                    None,
-                    true,
-                )],
-                metadata: DeviceMetadata::default(),
+                capabilities: vec![
+                    cap(
+                        CapabilityKind::Fan,
+                        "Fan",
+                        CapabilityValue::Boolean(false),
+                        None,
+                        true,
+                    ),
+                    cap(
+                        CapabilityKind::Power,
+                        "Power draw",
+                        CapabilityValue::Number(0.4),
+                        Some("W"),
+                        false,
+                    ),
+                ],
+                metadata: DeviceMetadata {
+                    energy_role: Some(EnergyRole::Load),
+                    ..DeviceMetadata::default()
+                },
             });
         }
         rooms.push(Room {
@@ -496,4 +521,142 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
         },
     ];
     (home, scenes, automations)
+}
+
+fn simulated_energy_device(
+    room_id: Uuid,
+    name: &str,
+    role: EnergyRole,
+    power_w: f64,
+    energy_kwh: Option<f64>,
+    battery_percent: Option<f64>,
+) -> Device {
+    let mut capabilities = vec![cap(
+        CapabilityKind::Power,
+        "Live power",
+        CapabilityValue::Number(power_w),
+        Some("W"),
+        false,
+    )];
+    if let Some(value) = energy_kwh {
+        capabilities.push(cap(
+            CapabilityKind::Energy,
+            "Energy today",
+            CapabilityValue::Number(value),
+            Some("kWh"),
+            false,
+        ));
+    }
+    if let Some(value) = battery_percent {
+        capabilities.push(cap(
+            CapabilityKind::Battery,
+            "Charge",
+            CapabilityValue::Number(value),
+            Some("%"),
+            false,
+        ));
+        capabilities.push(cap(
+            CapabilityKind::EnergyStorage,
+            "Stored energy",
+            CapabilityValue::Number(value * 0.135),
+            Some("kWh"),
+            false,
+        ));
+    }
+    Device {
+        id: Uuid::new_v4(),
+        room_id,
+        name: name.into(),
+        available: true,
+        capabilities,
+        metadata: DeviceMetadata {
+            protocol: Some("simulation".into()),
+            integration: Some("simulation".into()),
+            energy_role: Some(role),
+            ..DeviceMetadata::default()
+        },
+    }
+}
+
+/// Adds the energy vertical slice to both new seed data and older persisted snapshots.
+pub fn ensure_energy_devices(home: &mut Home) {
+    for room in &mut home.rooms {
+        for device in &mut room.devices {
+            let is_load = device.capabilities.iter().any(|capability| {
+                matches!(
+                    capability.kind,
+                    CapabilityKind::Switch | CapabilityKind::Brightness | CapabilityKind::Fan
+                )
+            });
+            if is_load {
+                device.metadata.energy_role = Some(EnergyRole::Load);
+                if !device
+                    .capabilities
+                    .iter()
+                    .any(|capability| capability.kind == CapabilityKind::Power)
+                {
+                    device.capabilities.push(cap(
+                        CapabilityKind::Power,
+                        "Power draw",
+                        CapabilityValue::Number(0.3),
+                        Some("W"),
+                        false,
+                    ));
+                }
+            }
+            if device.name == "Energy Monitor" {
+                device.metadata.energy_role = Some(EnergyRole::Grid);
+            }
+        }
+    }
+
+    for (room_name, device_name, watts) in [
+        ("Kitchen", "Refrigerator", 94.0),
+        ("Office", "Network Rack", 72.0),
+        ("Lounge", "Entertainment", 38.0),
+    ] {
+        if let Some(room) = home.rooms.iter_mut().find(|room| room.name == room_name)
+            && !room.devices.iter().any(|device| device.name == device_name)
+        {
+            room.devices.push(simulated_energy_device(
+                room.id,
+                device_name,
+                EnergyRole::Load,
+                watts,
+                Some(0.0),
+                None,
+            ));
+        }
+    }
+
+    if let Some(room) = home.rooms.iter_mut().find(|room| room.name == "Outside")
+        && !room
+            .devices
+            .iter()
+            .any(|device| device.name == "Solar Array")
+    {
+        room.devices.push(simulated_energy_device(
+            room.id,
+            "Solar Array",
+            EnergyRole::Solar,
+            1_420.0,
+            Some(6.4),
+            None,
+        ));
+    }
+    if let Some(room) = home.rooms.iter_mut().find(|room| room.name == "Lounge")
+        && !room
+            .devices
+            .iter()
+            .any(|device| device.name == "Home Battery")
+    {
+        room.devices.push(simulated_energy_device(
+            room.id,
+            "Home Battery",
+            EnergyRole::Battery,
+            410.0,
+            None,
+            Some(68.0),
+        ));
+    }
 }

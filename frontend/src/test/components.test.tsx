@@ -51,7 +51,7 @@ import LoginPage from "../pages/LoginPage";
 import PlannerPage from "../pages/PlannerPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
-import type { Capability, Device, Room } from "../types";
+import type { Capability, Device, EnergyOverview, Room } from "../types";
 import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
@@ -62,6 +62,7 @@ vi.mock("../api", () => ({
     restoreBackup: vi.fn(),
     health: vi.fn(),
     home: vi.fn(),
+    energy: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -122,6 +123,7 @@ const metadata = {
   manufacturer: null,
   model: null,
   last_seen: null,
+  energy_role: null,
 };
 const light: Device = {
   id: "light",
@@ -235,6 +237,20 @@ const data: AppData = {
     },
   ],
 };
+const energyOverview: EnergyOverview = {
+  generated_at: new Date().toISOString(),
+  home_consumption_w: 204,
+  solar_generation_w: 1420,
+  grid_import_w: 0,
+  grid_export_w: 806,
+  battery_power_w: -410,
+  battery_charge_percent: 68,
+  energy_today_kwh: 4.82,
+  self_sufficiency_percent: 100,
+  sources: [],
+  devices: [{ id: "rack", name: "Network Rack", power_w: 72, energy_today_kwh: 1.2, share_percent: 35.3 }],
+  rooms: [{ id: "r1", name: "Lounge", power_w: 204, energy_today_kwh: 4.82, share_percent: 100 }],
+};
 const wrap = (ui: ReactNode, path = "/") =>
   render(
     <QueryClientProvider
@@ -274,6 +290,7 @@ beforeEach(() => {
     integrations: { simulation: "connected" },
   });
   vi.mocked(api.home).mockResolvedValue(data.home);
+  vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -865,9 +882,10 @@ describe("page components", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete Movie Night" }));
     expect(api.deleteScene).toHaveBeenCalledWith("scene");
   });
-  it("renders EnergyPage", () => {
-    wrap(<EnergyPage rooms={[lounge]} />);
-    expect(screen.getByText("Live consumption")).toBeInTheDocument();
+  it("renders EnergyPage", async () => {
+    wrap(<EnergyPage />);
+    expect(await screen.findByText("Home use")).toBeInTheDocument();
+    expect(screen.getByText("Usage by device")).toBeInTheDocument();
   });
   it("changes HistoryPage range", async () => {
     wrap(<HistoryPage rooms={[lounge]} />);

@@ -293,6 +293,18 @@ pub struct DeviceMetadata {
     pub model: Option<String>,
     #[serde(default)]
     pub last_seen: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub energy_role: Option<EnergyRole>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum EnergyRole {
+    Grid,
+    Solar,
+    Battery,
+    Load,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -332,6 +344,46 @@ pub struct Home {
     #[serde(default)]
     pub areas: Vec<Area>,
     pub rooms: Vec<Room>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct EnergySource {
+    pub device_id: Uuid,
+    pub capability_id: Uuid,
+    pub name: String,
+    pub role: EnergyRole,
+    pub power_w: f64,
+    pub energy_today_kwh: Option<f64>,
+    pub charge_percent: Option<f64>,
+    pub available: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct EnergyBreakdown {
+    pub id: Uuid,
+    pub name: String,
+    pub power_w: f64,
+    pub energy_today_kwh: Option<f64>,
+    pub share_percent: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct EnergyOverview {
+    pub generated_at: DateTime<Utc>,
+    pub home_consumption_w: f64,
+    pub solar_generation_w: f64,
+    pub grid_import_w: f64,
+    pub grid_export_w: f64,
+    pub battery_power_w: f64,
+    pub battery_charge_percent: Option<f64>,
+    pub energy_today_kwh: f64,
+    pub self_sufficiency_percent: Option<f64>,
+    pub sources: Vec<EnergySource>,
+    pub devices: Vec<EnergyBreakdown>,
+    pub rooms: Vec<EnergyBreakdown>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
