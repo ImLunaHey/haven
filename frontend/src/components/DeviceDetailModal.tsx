@@ -13,6 +13,7 @@ import CleanerControls from "./CleanerControls";
 import MiniChart from "./MiniChart";
 import { useDeviceDetailQuery } from "../queries/useDeviceDetailQuery";
 import DeviceFirmwareUpdate from "./DeviceFirmwareUpdate";
+import DeviceCertificationPanel from "./DeviceCertificationPanel";
 
 export default function DeviceDetailModal({
   device,
@@ -112,6 +113,8 @@ export default function DeviceDetailModal({
               })}
             </div>
           </section>
+
+          <div className="mt-5"><DeviceCertificationPanel deviceId={device.id} /></div>
 
           <section className="mt-5">
             <div className="mb-2 flex items-center justify-between">

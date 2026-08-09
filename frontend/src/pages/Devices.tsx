@@ -11,7 +11,7 @@ import { useNetworkQuery } from "../queries/useNetworkQuery";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
 import CameraCard from "../components/CameraCard";
 import CameraDetailModal from "../components/CameraDetailModal";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 export default function Devices({ data }: { data: AppData }) {
   const network = useNetworkQuery();
@@ -48,7 +48,14 @@ export default function Devices({ data }: { data: AppData }) {
       title="Devices"
       sub={`${deviceCount} devices connected`}
     >
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex justify-end gap-2">
+        <Link
+          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-[var(--separator)] bg-[var(--surface)] px-3 text-[11px] font-medium text-[var(--text)] no-underline shadow-sm transition hover:bg-[var(--surface-muted)]"
+          to="/certifications"
+        >
+          <ShieldCheck className="size-4 text-[var(--accent)]" />
+          Device acceptance
+        </Link>
         <Link
           className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-[var(--separator)] bg-[var(--surface)] px-3 text-[11px] font-medium text-[var(--text)] no-underline shadow-sm transition hover:bg-[var(--surface-muted)]"
           to="/settings#virtual-devices"

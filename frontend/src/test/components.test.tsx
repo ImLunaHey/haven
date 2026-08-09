@@ -89,6 +89,9 @@ vi.mock("../api", () => ({
     health: vi.fn(),
     home: vi.fn(),
     deviceDetail: vi.fn(),
+    certifications: vi.fn(),
+    deviceCertification: vi.fn(),
+    runDeviceCertification: vi.fn(),
     deviceAutomationSuggestions: vi.fn(),
     installDeviceAutomationSuggestion: vi.fn(),
     virtualDeviceTemplates: vi.fn(),
@@ -487,6 +490,9 @@ beforeEach(() => {
     automation_ids: ["automation"],
     scene_ids: ["scene"],
   });
+  vi.mocked(api.certifications).mockResolvedValue([]);
+  vi.mocked(api.deviceCertification).mockRejectedValue(new Error("Not checked"));
+  vi.mocked(api.runDeviceCertification).mockRejectedValue(new Error("Not checked"));
   vi.mocked(api.deviceAutomationSuggestions).mockResolvedValue([
     {
       key: "occupancy_lights",

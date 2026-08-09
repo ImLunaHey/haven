@@ -7,14 +7,17 @@ import NativeDiscoveryDevice from "./NativeDiscoveryDevice";
 import NativeDiscoveryModal from "./NativeDiscoveryModal";
 import DeviceAutomationSuggestionsModal from "./DeviceAutomationSuggestionsModal";
 import type { Device } from "../types";
+import DeviceAcceptanceModal from "./DeviceAcceptanceModal";
 
 export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
   const { data: devices = [], isLoading } = useNativeDiscoveryQuery();
   const claim = useClaimDiscoveredDevice();
   const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
-  const [claimedDevice, setClaimedDevice] = useState<Device | null>(null);
+  const [acceptanceDevice, setAcceptanceDevice] = useState<Device | null>(null);
+  const [automationDevice, setAutomationDevice] = useState<Device | null>(null);
   const targetRooms = rooms.filter((room) => room.name !== "Outside");
   const selectedDevice = devices.find((device) => device.address === selectedAddress);
+  const acceptanceRoom = targetRooms.find((room) => room.id === acceptanceDevice?.room_id);
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)]">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--separator)] p-4">
@@ -44,8 +47,9 @@ export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
             : "No unassigned devices nearby. Open Zigbee pairing above or enable Bluetooth discovery in haven.toml."}
         </p>
       )}
-      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: (device) => { setSelectedAddress(null); setClaimedDevice(device); } })} />}
-      {claimedDevice && <DeviceAutomationSuggestionsModal deviceId={claimedDevice.id} deviceName={claimedDevice.name} onClose={() => setClaimedDevice(null)} />}
+      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: (device) => { setSelectedAddress(null); setAcceptanceDevice(device); } })} />}
+      {acceptanceDevice && acceptanceRoom && <DeviceAcceptanceModal device={acceptanceDevice} room={acceptanceRoom} onClose={() => setAcceptanceDevice(null)} onAutomate={() => { setAutomationDevice(acceptanceDevice); setAcceptanceDevice(null); }} />}
+      {automationDevice && <DeviceAutomationSuggestionsModal deviceId={automationDevice.id} deviceName={automationDevice.name} onClose={() => setAutomationDevice(null)} />}
     </div>
   );
 }

@@ -30,6 +30,7 @@ import type {
   EnergyOverview,
   NetworkOverview,
   DeviceDetail,
+  DeviceCertification,
   CameraDevice,
   CameraEvent,
   CameraRecordingInput,
@@ -92,6 +93,9 @@ export const api = {
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
+  certifications: () => request<DeviceCertification[]>("/api/certifications"),
+  deviceCertification: (id: string) => request<DeviceCertification>(`/api/devices/${id}/certification`),
+  runDeviceCertification: (id: string) => request<DeviceCertification>(`/api/devices/${id}/certification`, { method: "POST" }),
   deviceAutomationSuggestions: (id: string) =>
     request<AutomationSuggestion[]>(`/api/devices/${id}/automation-suggestions`),
   installDeviceAutomationSuggestion: (id: string, key: string) =>

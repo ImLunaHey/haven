@@ -39,6 +39,7 @@ const MediaPage = lazy(() => import("./pages/MediaPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const PlannerPage = lazy(() => import("./pages/PlannerPage"));
+const CertificationsPage = lazy(() => import("./pages/CertificationsPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 const nav = [
   [HomeIcon, "home", "/"],
@@ -203,6 +204,7 @@ export default function Shell() {
               element={<HistoryPage rooms={data.home.rooms} />}
             />
             <Route path="/planner" element={<PlannerPage />} />
+            <Route path="/certifications" element={<CertificationsPage data={data} />} />
             <Route
               path="/settings"
               element={<SettingsPage connected={connected} rooms={data.home.rooms} />}
