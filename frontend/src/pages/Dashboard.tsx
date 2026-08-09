@@ -34,8 +34,17 @@ export default function Dashboard({
   const { data: activity = [], isLoading: activityLoading } = useActivityQuery();
   const { data: context, isLoading: contextLoading } = useHouseholdContextQuery();
   const { data: notifications = [] } = useNotificationsQuery(true);
-  const lounge = data.home.rooms.find((r) => r.name === "Lounge")!,
-    outside = data.home.rooms.find((r) => r.name === "Outside")!;
+  const lounge = data.home.rooms.find((room) => room.name === "Lounge");
+  const outside = data.home.rooms.find((room) => room.name === "Outside");
+  const insideTemperature = lounge
+    ? roomCapability(lounge, "temperature")
+    : data.home.rooms
+        .filter((room) => room.name !== "Outside")
+        .map((room) => roomCapability(room, "temperature"))
+        .find(Boolean);
+  const outsideTemperature = outside
+    ? roomCapability(outside, "temperature")
+    : undefined;
   const now = new Date();
   const locale = i18n.resolvedLanguage ?? "en-GB";
   const greeting = now.getHours() < 12
@@ -89,12 +98,12 @@ export default function Dashboard({
         <Metric
           icon={<Thermometer />}
           label={t("home.inside")}
-          value={displayValue(roomCapability(lounge, "temperature"))}
+          value={displayValue(insideTemperature)}
         />
         <Metric
           icon={<Wind />}
           label={t("home.outside")}
-          value={displayValue(roomCapability(outside, "temperature"))}
+          value={displayValue(outsideTemperature)}
         />
         <Metric icon={<Activity />} label={t("home.airQuality")} value={displayValue(airQuality)} />
         <Metric

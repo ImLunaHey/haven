@@ -794,6 +794,30 @@ describe("page components", () => {
     );
     expect(fn).toHaveBeenCalled();
   });
+  it("renders Dashboard when real rooms have no climate sensors yet", () => {
+    wrap(
+      <Dashboard
+        data={{
+          home: {
+            ...data.home,
+            rooms: [
+              {
+                id: "real-lounge",
+                area_id: "inside",
+                name: "Lounge",
+                devices: [],
+              },
+            ],
+          },
+          scenes: [],
+          automations: [],
+        }}
+        onNotifications={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    expect(screen.getByText("Lounge")).toBeInTheDocument();
+  });
   it("renders Rooms", () => {
     wrap(<Rooms home={{ ...data.home, rooms: [lounge] }} />);
     expect(screen.getByText(/room by room/i)).toBeInTheDocument();

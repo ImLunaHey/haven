@@ -22,6 +22,7 @@ import { useMarkNotificationRead } from "./queries/useMarkNotificationRead";
 import { useAuthStatusQuery } from "./queries/useAuthStatusQuery";
 import useData from "./hooks/useData";
 import LoginPage from "./pages/LoginPage";
+import MainContentErrorBoundary from "./components/MainContentErrorBoundary";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomDetail = lazy(() => import("./pages/RoomDetail"));
@@ -151,8 +152,9 @@ export default function Shell() {
             </button>
           </div>
         ) : data ? (
-          <Suspense fallback={<div className="loading" aria-label="Loading page"><span /><span /><span /></div>}>
-            <Routes>
+          <MainContentErrorBoundary key={location.pathname}>
+            <Suspense fallback={<div className="loading" aria-label="Loading page"><span /><span /><span /></div>}>
+              <Routes>
             <Route
               path="/"
               element={
@@ -187,8 +189,9 @@ export default function Shell() {
               element={<SettingsPage connected={connected} rooms={data.home.rooms} />}
             />
             <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </Suspense>
+              </Routes>
+            </Suspense>
+          </MainContentErrorBoundary>
         ) : (
           <div className="loading">
             <span />
