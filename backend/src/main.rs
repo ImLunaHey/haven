@@ -6559,7 +6559,7 @@ async fn virtual_device_engine(s: AppState) {
                 .iter()
                 .flat_map(|room| &room.devices)
                 .filter(|device| device.metadata.energy_role == Some(EnergyRole::Load))
-                .map(|device| load_power_for_simulation_balance(device, n))
+                .map(|device| load_power_for_virtual_balance(device, n))
                 .sum::<f64>();
             let solar_w = (((n / 34.0).sin() + 0.28).max(0.0) * 920.0).min(1_850.0);
             let battery_w = if solar_w > load_power_w + 160.0 {
@@ -6597,7 +6597,7 @@ async fn virtual_device_engine(s: AppState) {
                                         Some(EnergyRole::Solar) => solar_w,
                                         Some(EnergyRole::Battery) => battery_w,
                                         Some(EnergyRole::Grid) => grid_w,
-                                        _ => simulated_load_power(d, n),
+                                        _ => virtual_load_power(d, n),
                                     };
                                     let value = if c.unit.as_deref() == Some("kW") {
                                         watts / 1_000.0
@@ -6609,7 +6609,7 @@ async fn virtual_device_engine(s: AppState) {
                                     let watts = match d.metadata.energy_role {
                                         Some(EnergyRole::Solar) => solar_w,
                                         Some(EnergyRole::Grid) => grid_w.max(0.0),
-                                        _ => simulated_load_power(d, n),
+                                        _ => virtual_load_power(d, n),
                                     };
                                     let current = c.value.number().unwrap_or_default();
                                     Some((d.id, c.id, current + watts.max(0.0) * 4.0 / 3_600_000.0))
@@ -6668,9 +6668,9 @@ fn device_is_virtual(device: &Device) -> bool {
     device.metadata.integration.as_deref() == Some("virtual")
 }
 
-fn load_power_for_simulation_balance(device: &Device, n: f64) -> f64 {
+fn load_power_for_virtual_balance(device: &Device, n: f64) -> f64 {
     if device_is_virtual(device) {
-        simulated_load_power(device, n)
+        virtual_load_power(device, n)
     } else {
         capability_number(device, CapabilityKind::Power)
             .map(|(capability, value)| power_in_watts(capability, value))
@@ -6678,7 +6678,7 @@ fn load_power_for_simulation_balance(device: &Device, n: f64) -> f64 {
     }
 }
 
-fn simulated_load_power(device: &Device, n: f64) -> f64 {
+fn virtual_load_power(device: &Device, n: f64) -> f64 {
     match device.name.as_str() {
         "Refrigerator" => 94.0 + (n / 7.0).sin() * 18.0,
         "Network Rack" => 72.0 + (n / 13.0).sin() * 5.0,
@@ -8405,7 +8405,7 @@ mod tests {
         power.value = CapabilityValue::Number(13.4);
 
         assert!(!device_is_virtual(device));
-        assert_eq!(load_power_for_simulation_balance(device, 12.0), 13.4);
+        assert_eq!(load_power_for_virtual_balance(device, 12.0), 13.4);
     }
 
     #[tokio::test]

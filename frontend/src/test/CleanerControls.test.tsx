@@ -28,8 +28,8 @@ const capability = (
 });
 
 const metadata = {
-  protocol: "simulation",
-  integration: "simulation",
+  protocol: "virtual",
+  integration: "virtual",
   address: null,
   manufacturer: "Haven Labs",
   model: "Orbit",

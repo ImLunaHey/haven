@@ -459,14 +459,14 @@ beforeEach(() => {
     status: "ok",
     database: "connected",
     uptime_seconds: 60,
-    integrations: { simulation: "connected" },
+    integrations: { brrr: "disabled" },
   });
   vi.mocked(api.home).mockResolvedValue(data.home);
   vi.mocked(api.deviceDetail).mockResolvedValue({
     device: light,
     room_name: lounge.name,
     diagnostics: [{ code: "healthy", severity: "info", label: "Working normally", detail: "No device issues are currently detected." }],
-    events: [{ id: "event-1", device_id: light.id, event_type: "device_state_changed", capability_id: "switch", capability_name: "Switch", value: false, source: "simulator", timestamp: new Date().toISOString() }],
+    events: [{ id: "event-1", device_id: light.id, event_type: "device_state_changed", capability_id: "switch", capability_name: "Switch", value: false, source: "virtual", timestamp: new Date().toISOString() }],
     automation_ids: ["automation"],
     scene_ids: ["scene"],
   });
@@ -565,7 +565,7 @@ beforeEach(() => {
           status: "ok",
           database: "connected",
           uptime_seconds: 60,
-          integrations: { simulation: "connected" },
+          integrations: { brrr: "disabled" },
         }),
     }) as typeof fetch;
 });
