@@ -2503,6 +2503,25 @@ async fn command(
     Path((id, cap)): Path<(Uuid, Uuid)>,
     Json(cmd): Json<Command>,
 ) -> Result<axum::response::Response, StatusCode> {
+    dispatch_capability_command(&s, id, cap, cmd.value, "api")
+        .await
+        .map(|event| match event {
+            Some(event) => Json(event).into_response(),
+            None => (
+                StatusCode::ACCEPTED,
+                Json(serde_json::json!({"status":"sent"})),
+            )
+                .into_response(),
+        })
+}
+
+async fn dispatch_capability_command(
+    s: &AppState,
+    id: Uuid,
+    cap: Uuid,
+    value: CapabilityValue,
+    source: &str,
+) -> Result<Option<DeviceEvent>, StatusCode> {
     let integration = {
         let home = s.home.read().await;
         home.rooms
@@ -2524,7 +2543,7 @@ async fn command(
             })
             .ok_or(StatusCode::NOT_FOUND)?
     };
-    if !integration.2.accepts(&cmd.value) {
+    if !integration.2.accepts(&value) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     if integration.0.as_deref() == Some("zigbee2mqtt") {
@@ -2539,7 +2558,7 @@ async fn command(
             .as_deref()
             .and_then(|address| address.strip_prefix("zigbee2mqtt:"))
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-        let (property, value) = zigbee2mqtt_command(&integration.2.kind, &cmd.value)
+        let (property, value) = zigbee2mqtt_command(&integration.2.kind, &value)
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         publisher
             .client
@@ -2554,11 +2573,7 @@ async fn command(
             )
             .await
             .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        return Ok((
-            StatusCode::ACCEPTED,
-            Json(serde_json::json!({"status":"sent"})),
-        )
-            .into_response());
+        return Ok(None);
     }
     if integration.0.as_deref() == Some("mqtt") {
         let publisher = s
@@ -2581,18 +2596,14 @@ async fn command(
             .as_deref()
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         let payload = entity
-            .command_payload(&cmd.value)
+            .command_payload(&value)
             .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
         publisher
             .client
             .publish(topic, QoS::AtLeastOnce, false, payload)
             .await
             .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        return Ok((
-            StatusCode::ACCEPTED,
-            Json(serde_json::json!({"status":"sent"})),
-        )
-            .into_response());
+        return Ok(None);
     }
     if let Some(address) = integration.1.as_deref()
         && let Some((adapter, adapter_address)) = address.split_once(':')
@@ -2602,21 +2613,117 @@ async fn command(
             adapter: adapter.into(),
             address: adapter_address.into(),
             capability: integration.2.kind,
-            value: cmd.value,
+            value,
             timestamp: Utc::now(),
         };
         s.adapter_tx
             .send(command)
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        return Ok((
-            StatusCode::ACCEPTED,
-            Json(serde_json::json!({"status":"sent"})),
-        )
-            .into_response());
+        return Ok(None);
     }
-    apply_event(&s, id, cap, cmd.value, "api")
+    apply_local_capability_command(s, id, cap, &integration.2.kind, value, source)
         .await
-        .map(|event| Json(event).into_response())
+        .map(Some)
+}
+
+async fn apply_local_capability_command(
+    s: &AppState,
+    device_id: Uuid,
+    capability_id: Uuid,
+    kind: &CapabilityKind,
+    value: CapabilityValue,
+    source: &str,
+) -> Result<DeviceEvent, StatusCode> {
+    let state_update = cleaner_state_for_command(kind, &value);
+    let event = apply_event(s, device_id, capability_id, value, source).await?;
+    let Some((state_kind, state_value)) = state_update else {
+        return Ok(event);
+    };
+    let state_capability_id = {
+        let home = s.home.read().await;
+        home.rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| device.id == device_id)
+            .and_then(|device| {
+                device
+                    .capabilities
+                    .iter()
+                    .find(|capability| capability.kind == state_kind)
+                    .map(|capability| capability.id)
+            })
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?
+    };
+    apply_event(
+        s,
+        device_id,
+        state_capability_id,
+        CapabilityValue::Text(state_value.into()),
+        source,
+    )
+    .await?;
+    if state_value == "returning" {
+        let state = s.clone();
+        let completion_source = source.to_string();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            let still_returning = {
+                let home = state.home.read().await;
+                home.rooms
+                    .iter()
+                    .flat_map(|room| &room.devices)
+                    .find(|device| device.id == device_id)
+                    .and_then(|device| {
+                        device
+                            .capabilities
+                            .iter()
+                            .find(|capability| capability.id == state_capability_id)
+                    })
+                    .is_some_and(|capability| {
+                        capability.value == CapabilityValue::Text("returning".into())
+                    })
+            };
+            if still_returning {
+                let _ = apply_event(
+                    &state,
+                    device_id,
+                    state_capability_id,
+                    CapabilityValue::Text("docked".into()),
+                    &completion_source,
+                )
+                .await;
+            }
+        });
+    }
+    Ok(event)
+}
+
+fn cleaner_state_for_command(
+    kind: &CapabilityKind,
+    value: &CapabilityValue,
+) -> Option<(CapabilityKind, &'static str)> {
+    match (kind, value) {
+        (CapabilityKind::VacuumCommand, CapabilityValue::Text(command)) => match command.as_str() {
+            "start" | "clean_spot" => Some((CapabilityKind::VacuumState, "cleaning")),
+            "pause" => Some((CapabilityKind::VacuumState, "paused")),
+            "stop" => Some((CapabilityKind::VacuumState, "idle")),
+            "return_home" => Some((CapabilityKind::VacuumState, "returning")),
+            "locate" => None,
+            _ => None,
+        },
+        (CapabilityKind::VacuumAreas, CapabilityValue::TextList(_)) => {
+            Some((CapabilityKind::VacuumState, "cleaning"))
+        }
+        (CapabilityKind::LawnMowerCommand, CapabilityValue::Text(command)) => {
+            match command.as_str() {
+                "start_mowing" => Some((CapabilityKind::LawnMowerState, "mowing")),
+                "pause" => Some((CapabilityKind::LawnMowerState, "paused")),
+                "dock" => Some((CapabilityKind::LawnMowerState, "returning")),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 fn zigbee2mqtt_command(
     kind: &CapabilityKind,
@@ -3635,7 +3742,8 @@ async fn execute_scene(s: &AppState, id: Uuid, reason: &str) -> Result<(), Statu
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
     for a in &scene.actions {
-        apply_event(s, a.device_id, a.capability_id, a.value.clone(), "scene").await?;
+        dispatch_capability_command(s, a.device_id, a.capability_id, a.value.clone(), "scene")
+            .await?;
     }
     let _ = s.tx.send(RealtimeEvent::SceneActivated {
         scene_id: id,
@@ -3726,7 +3834,7 @@ async fn restore_scene_point(s: &AppState, restore_key: &str) -> Result<(), Stat
         return Ok(());
     };
     for action in &actions {
-        apply_event(
+        dispatch_capability_command(
             s,
             action.device_id,
             action.capability_id,
@@ -4095,9 +4203,15 @@ fn execute_action_once<'a>(
                 device_id,
                 capability_id,
                 value,
-            } => apply_event(s, *device_id, *capability_id, value.clone(), "automation")
-                .await
-                .map(|_| ()),
+            } => dispatch_capability_command(
+                s,
+                *device_id,
+                *capability_id,
+                value.clone(),
+                "automation",
+            )
+            .await
+            .map(|_| ()),
             AutomationAction::ActivateScene { scene_id } => {
                 execute_scene(s, *scene_id, "An automation activated this scene.").await
             }
@@ -8054,5 +8168,65 @@ mod tests {
             .expect("reused session");
 
         assert_eq!(logins.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn cleaner_commands_translate_to_domain_state_transitions() {
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::VacuumCommand,
+                &CapabilityValue::Text("start".into()),
+            ),
+            Some((CapabilityKind::VacuumState, "cleaning"))
+        );
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::VacuumAreas,
+                &CapabilityValue::TextList(vec!["Lounge".into(), "Kitchen".into()]),
+            ),
+            Some((CapabilityKind::VacuumState, "cleaning"))
+        );
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::LawnMowerCommand,
+                &CapabilityValue::Text("dock".into()),
+            ),
+            Some((CapabilityKind::LawnMowerState, "returning"))
+        );
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::VacuumCommand,
+                &CapabilityValue::Text("locate".into()),
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn away_routine_starts_the_robot_cleaner() {
+        let (home, _, automations) = seed::seed();
+        let cleaner = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| device.name == "Robot Cleaner")
+            .expect("seeded robot cleaner");
+        let command = cleaner
+            .capabilities
+            .iter()
+            .find(|capability| capability.kind == CapabilityKind::VacuumCommand)
+            .expect("vacuum command capability");
+        let away = automations
+            .iter()
+            .find(|automation| automation.name == "No one home")
+            .expect("away automation");
+
+        assert!(away.actions.iter().any(|action| matches!(
+            action,
+            AutomationAction::SetCapability { device_id, capability_id, value }
+                if *device_id == cleaner.id
+                    && *capability_id == command.id
+                    && value == &CapabilityValue::Text("start".into())
+        )));
     }
 }

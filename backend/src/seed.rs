@@ -19,6 +19,18 @@ fn cap(
         options: vec![],
     }
 }
+
+fn selectable_cap(
+    kind: CapabilityKind,
+    name: &str,
+    value: CapabilityValue,
+    options: &[&str],
+) -> Capability {
+    Capability {
+        options: options.iter().map(|option| (*option).to_string()).collect(),
+        ..cap(kind, name, value, None, true)
+    }
+}
 fn sensor(room: Uuid, name: &str, kind: CapabilityKind, value: f64, unit: &str) -> Device {
     Device {
         id: Uuid::new_v4(),
@@ -190,6 +202,67 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             devices.push(Device {
                 id: Uuid::new_v4(),
                 room_id: id,
+                name: "Robot Cleaner".into(),
+                available: true,
+                capabilities: vec![
+                    cap(
+                        CapabilityKind::VacuumState,
+                        "Activity",
+                        CapabilityValue::Text("docked".into()),
+                        None,
+                        false,
+                    ),
+                    selectable_cap(
+                        CapabilityKind::VacuumCommand,
+                        "Cleaning command",
+                        CapabilityValue::Text("start".into()),
+                        &[
+                            "start",
+                            "pause",
+                            "stop",
+                            "return_home",
+                            "clean_spot",
+                            "locate",
+                        ],
+                    ),
+                    selectable_cap(
+                        CapabilityKind::VacuumFanSpeed,
+                        "Cleaning power",
+                        CapabilityValue::Text("balanced".into()),
+                        &["quiet", "balanced", "turbo", "max"],
+                    ),
+                    Capability {
+                        options: ["Lounge", "Kitchen", "Bedroom", "Office", "Bathroom"]
+                            .into_iter()
+                            .map(str::to_string)
+                            .collect(),
+                        ..cap(
+                            CapabilityKind::VacuumAreas,
+                            "Clean rooms",
+                            CapabilityValue::TextList(vec!["Lounge".into()]),
+                            None,
+                            true,
+                        )
+                    },
+                    cap(
+                        CapabilityKind::Battery,
+                        "Charge",
+                        CapabilityValue::Number(86.0),
+                        Some("%"),
+                        false,
+                    ),
+                ],
+                metadata: DeviceMetadata {
+                    protocol: Some("simulation".into()),
+                    integration: Some("simulation".into()),
+                    manufacturer: Some("Haven Labs".into()),
+                    model: Some("Orbit".into()),
+                    ..DeviceMetadata::default()
+                },
+            });
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
                 name: "Front Door".into(),
                 available: true,
                 capabilities: vec![cap(
@@ -242,6 +315,43 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 ],
                 metadata: DeviceMetadata {
                     energy_role: Some(EnergyRole::Load),
+                    ..DeviceMetadata::default()
+                },
+            });
+        }
+        if name == "Outside" {
+            devices.push(Device {
+                id: Uuid::new_v4(),
+                room_id: id,
+                name: "Robot Mower".into(),
+                available: true,
+                capabilities: vec![
+                    cap(
+                        CapabilityKind::LawnMowerState,
+                        "Activity",
+                        CapabilityValue::Text("docked".into()),
+                        None,
+                        false,
+                    ),
+                    selectable_cap(
+                        CapabilityKind::LawnMowerCommand,
+                        "Mowing command",
+                        CapabilityValue::Text("start_mowing".into()),
+                        &["start_mowing", "pause", "dock"],
+                    ),
+                    cap(
+                        CapabilityKind::Battery,
+                        "Charge",
+                        CapabilityValue::Number(92.0),
+                        Some("%"),
+                        false,
+                    ),
+                ],
+                metadata: DeviceMetadata {
+                    protocol: Some("simulation".into()),
+                    integration: Some("simulation".into()),
+                    manufacturer: Some("Haven Labs".into()),
+                    model: Some("Meadow".into()),
                     ..DeviceMetadata::default()
                 },
             });
@@ -311,6 +421,9 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
     });
     let (_, outside_temperature) = find("Outside", "Temperature", |kind| {
         matches!(kind, CapabilityKind::Temperature)
+    });
+    let (vacuum, vacuum_command) = find("Lounge", "Robot Cleaner", |kind| {
+        matches!(kind, CapabilityKind::VacuumCommand)
     });
     let movie = Scene {
         id: Uuid::new_v4(),
@@ -413,7 +526,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             ],
         },
     ];
-    let away_actions = home
+    let mut away_actions: Vec<AutomationAction> = home
         .rooms
         .iter()
         .flat_map(|room| &room.devices)
@@ -437,6 +550,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 })
         })
         .collect();
+    away_actions.push(AutomationAction::SetCapability {
+        device_id: vacuum,
+        capability_id: vacuum_command,
+        value: CapabilityValue::Text("start".into()),
+    });
     let automations = vec![
         Automation {
             id: Uuid::new_v4(),
