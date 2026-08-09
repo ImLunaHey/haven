@@ -5,8 +5,6 @@ bind = "0.0.0.0:8080"
 # Authentication is opt-in for local development. Enable it before exposing
 # Haven to a shared LAN or tailnet, then add at least one owner below.
 enabled = false
-# Discover UniFi Protect cameras and proxy local previews through Haven.
-protect_enabled = true
 session_hours = 24
 max_attempts = 5
 lockout_seconds = 300
@@ -49,6 +47,8 @@ discovery_topic = "homeassistant"
 # controller endpoint. `poe_power` is not in Ubiquiti's supported Integration
 # API and can change between Network releases. Changes here still hot-reload.
 enabled = false
+# Discover UniFi Protect cameras, detections and private local media.
+protect_enabled = true
 base_url = "https://192.168.1.1"
 site = "default"
 api_key = "" # attempted where the console accepts it; not guaranteed here
@@ -59,6 +59,13 @@ password = ""
 poll_seconds = 30
 # Keep true with a trusted certificate. Self-signed consoles may require false.
 verify_tls = true
+
+[jellyfin]
+# Local playback awareness. Changes hot-reload without restarting Haven.
+enabled = false
+base_url = "http://localhost:8096"
+api_key = ""
+poll_seconds = 10
 
 [zigbee]
 # Direct coordinator access; Zigbee2MQTT is not required.

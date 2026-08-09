@@ -71,6 +71,9 @@ struct AppState {
     mqtt_status: Arc<RwLock<String>>,
     unifi_status: Arc<RwLock<String>>,
     protect_status: Arc<RwLock<String>>,
+    jellyfin_status: Arc<RwLock<String>>,
+    media: Arc<RwLock<MediaOverview>>,
+    jellyfin_initialized: Arc<AtomicBool>,
     unifi_session: Arc<Mutex<Option<UnifiSession>>>,
     network: Arc<RwLock<NetworkOverview>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
@@ -356,6 +359,15 @@ async fn main() -> anyhow::Result<()> {
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         unifi_status: Arc::new(RwLock::new("disabled".into())),
         protect_status: Arc::new(RwLock::new("disabled".into())),
+        jellyfin_status: Arc::new(RwLock::new("disabled".into())),
+        media: Arc::new(RwLock::new(MediaOverview {
+            status: "disabled".into(),
+            server_name: None,
+            version: None,
+            sessions: vec![],
+            updated_at: Utc::now(),
+        })),
+        jellyfin_initialized: Arc::new(AtomicBool::new(false)),
         unifi_session: Arc::new(Mutex::new(None)),
         network: Arc::new(RwLock::new(NetworkOverview {
             generated_at: Utc::now(),
@@ -383,6 +395,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
+    tokio::spawn(jellyfin_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
     let protected = Router::new()
         .route("/api/home", get(home))
@@ -396,6 +409,8 @@ async fn main() -> anyhow::Result<()> {
             get(camera_event_thumbnail),
         )
         .route("/api/camera-events/{id}/clip", get(camera_event_clip))
+        .route("/api/media", get(media))
+        .route("/api/media/items/{id}/image", get(media_item_image))
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
         .route("/api/rooms", get(rooms))
@@ -903,6 +918,9 @@ fn validate_backup(bundle: &BackupBundle) -> Result<(), StatusCode> {
                     .is_none_or(|camera_id| !camera_id.trim().is_empty())
                     && (kind.is_some() || detection.is_some())
             }
+            AutomationTrigger::MediaPlayback { device_name, .. } => device_name
+                .as_ref()
+                .is_none_or(|device_name| !device_name.trim().is_empty()),
             AutomationTrigger::Manual => true,
         };
         if !trigger_valid {
@@ -1041,8 +1059,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let mqtt = s.mqtt_status.read().await.clone();
     let unifi = s.unifi_status.read().await.clone();
     let protect = s.protect_status.read().await.clone();
+    let jellyfin = s.jellyfin_status.read().await.clone();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"unifi":unifi,"protect":protect,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -1400,6 +1419,53 @@ async fn proxy_protect_media(
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, content_type)
         .header(header::CACHE_CONTROL, "private, max-age=30")
+        .body(Body::from_stream(response.bytes_stream()))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn media(State(s): State<AppState>) -> Json<MediaOverview> {
+    Json(s.media.read().await.clone())
+}
+
+async fn media_item_image(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<CameraSnapshotQuery>,
+) -> Result<Response, StatusCode> {
+    if !s
+        .media
+        .read()
+        .await
+        .sessions
+        .iter()
+        .any(|session| session.item_id.as_deref() == Some(&id))
+    {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let config = s.config.load().jellyfin.clone();
+    let width = query.width.unwrap_or(640).clamp(160, 1920);
+    let mut request = reqwest::Client::new().get(format!(
+        "{}/Items/{id}/Images/Primary?maxWidth={width}&quality=90",
+        config.base_url.trim_end_matches('/')
+    ));
+    request = request.header("X-Emby-Token", config.api_key.trim());
+    let response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        return Err(if response.status() == StatusCode::NOT_FOUND {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::BAD_GATEWAY
+        });
+    }
+    let content_type = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .cloned()
+        .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "private, max-age=300")
         .body(Body::from_stream(response.bytes_stream()))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
@@ -2914,6 +2980,9 @@ async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<()
                 .is_none_or(|camera_id| camera_ids.contains(camera_id));
             camera_valid && (kind.is_some() || detection.is_some())
         }
+        AutomationTrigger::MediaPlayback { device_name, .. } => device_name
+            .as_ref()
+            .is_none_or(|device_name| !device_name.trim().is_empty()),
         AutomationTrigger::Manual => true,
     };
     let conditions_valid = input.conditions.iter().all(|condition| match condition {
@@ -4033,6 +4102,100 @@ async fn unifi_adapter(s: AppState) {
     }
 }
 
+async fn jellyfin_adapter(state: AppState) {
+    loop {
+        let config = state.config.load().jellyfin.clone();
+        if !config.enabled {
+            *state.jellyfin_status.write().await = "disabled".into();
+            let mut media = state.media.write().await;
+            media.status = "disabled".into();
+            media.sessions.clear();
+            media.updated_at = Utc::now();
+            state.jellyfin_initialized.store(false, Ordering::Release);
+            drop(media);
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            continue;
+        }
+        match fetch_jellyfin_overview(&config).await {
+            Ok(overview) => {
+                let previous = state.media.read().await.clone();
+                let initialized = state.jellyfin_initialized.swap(true, Ordering::AcqRel);
+                let changed = previous.status != overview.status
+                    || previous.server_name != overview.server_name
+                    || previous.version != overview.version
+                    || previous.sessions != overview.sessions;
+                *state.media.write().await = overview.clone();
+                *state.jellyfin_status.write().await = "connected".into();
+                if changed {
+                    let _ = state.tx.send(RealtimeEvent::MediaChanged);
+                }
+                if initialized {
+                    evaluate_media_changes(&state, &previous.sessions, &overview.sessions).await;
+                }
+            }
+            Err(error) => {
+                *state.jellyfin_status.write().await = "error".into();
+                let mut media = state.media.write().await;
+                media.status = "error".into();
+                media.updated_at = Utc::now();
+                tracing::warn!(%error, "Jellyfin polling failed");
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(config.poll_seconds)).await;
+    }
+}
+
+async fn fetch_jellyfin_overview(config: &config::JellyfinConfig) -> anyhow::Result<MediaOverview> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .build()?;
+    let base = config.base_url.trim_end_matches('/');
+    let system = client
+        .get(format!("{base}/System/Info"))
+        .header("X-Emby-Token", config.api_key.trim())
+        .send()
+        .await?;
+    anyhow::ensure!(
+        system.status().is_success(),
+        "Jellyfin rejected the system request"
+    );
+    let sessions = client
+        .get(format!("{base}/Sessions"))
+        .header("X-Emby-Token", config.api_key.trim())
+        .send()
+        .await?;
+    anyhow::ensure!(
+        sessions.status().is_success(),
+        "Jellyfin rejected the sessions request"
+    );
+    integrations::jellyfin::parse_overview(&system.bytes().await?, &sessions.bytes().await?)
+}
+
+async fn evaluate_media_changes(
+    state: &AppState,
+    previous: &[MediaSession],
+    current: &[MediaSession],
+) {
+    for session in current {
+        let previous_state = previous
+            .iter()
+            .find(|candidate| candidate.id == session.id)
+            .map(|candidate| &candidate.state)
+            .unwrap_or(&MediaPlaybackState::Stopped);
+        if previous_state != &session.state {
+            evaluate_media_transition(state, session, previous_state).await;
+        }
+    }
+    for session in previous.iter().filter(|session| {
+        session.state != MediaPlaybackState::Stopped
+            && !current.iter().any(|candidate| candidate.id == session.id)
+    }) {
+        let mut stopped = session.clone();
+        stopped.state = MediaPlaybackState::Stopped;
+        evaluate_media_transition(state, &stopped, &session.state).await;
+    }
+}
+
 struct UnifiSnapshot {
     readings: Vec<integrations::unifi::PoeReading>,
     network: NetworkOverview,
@@ -4804,6 +4967,64 @@ fn camera_event_trigger_matches(
         )
 }
 
+async fn evaluate_media_transition(
+    state: &AppState,
+    session: &MediaSession,
+    previous: &MediaPlaybackState,
+) {
+    let automations = state.automations.read().await.clone();
+    for automation in automations.into_iter().filter(|automation| {
+        media_trigger_matches(&automation.trigger, automation.enabled, session, previous)
+    }) {
+        if automation_in_cooldown(&automation, Utc::now())
+            || !conditions_match(state, &automation.conditions).await
+        {
+            continue;
+        }
+        if let Some(stored) = state
+            .automations
+            .write()
+            .await
+            .iter_mut()
+            .find(|stored| stored.id == automation.id)
+        {
+            stored.last_run = Some(Utc::now());
+        }
+        let app_state = state.clone();
+        let reason = match session.title.as_deref() {
+            Some(title) => format!(
+                "{} changed from {previous:?} to {:?} while playing {title}.",
+                session.device_name, session.state
+            ),
+            None => format!(
+                "{} changed from {previous:?} to {:?}.",
+                session.device_name, session.state
+            ),
+        };
+        tokio::spawn(async move {
+            execute_automation(&app_state, &automation, "media_playback", &reason).await;
+        });
+    }
+}
+
+fn media_trigger_matches(
+    trigger: &AutomationTrigger,
+    enabled: bool,
+    session: &MediaSession,
+    previous: &MediaPlaybackState,
+) -> bool {
+    enabled
+        && previous != &session.state
+        && matches!(
+            trigger,
+            AutomationTrigger::MediaPlayback { device_name, state }
+                if state == &session.state
+                    && device_name.as_deref().is_none_or(|expected| {
+                        expected.eq_ignore_ascii_case(&session.device_name)
+                    })
+        )
+}
+
 fn household_mode_trigger_matches(
     trigger: &AutomationTrigger,
     enabled: bool,
@@ -4997,6 +5218,7 @@ fn trigger_matches(
         AutomationTrigger::Time { .. } | AutomationTrigger::Manual => false,
         AutomationTrigger::HouseholdModeChanged { .. } => false,
         AutomationTrigger::CameraEvent { .. } => false,
+        AutomationTrigger::MediaPlayback { .. } => false,
     }
 }
 
@@ -5382,6 +5604,49 @@ mod tests {
             },
             true,
             &event,
+        ));
+    }
+
+    #[test]
+    fn media_playback_trigger_only_matches_real_state_edges() {
+        let session = MediaSession {
+            id: "session".into(),
+            user_name: Some("Luna".into()),
+            device_name: "Apple TV".into(),
+            client: "Jellyfin tvOS".into(),
+            state: MediaPlaybackState::Playing,
+            item_id: Some("movie".into()),
+            title: Some("Arrival".into()),
+            series_name: None,
+            season_name: None,
+            media_type: Some("Movie".into()),
+            position_seconds: Some(30),
+            duration_seconds: Some(600),
+            last_activity: Some(Utc::now()),
+            supports_remote_control: true,
+        };
+        let trigger = AutomationTrigger::MediaPlayback {
+            device_name: Some("apple tv".into()),
+            state: MediaPlaybackState::Playing,
+        };
+
+        assert!(media_trigger_matches(
+            &trigger,
+            true,
+            &session,
+            &MediaPlaybackState::Stopped,
+        ));
+        assert!(!media_trigger_matches(
+            &trigger,
+            true,
+            &session,
+            &MediaPlaybackState::Playing,
+        ));
+        assert!(!media_trigger_matches(
+            &trigger,
+            false,
+            &session,
+            &MediaPlaybackState::Stopped,
         ));
     }
     #[test]

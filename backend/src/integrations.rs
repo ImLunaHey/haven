@@ -1,4 +1,5 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
+pub mod jellyfin;
 pub mod unifi;
 pub mod unifi_protect;
 use crate::domain::{CapabilityKind, CapabilityValue};

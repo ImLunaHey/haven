@@ -562,6 +562,44 @@ pub struct CameraEvent {
     pub source_type: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaPlaybackState {
+    Playing,
+    Paused,
+    Stopped,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct MediaSession {
+    pub id: String,
+    pub user_name: Option<String>,
+    pub device_name: String,
+    pub client: String,
+    pub state: MediaPlaybackState,
+    pub item_id: Option<String>,
+    pub title: Option<String>,
+    pub series_name: Option<String>,
+    pub season_name: Option<String>,
+    pub media_type: Option<String>,
+    pub position_seconds: Option<u64>,
+    pub duration_seconds: Option<u64>,
+    pub last_activity: Option<DateTime<Utc>>,
+    pub supports_remote_control: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct MediaOverview {
+    pub status: String,
+    pub server_name: Option<String>,
+    pub version: Option<String>,
+    pub sessions: Vec<MediaSession>,
+    pub updated_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {
@@ -662,6 +700,7 @@ pub enum RealtimeEvent {
     CameraEventCreated {
         event: CameraEvent,
     },
+    MediaChanged,
     PlatformRestored {
         timestamp: DateTime<Utc>,
     },
@@ -748,6 +787,10 @@ pub enum AutomationTrigger {
         camera_id: Option<String>,
         kind: Option<CameraEventKind>,
         detection: Option<CameraDetectionKind>,
+    },
+    MediaPlayback {
+        device_name: Option<String>,
+        state: MediaPlaybackState,
     },
     Manual,
 }

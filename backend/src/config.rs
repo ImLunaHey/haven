@@ -18,6 +18,7 @@ pub struct Config {
     pub household: HouseholdConfig,
     pub mqtt: MqttConfig,
     pub unifi: UnifiConfig,
+    pub jellyfin: JellyfinConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub bluetooth: BluetoothConfig,
@@ -111,6 +112,15 @@ pub struct UnifiConfig {
     pub password: String,
     pub poll_seconds: u64,
     pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct JellyfinConfig {
+    pub enabled: bool,
+    pub base_url: String,
+    pub api_key: String,
+    pub poll_seconds: u64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -275,6 +285,17 @@ impl Default for UnifiConfig {
     }
 }
 
+impl Default for JellyfinConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            base_url: "http://localhost:8096".into(),
+            api_key: String::new(),
+            poll_seconds: 10,
+        }
+    }
+}
+
 impl Config {
     pub fn load() -> Result<(Self, Option<PathBuf>)> {
         let explicit = std::env::args()
@@ -370,6 +391,24 @@ impl Config {
             anyhow::ensure!(
                 (5..=3_600).contains(&self.unifi.poll_seconds),
                 "{}: unifi.poll_seconds must be between 5 and 3600",
+                path.display()
+            );
+        }
+        if self.jellyfin.enabled {
+            anyhow::ensure!(
+                self.jellyfin.base_url.starts_with("https://")
+                    || self.jellyfin.base_url.starts_with("http://"),
+                "{}: jellyfin.base_url must be an http or https URL",
+                path.display()
+            );
+            anyhow::ensure!(
+                !self.jellyfin.api_key.trim().is_empty(),
+                "{}: enabled Jellyfin requires an API key",
+                path.display()
+            );
+            anyhow::ensure!(
+                (5..=3_600).contains(&self.jellyfin.poll_seconds),
+                "{}: jellyfin.poll_seconds must be between 5 and 3600",
                 path.display()
             );
         }
