@@ -1,7 +1,8 @@
-import { Film, Play, Star } from "lucide-react";
+import { Play, Star } from "lucide-react";
 import { useState } from "react";
 import { useMediaCommand } from "../queries/useMediaCommand";
 import type { MediaItem, MediaSession } from "../types";
+import MediaArtwork from "./MediaArtwork";
 
 function runningTime(seconds?: number | null) {
   if (seconds == null) return null;
@@ -16,7 +17,7 @@ export default function MediaItemCard({ item, sessions }: { item: MediaItem; ses
   return (
     <article className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm">
       <div className="relative aspect-[2/3] bg-[var(--surface-muted)]">
-        {item.has_image ? <img className="size-full object-cover" src={`/api/media/items/${item.id}/image?width=480`} alt={`${item.name} artwork`} loading="lazy" /> : <span className="grid size-full place-items-center"><Film className="size-8 text-[var(--text-muted)]" /></span>}
+        <MediaArtwork src={item.has_image ? `/api/media/items/${item.id}/image?width=480` : null} title={item.name} />
         <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-1 text-[8px] font-semibold uppercase tracking-wider text-white">{item.media_type}</span>
       </div>
       <div className="p-3">
