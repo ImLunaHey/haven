@@ -71,6 +71,7 @@ import IntegrationControllerReadiness from "../components/IntegrationControllerR
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
+import DeviceAutomationSuggestionsModal from "../components/DeviceAutomationSuggestionsModal";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
@@ -87,6 +88,8 @@ vi.mock("../api", () => ({
     health: vi.fn(),
     home: vi.fn(),
     deviceDetail: vi.fn(),
+    deviceAutomationSuggestions: vi.fn(),
+    installDeviceAutomationSuggestion: vi.fn(),
     virtualDeviceTemplates: vi.fn(),
     createVirtualDevice: vi.fn(),
     deleteVirtualDevice: vi.fn(),
@@ -474,6 +477,15 @@ beforeEach(() => {
     automation_ids: ["automation"],
     scene_ids: ["scene"],
   });
+  vi.mocked(api.deviceAutomationSuggestions).mockResolvedValue([
+    {
+      key: "occupancy_lights",
+      title: "Turn lights off automatically",
+      description: "After the room is empty for five minutes, turn off its lights and lamps.",
+      automation_count: 1,
+    },
+  ]);
+  vi.mocked(api.installDeviceAutomationSuggestion).mockResolvedValue([]);
   vi.mocked(api.virtualDeviceTemplates).mockResolvedValue([
     { id: "light", name: "Light", description: "Dimmable light" },
     { id: "robot_vacuum", name: "Robot vacuum", description: "Cleaning controls" },
@@ -1428,6 +1440,20 @@ describe("page components", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Close pairing" }));
     expect(api.stopZigbeeCommissioning).toHaveBeenCalledOnce();
     expect(await screen.findByRole("button", { name: "Pair a device" })).toBeInTheDocument();
+  });
+  it("installs a capability-aware automation after onboarding", async () => {
+    wrap(<DeviceAutomationSuggestionsModal deviceId="presence" deviceName="Presence sensor" onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add automation: Turn lights off automatically" }));
+    expect(api.installDeviceAutomationSuggestion).toHaveBeenCalledWith("presence", "occupancy_lights");
+    expect(await screen.findByRole("button", { name: "Add automation: Turn lights off automatically" })).toHaveTextContent("Added");
+  });
+  it("lets onboarding finish when no safe automation applies", async () => {
+    vi.mocked(api.deviceAutomationSuggestions).mockResolvedValueOnce([]);
+    const onClose = vi.fn();
+    wrap(<DeviceAutomationSuggestionsModal deviceId="remote" deviceName="Remote" onClose={onClose} />);
+    expect(await screen.findByText(/no safe one-tap routines/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
   it("renders Dashboard when real rooms have no climate sensors yet", () => {
     wrap(

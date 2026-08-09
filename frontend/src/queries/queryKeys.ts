@@ -20,6 +20,8 @@ export const queryKeys = {
   nativeDiscovery: ["native-discovery"] as const,
   virtualDeviceTemplates: ["virtual-device-templates"] as const,
   deviceDetail: (deviceId?: string) => ["devices", deviceId, "details"] as const,
+  deviceAutomationSuggestions: (deviceId?: string) =>
+    ["devices", deviceId, "automation-suggestions"] as const,
   calendar: ["calendar"] as const,
   todos: ["todos"] as const,
   weather: (hours: number) => ["weather", hours] as const,

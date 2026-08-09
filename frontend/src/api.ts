@@ -41,6 +41,7 @@ import type {
   IntegrationControllerStatus,
   ZigbeeCommissioningStatus,
   StartZigbeeCommissioningInput,
+  AutomationSuggestion,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
 } from "./types";
@@ -81,6 +82,12 @@ export const api = {
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
+  deviceAutomationSuggestions: (id: string) =>
+    request<AutomationSuggestion[]>(`/api/devices/${id}/automation-suggestions`),
+  installDeviceAutomationSuggestion: (id: string, key: string) =>
+    request<Automation[]>(`/api/devices/${id}/automation-suggestions/${encodeURIComponent(key)}`, {
+      method: "POST",
+    }),
   virtualDeviceTemplates: () =>
     request<VirtualDeviceTemplateInfo[]>("/api/virtual-devices/templates"),
   createVirtualDevice: (input: CreateVirtualDeviceInput) =>

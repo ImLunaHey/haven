@@ -5,11 +5,14 @@ import { useClaimDiscoveredDevice } from "../queries/useClaimDiscoveredDevice";
 import type { Room } from "../types";
 import NativeDiscoveryDevice from "./NativeDiscoveryDevice";
 import NativeDiscoveryModal from "./NativeDiscoveryModal";
+import DeviceAutomationSuggestionsModal from "./DeviceAutomationSuggestionsModal";
+import type { Device } from "../types";
 
 export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
   const { data: devices = [], isLoading } = useNativeDiscoveryQuery();
   const claim = useClaimDiscoveredDevice();
   const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
+  const [claimedDevice, setClaimedDevice] = useState<Device | null>(null);
   const targetRooms = rooms.filter((room) => room.name !== "Outside");
   const selectedDevice = devices.find((device) => device.address === selectedAddress);
   return (
@@ -41,7 +44,8 @@ export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
             : "No unassigned devices nearby. Open Zigbee pairing above or enable Bluetooth discovery in haven.toml."}
         </p>
       )}
-      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: () => setSelectedAddress(null) })} />}
+      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: (device) => { setSelectedAddress(null); setClaimedDevice(device); } })} />}
+      {claimedDevice && <DeviceAutomationSuggestionsModal deviceId={claimedDevice.id} deviceName={claimedDevice.name} onClose={() => setClaimedDevice(null)} />}
     </div>
   );
 }
