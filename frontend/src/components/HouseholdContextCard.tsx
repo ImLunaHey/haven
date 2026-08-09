@@ -19,6 +19,8 @@ export default function HouseholdContextCard({
     return <section className="context-card context-loading">Reading your home…</section>;
   const detail = modeDetails[context.mode];
   const Icon = detail.icon;
+  const peopleHome = context.people.filter((person) => person.state === "home").length;
+  const tracksPeople = context.people.length > 0;
   return (
     <section className={`context-card ${detail.tone}`}>
       <div className="mode-mark">
@@ -28,14 +30,36 @@ export default function HouseholdContextCard({
         <p>HOUSEHOLD MODE</p>
         <h2>{detail.label}</h2>
         <strong>{context.evidence}</strong>
+        {tracksPeople && (
+          <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Household presence">
+            {context.people.map((person) => (
+              <span
+                key={person.id}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-muted)] px-2 py-1 text-[9px] font-semibold text-[var(--text-muted)]"
+                title={person.source ?? undefined}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    person.state === "home"
+                      ? "bg-emerald-500"
+                      : person.state === "away"
+                        ? "bg-[var(--text-subtle)]"
+                        : "bg-amber-500"
+                  }`}
+                />
+                {person.name}
+              </span>
+            ))}
+          </div>
+        )}
         <small>
           <Clock3 />
           {context.next_action}
         </small>
       </div>
       <div className="mode-evidence">
-        <span>{context.occupied_rooms.length}</span>
-        <small>occupied rooms</small>
+        <span>{tracksPeople ? `${peopleHome}/${context.people.length}` : context.occupied_rooms.length}</span>
+        <small>{tracksPeople ? "people home" : "occupied rooms"}</small>
       </div>
     </section>
   );

@@ -50,6 +50,15 @@ const resources = {
         integrations: "Integrations",
         network: "Network",
         privacy: "Privacy",
+        presence: "Household presence",
+        presenceHelp: "Haven combines trusted personal devices with room sensors. Identity stays on this system.",
+        presenceChecking: "Checking trusted presence…",
+        presenceEmpty: "No people are configured. Add a household member and their stable network client ID to haven.toml.",
+        presenceState: {
+          home: "Home",
+          away: "Away",
+          unknown: "Uncertain",
+        },
       },
       automation: {
         title: "Automations",
@@ -138,6 +147,15 @@ const resources = {
         integrations: "Integrationen",
         network: "Netzwerk",
         privacy: "Datenschutz",
+        presence: "Anwesenheit im Haushalt",
+        presenceHelp: "Haven kombiniert vertrauenswürdige persönliche Geräte mit Raumsensoren. Identitätsdaten bleiben auf diesem System.",
+        presenceChecking: "Vertrauenswürdige Anwesenheit wird geprüft…",
+        presenceEmpty: "Es sind keine Personen konfiguriert. Füge ein Haushaltsmitglied und dessen stabile Netzwerk-Client-ID zur haven.toml hinzu.",
+        presenceState: {
+          home: "Zuhause",
+          away: "Abwesend",
+          unknown: "Unklar",
+        },
       },
       automation: {
         title: "Automationen",

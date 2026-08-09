@@ -19,6 +19,8 @@ export type { AutomationRun } from "../../shared/generated/AutomationRun";
 export type { Notification } from "../../shared/generated/Notification";
 export type { ActivityEntry } from "../../shared/generated/ActivityEntry";
 export type { HouseholdContext } from "../../shared/generated/HouseholdContext";
+export type { PersonPresence } from "../../shared/generated/PersonPresence";
+export type { PersonPresenceState } from "../../shared/generated/PersonPresenceState";
 export type { RealtimeEvent } from "../../shared/generated/RealtimeEvent";
 export type { AuthStatus } from "../../shared/generated/AuthStatus";
 export type { AuthenticatedUser } from "../../shared/generated/AuthenticatedUser";

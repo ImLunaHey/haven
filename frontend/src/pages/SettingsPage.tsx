@@ -11,6 +11,7 @@ import { useAuthStatusQuery } from "../queries/useAuthStatusQuery";
 import { useLogout } from "../queries/useLogout";
 import BackupControls from "../components/BackupControls";
 import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
+import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
@@ -46,6 +47,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
             </>
           )}
         </section>
+        <HouseholdPresencePanel />
         <section className="panel settings-section">
           <SectionTitle title={t("settings.appearance")} />
           <p className="setting-description">

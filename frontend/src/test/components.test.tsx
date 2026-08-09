@@ -16,6 +16,7 @@ import SectionTitle from "../components/SectionTitle";
 import SettingRow from "../components/SettingRow";
 import ActivityFeed from "../components/ActivityFeed";
 import HouseholdContextCard from "../components/HouseholdContextCard";
+import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
 import AppearancePicker from "../components/AppearancePicker";
 import ThemeProvider from "../ThemeProvider";
 import LocalePicker from "../components/LocalePicker";
@@ -514,7 +515,15 @@ beforeEach(() => {
   vi.mocked(api.context).mockResolvedValue({
     mode: "home",
     occupied_rooms: ["Lounge"],
-    evidence: "Presence is active in Lounge.",
+    people: [
+      {
+        id: "luna",
+        name: "Luna",
+        state: "home",
+        source: "Luna's iPhone · Lounge AP",
+      },
+    ],
+    evidence: "Luna at home, with presence active in Lounge.",
     next_action: "Haven will adapt as presence moves between rooms.",
     since: new Date().toISOString(),
     manual_until: null,
@@ -888,6 +897,7 @@ describe("shared components", () => {
         context={{
           mode: "away",
           occupied_rooms: [],
+          people: [],
           evidence: "No room has reported presence for 15 minutes.",
           next_action: "Haven is watching for your return.",
           since: new Date().toISOString(),
@@ -897,6 +907,12 @@ describe("shared components", () => {
     );
     expect(screen.getByRole("heading", { name: "Away" })).toBeInTheDocument();
     expect(screen.getByText(/15 minutes/)).toBeInTheDocument();
+  });
+  it("renders trusted household presence from the context query", async () => {
+    wrap(<HouseholdPresencePanel />);
+    expect(await screen.findByText("Luna")).toBeInTheDocument();
+    expect(screen.getByText("Luna's iPhone · Lounge AP")).toBeInTheDocument();
+    expect(screen.getByText("Home")).toBeInTheDocument();
   });
   it("explains ActivityFeed decisions", () => {
     wrap(
