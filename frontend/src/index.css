@@ -3900,6 +3900,7 @@ html[data-theme="dark"] .locale-picker button.selected {
   }
 
   .mobile-tabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 6px 6px calc(5px + env(safe-area-inset-bottom));
     border-color: var(--separator);
     background: color-mix(in srgb, var(--surface) 94%, transparent);
