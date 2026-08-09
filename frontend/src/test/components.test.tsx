@@ -1047,12 +1047,16 @@ describe("shared components", () => {
       address: "sensor-2",
       name: "BTHome sensor",
       protocol: "bthome_v2",
+      manufacturer: "Acme Sensors",
+      model: "Climate Mini",
       last_seen: new Date().toISOString(),
       rssi: null,
       observations: [{ kind: "humidity", value: 48, unit: "%" }],
     };
     const onClaim = vi.fn();
     wrap(<NativeDiscoveryModal device={discovered} rooms={[lounge]} pending={false} error={false} onClaim={onClaim} onClose={vi.fn()} />);
+    expect(screen.getByText("Acme Sensors")).toBeInTheDocument();
+    expect(screen.getByText("Climate Mini")).toBeInTheDocument();
     await userEvent.clear(screen.getByRole("textbox", { name: "Device name" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Device name" }), "Bathroom humidity");
     await userEvent.click(screen.getByRole("button", { name: "Add to Haven" }));

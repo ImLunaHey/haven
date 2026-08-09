@@ -4009,6 +4009,8 @@ async fn claim_discovered_device(
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     let device_id = Uuid::new_v4();
     let protocol = discovery.protocol.clone();
+    let manufacturer = discovery.manufacturer.clone();
+    let model = discovery.model.clone();
     let device = Device {
         id: device_id,
         room_id: room.id,
@@ -4038,9 +4040,10 @@ async fn claim_discovered_device(
             protocol: Some(protocol.clone()),
             integration: Some(protocol),
             address: Some(input.address.clone()),
+            manufacturer,
+            model,
             last_seen: Some(discovery.last_seen),
             energy_role: (discovery.protocol == "unifi").then_some(EnergyRole::Load),
-            ..DeviceMetadata::default()
         },
     };
     room.devices.push(device.clone());
@@ -5835,6 +5838,8 @@ async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevic
     {
         existing.name = discovery.name;
         existing.protocol = discovery.protocol;
+        existing.manufacturer = discovery.manufacturer;
+        existing.model = discovery.model;
         existing.last_seen = discovery.last_seen;
         existing.rssi = discovery.rssi;
         for observation in discovery.observations {
@@ -5938,6 +5943,8 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                             address: entity.address.clone(),
                             name: entity.name.clone(),
                             protocol: "mqtt".into(),
+                            manufacturer: None,
+                            model: None,
                             last_seen: Utc::now(),
                             rssi: None,
                             observations: vec![default_value],
@@ -6205,6 +6212,8 @@ async fn ingest_observations(
                 address: address.into(),
                 name: name.replace('_', " "),
                 protocol: protocol.into(),
+                manufacturer: None,
+                model: None,
                 last_seen: Utc::now(),
                 rssi,
                 observations,

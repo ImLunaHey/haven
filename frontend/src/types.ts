@@ -85,6 +85,8 @@ export type DiscoveredDevice = {
   address: string;
   name: string;
   protocol: string;
+  manufacturer?: string | null;
+  model?: string | null;
   last_seen: string;
   rssi: number | null;
   observations: {

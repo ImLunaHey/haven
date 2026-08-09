@@ -9,7 +9,7 @@ use std::{
 };
 
 use apis_saltans_coordinator::{
-    ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
+    Attributes, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
     Event as CoordinatorEvent, Joining, Level, Network as CoordinatorNetworkEvent, OnOff,
 };
 use apis_saltans_hw::{Driver, core, zdp};
@@ -628,6 +628,7 @@ async fn interview_device(
         .into_iter()
         .filter_map(seed_capability_for_cluster)
         .collect::<Vec<_>>();
+    let (manufacturer, model) = read_basic_identity(coordinator, address, &endpoints).await;
     let ieee = address.ieee_address().to_string();
     let platform_address = format!("zigbee:{ieee}");
     service.targets.write().await.insert(
@@ -642,11 +643,15 @@ async fn interview_device(
         .collect::<String>();
     let discovered = DiscoveredDevice {
         address: platform_address,
-        name: format!(
-            "Zigbee device {}",
-            short_name.chars().rev().collect::<String>()
-        ),
+        name: model.clone().unwrap_or_else(|| {
+            format!(
+                "Zigbee device {}",
+                short_name.chars().rev().collect::<String>()
+            )
+        }),
         protocol: "zigbee".into(),
+        manufacturer,
+        model,
         last_seen: Utc::now(),
         rssi: None,
         observations,
@@ -666,6 +671,60 @@ async fn interview_device(
             status.detail = "A Zigbee device joined and is ready to be assigned to a room.".into();
         })
         .await;
+}
+
+async fn read_basic_identity(
+    coordinator: &Coordinator,
+    address: core::FullAddress,
+    endpoints: &HashMap<u16, core::Endpoint>,
+) -> (Option<String>, Option<String>) {
+    let Some(endpoint) = endpoints.get(&0x0000).copied() else {
+        return (None, None);
+    };
+    let Some(source) = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(core::Endpoint::new(1))
+    else {
+        return (None, None);
+    };
+    let device = core::destination::Device::new(address.short_id(), endpoint);
+    let Ok(Ok(attributes)) = tokio::time::timeout(
+        Duration::from_secs(5),
+        coordinator.read(
+            device,
+            source,
+            [
+                apis_saltans_zcl::basic::Id::ManufacturerName,
+                apis_saltans_zcl::basic::Id::ModelIdentifier,
+            ],
+        ),
+    )
+    .await
+    else {
+        return (None, None);
+    };
+    let mut manufacturer = None;
+    let mut model = None;
+    for attribute in attributes.into_vec().into_iter().flatten() {
+        match attribute {
+            apis_saltans_zcl::basic::Readable::ManufacturerName(value) => {
+                manufacturer = value
+                    .try_as_str()
+                    .ok()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned);
+            }
+            apis_saltans_zcl::basic::Readable::ModelIdentifier(value) => {
+                model = value
+                    .try_as_str()
+                    .ok()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned);
+            }
+            _ => {}
+        }
+    }
+    (manufacturer, model)
 }
 
 async fn execute_device_command(

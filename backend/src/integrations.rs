@@ -37,6 +37,8 @@ pub struct DiscoveredDevice {
     pub address: String,
     pub name: String,
     pub protocol: String,
+    pub manufacturer: Option<String>,
+    pub model: Option<String>,
     pub last_seen: DateTime<Utc>,
     pub rssi: Option<i16>,
     pub observations: Vec<ObservedCapability>,
