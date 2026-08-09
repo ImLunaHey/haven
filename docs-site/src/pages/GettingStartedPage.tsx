@@ -23,8 +23,8 @@ export const GettingStartedPage = () => (
       eyebrow="Get started"
       title="A real stack in three small processes."
     />
-    <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="grid min-w-0 gap-8">
+    <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
         <CodeBlock label="Local development">{commands}</CodeBlock>
         <section>
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-strong">Open the application</h2>
