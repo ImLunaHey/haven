@@ -74,6 +74,7 @@ struct AppState {
     poe_loads: Arc<RwLock<Vec<PoeEnergyLoad>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     automation_tx: mpsc::UnboundedSender<StateTransition>,
+    controller_tx: mpsc::UnboundedSender<ControllerCommand>,
     adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
     pool: Option<PgPool>,
     started: Instant,
@@ -118,6 +119,12 @@ struct AppState {
     matter: matter::MatterService,
     homekit: homekit::HomeKitService,
     zwave: zwave::ZWaveService,
+}
+
+struct ControllerCommand {
+    device_id: Uuid,
+    capability_id: Uuid,
+    value: bool,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -392,6 +399,7 @@ async fn main() -> anyhow::Result<()> {
     let (tx, _) = broadcast::channel(256);
     let zigbee = zigbee::ZigbeeService::new(&config.zigbee, tx.clone());
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();
+    let (controller_tx, controller_rx) = mpsc::unbounded_channel();
     let (zigbee_observation_tx, zigbee_observation_rx) = mpsc::unbounded_channel();
     let (matter_observation_tx, matter_observation_rx) = mpsc::unbounded_channel();
     let matter = matter::MatterService::new(&config.matter, matter_observation_tx);
@@ -421,6 +429,7 @@ async fn main() -> anyhow::Result<()> {
         poe_loads: Arc::new(RwLock::new(Vec::new())),
         tx,
         automation_tx,
+        controller_tx,
         adapter_tx,
         pool,
         started: Instant::now(),
@@ -481,7 +490,9 @@ async fn main() -> anyhow::Result<()> {
         zwave,
     };
     tokio::spawn(virtual_device_engine(state.clone()));
+    tokio::spawn(helper_clock_engine(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
+    tokio::spawn(controller_command_engine(state.clone(), controller_rx));
     if let Some(path) = config_path {
         tokio::spawn(config_watcher(state.clone(), path));
     }
@@ -4420,15 +4431,41 @@ async fn create_virtual_device(
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     if let Some(source_ids) = helper.source_capability_ids.as_ref() {
-        let numeric_ids = home
+        let accepts_boolean = matches!(
+            input.template,
+            VirtualDeviceTemplate::Group
+                | VirtualDeviceTemplate::Bayesian
+                | VirtualDeviceTemplate::HistoryStats
+                | VirtualDeviceTemplate::Template
+                | VirtualDeviceTemplate::Alert
+        );
+        let valid_ids = home
             .rooms
             .iter()
             .flat_map(|room| &room.devices)
             .flat_map(|device| &device.capabilities)
-            .filter(|capability| capability.value.number().is_some())
+            .filter(|capability| {
+                capability.value.number().is_some()
+                    || (accepts_boolean && capability.value.boolean().is_some())
+            })
             .map(|capability| capability.id)
             .collect::<HashSet<_>>();
-        if !source_ids.iter().all(|id| numeric_ids.contains(id)) {
+        if !source_ids.iter().all(|id| valid_ids.contains(id)) {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+    }
+    if let Some(actuator_id) = helper.actuator_capability_id {
+        let valid_actuator = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|device| &device.capabilities)
+            .any(|capability| {
+                capability.id == actuator_id
+                    && capability.writable
+                    && capability.value.boolean().is_some()
+            });
+        if !valid_actuator {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
     }
@@ -4455,7 +4492,7 @@ async fn create_virtual_device(
         .copied()
     {
         for (device_id, capability_id, value) in calculated_helper_updates(&s, source_id).await {
-            apply_event_once(&s, device_id, capability_id, value, "helper").await?;
+            apply_event(&s, device_id, capability_id, value, "helper").await?;
         }
         if let Some(updated) = s
             .home
@@ -4469,10 +4506,38 @@ async fn create_virtual_device(
         {
             device = updated;
         }
+    } else if let Some(definition) = device.metadata.helper.as_ref()
+        && matches!(
+            definition.kind,
+            HelperKind::TimesOfDay | HelperKind::Workday | HelperKind::Holiday | HelperKind::Random
+        )
+    {
+        let current = s
+            .home
+            .read()
+            .await
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|candidate| &candidate.capabilities)
+            .map(|capability| (capability.id, capability.value.clone()))
+            .collect::<HashMap<_, _>>();
+        if let Some(value) = helpers::evaluate(definition, &current, &HashMap::new())
+            && let Some(capability_id) = device.capabilities.first().map(|capability| capability.id)
+        {
+            apply_event(&s, device.id, capability_id, value.clone(), "helper_clock").await?;
+            if let Some(updated) = device
+                .capabilities
+                .iter_mut()
+                .find(|candidate| candidate.id == capability_id)
+            {
+                updated.value = value;
+            }
+        }
     }
     persist_platform_now(&s).await;
     let _ = s.tx.send(RealtimeEvent::DeviceAdded {
-        device: device.clone(),
+        device: Box::new(device.clone()),
     });
     if device
         .capabilities
@@ -5636,7 +5701,7 @@ async fn claim_discovered_device(
     )
     .await;
     let _ = s.tx.send(RealtimeEvent::DeviceAdded {
-        device: device.clone(),
+        device: Box::new(device.clone()),
     });
     Ok((StatusCode::CREATED, Json(device)))
 }
@@ -7359,19 +7424,99 @@ async fn apply_event(
         for (derived_device, derived_capability, derived_value) in
             calculated_helper_updates(s, source_id).await
         {
+            let behavior = helper_behavior(s, derived_device).await;
             apply_event_once(
                 s,
                 derived_device,
                 derived_capability,
-                derived_value,
+                derived_value.clone(),
                 "helper",
             )
             .await?;
             changed.push_back(derived_capability);
             applied += 1;
+            if let Some((HelperKind::Alert, _, name)) = behavior.as_ref()
+                && derived_value.boolean() == Some(true)
+            {
+                create_notification(s, format!("{name} is active.")).await;
+            }
+            if let Some((kind, Some(actuator_capability_id), _)) = behavior
+                && matches!(
+                    kind,
+                    HelperKind::GenericThermostat | HelperKind::GenericHygrostat
+                )
+                && let Some(active) = derived_value.boolean()
+                && let Some(actuator_device_id) =
+                    capability_device_id(s, actuator_capability_id).await
+            {
+                let _ = s.controller_tx.send(ControllerCommand {
+                    device_id: actuator_device_id,
+                    capability_id: actuator_capability_id,
+                    value: active,
+                });
+            }
         }
     }
     Ok(first)
+}
+
+async fn controller_command_engine(
+    state: AppState,
+    mut commands: mpsc::UnboundedReceiver<ControllerCommand>,
+) {
+    while let Some(command) = commands.recv().await {
+        if let Err(status) = dispatch_capability_command(
+            &state,
+            command.device_id,
+            command.capability_id,
+            CapabilityValue::Boolean(command.value),
+            "helper_controller",
+        )
+        .await
+        {
+            tracing::warn!(%status, capability_id = %command.capability_id, "helper controller command failed");
+        }
+    }
+}
+
+async fn helper_behavior(
+    state: &AppState,
+    device_id: Uuid,
+) -> Option<(HelperKind, Option<Uuid>, String)> {
+    state
+        .home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .find(|device| device.id == device_id)
+        .and_then(|device| {
+            device.metadata.helper.as_ref().map(|helper| {
+                (
+                    helper.kind,
+                    helper.actuator_capability_id,
+                    device.name.clone(),
+                )
+            })
+        })
+}
+
+async fn capability_device_id(state: &AppState, capability_id: Uuid) -> Option<Uuid> {
+    state
+        .home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .find(|device| {
+            device
+                .capabilities
+                .iter()
+                .any(|capability| capability.id == capability_id)
+        })
+        .map(|device| device.id)
 }
 
 async fn calculated_helper_updates(
@@ -7396,7 +7541,15 @@ async fn calculated_helper_updates(
                 .source_capability_ids
                 .contains(&changed_capability_id)
                 .then(|| {
-                    let capability = device.capabilities.first()?;
+                    let capability = definition
+                        .output_capability_id
+                        .and_then(|id| {
+                            device
+                                .capabilities
+                                .iter()
+                                .find(|capability| capability.id == id)
+                        })
+                        .or_else(|| device.capabilities.first())?;
                     Some((
                         device.id,
                         capability.id,
@@ -7474,7 +7627,10 @@ async fn apply_event_once(
     let previous = cap.value.clone();
     cap.value = value.clone();
     drop(home);
-    if let Some(v) = value.number() {
+    let history_value = value
+        .number()
+        .or_else(|| value.boolean().map(|value| if value { 1.0 } else { 0.0 }));
+    if let Some(v) = history_value {
         let mut h = s.history.write().await;
         if h.len() >= 10000 {
             h.pop_front();
@@ -7500,7 +7656,7 @@ async fn apply_event_once(
     )
     .await;
     if let Some(pool) = &s.pool
-        && let Some(number) = event.value.number()
+        && let Some(number) = history_value
         && let Err(error) = sqlx::query("INSERT INTO sensor_history (capability_id,recorded_at,value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
             .bind(event.capability_id).bind(event.timestamp).bind(number).execute(pool).await {
         tracing::warn!(%error, "history persistence failed");
@@ -9930,6 +10086,118 @@ async fn virtual_device_engine(s: AppState) {
             }
         }
     }
+}
+
+async fn helper_clock_engine(state: AppState) {
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
+    let mut seconds = 0u64;
+    loop {
+        tick.tick().await;
+        seconds = seconds.wrapping_add(1);
+        let (scheduled, timers) = helper_clock_targets(&state, seconds.is_multiple_of(15)).await;
+        for (device_id, capability_id, value) in scheduled {
+            let _ = apply_event(&state, device_id, capability_id, value, "helper_clock").await;
+        }
+        for timer in timers {
+            let (remaining, finished) = helpers::timer_step(timer.remaining, timer.duration);
+            let _ = apply_event(
+                &state,
+                timer.device_id,
+                timer.remaining_id,
+                CapabilityValue::Number(remaining),
+                "timer",
+            )
+            .await;
+            if finished {
+                let _ = apply_event(
+                    &state,
+                    timer.device_id,
+                    timer.state_id,
+                    CapabilityValue::Text("idle".into()),
+                    "timer",
+                )
+                .await;
+            }
+        }
+    }
+}
+
+struct TimerTick {
+    device_id: Uuid,
+    state_id: Uuid,
+    remaining_id: Uuid,
+    remaining: f64,
+    duration: f64,
+}
+
+async fn helper_clock_targets(
+    state: &AppState,
+    refresh_scheduled: bool,
+) -> (Vec<(Uuid, Uuid, CapabilityValue)>, Vec<TimerTick>) {
+    let home = state.home.read().await;
+    let current = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .flat_map(|device| &device.capabilities)
+        .map(|capability| (capability.id, capability.value.clone()))
+        .collect::<HashMap<_, _>>();
+    let mut scheduled = vec![];
+    let mut timers = vec![];
+    for device in home.rooms.iter().flat_map(|room| &room.devices) {
+        let Some(definition) = device.metadata.helper.as_ref() else {
+            continue;
+        };
+        if definition.kind == HelperKind::Timer {
+            let state_capability = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Enumeration);
+            let remaining_capability = definition.output_capability_id.and_then(|id| {
+                device
+                    .capabilities
+                    .iter()
+                    .find(|capability| capability.id == id)
+            });
+            if let (Some(state_capability), Some(remaining_capability)) =
+                (state_capability, remaining_capability)
+                && matches!(&state_capability.value, CapabilityValue::Text(value) if value == "active")
+                && let Some(remaining) = remaining_capability.value.number()
+            {
+                timers.push(TimerTick {
+                    device_id: device.id,
+                    state_id: state_capability.id,
+                    remaining_id: remaining_capability.id,
+                    remaining,
+                    duration: definition.lower.unwrap_or(300.0),
+                });
+            }
+            continue;
+        }
+        if refresh_scheduled
+            && matches!(
+                definition.kind,
+                HelperKind::TimesOfDay
+                    | HelperKind::Workday
+                    | HelperKind::Holiday
+                    | HelperKind::Random
+            )
+            && let Some(capability) = definition
+                .output_capability_id
+                .and_then(|id| {
+                    device
+                        .capabilities
+                        .iter()
+                        .find(|capability| capability.id == id)
+                })
+                .or_else(|| device.capabilities.first())
+            && let Some(value) = helpers::evaluate(definition, &current, &HashMap::new())
+            && !capability_values_equal(&capability.value, &value)
+        {
+            scheduled.push((device.id, capability.id, value));
+        }
+    }
+    (scheduled, timers)
 }
 
 fn device_is_virtual(device: &Device) -> bool {

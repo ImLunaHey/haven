@@ -212,6 +212,78 @@ pub fn virtual_device_templates() -> Vec<VirtualDeviceTemplateInfo> {
             "A rolling mean that smooths a numeric source",
         ),
         (Trend, "Trend", "A binary rising or falling trend detector"),
+        (
+            Group,
+            "Group",
+            "Any/all aggregation across boolean capabilities",
+        ),
+        (
+            MoldIndicator,
+            "Mold indicator",
+            "Local mold-risk calculation from climate sources",
+        ),
+        (
+            Compensation,
+            "Compensation",
+            "Polynomial correction for a numeric source",
+        ),
+        (
+            Bayesian,
+            "Bayesian sensor",
+            "Weighted probability across observations",
+        ),
+        (
+            Proximity,
+            "Proximity",
+            "Nearest absolute distance across numeric sources",
+        ),
+        (
+            UtilityMeter,
+            "Utility meter",
+            "Positive consumption accumulated from a total",
+        ),
+        (
+            HistoryStats,
+            "History stats",
+            "Time, count or ratio from persisted state history",
+        ),
+        (
+            Template,
+            "Template",
+            "Safe structured aggregation without user code",
+        ),
+        (
+            TimesOfDay,
+            "Times of day",
+            "A timezone-aware active time range",
+        ),
+        (
+            Workday,
+            "Workday",
+            "Configured weekdays with date exclusions",
+        ),
+        (Holiday, "Holiday", "Configured local calendar dates"),
+        (Random, "Random", "A bounded value refreshed each minute"),
+        (
+            GenericThermostat,
+            "Generic thermostat",
+            "Hysteresis control for a heating capability",
+        ),
+        (
+            GenericHygrostat,
+            "Generic hygrostat",
+            "Hysteresis control for a humidity capability",
+        ),
+        (
+            Timer,
+            "Timer",
+            "A persisted start, pause and cancel countdown",
+        ),
+        (
+            Alert,
+            "Alert",
+            "A source-backed internal notification alert",
+        ),
     ]
     .into_iter()
     .map(|(id, name, description)| VirtualDeviceTemplateInfo {
@@ -715,6 +787,141 @@ pub fn virtual_device(
             helper,
             HelperKind::Trend,
         ),
+        Group => derived_helper_device(
+            room_id,
+            &default_name,
+            "group",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Group,
+        ),
+        MoldIndicator => derived_helper_device(
+            room_id,
+            &default_name,
+            "mold_indicator",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            HelperOptions {
+                unit: Some("%".into()),
+                ..helper
+            },
+            HelperKind::MoldIndicator,
+        ),
+        Compensation => derived_helper_device(
+            room_id,
+            &default_name,
+            "compensation",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Compensation,
+        ),
+        Bayesian => derived_helper_device(
+            room_id,
+            &default_name,
+            "bayesian",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Bayesian,
+        ),
+        Proximity => derived_helper_device(
+            room_id,
+            &default_name,
+            "proximity",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Proximity,
+        ),
+        UtilityMeter => derived_helper_device(
+            room_id,
+            &default_name,
+            "utility_meter",
+            CapabilityKind::Energy,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::UtilityMeter,
+        ),
+        HistoryStats => derived_helper_device(
+            room_id,
+            &default_name,
+            "history_stats",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::HistoryStats,
+        ),
+        Template => derived_helper_device(
+            room_id,
+            &default_name,
+            "template",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Template,
+        ),
+        TimesOfDay => derived_helper_device(
+            room_id,
+            &default_name,
+            "tod",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::TimesOfDay,
+        ),
+        Workday => derived_helper_device(
+            room_id,
+            &default_name,
+            "workday",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Workday,
+        ),
+        Holiday => derived_helper_device(
+            room_id,
+            &default_name,
+            "holiday",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Holiday,
+        ),
+        Random => derived_helper_device(
+            room_id,
+            &default_name,
+            "random",
+            CapabilityKind::Count,
+            CapabilityValue::Number(0.0),
+            helper,
+            HelperKind::Random,
+        ),
+        GenericThermostat => controller_helper_device(
+            room_id,
+            &default_name,
+            ("generic_thermostat", HelperKind::GenericThermostat),
+            helper,
+            (21.0, "°C", CapabilityKind::TargetTemperature),
+        ),
+        GenericHygrostat => controller_helper_device(
+            room_id,
+            &default_name,
+            ("generic_hygrostat", HelperKind::GenericHygrostat),
+            helper,
+            (55.0, "%", CapabilityKind::TargetHumidity),
+        ),
+        Timer => timer_helper_device(room_id, &default_name, helper),
+        Alert => derived_helper_device(
+            room_id,
+            &default_name,
+            "alert",
+            CapabilityKind::GenericBoolean,
+            CapabilityValue::Boolean(false),
+            helper,
+            HelperKind::Alert,
+        ),
     };
     if let Some(name) = custom_name.filter(|name| !name.trim().is_empty()) {
         device.name = name.trim().chars().take(80).collect();
@@ -734,6 +941,22 @@ pub fn virtual_device(
         Statistics => Some("statistics"),
         Filter => Some("filter"),
         Trend => Some("trend"),
+        Group => Some("group"),
+        MoldIndicator => Some("mold_indicator"),
+        Compensation => Some("compensation"),
+        Bayesian => Some("bayesian"),
+        Proximity => Some("proximity"),
+        UtilityMeter => Some("utility_meter"),
+        HistoryStats => Some("history_stats"),
+        Template => Some("template"),
+        TimesOfDay => Some("tod"),
+        Workday => Some("workday"),
+        Holiday => Some("holiday"),
+        Random => Some("random"),
+        GenericThermostat => Some("generic_thermostat"),
+        GenericHygrostat => Some("generic_hygrostat"),
+        Timer => Some("timer"),
+        Alert => Some("alert"),
         _ => None,
     };
     device.metadata.protocol = Some(helper_protocol.unwrap_or("virtual").into());
@@ -834,6 +1057,136 @@ fn derived_helper_device(
                 lower: helper.lower,
                 upper: helper.upper,
                 window: helper.window.unwrap_or(20),
+                coefficients: helper.coefficients.unwrap_or_default(),
+                options: helper.options.unwrap_or_default(),
+                timezone: helper.timezone,
+                output_capability_id: None,
+                actuator_capability_id: helper.actuator_capability_id,
+            }),
+            ..DeviceMetadata::default()
+        },
+    }
+}
+
+fn controller_helper_device(
+    room_id: Uuid,
+    name: &str,
+    identity: (&str, HelperKind),
+    helper: HelperOptions,
+    target: (f64, &str, CapabilityKind),
+) -> Device {
+    let target_id = Uuid::new_v4();
+    let active_id = Uuid::new_v4();
+    let measurement_id = helper
+        .source_capability_ids
+        .as_ref()
+        .and_then(|ids| ids.first())
+        .copied()
+        .unwrap_or_else(Uuid::nil);
+    let target_value = helper.initial_number.unwrap_or(target.0);
+    Device {
+        id: Uuid::new_v4(),
+        room_id,
+        name: name.into(),
+        available: true,
+        capabilities: vec![
+            Capability {
+                id: target_id,
+                kind: target.2,
+                name: "Target".into(),
+                writable: true,
+                unit: Some(target.1.into()),
+                value: CapabilityValue::Number(target_value),
+                state_class: None,
+                options: vec![],
+                constraints: Some(CapabilityConstraints {
+                    minimum: helper.minimum,
+                    maximum: helper.maximum,
+                    step: Some(helper.step.unwrap_or(0.5)),
+                    ..empty_constraints()
+                }),
+            },
+            Capability {
+                id: active_id,
+                kind: CapabilityKind::Running,
+                name: "Calling for service".into(),
+                writable: false,
+                unit: None,
+                value: CapabilityValue::Boolean(false),
+                state_class: None,
+                options: vec![],
+                constraints: None,
+            },
+        ],
+        metadata: DeviceMetadata {
+            protocol: Some(identity.0.into()),
+            integration: Some("helper".into()),
+            helper: Some(HelperDefinition {
+                kind: identity.1,
+                source_capability_ids: vec![measurement_id, target_id],
+                mode: helper.mode,
+                lower: helper.lower,
+                upper: helper.upper,
+                window: 2,
+                coefficients: vec![],
+                options: vec![],
+                timezone: None,
+                output_capability_id: Some(active_id),
+                actuator_capability_id: helper.actuator_capability_id,
+            }),
+            ..DeviceMetadata::default()
+        },
+    }
+}
+
+fn timer_helper_device(room_id: Uuid, name: &str, helper: HelperOptions) -> Device {
+    let duration = helper.initial_number.unwrap_or(300.0).round().max(1.0);
+    let state_id = Uuid::new_v4();
+    let remaining_id = Uuid::new_v4();
+    Device {
+        id: Uuid::new_v4(),
+        room_id,
+        name: name.into(),
+        available: true,
+        capabilities: vec![
+            Capability {
+                id: state_id,
+                kind: CapabilityKind::Enumeration,
+                name: "State".into(),
+                writable: true,
+                unit: None,
+                value: CapabilityValue::Text("idle".into()),
+                state_class: None,
+                options: vec!["idle".into(), "active".into(), "paused".into()],
+                constraints: None,
+            },
+            Capability {
+                id: remaining_id,
+                kind: CapabilityKind::Duration,
+                name: "Remaining".into(),
+                writable: false,
+                unit: Some("s".into()),
+                value: CapabilityValue::Number(duration),
+                state_class: None,
+                options: vec![],
+                constraints: None,
+            },
+        ],
+        metadata: DeviceMetadata {
+            protocol: Some("timer".into()),
+            integration: Some("helper".into()),
+            helper: Some(HelperDefinition {
+                kind: HelperKind::Timer,
+                source_capability_ids: vec![state_id],
+                mode: None,
+                lower: Some(duration),
+                upper: None,
+                window: 2,
+                coefficients: vec![],
+                options: vec![],
+                timezone: None,
+                output_capability_id: Some(remaining_id),
+                actuator_capability_id: None,
             }),
             ..DeviceMetadata::default()
         },
@@ -903,7 +1256,81 @@ pub fn valid_helper_options(template: VirtualDeviceTemplate, helper: &HelperOpti
                     length >= minimum && length <= maximum
                 })
         }
-        Threshold | MinMax | Derivative | Integral | Statistics | Filter | Trend => {
+        TimesOfDay => {
+            let options = helper.options.as_deref().unwrap_or(&[]);
+            options.len() == 2
+                && options
+                    .iter()
+                    .all(|value| chrono::NaiveTime::parse_from_str(value, "%H:%M").is_ok())
+                && helper
+                    .timezone
+                    .as_deref()
+                    .unwrap_or("UTC")
+                    .parse::<chrono_tz::Tz>()
+                    .is_ok()
+        }
+        Workday => {
+            helper
+                .timezone
+                .as_deref()
+                .unwrap_or("UTC")
+                .parse::<chrono_tz::Tz>()
+                .is_ok()
+                && helper.options.as_ref().is_none_or(|values| {
+                    values.len() <= 64
+                        && values.iter().all(|value| {
+                            matches!(
+                                value.to_ascii_lowercase().as_str(),
+                                "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"
+                            ) || value.strip_prefix('!').is_some_and(|date| {
+                                chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok()
+                            })
+                        })
+                })
+        }
+        Holiday => {
+            helper
+                .timezone
+                .as_deref()
+                .unwrap_or("UTC")
+                .parse::<chrono_tz::Tz>()
+                .is_ok()
+                && helper.options.as_ref().is_some_and(|values| {
+                    !values.is_empty()
+                        && values.len() <= 366
+                        && values
+                            .iter()
+                            .all(|date| chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok())
+                })
+        }
+        Random => {
+            let minimum = helper.lower.unwrap_or(0.0);
+            let maximum = helper.upper.unwrap_or(100.0);
+            minimum.is_finite() && maximum.is_finite() && minimum < maximum
+        }
+        GenericThermostat | GenericHygrostat => {
+            helper
+                .source_capability_ids
+                .as_ref()
+                .is_some_and(|ids| ids.len() == 1)
+                && helper.actuator_capability_id.is_some()
+                && helper.initial_number.is_none_or(f64::is_finite)
+                && helper.lower.unwrap_or(0.3).is_finite()
+                && helper.lower.unwrap_or(0.3) >= 0.0
+                && helper.upper.unwrap_or(0.3).is_finite()
+                && helper.upper.unwrap_or(0.3) >= 0.0
+        }
+        Timer => {
+            helper.initial_number.unwrap_or(300.0).is_finite()
+                && (1.0..=31_536_000.0).contains(&helper.initial_number.unwrap_or(300.0))
+        }
+        Alert => helper
+            .source_capability_ids
+            .as_ref()
+            .is_some_and(|ids| ids.len() == 1),
+        Threshold | MinMax | Derivative | Integral | Statistics | Filter | Trend | Group
+        | MoldIndicator | Compensation | Bayesian | Proximity | UtilityMeter | HistoryStats
+        | Template => {
             let sources = helper.source_capability_ids.as_deref().unwrap_or_default();
             !sources.is_empty()
                 && sources.len() <= 32
@@ -917,6 +1344,18 @@ pub fn valid_helper_options(template: VirtualDeviceTemplate, helper: &HelperOpti
                 && helper.upper.is_none_or(f64::is_finite)
                 && helper.unit.as_ref().is_none_or(|unit| unit.len() <= 24)
                 && valid_calculation_mode(template, helper.mode.as_deref())
+                && helper.coefficients.as_ref().is_none_or(|values| {
+                    values.len() <= 32 && values.iter().all(|value| value.is_finite())
+                })
+                && match template {
+                    MoldIndicator => sources.len() == 3,
+                    Compensation | UtilityMeter | HistoryStats => sources.len() == 1,
+                    Bayesian => helper
+                        .coefficients
+                        .as_ref()
+                        .is_none_or(|weights| weights.len() == sources.len()),
+                    _ => true,
+                }
         }
         InputBoolean | InputButton => true,
         _ => helper_is_empty(helper),
@@ -939,6 +1378,9 @@ fn valid_calculation_mode(template: VirtualDeviceTemplate, mode: Option<&str>) -
             "count",
             "standard_deviation",
         ],
+        Group => &["any", "all"],
+        HistoryStats => &["time", "count", "ratio"],
+        Template => &["min", "max", "mean", "median", "sum", "range", "any", "all"],
         _ => &[],
     };
     mode.is_none_or(|value| allowed.contains(&value))
@@ -1699,14 +2141,29 @@ mod helper_tests {
             VirtualDeviceTemplate::Statistics,
             VirtualDeviceTemplate::Filter,
             VirtualDeviceTemplate::Trend,
+            VirtualDeviceTemplate::Group,
+            VirtualDeviceTemplate::MoldIndicator,
+            VirtualDeviceTemplate::Compensation,
+            VirtualDeviceTemplate::Bayesian,
+            VirtualDeviceTemplate::Proximity,
+            VirtualDeviceTemplate::UtilityMeter,
+            VirtualDeviceTemplate::HistoryStats,
+            VirtualDeviceTemplate::Template,
         ] {
             let options = HelperOptions {
-                source_capability_ids: Some(vec![source]),
+                source_capability_ids: Some(if template == VirtualDeviceTemplate::MoldIndicator {
+                    vec![source, Uuid::new_v4(), Uuid::new_v4()]
+                } else {
+                    vec![source]
+                }),
                 mode: match template {
                     VirtualDeviceTemplate::MinMax | VirtualDeviceTemplate::Statistics => {
                         Some("mean".into())
                     }
                     VirtualDeviceTemplate::Integral => Some("hours".into()),
+                    VirtualDeviceTemplate::Group => Some("any".into()),
+                    VirtualDeviceTemplate::HistoryStats => Some("ratio".into()),
+                    VirtualDeviceTemplate::Template => Some("mean".into()),
                     _ => None,
                 },
                 ..HelperOptions::default()
@@ -1714,13 +2171,10 @@ mod helper_tests {
             assert!(valid_helper_options(template, &options));
             let device = virtual_device(template, room, vec!["Lounge".into()], None, options);
             assert!(!device.capabilities[0].writable);
-            assert_eq!(
-                device
-                    .metadata
-                    .helper
-                    .as_ref()
-                    .map(|helper| helper.source_capability_ids.as_slice()),
-                Some([source].as_slice())
+            assert!(
+                device.metadata.helper.as_ref().is_some_and(|helper| {
+                    helper.source_capability_ids.first() == Some(&source)
+                })
             );
             serde_json::to_value(device).expect("calculated helper serializes for persistence");
         }

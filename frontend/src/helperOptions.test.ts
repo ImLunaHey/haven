@@ -25,4 +25,17 @@ describe("helper option conversion", () => {
       unit: "°C",
     });
   });
+
+  it("builds controller, timer and local-calendar helpers", () => {
+    const controller = { ...defaultHelperDraft(), sourceCapabilityIds: ["temperature"], actuatorCapabilityId: "heater", initialNumber: "21", lower: "0.3", upper: "0.4" };
+    expect(helperOptionsFromDraft("generic_thermostat", controller)).toEqual(expect.objectContaining({
+      source_capability_ids: ["temperature"],
+      actuator_capability_id: "heater",
+      initial_number: 21,
+      lower: 0.3,
+      upper: 0.4,
+    }));
+    expect(helperOptionsFromDraft("timer", { ...defaultHelperDraft(), initialNumber: "90" })).toEqual({ initial_number: 90 });
+    expect(helperOptionsFromDraft("times_of_day", { ...defaultHelperDraft(), options: "06:00, 22:30", timezone: "Europe/London" })).toEqual({ options: ["06:00", "22:30"], timezone: "Europe/London" });
+  });
 });

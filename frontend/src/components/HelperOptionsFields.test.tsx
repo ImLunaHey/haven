@@ -26,4 +26,15 @@ describe("HelperOptionsFields", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sourceCapabilityIds: ["temperature"] }));
     expect(screen.getByLabelText(/Above/)).toBeInTheDocument();
   });
+
+  it("shows timer duration and controller actuator fields", () => {
+    const options = [
+      { id: "temperature", label: "Temperature", valueType: "number" as const, writable: false },
+      { id: "heater", label: "Heater", valueType: "boolean" as const, writable: true },
+    ];
+    render(<HelperOptionsFields template="timer" value={{ ...defaultHelperDraft(), initialNumber: "60" }} onChange={vi.fn()} fieldClass="field" />);
+    expect(screen.getByLabelText("Duration in seconds")).toHaveValue(60);
+    render(<HelperOptionsFields template="generic_thermostat" value={{ ...defaultHelperDraft(), sourceCapabilityIds: ["temperature"], actuatorCapabilityId: "heater" }} onChange={vi.fn()} fieldClass="field" capabilityOptions={options} />);
+    expect(screen.getByLabelText("Controlled switch")).toHaveValue("heater");
+  });
 });

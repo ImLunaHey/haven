@@ -393,6 +393,11 @@ pub struct HelperDefinition {
     pub lower: Option<f64>,
     pub upper: Option<f64>,
     pub window: usize,
+    pub coefficients: Vec<f64>,
+    pub options: Vec<String>,
+    pub timezone: Option<String>,
+    pub output_capability_id: Option<Uuid>,
+    pub actuator_capability_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -406,6 +411,22 @@ pub enum HelperKind {
     Statistics,
     Filter,
     Trend,
+    Group,
+    MoldIndicator,
+    Compensation,
+    Bayesian,
+    Proximity,
+    UtilityMeter,
+    HistoryStats,
+    Template,
+    TimesOfDay,
+    Workday,
+    Holiday,
+    Random,
+    GenericThermostat,
+    GenericHygrostat,
+    Timer,
+    Alert,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -459,6 +480,22 @@ pub enum VirtualDeviceTemplate {
     Statistics,
     Filter,
     Trend,
+    Group,
+    MoldIndicator,
+    Compensation,
+    Bayesian,
+    Proximity,
+    UtilityMeter,
+    HistoryStats,
+    Template,
+    TimesOfDay,
+    Workday,
+    Holiday,
+    Random,
+    GenericThermostat,
+    GenericHygrostat,
+    Timer,
+    Alert,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -502,6 +539,9 @@ pub struct HelperOptions {
     pub lower: Option<f64>,
     pub upper: Option<f64>,
     pub window: Option<usize>,
+    pub coefficients: Option<Vec<f64>>,
+    pub timezone: Option<String>,
+    pub actuator_capability_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -1423,7 +1463,7 @@ pub enum RealtimeEvent {
         context: HouseholdContext,
     },
     DeviceAdded {
-        device: Device,
+        device: Box<Device>,
     },
     DeviceRemoved {
         device_id: Uuid,

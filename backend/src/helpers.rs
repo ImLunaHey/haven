@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveTime, Utc};
 use uuid::Uuid;
 
 use crate::domain::{CapabilityValue, HelperDefinition, HelperKind};
@@ -15,6 +15,15 @@ pub fn evaluate(
     definition: &HelperDefinition,
     current: &HashMap<Uuid, CapabilityValue>,
     history: &HashMap<Uuid, Vec<Observation>>,
+) -> Option<CapabilityValue> {
+    evaluate_at(definition, current, history, Utc::now())
+}
+
+pub fn evaluate_at(
+    definition: &HelperDefinition,
+    current: &HashMap<Uuid, CapabilityValue>,
+    history: &HashMap<Uuid, Vec<Observation>>,
+    now: DateTime<Utc>,
 ) -> Option<CapabilityValue> {
     let values = definition
         .source_capability_ids
@@ -41,7 +50,259 @@ pub fn evaluate(
         HelperKind::Trend => samples(definition, history)
             .and_then(|samples| derivative(&samples))
             .map(|slope| CapabilityValue::Boolean(slope > definition.upper.unwrap_or(0.0))),
+        HelperKind::Group => group(definition.mode.as_deref(), definition, current),
+        HelperKind::MoldIndicator => {
+            mold_indicator(definition, &values).map(CapabilityValue::Number)
+        }
+        HelperKind::Compensation => values
+            .first()
+            .map(|value| polynomial(*value, &definition.coefficients))
+            .map(CapabilityValue::Number),
+        HelperKind::Bayesian => bayesian(definition, current).map(CapabilityValue::Boolean),
+        HelperKind::Proximity => values
+            .iter()
+            .map(|value| value.abs())
+            .reduce(f64::min)
+            .map(CapabilityValue::Number),
+        HelperKind::UtilityMeter => samples(definition, history)
+            .and_then(|samples| utility_meter(&samples))
+            .map(CapabilityValue::Number),
+        HelperKind::HistoryStats => samples(definition, history)
+            .and_then(|samples| history_stats(definition.mode.as_deref(), &samples))
+            .map(CapabilityValue::Number),
+        HelperKind::Template => template(definition.mode.as_deref(), definition, current),
+        HelperKind::TimesOfDay => times_of_day(definition, now).map(CapabilityValue::Boolean),
+        HelperKind::Workday => workday(definition, now).map(CapabilityValue::Boolean),
+        HelperKind::Holiday => holiday(definition, now).map(CapabilityValue::Boolean),
+        HelperKind::Random => random_value(definition, now).map(CapabilityValue::Number),
+        HelperKind::GenericThermostat => {
+            controller(definition, current, false).map(CapabilityValue::Boolean)
+        }
+        HelperKind::GenericHygrostat => {
+            controller(definition, current, true).map(CapabilityValue::Boolean)
+        }
+        HelperKind::Alert => definition
+            .source_capability_ids
+            .first()
+            .and_then(|id| current.get(id))
+            .and_then(CapabilityValue::boolean)
+            .map(CapabilityValue::Boolean),
+        HelperKind::Timer => None,
     }
+}
+
+pub fn timer_step(remaining: f64, duration: f64) -> (f64, bool) {
+    if remaining <= 0.0 {
+        (duration.max(1.0), false)
+    } else {
+        let next = (remaining - 1.0).max(0.0);
+        (next, next <= 0.0)
+    }
+}
+
+fn local_datetime(
+    definition: &HelperDefinition,
+    now: DateTime<Utc>,
+) -> chrono::DateTime<chrono_tz::Tz> {
+    let timezone = definition
+        .timezone
+        .as_deref()
+        .unwrap_or("UTC")
+        .parse::<chrono_tz::Tz>()
+        .unwrap_or(chrono_tz::UTC);
+    now.with_timezone(&timezone)
+}
+
+fn times_of_day(definition: &HelperDefinition, now: DateTime<Utc>) -> Option<bool> {
+    let start = NaiveTime::parse_from_str(definition.options.first()?, "%H:%M").ok()?;
+    let end = NaiveTime::parse_from_str(definition.options.get(1)?, "%H:%M").ok()?;
+    let time = local_datetime(definition, now).time();
+    Some(if start <= end {
+        time >= start && time < end
+    } else {
+        time >= start || time < end
+    })
+}
+
+fn workday(definition: &HelperDefinition, now: DateTime<Utc>) -> Option<bool> {
+    let local = local_datetime(definition, now);
+    let weekday = local.format("%a").to_string().to_ascii_lowercase();
+    let date = local.format("%Y-%m-%d").to_string();
+    let included = if definition.options.is_empty() {
+        matches!(weekday.as_str(), "mon" | "tue" | "wed" | "thu" | "fri")
+    } else {
+        definition
+            .options
+            .iter()
+            .any(|value| value.eq_ignore_ascii_case(&weekday))
+    };
+    Some(
+        included
+            && !definition
+                .options
+                .iter()
+                .any(|value| value == &format!("!{date}")),
+    )
+}
+
+fn holiday(definition: &HelperDefinition, now: DateTime<Utc>) -> Option<bool> {
+    let date = local_datetime(definition, now)
+        .format("%Y-%m-%d")
+        .to_string();
+    Some(definition.options.contains(&date))
+}
+
+fn random_value(definition: &HelperDefinition, now: DateTime<Utc>) -> Option<f64> {
+    let minimum = definition.lower.unwrap_or(0.0);
+    let maximum = definition.upper.unwrap_or(100.0);
+    if minimum >= maximum {
+        return None;
+    }
+    let minute = now.timestamp().div_euclid(60) as u64;
+    let mixed = minute
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    let fraction = (mixed >> 11) as f64 / ((1u64 << 53) - 1) as f64;
+    Some(minimum + (maximum - minimum) * fraction)
+}
+
+fn controller(
+    definition: &HelperDefinition,
+    current: &HashMap<Uuid, CapabilityValue>,
+    humidity: bool,
+) -> Option<bool> {
+    let measured = current
+        .get(definition.source_capability_ids.first()?)?
+        .number()?;
+    let target = current
+        .get(definition.source_capability_ids.get(1)?)?
+        .number()?;
+    let active = definition
+        .output_capability_id
+        .and_then(|id| current.get(&id))
+        .and_then(CapabilityValue::boolean)
+        .unwrap_or(false);
+    let cold_tolerance = definition.lower.unwrap_or(if humidity { 2.0 } else { 0.3 });
+    let hot_tolerance = definition.upper.unwrap_or(if humidity { 2.0 } else { 0.3 });
+    Some(if active {
+        measured < target + hot_tolerance
+    } else {
+        measured < target - cold_tolerance
+    })
+}
+
+fn group(
+    mode: Option<&str>,
+    definition: &HelperDefinition,
+    current: &HashMap<Uuid, CapabilityValue>,
+) -> Option<CapabilityValue> {
+    let states = definition
+        .source_capability_ids
+        .iter()
+        .map(|id| current.get(id)?.boolean())
+        .collect::<Option<Vec<_>>>()?;
+    Some(CapabilityValue::Boolean(if mode == Some("all") {
+        states.iter().all(|state| *state)
+    } else {
+        states.iter().any(|state| *state)
+    }))
+}
+
+fn mold_indicator(definition: &HelperDefinition, values: &[f64]) -> Option<f64> {
+    let [temperature, humidity, outside, ..] = values else {
+        return None;
+    };
+    let calibration = definition.coefficients.first().copied().unwrap_or(0.7);
+    let dew_point = temperature - (100.0 - humidity.clamp(0.0, 100.0)) / 5.0;
+    let surface_temperature = outside + calibration.clamp(0.0, 1.0) * (temperature - outside);
+    Some(((dew_point - surface_temperature + 5.0) * 10.0).clamp(0.0, 100.0))
+}
+
+fn polynomial(value: f64, coefficients: &[f64]) -> f64 {
+    coefficients
+        .iter()
+        .enumerate()
+        .map(|(power, coefficient)| coefficient * value.powi(power as i32))
+        .sum()
+}
+
+fn bayesian(
+    definition: &HelperDefinition,
+    current: &HashMap<Uuid, CapabilityValue>,
+) -> Option<bool> {
+    let observations = definition
+        .source_capability_ids
+        .iter()
+        .map(|id| match current.get(id)? {
+            CapabilityValue::Boolean(value) => Some(*value),
+            CapabilityValue::Number(value) => Some(*value > 0.0),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let weights = if definition.coefficients.len() == observations.len() {
+        definition.coefficients.clone()
+    } else {
+        vec![1.0; observations.len()]
+    };
+    let total = weights.iter().map(|weight| weight.abs()).sum::<f64>();
+    if total <= f64::EPSILON {
+        return None;
+    }
+    let probability = observations
+        .iter()
+        .zip(weights)
+        .filter(|(active, _)| **active)
+        .map(|(_, weight)| weight.max(0.0))
+        .sum::<f64>()
+        / total;
+    Some(probability >= definition.lower.unwrap_or(0.5))
+}
+
+fn utility_meter(samples: &[Observation]) -> Option<f64> {
+    Some(
+        samples
+            .windows(2)
+            .map(|pair| (pair[1].value - pair[0].value).max(0.0))
+            .sum(),
+    )
+}
+
+fn history_stats(mode: Option<&str>, samples: &[Observation]) -> Option<f64> {
+    match mode.unwrap_or("ratio") {
+        "count" => Some(
+            samples
+                .windows(2)
+                .filter(|pair| pair[0].value <= 0.0 && pair[1].value > 0.0)
+                .count() as f64,
+        ),
+        "time" => Some(
+            samples
+                .windows(2)
+                .filter(|pair| pair[0].value > 0.0)
+                .map(|pair| (pair[1].timestamp - pair[0].timestamp).num_seconds().max(0) as f64)
+                .sum(),
+        ),
+        _ => Some(
+            samples.iter().filter(|sample| sample.value > 0.0).count() as f64 * 100.0
+                / samples.len() as f64,
+        ),
+    }
+}
+
+fn template(
+    mode: Option<&str>,
+    definition: &HelperDefinition,
+    current: &HashMap<Uuid, CapabilityValue>,
+) -> Option<CapabilityValue> {
+    if matches!(mode, Some("any" | "all")) {
+        return group(mode, definition, current);
+    }
+    let values = definition
+        .source_capability_ids
+        .iter()
+        .filter_map(|id| current.get(id)?.number())
+        .collect::<Vec<_>>();
+    aggregate(mode, &values).map(CapabilityValue::Number)
 }
 
 fn samples(
@@ -152,7 +413,7 @@ fn moving_average(samples: &[Observation]) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
+    use chrono::{Duration, TimeZone};
 
     fn definition(kind: HelperKind) -> (Uuid, HelperDefinition) {
         let source = Uuid::new_v4();
@@ -165,6 +426,11 @@ mod tests {
                 lower: None,
                 upper: None,
                 window: 10,
+                coefficients: vec![],
+                options: vec![],
+                timezone: None,
+                output_capability_id: None,
+                actuator_capability_id: None,
             },
         )
     }
@@ -250,6 +516,11 @@ mod tests {
             lower: None,
             upper: None,
             window: 2,
+            coefficients: vec![],
+            options: vec![],
+            timezone: None,
+            output_capability_id: None,
+            actuator_capability_id: None,
         };
         assert_eq!(
             evaluate(&helper, &current, &HashMap::new()),
@@ -260,5 +531,112 @@ mod tests {
             evaluate(&helper, &current, &HashMap::new()),
             Some(CapabilityValue::Number(5.0))
         );
+    }
+
+    #[test]
+    fn advanced_helpers_are_deterministic_and_typed() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let c = Uuid::new_v4();
+        let current = HashMap::from([
+            (a, CapabilityValue::Number(20.0)),
+            (b, CapabilityValue::Number(80.0)),
+            (c, CapabilityValue::Number(5.0)),
+        ]);
+        let mut helper = HelperDefinition {
+            kind: HelperKind::MoldIndicator,
+            source_capability_ids: vec![a, b, c],
+            mode: None,
+            lower: None,
+            upper: None,
+            window: 10,
+            coefficients: vec![0.7],
+            options: vec![],
+            timezone: None,
+            output_capability_id: None,
+            actuator_capability_id: None,
+        };
+        let risk = evaluate(&helper, &current, &HashMap::new())
+            .and_then(|value| value.number())
+            .unwrap();
+        assert!((0.0..=100.0).contains(&risk));
+        helper.kind = HelperKind::Compensation;
+        helper.source_capability_ids = vec![a];
+        helper.coefficients = vec![1.0, 2.0];
+        assert_eq!(
+            evaluate(&helper, &current, &HashMap::new()),
+            Some(CapabilityValue::Number(41.0))
+        );
+        helper.kind = HelperKind::Proximity;
+        helper.source_capability_ids = vec![a, c];
+        assert_eq!(
+            evaluate(&helper, &current, &HashMap::new()),
+            Some(CapabilityValue::Number(5.0))
+        );
+    }
+
+    #[test]
+    fn calendar_helpers_use_the_configured_timezone() {
+        let now = Utc
+            .with_ymd_and_hms(2026, 8, 10, 7, 30, 0)
+            .single()
+            .unwrap();
+        let (_, mut helper) = definition(HelperKind::TimesOfDay);
+        helper.source_capability_ids.clear();
+        helper.timezone = Some("Europe/London".into());
+        helper.options = vec!["08:00".into(), "18:00".into()];
+        assert_eq!(
+            evaluate_at(&helper, &HashMap::new(), &HashMap::new(), now),
+            Some(CapabilityValue::Boolean(true))
+        );
+        helper.kind = HelperKind::Workday;
+        helper.options = vec![
+            "mon".into(),
+            "tue".into(),
+            "wed".into(),
+            "thu".into(),
+            "fri".into(),
+        ];
+        assert_eq!(
+            evaluate_at(&helper, &HashMap::new(), &HashMap::new(), now),
+            Some(CapabilityValue::Boolean(true))
+        );
+        helper.kind = HelperKind::Holiday;
+        helper.options = vec!["2026-08-10".into()];
+        assert_eq!(
+            evaluate_at(&helper, &HashMap::new(), &HashMap::new(), now),
+            Some(CapabilityValue::Boolean(true))
+        );
+    }
+
+    #[test]
+    fn controllers_apply_hysteresis_and_timers_finish_once() {
+        let measurement = Uuid::new_v4();
+        let target = Uuid::new_v4();
+        let output = Uuid::new_v4();
+        let current = HashMap::from([
+            (measurement, CapabilityValue::Number(19.0)),
+            (target, CapabilityValue::Number(21.0)),
+            (output, CapabilityValue::Boolean(false)),
+        ]);
+        let helper = HelperDefinition {
+            kind: HelperKind::GenericThermostat,
+            source_capability_ids: vec![measurement, target],
+            mode: None,
+            lower: Some(0.3),
+            upper: Some(0.3),
+            window: 2,
+            coefficients: vec![],
+            options: vec![],
+            timezone: None,
+            output_capability_id: Some(output),
+            actuator_capability_id: Some(Uuid::new_v4()),
+        };
+        assert_eq!(
+            evaluate(&helper, &current, &HashMap::new()),
+            Some(CapabilityValue::Boolean(true))
+        );
+        assert_eq!(timer_step(1.0, 30.0), (0.0, true));
+        assert_eq!(timer_step(0.0, 30.0), (30.0, false));
     }
 }

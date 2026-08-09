@@ -80,6 +80,22 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Statistics | ✅ | ✅ | Rolling mean, median, extrema, sum, range, change, count and standard deviation |
 | Filter | ✅ | ✅ | Configurable rolling means smooth noisy numeric sources |
 | Trend | ✅ | ✅ | Rolling slopes become automation-ready rising/falling boolean state |
+| Group | ✅ | ✅ | Explicit any/all semantics combine boolean capabilities through the event pipeline |
+| Mold Indicator | ✅ | ✅ | Indoor temperature/humidity and outdoor temperature produce bounded local risk percentages |
+| Compensation | ✅ | ✅ | Finite polynomial coefficients safely correct numeric sources |
+| Bayesian | ✅ | ✅ | Weighted observations produce configurable probability-threshold binary state |
+| Proximity | ✅ | ✅ | The nearest absolute value across configured numeric sources updates live |
+| Utility Meter | ✅ | ✅ | Positive deltas from cumulative totals persist into history, energy and automations |
+| History Stats | ✅ | ✅ | Active time, activation count and active ratio use persisted observations |
+| Template | ✅ | ✅ | Structured numeric aggregations and boolean any/all replace arbitrary executable templates |
+| Times of the Day | ✅ | ✅ | IANA-timezone ranges, including midnight crossings, publish live binary state |
+| Workday | ✅ | ✅ | Local weekdays and explicit date exclusions run without a cloud calendar |
+| Holiday | ✅ | ✅ | Validated local holiday dates publish timezone-aware state |
+| Random | ✅ | ✅ | Bounded finite values refresh locally each minute through history and realtime |
+| Generic Thermostat | ✅ | ✅ | Writable targets and two-sided hysteresis command real boolean actuators through their adapters |
+| Generic Hygrostat | ✅ | ✅ | Writable humidity targets and two-sided hysteresis command real boolean actuators |
+| Timer | ✅ | ✅ | Persisted active/paused/idle countdowns resume from platform checkpoints |
+| Alert | ✅ | ✅ | Boolean activation creates one-shot internal and configured external notifications |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

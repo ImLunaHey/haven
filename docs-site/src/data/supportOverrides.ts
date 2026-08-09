@@ -89,6 +89,81 @@ export const supportOverrides = {
     summary: "Rolling slope helpers expose rising or falling state as automation-ready booleans.",
     evidence: "SUPPORT.md#platform-features",
   },
+  group: {
+    level: "supported",
+    summary: "Boolean capability groups support explicit any/all semantics and update through normal events.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  mold_indicator: {
+    level: "supported",
+    summary: "Local temperature, humidity and outdoor-temperature inputs produce bounded mold-risk percentages.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  compensation: {
+    level: "supported",
+    summary: "Finite polynomial coefficients correct numeric capabilities without arbitrary executable code.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  bayesian: {
+    level: "supported",
+    summary: "Weighted boolean observations produce a configurable probability-threshold binary state.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  proximity: {
+    level: "supported",
+    summary: "The nearest absolute value across configured distance sources updates locally in realtime.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  history_stats: {
+    level: "supported",
+    summary: "Persisted observations provide active time, activation count and active-ratio helpers.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  template: {
+    level: "supported",
+    summary: "A safe structured model covers numeric aggregation and boolean any/all templates without user code.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  tod: {
+    level: "supported",
+    summary: "Timezone-aware ranges, including ranges across midnight, publish live binary state.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  workday: {
+    level: "supported",
+    summary: "Configured local weekdays and explicit date exclusions update without a cloud calendar.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  holiday: {
+    level: "supported",
+    summary: "Validated local holiday dates publish timezone-aware automation-ready state.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  random: {
+    level: "supported",
+    summary: "Bounded finite random helpers refresh locally each minute and use the state/history pipeline.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  generic_thermostat: {
+    level: "supported",
+    summary: "Temperature targets and two-sided hysteresis drive any writable boolean actuator through its real adapter.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  generic_hygrostat: {
+    level: "supported",
+    summary: "Humidity targets and two-sided hysteresis drive any writable boolean actuator through its real adapter.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  timer: {
+    level: "supported",
+    summary: "Persisted countdowns support active, paused and idle states and survive platform checkpoints.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  alert: {
+    level: "supported",
+    summary: "Boolean sources create one-shot internal and configured external notifications on activation.",
+    evidence: "SUPPORT.md#platform-features",
+  },
   jellyfin: {
     level: "supported",
     summary:
@@ -256,9 +331,9 @@ export const supportOverrides = {
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   utility_meter: {
-    level: "partial",
+    level: "supported",
     summary:
-      "Grid, solar, battery, device and room energy aggregation are native, but tariff-cycle helper entities are not yet configurable.",
+      "Positive deltas from cumulative meters are persisted, restart-safe and available to energy, history and automations.",
     evidence: "SUPPORT.md#platform-features",
   },
   zha: {

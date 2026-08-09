@@ -20,6 +20,9 @@ export type HelperDraft = {
   lower: string;
   upper: string;
   window: string;
+  coefficients: string;
+  timezone: string;
+  actuatorCapabilityId: string;
 };
 
 export const helperTemplates = new Set<VirtualDeviceTemplate>([
@@ -37,6 +40,22 @@ export const helperTemplates = new Set<VirtualDeviceTemplate>([
   "statistics",
   "filter",
   "trend",
+  "group",
+  "mold_indicator",
+  "compensation",
+  "bayesian",
+  "proximity",
+  "utility_meter",
+  "history_stats",
+  "template",
+  "times_of_day",
+  "workday",
+  "holiday",
+  "random",
+  "generic_thermostat",
+  "generic_hygrostat",
+  "timer",
+  "alert",
 ]);
 
 export function defaultHelperDraft(): HelperDraft {
@@ -60,6 +79,9 @@ export function defaultHelperDraft(): HelperDraft {
     lower: "",
     upper: "",
     window: "20",
+    coefficients: "",
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    actuatorCapabilityId: "",
   };
 }
 
@@ -100,6 +122,35 @@ export function helperOptionsFromDraft(
       };
     case "input_button":
       return {};
+    case "times_of_day":
+    case "workday":
+    case "holiday":
+      return {
+        options: draft.options.split(",").map((value) => value.trim()).filter(Boolean),
+        timezone: draft.timezone,
+      };
+    case "random":
+      return {
+        lower: Number(draft.lower || 0),
+        upper: Number(draft.upper || 100),
+        ...(draft.unit.trim() ? { unit: draft.unit.trim() } : {}),
+      };
+    case "generic_thermostat":
+    case "generic_hygrostat":
+      return {
+        source_capability_ids: draft.sourceCapabilityIds.slice(0, 1),
+        actuator_capability_id: draft.actuatorCapabilityId,
+        initial_number: Number(draft.initialNumber) || (template === "generic_hygrostat" ? 55 : 21),
+        lower: Number(draft.lower || (template === "generic_hygrostat" ? 2 : 0.3)),
+        upper: Number(draft.upper || (template === "generic_hygrostat" ? 2 : 0.3)),
+        step: Number(draft.step || 0.5),
+        ...(draft.minimum ? { minimum: Number(draft.minimum) } : {}),
+        ...(draft.maximum ? { maximum: Number(draft.maximum) } : {}),
+      };
+    case "timer":
+      return { initial_number: Number(draft.initialNumber) || 300 };
+    case "alert":
+      return { source_capability_ids: draft.sourceCapabilityIds.slice(0, 1) };
     case "threshold":
     case "min_max":
     case "derivative":
@@ -107,9 +158,19 @@ export function helperOptionsFromDraft(
     case "statistics":
     case "filter":
     case "trend":
+    case "group":
+    case "mold_indicator":
+    case "compensation":
+    case "bayesian":
+    case "proximity":
+    case "utility_meter":
+    case "history_stats":
+    case "template":
       {
       const mode = template === "integral" ? "hours"
-        : template === "min_max" || template === "statistics" ? draft.mode : undefined;
+        : template === "group" ? (["any", "all"].includes(draft.mode) ? draft.mode : "any")
+          : template === "history_stats" ? (["ratio", "time", "count"].includes(draft.mode) ? draft.mode : "ratio")
+            : ["min_max", "statistics", "template"].includes(template) ? draft.mode : undefined;
       return {
         source_capability_ids: draft.sourceCapabilityIds,
         window: Number(draft.window),
@@ -117,6 +178,7 @@ export function helperOptionsFromDraft(
         ...(draft.lower ? { lower: Number(draft.lower) } : {}),
         ...(draft.upper ? { upper: Number(draft.upper) } : {}),
         ...(draft.unit.trim() ? { unit: draft.unit.trim() } : {}),
+        ...(draft.coefficients.trim() ? { coefficients: draft.coefficients.split(",").map((value) => Number(value.trim())) } : {}),
       };
       }
     default:

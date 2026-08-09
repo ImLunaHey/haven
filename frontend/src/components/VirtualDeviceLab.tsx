@@ -27,10 +27,10 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
       ),
     [rooms],
   );
-  const numericCapabilities = useMemo(
+  const helperCapabilities = useMemo(
     () => rooms.flatMap((room) => room.devices.flatMap((device) => device.capabilities
-      .filter((capability) => typeof capability.value === "number")
-      .map((capability) => ({ id: capability.id, label: `${room.name} · ${device.name} · ${capability.name}` })))),
+      .filter((capability) => ["number", "boolean"].includes(typeof capability.value))
+      .map((capability) => ({ id: capability.id, label: `${room.name} · ${device.name} · ${capability.name}`, valueType: typeof capability.value as "number" | "boolean", writable: capability.writable })))),
     [rooms],
   );
   const fieldClass =
@@ -66,7 +66,24 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
               aria-label="Virtual device type"
               className={fieldClass}
               value={template}
-              onChange={(event) => setTemplate(event.target.value as VirtualDeviceTemplate)}
+              onChange={(event) => {
+                const next = event.target.value as VirtualDeviceTemplate;
+                const draft = defaultHelperDraft();
+                const firstNumber = helperCapabilities.find((capability) => capability.valueType === "number")?.id;
+                const firstSwitch = helperCapabilities.find((capability) => capability.valueType === "boolean" && capability.writable)?.id;
+                const firstBoolean = helperCapabilities.find((capability) => capability.valueType === "boolean")?.id;
+                if (["threshold", "min_max", "derivative", "integral", "statistics", "filter", "trend", "mold_indicator", "compensation", "proximity", "utility_meter", "generic_thermostat", "generic_hygrostat"].includes(next) && firstNumber) draft.sourceCapabilityIds = [firstNumber];
+                if (["group", "bayesian", "history_stats", "template", "alert"].includes(next) && firstBoolean) draft.sourceCapabilityIds = [firstBoolean];
+                if (["generic_thermostat", "generic_hygrostat"].includes(next) && firstSwitch) draft.actuatorCapabilityId = firstSwitch;
+                if (next === "times_of_day") draft.options = "06:00, 18:00";
+                if (next === "workday") draft.options = "mon, tue, wed, thu, fri";
+                if (next === "holiday") draft.options = new Date().toISOString().slice(0, 10);
+                if (next === "timer") draft.initialNumber = "300";
+                if (next === "generic_thermostat") draft.initialNumber = "21";
+                if (next === "generic_hygrostat") draft.initialNumber = "55";
+                setHelperDraft(draft);
+                setTemplate(next);
+              }}
             >
               {(templates.data ?? []).map((item) => (
                 <option value={item.id} key={item.id}>{item.name}</option>
@@ -96,7 +113,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        {helperTemplates.has(template) && <HelperOptionsFields template={template} value={helperDraft} onChange={setHelperDraft} fieldClass={fieldClass} capabilityOptions={numericCapabilities} />}
+        {helperTemplates.has(template) && <HelperOptionsFields template={template} value={helperDraft} onChange={setHelperDraft} fieldClass={fieldClass} capabilityOptions={helperCapabilities} />}
         <button
           className="mt-1 inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!roomId || !templates.data?.length || createDevice.isPending}
