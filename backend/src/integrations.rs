@@ -3,6 +3,7 @@ pub mod generic_camera;
 pub mod jellyfin;
 pub mod open_meteo;
 pub mod ping;
+pub mod rest;
 pub mod system_monitor;
 pub mod unifi;
 pub mod unifi_protect;

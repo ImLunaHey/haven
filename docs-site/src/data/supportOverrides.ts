@@ -106,6 +106,18 @@ export const supportOverrides = {
       "Native UDP magic packets, broadcast/port selection, SecureOn, optional Ping connectivity and typed Wake actions work without an external service.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  rest: {
+    level: "partial",
+    summary:
+      "Hot-reloaded JSON resources support authentication, custom headers, JSON Pointer extraction, typed discovery and explicit JSON writes; templates, XML/XPath and multipart bodies remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  rest_command: {
+    level: "partial",
+    summary:
+      "Structured POST, PUT and PATCH commands send raw typed values or named JSON fields through the normal device path; arbitrary templates, forms and multipart payloads remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   thread: {
     level: "partial",
     summary:

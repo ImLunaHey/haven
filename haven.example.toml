@@ -156,6 +156,37 @@ poll_seconds = 15
 # height = 1080
 # fps = 1
 
+[rest]
+# Poll structured JSON resources into typed capabilities and optionally send
+# explicit JSON commands. JSON Pointer paths follow RFC 6901. Source URLs and
+# credentials stay in the backend config and hot-reload.
+enabled = false
+poll_seconds = 30
+timeout_seconds = 10
+
+# [[rest.resources]]
+# id = "air-monitor"
+# name = "Air monitor"
+# url = "http://10.0.0.40/api/state"
+# username = ""
+# password = ""
+# bearer_token = ""
+# headers = {}
+# verify_tls = true
+#
+# [[rest.resources.capabilities]]
+# kind = "temperature"
+# json_pointer = "/climate/temperature"
+# value_type = "number" # number, boolean, text or text_list
+# unit = "°C"
+# options = []
+#
+# [rest.resources.capabilities.command]
+# url = "http://10.0.0.40/api/target"
+# method = "PUT" # POST, PUT or PATCH
+# value_field = "value" # omit to send the capability value as the JSON body
+# headers = {}
+
 [zigbee]
 # Direct ASHv2/EZSP access; Zigbee2MQTT is not required. SMLIGHT network
 # coordinators can use tcp://HOST:6638; USB coordinators use serial:///dev/ttyUSB0.
