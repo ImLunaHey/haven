@@ -42,7 +42,7 @@ IKEA currently lists INSPELNING at a low UK price and documents energy monitorin
 - Treat the desk as an Office room inside the Bedroom area. Separate sensors let automations distinguish working at the desk from sleeping without pretending there is another physical wall.
 - Keep the SLZB-MR1 on a normal trusted-infrastructure or dedicated automation VLAN that the Haven host can reach. Zigbee end devices are not IP clients and do not belong on the Wi-Fi IoT VLAN.
 - Give the coordinator and Haven host DHCP reservations. Permit the frontend/API ports only where intended; Tailscale remains the remote-access path.
-- Enable Haven's `[unifi]` config with a dedicated read-only local account or API key. PoE ports appear in native discovery, where you can name and assign the gateway, AP and coordinator to rooms; their wattage then contributes to device and room energy automatically. Do not use your primary UniFi administrator account.
+- Haven can experimentally poll UniFi's undocumented local controller response with a dedicated local account. PoE ports then appear in native discovery for naming and room assignment. Because `poe_power` is not in Ubiquiti's supported Integration API, expect compatibility checks after Network updates and never use your primary UniFi administrator account.
 
 Your Apple TV may already be useful later. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: the Matter controller is not complete, and the SLZB-MR1 provides an independent open Thread radio.
 

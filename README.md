@@ -54,4 +54,4 @@ Implemented endpoints include health, authentication, versioned backup/restore, 
 
 ## Current integration boundary
 
-Simulation, native BTHome, UniFi PoE and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. A discovered BTHome sensor or UniFi PoE port can be assigned to a room without a bridge. Native Zigbee and Matter configuration and capability mappings exist, while their full controller transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.
+Simulation, native BTHome, experimental UniFi PoE and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. A discovered BTHome sensor or UniFi PoE port can be assigned to a room without a bridge. UniFi per-port wattage currently comes from an undocumented local controller response—not Ubiquiti's supported Integration API—and is isolated behind its adapter. Native Zigbee and Matter configuration and capability mappings exist, while their full controller transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.

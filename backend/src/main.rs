@@ -3346,6 +3346,9 @@ async fn unifi_adapter(s: AppState) {
 async fn fetch_unifi_poe(
     config: &config::UnifiConfig,
 ) -> anyhow::Result<Vec<integrations::unifi::PoeReading>> {
+    // UniFi's supported Integration API does not currently publish per-port
+    // wattage. These local controller paths are deliberately isolated here so
+    // a controller update cannot leak protocol changes into Haven's domain.
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
         .cookie_store(true)

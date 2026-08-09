@@ -1,3 +1,6 @@
+//! Parser for UniFi Network's undocumented local controller statistics response.
+//! `poe_power` is not part of Ubiquiti's published Integration API contract, so
+//! callers must treat this adapter as version-sensitive and fail closed.
 use anyhow::{Context, Result};
 use serde_json::Value;
 

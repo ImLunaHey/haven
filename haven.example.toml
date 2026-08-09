@@ -43,13 +43,15 @@ zigbee2mqtt_topic = "zigbee2mqtt"
 discovery_topic = "homeassistant"
 
 [unifi]
-# Polls PoE port wattage directly from a UniFi OS console. Changes hot-reload.
+# Experimental: polls PoE wattage from UniFi Network's undocumented local
+# controller endpoint. `poe_power` is not in Ubiquiti's supported Integration
+# API and can change between Network releases. Changes here still hot-reload.
 enabled = false
 base_url = "https://192.168.1.1"
 site = "default"
-api_key = ""
-# Username/password is a fallback for consoles that do not allow API keys on
-# the local Network statistics endpoint. Use a dedicated read-only account.
+api_key = "" # attempted where the console accepts it; not guaranteed here
+# A dedicated local account is the most compatible authentication method for
+# the private controller endpoint. Never use your primary administrator.
 username = ""
 password = ""
 poll_seconds = 30
