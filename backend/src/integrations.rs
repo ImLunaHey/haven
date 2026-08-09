@@ -136,6 +136,7 @@ pub struct MqttDiscoveryEntity {
     pub address: String,
     pub name: String,
     pub state_topic: Option<String>,
+    pub metadata_topic: Option<String>,
     pub command_topic: Option<String>,
     pub availability_topic: Option<String>,
     pub kind: CapabilityKind,
@@ -148,6 +149,7 @@ pub struct MqttDiscoveryEntity {
     command_payload: Option<String>,
     command_topics: std::collections::HashMap<String, String>,
     command_payloads: std::collections::HashMap<String, String>,
+    segment_ids: std::collections::HashMap<String, String>,
     payload_available: String,
     payload_not_available: String,
 }
@@ -353,6 +355,7 @@ pub fn mqtt_discovery_entities(
             address: address.clone(),
             name: name.clone(),
             state_topic: Some(state_topic),
+            metadata_topic: None,
             command_topic: resolve_topic(command_topic).filter(|topic| !topic.trim().is_empty()),
             availability_topic: resolve_topic(config.availability_topic.clone())
                 .filter(|topic| !topic.trim().is_empty()),
@@ -372,6 +375,7 @@ pub fn mqtt_discovery_entities(
             command_payload: None,
             command_topics: std::collections::HashMap::new(),
             command_payloads: std::collections::HashMap::new(),
+            segment_ids: std::collections::HashMap::new(),
             payload_available: config.payload_available.clone(),
             payload_not_available: config.payload_not_available.clone(),
         })
@@ -671,6 +675,7 @@ pub fn mqtt_discovery_entities(
                 address: address.clone(),
                 name: name.clone(),
                 state_topic: None,
+                metadata_topic: None,
                 command_topic: Some(command_topic),
                 availability_topic: resolve_topic(config.availability_topic.clone())
                     .filter(|topic| !topic.trim().is_empty()),
@@ -684,6 +689,7 @@ pub fn mqtt_discovery_entities(
                 command_payload: None,
                 command_topics: std::collections::HashMap::new(),
                 command_payloads,
+                segment_ids: std::collections::HashMap::new(),
                 payload_available: config.payload_available.clone(),
                 payload_not_available: config.payload_not_available.clone(),
             });
@@ -696,6 +702,7 @@ pub fn mqtt_discovery_entities(
                 address: address.clone(),
                 name: name.clone(),
                 state_topic: resolve_topic(config.state_topic.clone()),
+                metadata_topic: None,
                 command_topic: Some(command_topic),
                 availability_topic: resolve_topic(config.availability_topic.clone())
                     .filter(|topic| !topic.trim().is_empty()),
@@ -709,6 +716,7 @@ pub fn mqtt_discovery_entities(
                 command_payload: None,
                 command_topics: std::collections::HashMap::new(),
                 command_payloads: std::collections::HashMap::new(),
+                segment_ids: std::collections::HashMap::new(),
                 payload_available: config.payload_available.clone(),
                 payload_not_available: config.payload_not_available.clone(),
             });
@@ -720,6 +728,7 @@ pub fn mqtt_discovery_entities(
                 address: address.clone(),
                 name: name.clone(),
                 state_topic: None,
+                metadata_topic: resolve_topic(config.state_topic.clone()),
                 command_topic: Some(command_topic),
                 availability_topic: resolve_topic(config.availability_topic.clone())
                     .filter(|topic| !topic.trim().is_empty()),
@@ -733,6 +742,7 @@ pub fn mqtt_discovery_entities(
                 command_payload: None,
                 command_topics: std::collections::HashMap::new(),
                 command_payloads: std::collections::HashMap::new(),
+                segment_ids: std::collections::HashMap::new(),
                 payload_available: config.payload_available.clone(),
                 payload_not_available: config.payload_not_available.clone(),
             });
@@ -768,6 +778,7 @@ pub fn mqtt_discovery_entities(
                 address: address.clone(),
                 name: name.clone(),
                 state_topic: None,
+                metadata_topic: None,
                 command_topic: common_topic,
                 availability_topic: resolve_topic(config.availability_topic.clone())
                     .filter(|topic| !topic.trim().is_empty()),
@@ -781,6 +792,7 @@ pub fn mqtt_discovery_entities(
                 command_payload: None,
                 command_topics,
                 command_payloads: std::collections::HashMap::new(),
+                segment_ids: std::collections::HashMap::new(),
                 payload_available: config.payload_available.clone(),
                 payload_not_available: config.payload_not_available.clone(),
             });
@@ -795,6 +807,7 @@ pub fn mqtt_discovery_entities(
             address,
             name,
             state_topic: None,
+            metadata_topic: None,
             command_topic: Some(command_topic),
             availability_topic: resolve_topic(config.availability_topic.clone())
                 .filter(|topic| !topic.trim().is_empty()),
@@ -813,6 +826,7 @@ pub fn mqtt_discovery_entities(
             ),
             command_topics: std::collections::HashMap::new(),
             command_payloads: std::collections::HashMap::new(),
+            segment_ids: std::collections::HashMap::new(),
             payload_available: config.payload_available.clone(),
             payload_not_available: config.payload_not_available.clone(),
         });
@@ -821,6 +835,37 @@ pub fn mqtt_discovery_entities(
 }
 
 impl MqttDiscoveryEntity {
+    pub fn segment_observation(&mut self, payload: &[u8]) -> Option<ObservedCapability> {
+        if self.kind != CapabilityKind::VacuumAreas {
+            return None;
+        }
+        let segments = serde_json::from_slice::<serde_json::Value>(payload)
+            .ok()?
+            .get("segments")?
+            .as_object()?
+            .iter()
+            .filter_map(|(id, name)| {
+                name.as_str()
+                    .filter(|name| !name.trim().is_empty() && name.len() <= 128)
+                    .map(|name| (name.to_string(), id.to_string()))
+            })
+            .collect::<std::collections::HashMap<_, _>>();
+        if segments.is_empty() || segments.len() > 128 {
+            return None;
+        }
+        let mut options = segments.keys().cloned().collect::<Vec<_>>();
+        options.sort();
+        self.options = options.clone();
+        self.segment_ids = segments;
+        Some(ObservedCapability {
+            kind: CapabilityKind::VacuumAreas,
+            value: CapabilityValue::TextList(vec![options[0].clone()]),
+            unit: None,
+            writable: self.writable(),
+            options,
+        })
+    }
+
     pub fn writable(&self) -> bool {
         self.command_topic.is_some() || !self.command_topics.is_empty()
     }
@@ -917,7 +962,16 @@ impl MqttDiscoveryEntity {
             }
             CapabilityValue::Text(value) => self.command_payloads.get(value).unwrap_or(value),
             CapabilityValue::TextList(values) => {
-                return serde_json::to_vec(values).ok();
+                let segment_ids = values
+                    .iter()
+                    .map(|value| {
+                        self.segment_ids
+                            .get(value)
+                            .cloned()
+                            .or_else(|| self.segment_ids.is_empty().then(|| value.clone()))
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                return serde_json::to_vec(&segment_ids).ok();
             }
             _ => return None,
         };
@@ -2250,12 +2304,23 @@ mod tests {
             Some(CapabilityValue::Text("balanced".into()))
         );
 
-        let areas = entities
+        let mut areas = entities
             .iter()
             .find(|entity| entity.kind == CapabilityKind::VacuumAreas)
-            .expect("clean segments");
+            .expect("clean segments")
+            .clone();
+        let segment_observation = areas
+            .segment_observation(br#"{"state":"docked","segments":{"1":"Kitchen","3":"Lounge"}}"#)
+            .expect("segment names");
         assert_eq!(
-            areas.command_payload(&CapabilityValue::TextList(vec!["1".into(), "3".into()])),
+            segment_observation.options,
+            vec!["Kitchen".to_string(), "Lounge".to_string()]
+        );
+        assert_eq!(
+            areas.command_payload(&CapabilityValue::TextList(vec![
+                "Kitchen".into(),
+                "Lounge".into(),
+            ])),
             Some(br#"["1","3"]"#.to_vec())
         );
     }

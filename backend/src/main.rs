@@ -5265,6 +5265,9 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                     if let Some(state_topic) = &entity.state_topic {
                         client.subscribe(state_topic, QoS::AtLeastOnce).await?;
                     }
+                    if let Some(metadata_topic) = &entity.metadata_topic {
+                        client.subscribe(metadata_topic, QoS::AtLeastOnce).await?;
+                    }
                     if let Some(availability_topic) = &entity.availability_topic {
                         client
                             .subscribe(availability_topic, QoS::AtLeastOnce)
@@ -5310,6 +5313,25 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                     }
                 }
                 continue;
+            }
+            let segment_observations = {
+                let mut registry = s.mqtt_discovery.write().await;
+                registry
+                    .values_mut()
+                    .filter(|entity| {
+                        entity.metadata_topic.as_deref() == Some(message.topic.as_str())
+                    })
+                    .filter_map(|entity| {
+                        entity
+                            .segment_observation(&message.payload)
+                            .map(|observation| {
+                                (entity.address.clone(), entity.name.clone(), observation)
+                            })
+                    })
+                    .collect::<Vec<_>>()
+            };
+            for (address, name, observation) in segment_observations {
+                ingest_observations(s, &address, &name, "mqtt", None, vec![observation]).await;
             }
             let prefix = format!("{}/", config.zigbee2mqtt_topic);
             if let Some(device_name) = message.topic.strip_prefix(&prefix)
@@ -5461,9 +5483,13 @@ async fn ingest_observations(
                     .filter_map(|observation| {
                         device
                             .capabilities
-                            .iter()
+                            .iter_mut()
                             .find(|capability| capability.kind == observation.kind)
                             .and_then(|capability| {
+                                capability.writable = observation.writable;
+                                if !observation.options.is_empty() {
+                                    capability.options = observation.options.clone();
+                                }
                                 integrations::convert_observation_unit(
                                     &observation.value,
                                     observation.unit.as_deref(),
