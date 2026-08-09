@@ -86,9 +86,10 @@ api_key = ""
 poll_seconds = 10
 
 [zigbee]
-# Direct coordinator access; Zigbee2MQTT is not required.
+# Direct ASHv2/EZSP access; Zigbee2MQTT is not required. SMLIGHT network
+# coordinators can use tcp://HOST:6638; USB coordinators use serial:///dev/ttyUSB0.
 enabled = false
-coordinator = "/dev/ttyUSB0"
+transport = "serial:///dev/ttyUSB0"
 baud_rate = 115200
 channel = 15
 

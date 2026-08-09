@@ -3,6 +3,7 @@ mod domain;
 pub mod integrations;
 mod seed;
 mod storage;
+mod zigbee;
 use arc_swap::ArcSwap;
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
@@ -88,6 +89,7 @@ struct AppState {
     automation_run_tokens: Arc<Mutex<HashMap<Uuid, Uuid>>>,
     automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
     pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
+    zigbee: zigbee::ZigbeeService,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -352,6 +354,7 @@ async fn main() -> anyhow::Result<()> {
         manual_until: None,
     });
     let (tx, _) = broadcast::channel(256);
+    let zigbee = zigbee::ZigbeeService::new(&config.zigbee, tx.clone());
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();
     let (adapter_tx, _) = broadcast::channel(256);
     let state = AppState {
@@ -411,6 +414,7 @@ async fn main() -> anyhow::Result<()> {
         automation_run_tokens: Arc::new(Mutex::new(HashMap::new())),
         automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
         pending_automations: Arc::new(RwLock::new(snapshot.pending_automations)),
+        zigbee,
     };
     tokio::spawn(virtual_device_engine(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -421,6 +425,11 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(context_engine(state.clone()));
     tokio::spawn(schedule_engine(state.clone()));
     tokio::spawn(bluetooth_scanner(state.clone()));
+    tokio::spawn(zigbee::supervise(
+        state.zigbee.clone(),
+        state.config.clone(),
+        state.discoveries.clone(),
+    ));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));
@@ -502,6 +511,12 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/api/integrations/controllers",
             get(integration_controllers),
+        )
+        .route(
+            "/api/integrations/zigbee/commissioning",
+            get(zigbee_commissioning_status)
+                .post(start_zigbee_commissioning)
+                .delete(stop_zigbee_commissioning),
         )
         .route(
             "/api/integrations/discovered/claim",
@@ -1874,11 +1889,10 @@ async fn integration_controllers(
     State(s): State<AppState>,
 ) -> Json<Vec<IntegrationControllerStatus>> {
     let config = s.config.load();
-    let zigbee = config.zigbee.clone();
     let matter = config.matter.clone();
     let bluetooth_enabled = config.bluetooth.enabled;
     drop(config);
-    let zigbee_present = std::path::Path::new(&zigbee.coordinator).exists();
+    let zigbee = s.zigbee.status().await;
     let matter_storage = std::path::Path::new(&matter.fabric_storage).exists();
     let bluetooth_status = s.bluetooth_status.read().await.clone();
     Json(vec![
@@ -1886,21 +1900,11 @@ async fn integration_controllers(
             id: "zigbee".into(),
             name: "Native Zigbee".into(),
             enabled: zigbee.enabled,
-            status: if !zigbee.enabled {
-                "disabled"
-            } else if !zigbee_present {
-                "missing_hardware"
-            } else {
-                "transport_pending"
-            }
-            .into(),
-            detail: if !zigbee.enabled {
-                "Enable it after connecting a supported USB coordinator.".into()
-            } else if !zigbee_present {
-                format!("Coordinator not found at {}.", zigbee.coordinator)
-            } else {
-                "Coordinator found; the native network transport is not implemented yet.".into()
-            },
+            status: serde_json::to_value(&zigbee.state)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "error".into()),
+            detail: zigbee.detail,
         },
         IntegrationControllerStatus {
             id: "matter".into(),
@@ -1929,6 +1933,41 @@ async fn integration_controllers(
             detail: "Direct local advertisements, including encrypted BTHome devices.".into(),
         },
     ])
+}
+
+async fn zigbee_commissioning_status(
+    State(state): State<AppState>,
+) -> Json<ZigbeeCommissioningStatus> {
+    Json(state.zigbee.status().await)
+}
+
+async fn start_zigbee_commissioning(
+    State(state): State<AppState>,
+    Json(input): Json<StartZigbeeCommissioningInput>,
+) -> Result<Json<ZigbeeCommissioningStatus>, StatusCode> {
+    state
+        .zigbee
+        .start_commissioning(input.duration_seconds)
+        .await
+        .map(Json)
+        .map_err(|error| match error {
+            zigbee::StartCommissioningError::InvalidDuration => StatusCode::UNPROCESSABLE_ENTITY,
+            zigbee::StartCommissioningError::ControllerUnavailable => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
+            zigbee::StartCommissioningError::Coordinator(_) => StatusCode::BAD_GATEWAY,
+        })
+}
+
+async fn stop_zigbee_commissioning(
+    State(state): State<AppState>,
+) -> Result<Json<ZigbeeCommissioningStatus>, StatusCode> {
+    state
+        .zigbee
+        .stop_commissioning()
+        .await
+        .map(Json)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
 }
 
 async fn media_session_command(

@@ -733,6 +733,36 @@ pub struct IntegrationControllerStatus {
     pub detail: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ZigbeeControllerState {
+    Disabled,
+    Connecting,
+    Ready,
+    Commissioning,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct ZigbeeCommissioningStatus {
+    pub enabled: bool,
+    pub state: ZigbeeControllerState,
+    pub transport: String,
+    pub channel: u8,
+    pub session_id: Option<Uuid>,
+    pub permit_join_until: Option<DateTime<Utc>>,
+    pub discovered_devices: usize,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct StartZigbeeCommissioningInput {
+    pub duration_seconds: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {
@@ -843,6 +873,7 @@ pub enum RealtimeEvent {
         event: CameraEvent,
     },
     MediaChanged,
+    ZigbeeChanged,
     PlatformRestored {
         timestamp: DateTime<Utc>,
     },

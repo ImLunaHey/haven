@@ -165,7 +165,7 @@ pub struct AdapterConfig {
 #[serde(default)]
 pub struct ZigbeeConfig {
     pub enabled: bool,
-    pub coordinator: String,
+    pub transport: String,
     pub baud_rate: u32,
     pub channel: u8,
 }
@@ -174,7 +174,7 @@ impl Default for ZigbeeConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            coordinator: "/dev/ttyUSB0".into(),
+            transport: "serial:///dev/ttyUSB0".into(),
             baud_rate: 115_200,
             channel: 15,
         }
