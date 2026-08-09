@@ -11,6 +11,8 @@ import { useNetworkQuery } from "../queries/useNetworkQuery";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
 import CameraCard from "../components/CameraCard";
 import CameraDetailModal from "../components/CameraDetailModal";
+import { FlaskConical } from "lucide-react";
+import { Link } from "react-router-dom";
 export default function Devices({ data }: { data: AppData }) {
   const network = useNetworkQuery();
   const cameras = useCamerasQuery();
@@ -46,6 +48,15 @@ export default function Devices({ data }: { data: AppData }) {
       title="Devices"
       sub={`${deviceCount} devices connected`}
     >
+      <div className="mb-4 flex justify-end">
+        <Link
+          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-[var(--separator)] bg-[var(--surface)] px-3 text-[11px] font-medium text-[var(--text)] no-underline shadow-sm transition hover:bg-[var(--surface-muted)]"
+          to="/settings#virtual-devices"
+        >
+          <FlaskConical className="size-4 text-[var(--accent)]" />
+          Add virtual device
+        </Link>
+      </div>
       {cameras.data?.length ? (
         <section className="mb-5">
           <SectionTitle title="Cameras" action="Open cameras" actionTo="/cameras" />

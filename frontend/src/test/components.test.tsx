@@ -68,6 +68,7 @@ import MediaActivityCard from "../components/MediaActivityCard";
 import MediaSessionCard from "../components/MediaSessionCard";
 import MediaAutomationSetup from "../components/MediaAutomationSetup";
 import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
+import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
@@ -84,6 +85,9 @@ vi.mock("../api", () => ({
     health: vi.fn(),
     home: vi.fn(),
     deviceDetail: vi.fn(),
+    virtualDeviceTemplates: vi.fn(),
+    createVirtualDevice: vi.fn(),
+    deleteVirtualDevice: vi.fn(),
     energy: vi.fn(),
     network: vi.fn(),
     cameras: vi.fn(),
@@ -464,6 +468,12 @@ beforeEach(() => {
     automation_ids: ["automation"],
     scene_ids: ["scene"],
   });
+  vi.mocked(api.virtualDeviceTemplates).mockResolvedValue([
+    { id: "light", name: "Light", description: "Dimmable light" },
+    { id: "robot_vacuum", name: "Robot vacuum", description: "Cleaning controls" },
+  ]);
+  vi.mocked(api.createVirtualDevice).mockResolvedValue(light);
+  vi.mocked(api.deleteVirtualDevice).mockResolvedValue();
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
@@ -558,6 +568,36 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared components", () => {
+  it("creates and removes explicit virtual devices", async () => {
+    const virtualLight: Device = {
+      ...light,
+      id: "virtual-light",
+      name: "Test lamp",
+      metadata: { ...light.metadata, protocol: "virtual", integration: "virtual" },
+    };
+    const virtualRoom: Room = { ...lounge, devices: [virtualLight] };
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    wrap(<VirtualDeviceLab rooms={[virtualRoom]} />);
+
+    await screen.findByRole("option", { name: "Robot vacuum" });
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Virtual device type" }),
+      "robot_vacuum",
+    );
+    await userEvent.type(screen.getByLabelText("Virtual device name"), "Test cleaner");
+    await userEvent.click(screen.getByRole("button", { name: "Add virtual device" }));
+    await waitFor(() => expect(api.createVirtualDevice).toHaveBeenCalled());
+    expect(vi.mocked(api.createVirtualDevice).mock.calls[0]?.[0]).toEqual({
+        template: "robot_vacuum",
+        room_id: lounge.id,
+        name: "Test cleaner",
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Remove Test lamp" }));
+    expect(window.confirm).toHaveBeenCalled();
+    await waitFor(() => expect(api.deleteVirtualDevice).toHaveBeenCalled());
+    expect(vi.mocked(api.deleteVirtualDevice).mock.calls[0]?.[0]).toBe("virtual-light");
+  });
+
   it("exports and restores backups through their mutations", async () => {
     const createObjectUrl = vi.fn(() => "blob:backup");
     const revokeObjectUrl = vi.fn();

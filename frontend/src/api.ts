@@ -39,6 +39,8 @@ import type {
   MediaAutomationPresetInput,
   MediaAutomationReadiness,
   IntegrationControllerStatus,
+  VirtualDeviceTemplateInfo,
+  CreateVirtualDeviceInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -77,6 +79,15 @@ export const api = {
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
+  virtualDeviceTemplates: () =>
+    request<VirtualDeviceTemplateInfo[]>("/api/virtual-devices/templates"),
+  createVirtualDevice: (input: CreateVirtualDeviceInput) =>
+    request<Device>("/api/virtual-devices", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  deleteVirtualDevice: (id: string) =>
+    requestStatus(`/api/virtual-devices/${id}`, { method: "DELETE" }),
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
   cameras: () => request<CameraDevice[]>("/api/cameras"),

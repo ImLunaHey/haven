@@ -12,6 +12,7 @@ import { useLogout } from "../queries/useLogout";
 import BackupControls from "../components/BackupControls";
 import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
+import VirtualDeviceLab from "../components/VirtualDeviceLab";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
@@ -48,6 +49,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           )}
         </section>
         <HouseholdPresencePanel />
+        <VirtualDeviceLab rooms={rooms} />
         <section className="panel settings-section">
           <SectionTitle title={t("settings.appearance")} />
           <p className="setting-description">
@@ -101,11 +103,6 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           <SectionTitle title={t("settings.privacy")} />
           <SettingRow label="Cloud dependency" value="None" good />
           <SettingRow label="Telemetry" value="Stored locally" good />
-          <SettingRow
-            label="Simulation mode"
-            value={health?.integrations.simulation ?? "Checking…"}
-            good={health?.integrations.simulation === "connected"}
-          />
         </section>
         <section className="panel settings-section">
           <SectionTitle title={t("backup.title")} />
