@@ -1,0 +1,186 @@
+import type { SupportOverride } from "./types";
+
+export const supportOverrides = {
+  backup: {
+    level: "supported",
+    summary: "Versioned whole-home export and validated restore are built into Haven.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  bluetooth: {
+    level: "partial",
+    summary:
+      "Native passive scanning and standard GATT environmental/battery values work; proprietary profiles still need typed codecs and device verification.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  bthome: {
+    level: "supported",
+    summary:
+      "BTHome v2 discovery, the current object table, encrypted advertisements and replay protection work natively.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  hassio: {
+    level: "not-applicable",
+    summary:
+      "Haven is one Rust service with normal host and container deployment; it does not have Home Assistant's Supervisor/add-on architecture.",
+  },
+  homekit_controller: {
+    level: "partial",
+    summary:
+      "Native HAP-over-IP and Bluetooth pairing, state subscriptions and commands are implemented; representative physical accessories still need certification.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  jellyfin: {
+    level: "supported",
+    summary:
+      "Server, library, artwork, sessions, playback control and automation events are verified against the configured local server.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  local_calendar: {
+    level: "supported",
+    summary: "Local calendar events have persisted CRUD APIs and are available to conversation intents.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  local_todo: {
+    level: "supported",
+    summary: "Local to-do items have persisted CRUD APIs and are available to conversation intents.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  matter: {
+    level: "partial",
+    summary:
+      "Haven owns a persistent Matter fabric with attestation, IP/BLE commissioning, subscriptions and typed commands; real-device coverage is not yet broad enough for complete status.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  mqtt: {
+    level: "partial",
+    summary:
+      "Broker sessions, Home Assistant discovery, availability, compound devices and bidirectional typed commands work; arbitrary Jinja templates and broad hardware certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  schedule: {
+    level: "supported",
+    summary:
+      "Daily schedules have persisted CRUD APIs and drive restart-safe time automations in the backend.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  shopping_list: {
+    level: "partial",
+    summary:
+      "Haven provides persisted local to-do lists and conversation commands, but not Home Assistant's Shopping List API contract.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  smlight: {
+    level: "protocol",
+    summary:
+      "Supported SMLIGHT EFR32 coordinator modes are handled by Haven's native Zigbee lane; the vendor management integration is not reproduced.",
+    evidence: "docs/ZIGBEE_SOAK.md",
+  },
+  statistics: {
+    level: "partial",
+    summary:
+      "History queries provide bounded aggregation and downsampling, but Haven does not expose a configurable Statistics helper entity.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  sun: {
+    level: "supported",
+    summary:
+      "Local latitude/longitude drives sunrise, sunset and solar-offset automation conditions without a cloud service.",
+    evidence: "SUPPORT.md#automation-feature-parity",
+  },
+  systemmonitor: {
+    level: "partial",
+    summary:
+      "Haven exposes service, database, integration and uptime health, but not Home Assistant's full host sensor set.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  thread: {
+    level: "partial",
+    summary:
+      "Matter BLE commissioning can provision a configured Thread dataset; automatic border-router discovery and Apple dataset export are not available.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  time_date: {
+    level: "supported",
+    summary:
+      "Time, date, time ranges and local solar context are native automation inputs rather than synthetic sensor entities.",
+    evidence: "SUPPORT.md#automation-feature-parity",
+  },
+  unifi: {
+    level: "supported",
+    summary:
+      "Network infrastructure, clients, ports, household presence and PoE energy are verified against the configured local console.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  unifiprotect: {
+    level: "partial",
+    summary:
+      "Camera discovery, private live preview, events and retained media are verified; talkback and management controls blocked by the current account permission remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  utility_meter: {
+    level: "partial",
+    summary:
+      "Grid, solar, battery, device and room energy aggregation are native, but tariff-cycle helper entities are not yet configurable.",
+    evidence: "SUPPORT.md#platform-features",
+  },
+  zha: {
+    level: "partial",
+    summary:
+      "Haven directly owns supported EFR32 coordinators with formation, pairing, reports, commands, recovery and OTA; the model-quirk catalogue and physical certification remain incomplete.",
+    evidence: "docs/ZIGBEE_SOAK.md",
+  },
+  zwave_js: {
+    level: "partial",
+    summary:
+      "Direct S2/SmartStart inclusion, typed state, commands, healing and NVM recovery are implemented; a region-correct physical radio still needs acceptance testing.",
+    evidence: "docs/ZWAVE_ACCEPTANCE.md",
+  },
+  zwave_me: {
+    level: "protocol",
+    summary:
+      "Standard devices included through a compatible Z-Wave.Me controller use Haven's direct Z-Wave lane; the vendor's separate gateway integration is not implemented.",
+    evidence: "docs/ZWAVE_ACCEPTANCE.md",
+  },
+  leviton_z_wave: {
+    level: "protocol",
+    summary:
+      "Standard Leviton Z-Wave command classes can use Haven's direct Z-Wave lane; model-specific physical certification is still required.",
+    evidence: "docs/ZWAVE_ACCEPTANCE.md",
+  },
+  esphome: {
+    level: "protocol",
+    summary:
+      "ESPHome devices can use Haven's typed MQTT discovery lane when configured for MQTT; the native ESPHome API is not implemented.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  shelly: {
+    level: "protocol",
+    summary:
+      "Shelly BLU BTHome sensors work directly and MQTT-capable devices can use the MQTT lane; the complete Shelly Wi-Fi RPC integration is not implemented.",
+    evidence: "docs/APARTMENT_TEST_KIT.md",
+  },
+  tasmota: {
+    level: "protocol",
+    summary:
+      "Typed MQTT discovery/state/command support can carry Tasmota devices; there is no separate native Tasmota integration.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  generic: {
+    level: "partial",
+    summary:
+      "Haven has protocol-neutral camera devices and private media proxying, but arbitrary Generic Camera URL setup is not yet exposed.",
+    evidence: "SUPPORT.md#device-and-capability-coverage",
+  },
+  roomba: {
+    level: "protocol",
+    summary:
+      "Vacuum state, commands, fan speed and segment jobs exist in the device model and MQTT adapter; the native iRobot transport is not implemented.",
+    evidence: "SUPPORT.md#device-and-capability-coverage",
+  },
+  husqvarna_automower: {
+    level: "protocol",
+    summary:
+      "Mower activity and actions exist in the device model and MQTT adapter; the Husqvarna cloud transport is not implemented.",
+    evidence: "SUPPORT.md#device-and-capability-coverage",
+  },
+} as const satisfies Record<string, SupportOverride>;

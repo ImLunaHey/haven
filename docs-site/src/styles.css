@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--page);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-input: var(--input);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-body: var(--body);
+  --color-strong: var(--strong);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-positive-strong: var(--positive-strong);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+  --color-code: var(--code);
+  --color-code-line: var(--code-line);
+  --color-code-text: var(--code-text);
+  --color-code-muted: var(--code-muted);
+  --font-sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+:root {
+  --page: #f6f6f4;
+  --sidebar: #f0f0ed;
+  --surface: #ffffff;
+  --surface-raised: #fafaf8;
+  --input: #fbfbf9;
+  --hover: #f1f1ee;
+  --selected: #e9e9e5;
+  --line: #e2e2dd;
+  --line-strong: #c9c9c1;
+  --body: #343532;
+  --strong: #11120f;
+  --muted: #65665f;
+  --subtle: #8a8b83;
+  --accent: #54755a;
+  --accent-contrast: #ffffff;
+  --positive: #4f8b5b;
+  --positive-soft: #e9f4eb;
+  --positive-strong: #286336;
+  --warning: #b37d25;
+  --warning-soft: #faf1df;
+  --warning-strong: #81560e;
+  --info: #66768c;
+  --info-soft: #edf0f4;
+  --info-strong: #44566e;
+  --code: #171815;
+  --code-line: #2b2d27;
+  --code-text: #e7e8e2;
+  --code-muted: #989c90;
+}
+
+:root[data-theme="dark"] {
+  --page: #090a09;
+  --sidebar: #0d0e0d;
+  --surface: #111210;
+  --surface-raised: #151614;
+  --input: #171815;
+  --hover: #191a18;
+  --selected: #20211e;
+  --line: #242622;
+  --line-strong: #3b3e38;
+  --body: #c9cbc4;
+  --strong: #f0f1ed;
+  --muted: #9b9e96;
+  --subtle: #71746d;
+  --accent: #8fb594;
+  --accent-contrast: #0c160e;
+  --positive: #6fa878;
+  --positive-soft: #142219;
+  --positive-strong: #9bc8a2;
+  --warning: #c99a4b;
+  --warning-soft: #271f12;
+  --warning-strong: #e2ba73;
+  --info: #8492a5;
+  --info-soft: #181d24;
+  --info-strong: #b0bac8;
+  --code: #050605;
+  --code-line: #232520;
+  --code-text: #e7e8e2;
+  --code-muted: #84887d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  background: var(--page);
+  color: var(--body);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}

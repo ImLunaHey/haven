@@ -1,0 +1,4865 @@
+{
+  "source": "https://www.home-assistant.io/integrations.json",
+  "integrations": [
+    {
+      "domain": "onewire",
+      "name": "1-Wire"
+    },
+    {
+      "domain": "seventeentrack",
+      "name": "17TRACK"
+    },
+    {
+      "domain": "aosmith",
+      "name": "A. O. Smith"
+    },
+    {
+      "domain": "abode",
+      "name": "Abode"
+    },
+    {
+      "domain": "acaia",
+      "name": "Acaia"
+    },
+    {
+      "domain": "accuweather",
+      "name": "AccuWeather"
+    },
+    {
+      "domain": "actiontec",
+      "name": "Actiontec"
+    },
+    {
+      "domain": "actron_air",
+      "name": "Actron Air"
+    },
+    {
+      "domain": "adax",
+      "name": "Adax"
+    },
+    {
+      "domain": "adguard",
+      "name": "AdGuard Home"
+    },
+    {
+      "domain": "ads",
+      "name": "ADS"
+    },
+    {
+      "domain": "advantage_air",
+      "name": "Advantage Air"
+    },
+    {
+      "domain": "aemet",
+      "name": "AEMET OpenData"
+    },
+    {
+      "domain": "aftership",
+      "name": "AfterShip"
+    },
+    {
+      "domain": "agent_dvr",
+      "name": "Agent DVR"
+    },
+    {
+      "domain": "aidot",
+      "name": "AiDot"
+    },
+    {
+      "domain": "airq",
+      "name": "air-Q"
+    },
+    {
+      "domain": "airgradient",
+      "name": "AirGradient"
+    },
+    {
+      "domain": "airly",
+      "name": "Airly"
+    },
+    {
+      "domain": "airnow",
+      "name": "AirNow"
+    },
+    {
+      "domain": "airobot",
+      "name": "Airobot"
+    },
+    {
+      "domain": "airpatrol",
+      "name": "AirPatrol"
+    },
+    {
+      "domain": "airthings",
+      "name": "Airthings"
+    },
+    {
+      "domain": "airthings_ble",
+      "name": "Airthings BLE"
+    },
+    {
+      "domain": "airtouch4",
+      "name": "AirTouch 4"
+    },
+    {
+      "domain": "airtouch5",
+      "name": "AirTouch 5"
+    },
+    {
+      "domain": "airvisual",
+      "name": "AirVisual Cloud"
+    },
+    {
+      "domain": "airvisual_pro",
+      "name": "AirVisual Pro"
+    },
+    {
+      "domain": "airzone",
+      "name": "Airzone"
+    },
+    {
+      "domain": "airzone_cloud",
+      "name": "Airzone Cloud"
+    },
+    {
+      "domain": "aladdin_connect",
+      "name": "Aladdin Connect"
+    },
+    {
+      "domain": "alarmdecoder",
+      "name": "AlarmDecoder"
+    },
+    {
+      "domain": "alert",
+      "name": "Alert"
+    },
+    {
+      "domain": "alexa_devices",
+      "name": "Alexa Devices"
+    },
+    {
+      "domain": "alpha_vantage",
+      "name": "Alpha Vantage"
+    },
+    {
+      "domain": "altruist",
+      "name": "Altruist"
+    },
+    {
+      "domain": "amazon_polly",
+      "name": "Amazon Polly"
+    },
+    {
+      "domain": "aws",
+      "name": "Amazon Web Services (AWS)"
+    },
+    {
+      "domain": "amberelectric",
+      "name": "Amber Electric"
+    },
+    {
+      "domain": "arwn",
+      "name": "Ambient Radio Weather Network"
+    },
+    {
+      "domain": "ambient_network",
+      "name": "Ambient Weather Network"
+    },
+    {
+      "domain": "ambient_station",
+      "name": "Ambient Weather Station"
+    },
+    {
+      "domain": "amcrest",
+      "name": "Amcrest"
+    },
+    {
+      "domain": "androidtv",
+      "name": "Android Debug Bridge"
+    },
+    {
+      "domain": "android_ip_webcam",
+      "name": "Android IP Webcam"
+    },
+    {
+      "domain": "androidtv_remote",
+      "name": "Android TV Remote"
+    },
+    {
+      "domain": "anel_pwrctrl",
+      "name": "Anel NET-PwrCtrl"
+    },
+    {
+      "domain": "anglian_water",
+      "name": "Anglian Water"
+    },
+    {
+      "domain": "recswitch",
+      "name": "Ankuoo REC Switch"
+    },
+    {
+      "domain": "anova",
+      "name": "Anova"
+    },
+    {
+      "domain": "anthemav",
+      "name": "Anthem A/V Receivers"
+    },
+    {
+      "domain": "anthropic",
+      "name": "Anthropic"
+    },
+    {
+      "domain": "ialarm",
+      "name": "Antifurto365 iAlarm"
+    },
+    {
+      "domain": "apache_kafka",
+      "name": "Apache Kafka"
+    },
+    {
+      "domain": "apcupsd",
+      "name": "APC UPS Daemon"
+    },
+    {
+      "domain": "icloud",
+      "name": "Apple iCloud"
+    },
+    {
+      "domain": "itunes",
+      "name": "Apple iTunes"
+    },
+    {
+      "domain": "apple_tv",
+      "name": "Apple TV"
+    },
+    {
+      "domain": "weatherkit",
+      "name": "Apple WeatherKit"
+    },
+    {
+      "domain": "apprise",
+      "name": "Apprise"
+    },
+    {
+      "domain": "aprilaire",
+      "name": "AprilAire"
+    },
+    {
+      "domain": "aprs",
+      "name": "APRS"
+    },
+    {
+      "domain": "apsystems",
+      "name": "APsystems"
+    },
+    {
+      "domain": "aquacell",
+      "name": "AquaCell"
+    },
+    {
+      "domain": "aqualogic",
+      "name": "AquaLogic"
+    },
+    {
+      "domain": "aqvify",
+      "name": "Aqvify"
+    },
+    {
+      "domain": "aranet",
+      "name": "Aranet"
+    },
+    {
+      "domain": "arcam_fmj",
+      "name": "Arcam FMJ Receivers"
+    },
+    {
+      "domain": "arest",
+      "name": "aREST"
+    },
+    {
+      "domain": "arris_tg2492lg",
+      "name": "Arris TG2492LG"
+    },
+    {
+      "domain": "aruba",
+      "name": "Aruba"
+    },
+    {
+      "domain": "cppm_tracker",
+      "name": "Aruba ClearPass"
+    },
+    {
+      "domain": "arve",
+      "name": "Arve"
+    },
+    {
+      "domain": "aseko_pool_live",
+      "name": "Aseko Pool Live"
+    },
+    {
+      "domain": "asuswrt",
+      "name": "ASUSWRT"
+    },
+    {
+      "domain": "atag",
+      "name": "Atag"
+    },
+    {
+      "domain": "atome",
+      "name": "Atome Linky"
+    },
+    {
+      "domain": "august",
+      "name": "August"
+    },
+    {
+      "domain": "aurora",
+      "name": "Aurora"
+    },
+    {
+      "domain": "aurora_abb_powerone",
+      "name": "Aurora ABB PowerOne Solar PV"
+    },
+    {
+      "domain": "aussie_broadband",
+      "name": "Aussie Broadband"
+    },
+    {
+      "domain": "autarco",
+      "name": "Autarco"
+    },
+    {
+      "domain": "autoskope",
+      "name": "Autoskope"
+    },
+    {
+      "domain": "awair",
+      "name": "Awair"
+    },
+    {
+      "domain": "route53",
+      "name": "AWS Route53"
+    },
+    {
+      "domain": "aws_s3",
+      "name": "AWS S3"
+    },
+    {
+      "domain": "axis",
+      "name": "Axis"
+    },
+    {
+      "domain": "azure_data_explorer",
+      "name": "Azure Data Explorer"
+    },
+    {
+      "domain": "azure_devops",
+      "name": "Azure DevOps"
+    },
+    {
+      "domain": "azure_event_hub",
+      "name": "Azure Event Hub"
+    },
+    {
+      "domain": "azure_service_bus",
+      "name": "Azure Service Bus"
+    },
+    {
+      "domain": "azure_storage",
+      "name": "Azure Storage"
+    },
+    {
+      "domain": "backblaze_b2",
+      "name": "Backblaze B2"
+    },
+    {
+      "domain": "backup",
+      "name": "Backup"
+    },
+    {
+      "domain": "baidu",
+      "name": "Baidu"
+    },
+    {
+      "domain": "balboa",
+      "name": "Balboa Spa Client"
+    },
+    {
+      "domain": "bang_olufsen",
+      "name": "Bang & Olufsen"
+    },
+    {
+      "domain": "bayesian",
+      "name": "Bayesian"
+    },
+    {
+      "domain": "bbox",
+      "name": "Bbox"
+    },
+    {
+      "domain": "wemo",
+      "name": "Belkin WeMo"
+    },
+    {
+      "domain": "baf",
+      "name": "Big Ass Fans"
+    },
+    {
+      "domain": "bitcoin",
+      "name": "Bitcoin"
+    },
+    {
+      "domain": "bizkaibus",
+      "name": "Bizkaibus"
+    },
+    {
+      "domain": "blebox",
+      "name": "BleBox devices"
+    },
+    {
+      "domain": "blink",
+      "name": "Blink"
+    },
+    {
+      "domain": "blockchain",
+      "name": "Blockchain.com"
+    },
+    {
+      "domain": "blue_current",
+      "name": "Blue Current"
+    },
+    {
+      "domain": "bluemaestro",
+      "name": "BlueMaestro"
+    },
+    {
+      "domain": "bluesound",
+      "name": "Bluesound"
+    },
+    {
+      "domain": "bluetooth",
+      "name": "Bluetooth"
+    },
+    {
+      "domain": "bluetooth_le_tracker",
+      "name": "Bluetooth LE Tracker"
+    },
+    {
+      "domain": "bond",
+      "name": "Bond"
+    },
+    {
+      "domain": "bosch_alarm",
+      "name": "Bosch Alarm"
+    },
+    {
+      "domain": "bosch_shc",
+      "name": "Bosch SHC"
+    },
+    {
+      "domain": "soundtouch",
+      "name": "Bose SoundTouch"
+    },
+    {
+      "domain": "bring",
+      "name": "Bring!"
+    },
+    {
+      "domain": "broadlink",
+      "name": "Broadlink"
+    },
+    {
+      "domain": "brother",
+      "name": "Brother Printer"
+    },
+    {
+      "domain": "brottsplatskartan",
+      "name": "Brottsplatskartan"
+    },
+    {
+      "domain": "browser",
+      "name": "Browser"
+    },
+    {
+      "domain": "brunt",
+      "name": "Brunt Blind Engine"
+    },
+    {
+      "domain": "bryant_evolution",
+      "name": "Bryant Evolution"
+    },
+    {
+      "domain": "bsblan",
+      "name": "BSB-LAN"
+    },
+    {
+      "domain": "bt_home_hub_5",
+      "name": "BT Home Hub 5"
+    },
+    {
+      "domain": "bt_smarthub",
+      "name": "BT Smart Hub"
+    },
+    {
+      "domain": "bthome",
+      "name": "BTHome"
+    },
+    {
+      "domain": "buienradar",
+      "name": "Buienradar"
+    },
+    {
+      "domain": "caldav",
+      "name": "CalDAV"
+    },
+    {
+      "domain": "cambridge_audio",
+      "name": "Cambridge Audio"
+    },
+    {
+      "domain": "proxy",
+      "name": "Camera Proxy"
+    },
+    {
+      "domain": "canary",
+      "name": "Canary"
+    },
+    {
+      "domain": "casper_glow",
+      "name": "Casper Glow"
+    },
+    {
+      "domain": "centriconnect",
+      "name": "CentriConnect/MyPropane"
+    },
+    {
+      "domain": "cert_expiry",
+      "name": "Certificate Expiry"
+    },
+    {
+      "domain": "chacon_dio",
+      "name": "Chacon DiO"
+    },
+    {
+      "domain": "switch_as_x",
+      "name": "Change device type of a switch"
+    },
+    {
+      "domain": "channels",
+      "name": "Channels"
+    },
+    {
+      "domain": "chef_iq",
+      "name": "Chef iQ"
+    },
+    {
+      "domain": "chess_com",
+      "name": "Chess.com"
+    },
+    {
+      "domain": "cielo_home",
+      "name": "Cielo Home"
+    },
+    {
+      "domain": "cisco_ios",
+      "name": "Cisco IOS"
+    },
+    {
+      "domain": "cisco_mobility_express",
+      "name": "Cisco Mobility Express"
+    },
+    {
+      "domain": "cisco_webex_teams",
+      "name": "Cisco Webex Teams"
+    },
+    {
+      "domain": "citybikes",
+      "name": "CityBikes"
+    },
+    {
+      "domain": "clickatell",
+      "name": "Clickatell"
+    },
+    {
+      "domain": "clicksend",
+      "name": "ClickSend SMS"
+    },
+    {
+      "domain": "clicksend_tts",
+      "name": "ClickSend TTS"
+    },
+    {
+      "domain": "cloudflare",
+      "name": "Cloudflare"
+    },
+    {
+      "domain": "cloudflare_r2",
+      "name": "Cloudflare R2"
+    },
+    {
+      "domain": "cmus",
+      "name": "cmus"
+    },
+    {
+      "domain": "coinbase",
+      "name": "Coinbase"
+    },
+    {
+      "domain": "color_extractor",
+      "name": "ColorExtractor"
+    },
+    {
+      "domain": "comed_hourly_pricing",
+      "name": "ComEd Hourly Pricing"
+    },
+    {
+      "domain": "comelit",
+      "name": "Comelit SimpleHome"
+    },
+    {
+      "domain": "command_line",
+      "name": "Command line"
+    },
+    {
+      "domain": "compensation",
+      "name": "Compensation"
+    },
+    {
+      "domain": "compit",
+      "name": "Compit"
+    },
+    {
+      "domain": "concord232",
+      "name": "Concord232"
+    },
+    {
+      "domain": "control4",
+      "name": "Control4"
+    },
+    {
+      "domain": "cookidoo",
+      "name": "Cookidoo"
+    },
+    {
+      "domain": "coolmaster",
+      "name": "CoolMasterNet"
+    },
+    {
+      "domain": "counter",
+      "name": "Counter"
+    },
+    {
+      "domain": "cpuspeed",
+      "name": "CPU Speed"
+    },
+    {
+      "domain": "crownstone",
+      "name": "Crownstone"
+    },
+    {
+      "domain": "currencylayer",
+      "name": "currencylayer"
+    },
+    {
+      "domain": "cync",
+      "name": "Cync"
+    },
+    {
+      "domain": "dlink",
+      "name": "D-Link Wi-Fi Smart Plugs"
+    },
+    {
+      "domain": "daikin",
+      "name": "Daikin AC"
+    },
+    {
+      "domain": "danfoss_air",
+      "name": "Danfoss Air"
+    },
+    {
+      "domain": "data_grand_lyon",
+      "name": "Data Grand Lyon"
+    },
+    {
+      "domain": "datadog",
+      "name": "Datadog"
+    },
+    {
+      "domain": "ddwrt",
+      "name": "DD-WRT"
+    },
+    {
+      "domain": "delijn",
+      "name": "De Lijn"
+    },
+    {
+      "domain": "deako",
+      "name": "Deako"
+    },
+    {
+      "domain": "deconz",
+      "name": "deCONZ"
+    },
+    {
+      "domain": "deluge",
+      "name": "Deluge"
+    },
+    {
+      "domain": "demo",
+      "name": "Demo"
+    },
+    {
+      "domain": "denonavr",
+      "name": "Denon AVR Network Receivers"
+    },
+    {
+      "domain": "heos",
+      "name": "Denon HEOS"
+    },
+    {
+      "domain": "denon",
+      "name": "Denon Network Receivers"
+    },
+    {
+      "domain": "denon_rs232",
+      "name": "Denon RS-232"
+    },
+    {
+      "domain": "derivative",
+      "name": "Derivative"
+    },
+    {
+      "domain": "dwd_weather_warnings",
+      "name": "Deutscher Wetterdienst (DWD) Weather Warnings"
+    },
+    {
+      "domain": "devialet",
+      "name": "Devialet"
+    },
+    {
+      "domain": "devolo_home_control",
+      "name": "devolo Home Control"
+    },
+    {
+      "domain": "devolo_home_network",
+      "name": "devolo Home Network"
+    },
+    {
+      "domain": "dexcom",
+      "name": "Dexcom"
+    },
+    {
+      "domain": "dialogflow",
+      "name": "Dialogflow"
+    },
+    {
+      "domain": "digital_ocean",
+      "name": "Digital Ocean"
+    },
+    {
+      "domain": "directv",
+      "name": "DirecTV"
+    },
+    {
+      "domain": "discogs",
+      "name": "Discogs"
+    },
+    {
+      "domain": "discord",
+      "name": "Discord"
+    },
+    {
+      "domain": "dlna_dmr",
+      "name": "DLNA Digital Media Renderer"
+    },
+    {
+      "domain": "dlna_dms",
+      "name": "DLNA Digital Media Server"
+    },
+    {
+      "domain": "dnsip",
+      "name": "DNS IP"
+    },
+    {
+      "domain": "doods",
+      "name": "DOODS - Dedicated Open Object Detection Service"
+    },
+    {
+      "domain": "doorbird",
+      "name": "DoorBird"
+    },
+    {
+      "domain": "dormakaba_dkey",
+      "name": "Dormakaba dKey"
+    },
+    {
+      "domain": "downloader",
+      "name": "Downloader"
+    },
+    {
+      "domain": "dremel_3d_printer",
+      "name": "Dremel 3D Printer"
+    },
+    {
+      "domain": "drop_connect",
+      "name": "DROP"
+    },
+    {
+      "domain": "dropbox",
+      "name": "Dropbox"
+    },
+    {
+      "domain": "droplet",
+      "name": "Droplet"
+    },
+    {
+      "domain": "dsmr_reader",
+      "name": "DSMR Reader"
+    },
+    {
+      "domain": "dsmr",
+      "name": "DSMR Smart Meter"
+    },
+    {
+      "domain": "dublin_bus_transport",
+      "name": "Dublin Bus"
+    },
+    {
+      "domain": "duckdns",
+      "name": "Duck DNS"
+    },
+    {
+      "domain": "duco",
+      "name": "Duco"
+    },
+    {
+      "domain": "dunehd",
+      "name": "Dune HD"
+    },
+    {
+      "domain": "duotecno",
+      "name": "Duotecno"
+    },
+    {
+      "domain": "dyson_infrared",
+      "name": "Dyson Infrared"
+    },
+    {
+      "domain": "earn_e_p1",
+      "name": "EARN-E P1 Meter"
+    },
+    {
+      "domain": "easyenergy",
+      "name": "easyEnergy"
+    },
+    {
+      "domain": "ebox",
+      "name": "EBox"
+    },
+    {
+      "domain": "ebusd",
+      "name": "ebusd"
+    },
+    {
+      "domain": "ecobee",
+      "name": "ecobee"
+    },
+    {
+      "domain": "ecoforest",
+      "name": "Ecoforest"
+    },
+    {
+      "domain": "ecovacs",
+      "name": "Ecovacs"
+    },
+    {
+      "domain": "ecowitt",
+      "name": "Ecowitt"
+    },
+    {
+      "domain": "edifier_infrared",
+      "name": "Edifier Infrared"
+    },
+    {
+      "domain": "edimax",
+      "name": "Edimax"
+    },
+    {
+      "domain": "edl21",
+      "name": "EDL21"
+    },
+    {
+      "domain": "efergy",
+      "name": "Efergy"
+    },
+    {
+      "domain": "egardia",
+      "name": "Egardia"
+    },
+    {
+      "domain": "egauge",
+      "name": "eGauge"
+    },
+    {
+      "domain": "eheimdigital",
+      "name": "EHEIM Digital"
+    },
+    {
+      "domain": "ekeybionyx",
+      "name": "ekey bionyx"
+    },
+    {
+      "domain": "electrasmart",
+      "name": "Electra Smart"
+    },
+    {
+      "domain": "electric_kiwi",
+      "name": "Electric Kiwi"
+    },
+    {
+      "domain": "co2signal",
+      "name": "Electricity Maps"
+    },
+    {
+      "domain": "elevenlabs",
+      "name": "ElevenLabs"
+    },
+    {
+      "domain": "guardian",
+      "name": "Elexa Guardian"
+    },
+    {
+      "domain": "avea",
+      "name": "Elgato Avea"
+    },
+    {
+      "domain": "elgato",
+      "name": "Elgato Light"
+    },
+    {
+      "domain": "elkm1",
+      "name": "Elk-M1 Control"
+    },
+    {
+      "domain": "elmax",
+      "name": "Elmax"
+    },
+    {
+      "domain": "elv",
+      "name": "ELV PCA"
+    },
+    {
+      "domain": "elvia",
+      "name": "Elvia"
+    },
+    {
+      "domain": "emby",
+      "name": "Emby"
+    },
+    {
+      "domain": "emoncms",
+      "name": "Emoncms"
+    },
+    {
+      "domain": "emoncms_history",
+      "name": "Emoncms History"
+    },
+    {
+      "domain": "emulated_hue",
+      "name": "Emulated Hue"
+    },
+    {
+      "domain": "emulated_kasa",
+      "name": "Emulated Kasa"
+    },
+    {
+      "domain": "emulated_roku",
+      "name": "Emulated Roku"
+    },
+    {
+      "domain": "energenie_power_sockets",
+      "name": "Energenie Power Sockets"
+    },
+    {
+      "domain": "energieleser",
+      "name": "energieleser"
+    },
+    {
+      "domain": "huisbaasje",
+      "name": "EnergyFlip"
+    },
+    {
+      "domain": "energyid",
+      "name": "EnergyID"
+    },
+    {
+      "domain": "energyzero",
+      "name": "EnergyZero"
+    },
+    {
+      "domain": "enigma2",
+      "name": "Enigma2 (OpenWebif)"
+    },
+    {
+      "domain": "enocean",
+      "name": "EnOcean"
+    },
+    {
+      "domain": "enphase_envoy",
+      "name": "Enphase Envoy"
+    },
+    {
+      "domain": "entur_public_transport",
+      "name": "Entur"
+    },
+    {
+      "domain": "envertech_evt800",
+      "name": "Envertech EVT800"
+    },
+    {
+      "domain": "eafm",
+      "name": "Environment Agency Flood Gauges"
+    },
+    {
+      "domain": "environment_canada",
+      "name": "Environment Canada"
+    },
+    {
+      "domain": "envisalink",
+      "name": "Envisalink"
+    },
+    {
+      "domain": "ephember",
+      "name": "EPH Controls"
+    },
+    {
+      "domain": "epic_games_store",
+      "name": "Epic Games Store"
+    },
+    {
+      "domain": "epion",
+      "name": "Epion"
+    },
+    {
+      "domain": "epson",
+      "name": "Epson"
+    },
+    {
+      "domain": "eq3btsmart",
+      "name": "eQ-3 Bluetooth Smart Thermostats"
+    },
+    {
+      "domain": "maxcube",
+      "name": "eQ-3 MAX!"
+    },
+    {
+      "domain": "escea",
+      "name": "Escea"
+    },
+    {
+      "domain": "esphome",
+      "name": "ESPHome"
+    },
+    {
+      "domain": "essent",
+      "name": "Essent"
+    },
+    {
+      "domain": "ecoal_boiler",
+      "name": "eSterownik eCoal.pl Boiler"
+    },
+    {
+      "domain": "etherscan",
+      "name": "Etherscan"
+    },
+    {
+      "domain": "eufy",
+      "name": "EufyHome"
+    },
+    {
+      "domain": "eufylife_ble",
+      "name": "EufyLife"
+    },
+    {
+      "domain": "eurotronic_cometblue",
+      "name": "Eurotronic Comet Blue"
+    },
+    {
+      "domain": "everlights",
+      "name": "EverLights"
+    },
+    {
+      "domain": "kitchen_sink",
+      "name": "Everything but the Kitchen Sink"
+    },
+    {
+      "domain": "evil_genius_labs",
+      "name": "Evil Genius Labs"
+    },
+    {
+      "domain": "xs1",
+      "name": "EZcontrol XS1"
+    },
+    {
+      "domain": "ezviz",
+      "name": "EZVIZ"
+    },
+    {
+      "domain": "faa_delays",
+      "name": "FAA Delays"
+    },
+    {
+      "domain": "facebook",
+      "name": "Facebook Messenger"
+    },
+    {
+      "domain": "fail2ban",
+      "name": "Fail2Ban"
+    },
+    {
+      "domain": "fastdotcom",
+      "name": "Fast.com"
+    },
+    {
+      "domain": "feedreader",
+      "name": "Feedreader"
+    },
+    {
+      "domain": "ffmpeg_motion",
+      "name": "FFmpeg Motion"
+    },
+    {
+      "domain": "ffmpeg_noise",
+      "name": "FFmpeg Noise"
+    },
+    {
+      "domain": "fujitsu_fglair",
+      "name": "FGLair"
+    },
+    {
+      "domain": "fibaro",
+      "name": "Fibaro"
+    },
+    {
+      "domain": "fido",
+      "name": "Fido"
+    },
+    {
+      "domain": "file",
+      "name": "File"
+    },
+    {
+      "domain": "filesize",
+      "name": "File size"
+    },
+    {
+      "domain": "filter",
+      "name": "Filter"
+    },
+    {
+      "domain": "fing",
+      "name": "Fing"
+    },
+    {
+      "domain": "fints",
+      "name": "FinTS"
+    },
+    {
+      "domain": "firefly_iii",
+      "name": "Firefly III"
+    },
+    {
+      "domain": "fireservicerota",
+      "name": "FireServiceRota"
+    },
+    {
+      "domain": "firmata",
+      "name": "Firmata"
+    },
+    {
+      "domain": "fish_audio",
+      "name": "Fish Audio"
+    },
+    {
+      "domain": "fitbit",
+      "name": "Fitbit"
+    },
+    {
+      "domain": "fivem",
+      "name": "FiveM"
+    },
+    {
+      "domain": "fixer",
+      "name": "Fixer"
+    },
+    {
+      "domain": "fjaraskupan",
+      "name": "Fjäråskupan"
+    },
+    {
+      "domain": "fleetgo",
+      "name": "FleetGO"
+    },
+    {
+      "domain": "flexit",
+      "name": "Flexit"
+    },
+    {
+      "domain": "flexit_bacnet",
+      "name": "Flexit Nordic (BACnet)"
+    },
+    {
+      "domain": "flic",
+      "name": "Flic"
+    },
+    {
+      "domain": "flipr",
+      "name": "Flipr"
+    },
+    {
+      "domain": "flo",
+      "name": "Flo"
+    },
+    {
+      "domain": "flock",
+      "name": "Flock"
+    },
+    {
+      "domain": "flume",
+      "name": "Flume"
+    },
+    {
+      "domain": "fluss",
+      "name": "Fluss+"
+    },
+    {
+      "domain": "flux",
+      "name": "Flux"
+    },
+    {
+      "domain": "folder",
+      "name": "Folder"
+    },
+    {
+      "domain": "folder_watcher",
+      "name": "Folder watcher"
+    },
+    {
+      "domain": "foobot",
+      "name": "Foobot"
+    },
+    {
+      "domain": "forecast_solar",
+      "name": "Forecast.Solar"
+    },
+    {
+      "domain": "fortios",
+      "name": "FortiOS"
+    },
+    {
+      "domain": "foscam",
+      "name": "Foscam"
+    },
+    {
+      "domain": "foursquare",
+      "name": "Foursquare"
+    },
+    {
+      "domain": "free_mobile",
+      "name": "Free Mobile"
+    },
+    {
+      "domain": "freebox",
+      "name": "Freebox"
+    },
+    {
+      "domain": "freedns",
+      "name": "FreeDNS"
+    },
+    {
+      "domain": "freedompro",
+      "name": "Freedompro"
+    },
+    {
+      "domain": "freshr",
+      "name": "Fresh-r"
+    },
+    {
+      "domain": "fressnapf_tracker",
+      "name": "Fressnapf Tracker"
+    },
+    {
+      "domain": "fritzbox_callmonitor",
+      "name": "FRITZ!Box Call Monitor"
+    },
+    {
+      "domain": "fritz",
+      "name": "FRITZ!Box Tools"
+    },
+    {
+      "domain": "fritzbox",
+      "name": "FRITZ!SmartHome"
+    },
+    {
+      "domain": "fronius",
+      "name": "Fronius"
+    },
+    {
+      "domain": "frontier_silicon",
+      "name": "Frontier Silicon"
+    },
+    {
+      "domain": "fuelprices_dk",
+      "name": "Fuelprices.dk"
+    },
+    {
+      "domain": "fully_kiosk",
+      "name": "Fully Kiosk Browser"
+    },
+    {
+      "domain": "fumis",
+      "name": "Fumis"
+    },
+    {
+      "domain": "fyta",
+      "name": "FYTA"
+    },
+    {
+      "domain": "garadget",
+      "name": "Garadget"
+    },
+    {
+      "domain": "garages_amsterdam",
+      "name": "Garages Amsterdam"
+    },
+    {
+      "domain": "gardena_bluetooth",
+      "name": "Gardena Bluetooth"
+    },
+    {
+      "domain": "gatus",
+      "name": "Gatus"
+    },
+    {
+      "domain": "gtfs",
+      "name": "General Transit Feed Specification (GTFS)"
+    },
+    {
+      "domain": "generic",
+      "name": "Generic Camera"
+    },
+    {
+      "domain": "generic_hygrostat",
+      "name": "Generic hygrostat"
+    },
+    {
+      "domain": "generic_thermostat",
+      "name": "Generic Thermostat"
+    },
+    {
+      "domain": "geniushub",
+      "name": "Genius Hub"
+    },
+    {
+      "domain": "geocaching",
+      "name": "Geocaching"
+    },
+    {
+      "domain": "geofency",
+      "name": "Geofency"
+    },
+    {
+      "domain": "geo_json_events",
+      "name": "GeoJSON"
+    },
+    {
+      "domain": "geonetnz_quakes",
+      "name": "GeoNet NZ Quakes"
+    },
+    {
+      "domain": "geonetnz_volcano",
+      "name": "GeoNet NZ Volcano"
+    },
+    {
+      "domain": "geo_rss_events",
+      "name": "GeoRSS"
+    },
+    {
+      "domain": "zamg",
+      "name": "GeoSphere Austria"
+    },
+    {
+      "domain": "geosphere_austria_warnings",
+      "name": "GeoSphere Austria Warnings"
+    },
+    {
+      "domain": "ghost",
+      "name": "Ghost"
+    },
+    {
+      "domain": "gios",
+      "name": "GIOŚ"
+    },
+    {
+      "domain": "github",
+      "name": "GitHub"
+    },
+    {
+      "domain": "gitlab_ci",
+      "name": "GitLab-CI"
+    },
+    {
+      "domain": "glances",
+      "name": "Glances"
+    },
+    {
+      "domain": "gc100",
+      "name": "Global Caché GC-100"
+    },
+    {
+      "domain": "itach",
+      "name": "Global Caché iTach TCP/IP to IR"
+    },
+    {
+      "domain": "gdacs",
+      "name": "Global Disaster Alert and Coordination System (GDACS)"
+    },
+    {
+      "domain": "goalzero",
+      "name": "Goal Zero Yeti"
+    },
+    {
+      "domain": "gogogate2",
+      "name": "Gogogate2 and ismartgate"
+    },
+    {
+      "domain": "goodwe",
+      "name": "GoodWe Inverter"
+    },
+    {
+      "domain": "google_air_quality",
+      "name": "Google Air Quality"
+    },
+    {
+      "domain": "google_assistant_sdk",
+      "name": "Google Assistant SDK"
+    },
+    {
+      "domain": "google",
+      "name": "Google Calendar"
+    },
+    {
+      "domain": "cast",
+      "name": "Google Cast"
+    },
+    {
+      "domain": "google_cloud",
+      "name": "Google Cloud"
+    },
+    {
+      "domain": "google_drive",
+      "name": "Google Drive"
+    },
+    {
+      "domain": "google_generative_ai_conversation",
+      "name": "Google Gemini"
+    },
+    {
+      "domain": "google_health",
+      "name": "Google Health"
+    },
+    {
+      "domain": "google_mail",
+      "name": "Google Mail"
+    },
+    {
+      "domain": "google_maps",
+      "name": "Google Maps"
+    },
+    {
+      "domain": "google_travel_time",
+      "name": "Google Maps Travel Time"
+    },
+    {
+      "domain": "nest",
+      "name": "Google Nest"
+    },
+    {
+      "domain": "google_photos",
+      "name": "Google Photos"
+    },
+    {
+      "domain": "google_pubsub",
+      "name": "Google Pub/Sub"
+    },
+    {
+      "domain": "google_sheets",
+      "name": "Google Sheets"
+    },
+    {
+      "domain": "google_tasks",
+      "name": "Google Tasks"
+    },
+    {
+      "domain": "google_translate",
+      "name": "Google Translate text-to-speech"
+    },
+    {
+      "domain": "google_weather",
+      "name": "Google Weather"
+    },
+    {
+      "domain": "google_wifi",
+      "name": "Google Wifi"
+    },
+    {
+      "domain": "govee_ble",
+      "name": "Govee Bluetooth"
+    },
+    {
+      "domain": "govee_light_local",
+      "name": "Govee lights local"
+    },
+    {
+      "domain": "gpsd",
+      "name": "GPSD"
+    },
+    {
+      "domain": "gpslogger",
+      "name": "GPSLogger"
+    },
+    {
+      "domain": "graphite",
+      "name": "Graphite"
+    },
+    {
+      "domain": "gree",
+      "name": "Gree Climate"
+    },
+    {
+      "domain": "green_planet_energy",
+      "name": "Green Planet Energy"
+    },
+    {
+      "domain": "greencell",
+      "name": "Greencell"
+    },
+    {
+      "domain": "greeneye_monitor",
+      "name": "GreenEye Monitor (GEM)"
+    },
+    {
+      "domain": "group",
+      "name": "Group"
+    },
+    {
+      "domain": "growatt_server",
+      "name": "Growatt"
+    },
+    {
+      "domain": "guntamatic",
+      "name": "Guntamatic"
+    },
+    {
+      "domain": "habitica",
+      "name": "Habitica"
+    },
+    {
+      "domain": "hanna",
+      "name": "Hanna"
+    },
+    {
+      "domain": "snoo",
+      "name": "Happiest Baby Snoo"
+    },
+    {
+      "domain": "harbor",
+      "name": "Harbor Sleep"
+    },
+    {
+      "domain": "harman_kardon_avr",
+      "name": "Harman Kardon AVR"
+    },
+    {
+      "domain": "harman_luxury",
+      "name": "Harman Luxury Audio"
+    },
+    {
+      "domain": "haveibeenpwned",
+      "name": "HaveIBeenPwned"
+    },
+    {
+      "domain": "omnilogic",
+      "name": "Hayward Omnilogic"
+    },
+    {
+      "domain": "hddtemp",
+      "name": "hddtemp"
+    },
+    {
+      "domain": "hdfury",
+      "name": "HDFury"
+    },
+    {
+      "domain": "hdmi_cec",
+      "name": "HDMI-CEC"
+    },
+    {
+      "domain": "heatmiser",
+      "name": "Heatmiser"
+    },
+    {
+      "domain": "hegel",
+      "name": "Hegel Amplifier"
+    },
+    {
+      "domain": "helty",
+      "name": "Helty Flow"
+    },
+    {
+      "domain": "here_travel_time",
+      "name": "HERE Travel Time"
+    },
+    {
+      "domain": "x10",
+      "name": "Heyu X10"
+    },
+    {
+      "domain": "hlk_sw16",
+      "name": "Hi-Link HLK-SW16"
+    },
+    {
+      "domain": "hikvision",
+      "name": "Hikvision"
+    },
+    {
+      "domain": "hikvisioncam",
+      "name": "Hikvision"
+    },
+    {
+      "domain": "hisense_aehw4a1",
+      "name": "Hisense AEH-W4A1"
+    },
+    {
+      "domain": "history_stats",
+      "name": "History Stats"
+    },
+    {
+      "domain": "hive",
+      "name": "Hive"
+    },
+    {
+      "domain": "holiday",
+      "name": "Holiday"
+    },
+    {
+      "domain": "analytics_insights",
+      "name": "Home Assistant Analytics Insights"
+    },
+    {
+      "domain": "ios",
+      "name": "Home Assistant iOS"
+    },
+    {
+      "domain": "hassio",
+      "name": "Home Assistant Supervisor"
+    },
+    {
+      "domain": "home_connect",
+      "name": "Home Connect"
+    },
+    {
+      "domain": "homee",
+      "name": "Homee"
+    },
+    {
+      "domain": "homekit",
+      "name": "HomeKit Bridge"
+    },
+    {
+      "domain": "homekit_controller",
+      "name": "HomeKit Device"
+    },
+    {
+      "domain": "gentex_homelink",
+      "name": "HomeLink"
+    },
+    {
+      "domain": "homematic",
+      "name": "Homematic"
+    },
+    {
+      "domain": "homematicip_cloud",
+      "name": "HomematicIP Cloud"
+    },
+    {
+      "domain": "homevolt",
+      "name": "Homevolt"
+    },
+    {
+      "domain": "homewizard",
+      "name": "HomeWizard"
+    },
+    {
+      "domain": "lyric",
+      "name": "Honeywell Lyric"
+    },
+    {
+      "domain": "honeywell_string_lights",
+      "name": "Honeywell String Lights"
+    },
+    {
+      "domain": "evohome",
+      "name": "Honeywell Total Connect Comfort (Europe)"
+    },
+    {
+      "domain": "honeywell",
+      "name": "Honeywell Total Connect Comfort (US)"
+    },
+    {
+      "domain": "hko",
+      "name": "Hong Kong Observatory"
+    },
+    {
+      "domain": "hp_ilo",
+      "name": "HP Integrated Lights-Out (ILO)"
+    },
+    {
+      "domain": "html5",
+      "name": "HTML5 Push Notifications"
+    },
+    {
+      "domain": "huawei_lte",
+      "name": "Huawei LTE"
+    },
+    {
+      "domain": "hunterdouglas_powerview",
+      "name": "Hunter Douglas PowerView"
+    },
+    {
+      "domain": "hydrawise",
+      "name": "Hunter Hydrawise"
+    },
+    {
+      "domain": "husqvarna_automower",
+      "name": "Husqvarna Automower"
+    },
+    {
+      "domain": "husqvarna_automower_ble",
+      "name": "Husqvarna Automower BLE"
+    },
+    {
+      "domain": "huum",
+      "name": "Huum"
+    },
+    {
+      "domain": "hvv_departures",
+      "name": "HVV Departures"
+    },
+    {
+      "domain": "hyperion",
+      "name": "Hyperion"
+    },
+    {
+      "domain": "hypontech",
+      "name": "Hypontech Cloud"
+    },
+    {
+      "domain": "iammeter",
+      "name": "IamMeter"
+    },
+    {
+      "domain": "ibeacon",
+      "name": "iBeacon Tracker"
+    },
+    {
+      "domain": "idrive_e2",
+      "name": "IDrive e2"
+    },
+    {
+      "domain": "idteck_prox",
+      "name": "IDTECK Proximity Reader"
+    },
+    {
+      "domain": "ifttt",
+      "name": "IFTTT"
+    },
+    {
+      "domain": "iglo",
+      "name": "iGlo"
+    },
+    {
+      "domain": "igloohome",
+      "name": "igloohome"
+    },
+    {
+      "domain": "ign_sismologia",
+      "name": "IGN Sismología"
+    },
+    {
+      "domain": "ihc",
+      "name": "IHC Controller"
+    },
+    {
+      "domain": "idasen_desk",
+      "name": "IKEA Idasen Desk"
+    },
+    {
+      "domain": "tradfri",
+      "name": "IKEA TRÅDFRI"
+    },
+    {
+      "domain": "imap",
+      "name": "IMAP"
+    },
+    {
+      "domain": "imeon_inverter",
+      "name": "Imeon Inverter"
+    },
+    {
+      "domain": "imgw_pib",
+      "name": "IMGW-PIB"
+    },
+    {
+      "domain": "immich",
+      "name": "Immich"
+    },
+    {
+      "domain": "imou",
+      "name": "Imou"
+    },
+    {
+      "domain": "improv_ble",
+      "name": "Improv via BLE"
+    },
+    {
+      "domain": "indevolt",
+      "name": "Indevolt"
+    },
+    {
+      "domain": "inels",
+      "name": "iNELS"
+    },
+    {
+      "domain": "discovergy",
+      "name": "inexogy"
+    },
+    {
+      "domain": "influxdb",
+      "name": "InfluxDB"
+    },
+    {
+      "domain": "inkbird",
+      "name": "INKBIRD"
+    },
+    {
+      "domain": "input_boolean",
+      "name": "Input boolean"
+    },
+    {
+      "domain": "input_button",
+      "name": "Input button"
+    },
+    {
+      "domain": "input_datetime",
+      "name": "Input Datetime"
+    },
+    {
+      "domain": "input_number",
+      "name": "Input number"
+    },
+    {
+      "domain": "input_select",
+      "name": "Input select"
+    },
+    {
+      "domain": "input_text",
+      "name": "Input text"
+    },
+    {
+      "domain": "insteon",
+      "name": "Insteon"
+    },
+    {
+      "domain": "ipma",
+      "name": "Instituto Português do Mar e Atmosfera (IPMA)"
+    },
+    {
+      "domain": "integration",
+      "name": "Integral"
+    },
+    {
+      "domain": "intelliclima",
+      "name": "IntelliClima"
+    },
+    {
+      "domain": "intellifire",
+      "name": "IntelliFire"
+    },
+    {
+      "domain": "intent_script",
+      "name": "Intent Script"
+    },
+    {
+      "domain": "incomfort",
+      "name": "Intergas gateway"
+    },
+    {
+      "domain": "iss",
+      "name": "International Space Station (ISS)"
+    },
+    {
+      "domain": "ipp",
+      "name": "Internet Printing Protocol (IPP)"
+    },
+    {
+      "domain": "intesishome",
+      "name": "IntesisHome"
+    },
+    {
+      "domain": "iometer",
+      "name": "IOmeter"
+    },
+    {
+      "domain": "iotawatt",
+      "name": "IoTaWatt"
+    },
+    {
+      "domain": "iotty",
+      "name": "iotty"
+    },
+    {
+      "domain": "iperf3",
+      "name": "Iperf3"
+    },
+    {
+      "domain": "iqvia",
+      "name": "IQVIA"
+    },
+    {
+      "domain": "irish_rail_transport",
+      "name": "Irish Rail Transport"
+    },
+    {
+      "domain": "irm_kmi",
+      "name": "IRM KMI Weather Belgium"
+    },
+    {
+      "domain": "roomba",
+      "name": "iRobot Roomba and Braava"
+    },
+    {
+      "domain": "iron_os",
+      "name": "IronOS"
+    },
+    {
+      "domain": "iskra",
+      "name": "iskra"
+    },
+    {
+      "domain": "islamic_prayer_times",
+      "name": "Islamic Prayer Times"
+    },
+    {
+      "domain": "israel_rail",
+      "name": "Israel Railways"
+    },
+    {
+      "domain": "ista_ecotrend",
+      "name": "ista EcoTrend"
+    },
+    {
+      "domain": "ituran",
+      "name": "Ituran"
+    },
+    {
+      "domain": "izone",
+      "name": "iZone"
+    },
+    {
+      "domain": "xmpp",
+      "name": "Jabber (XMPP)"
+    },
+    {
+      "domain": "iaqualink",
+      "name": "Jandy iAquaLink"
+    },
+    {
+      "domain": "jellyfin",
+      "name": "Jellyfin"
+    },
+    {
+      "domain": "jewish_calendar",
+      "name": "Jewish Calendar"
+    },
+    {
+      "domain": "joaoapps_join",
+      "name": "Joaoapps Join"
+    },
+    {
+      "domain": "justnimbus",
+      "name": "JustNimbus"
+    },
+    {
+      "domain": "jvc_projector",
+      "name": "JVC Projector"
+    },
+    {
+      "domain": "kaiterra",
+      "name": "Kaiterra"
+    },
+    {
+      "domain": "kaleidescape",
+      "name": "Kaleidescape"
+    },
+    {
+      "domain": "kankun",
+      "name": "Kankun"
+    },
+    {
+      "domain": "karakeep",
+      "name": "Karakeep"
+    },
+    {
+      "domain": "keba",
+      "name": "Keba Charging Station"
+    },
+    {
+      "domain": "keenetic_ndms2",
+      "name": "Keenetic NDMS2 Router"
+    },
+    {
+      "domain": "kef",
+      "name": "KEF"
+    },
+    {
+      "domain": "kegtron",
+      "name": "Kegtron"
+    },
+    {
+      "domain": "keyboard_remote",
+      "name": "Keyboard Remote"
+    },
+    {
+      "domain": "keymitt_ble",
+      "name": "Keymitt MicroBot Push"
+    },
+    {
+      "domain": "kiosker",
+      "name": "Kiosker"
+    },
+    {
+      "domain": "kira",
+      "name": "Kira"
+    },
+    {
+      "domain": "kiwi",
+      "name": "KIWI"
+    },
+    {
+      "domain": "klik_aan_klik_uit",
+      "name": "KlikAanKlikUit"
+    },
+    {
+      "domain": "kmtronic",
+      "name": "KMtronic"
+    },
+    {
+      "domain": "knocki",
+      "name": "Knocki"
+    },
+    {
+      "domain": "knx",
+      "name": "KNX"
+    },
+    {
+      "domain": "kodi",
+      "name": "Kodi"
+    },
+    {
+      "domain": "kostal_plenticore",
+      "name": "Kostal Plenticore Solar Inverter"
+    },
+    {
+      "domain": "kraken",
+      "name": "Kraken"
+    },
+    {
+      "domain": "kulersky",
+      "name": "Kuler Sky"
+    },
+    {
+      "domain": "kwb",
+      "name": "KWB Easyfire"
+    },
+    {
+      "domain": "lamarzocco",
+      "name": "La Marzocco"
+    },
+    {
+      "domain": "lacrosse",
+      "name": "LaCrosse"
+    },
+    {
+      "domain": "lacrosse_view",
+      "name": "LaCrosse View"
+    },
+    {
+      "domain": "lw12wifi",
+      "name": "LAGUTE LW-12"
+    },
+    {
+      "domain": "lametric",
+      "name": "LaMetric"
+    },
+    {
+      "domain": "landisgyr_heat_meter",
+      "name": "Landis+Gyr Heat Meter"
+    },
+    {
+      "domain": "lastfm",
+      "name": "Last.fm"
+    },
+    {
+      "domain": "launch_library",
+      "name": "Launch Library"
+    },
+    {
+      "domain": "laundrify",
+      "name": "laundrify"
+    },
+    {
+      "domain": "lcn",
+      "name": "LCN"
+    },
+    {
+      "domain": "ld2410_ble",
+      "name": "LD2410 BLE"
+    },
+    {
+      "domain": "leaone",
+      "name": "LeaOne"
+    },
+    {
+      "domain": "led_ble",
+      "name": "LED BLE"
+    },
+    {
+      "domain": "led_infrared",
+      "name": "LED Infrared"
+    },
+    {
+      "domain": "lektrico",
+      "name": "Lektrico Charging Station"
+    },
+    {
+      "domain": "letpot",
+      "name": "LetPot"
+    },
+    {
+      "domain": "decora_wifi",
+      "name": "Leviton Decora Wi-Fi"
+    },
+    {
+      "domain": "leviton_z_wave",
+      "name": "Leviton Z-Wave"
+    },
+    {
+      "domain": "lg_infrared",
+      "name": "LG Infrared"
+    },
+    {
+      "domain": "lg_netcast",
+      "name": "LG Netcast"
+    },
+    {
+      "domain": "lg_soundbar",
+      "name": "LG Soundbars"
+    },
+    {
+      "domain": "lg_thinq",
+      "name": "LG ThinQ"
+    },
+    {
+      "domain": "lg_tv_rs232",
+      "name": "LG TV via Serial"
+    },
+    {
+      "domain": "webostv",
+      "name": "LG webOS TV"
+    },
+    {
+      "domain": "libre_hardware_monitor",
+      "name": "Libre Hardware Monitor"
+    },
+    {
+      "domain": "lichess",
+      "name": "Lichess"
+    },
+    {
+      "domain": "lidarr",
+      "name": "Lidarr"
+    },
+    {
+      "domain": "liebherr",
+      "name": "Liebherr"
+    },
+    {
+      "domain": "lifx",
+      "name": "LIFX"
+    },
+    {
+      "domain": "lifx_cloud",
+      "name": "LIFX Cloud"
+    },
+    {
+      "domain": "lightwave",
+      "name": "Lightwave"
+    },
+    {
+      "domain": "limitlessled",
+      "name": "LimitlessLED"
+    },
+    {
+      "domain": "linkplay",
+      "name": "LinkPlay"
+    },
+    {
+      "domain": "linksys_smart",
+      "name": "Linksys Smart Wi-Fi"
+    },
+    {
+      "domain": "openhome",
+      "name": "Linn / OpenHome"
+    },
+    {
+      "domain": "linode",
+      "name": "Linode"
+    },
+    {
+      "domain": "linux_battery",
+      "name": "Linux Battery"
+    },
+    {
+      "domain": "litejet",
+      "name": "LiteJet"
+    },
+    {
+      "domain": "litellm",
+      "name": "LiteLLM"
+    },
+    {
+      "domain": "livisi",
+      "name": "LIVISI Smart Home"
+    },
+    {
+      "domain": "llama_cpp",
+      "name": "llama.cpp"
+    },
+    {
+      "domain": "llamalab_automate",
+      "name": "LlamaLab Automate"
+    },
+    {
+      "domain": "local_calendar",
+      "name": "Local calendar"
+    },
+    {
+      "domain": "local_file",
+      "name": "Local file"
+    },
+    {
+      "domain": "local_ip",
+      "name": "Local IP Address"
+    },
+    {
+      "domain": "local_todo",
+      "name": "Local to-do"
+    },
+    {
+      "domain": "locative",
+      "name": "Locative"
+    },
+    {
+      "domain": "harmony",
+      "name": "Logitech Harmony Hub"
+    },
+    {
+      "domain": "lojack",
+      "name": "LoJack"
+    },
+    {
+      "domain": "london_air",
+      "name": "London Air"
+    },
+    {
+      "domain": "london_underground",
+      "name": "London Underground"
+    },
+    {
+      "domain": "lookin",
+      "name": "LOOKin"
+    },
+    {
+      "domain": "loqed",
+      "name": "LOQED Touch Smart Lock"
+    },
+    {
+      "domain": "lunatone",
+      "name": "Lunatone"
+    },
+    {
+      "domain": "lupusec",
+      "name": "Lupus Electronics LUPUSEC"
+    },
+    {
+      "domain": "lutron",
+      "name": "Lutron"
+    },
+    {
+      "domain": "lutron_caseta",
+      "name": "Lutron Caséta"
+    },
+    {
+      "domain": "homeworks",
+      "name": "Lutron Homeworks"
+    },
+    {
+      "domain": "lyngdorf",
+      "name": "Lyngdorf"
+    },
+    {
+      "domain": "madvr",
+      "name": "madVR Envy"
+    },
+    {
+      "domain": "flux_led",
+      "name": "Magic Home"
+    },
+    {
+      "domain": "mailgun",
+      "name": "Mailgun"
+    },
+    {
+      "domain": "manual",
+      "name": "Manual Alarm control panel"
+    },
+    {
+      "domain": "manual_mqtt",
+      "name": "Manual MQTT Alarm control panel"
+    },
+    {
+      "domain": "marantz_infrared",
+      "name": "Marantz Infrared"
+    },
+    {
+      "domain": "marytts",
+      "name": "MaryTTS"
+    },
+    {
+      "domain": "mastodon",
+      "name": "Mastodon"
+    },
+    {
+      "domain": "matrix",
+      "name": "Matrix"
+    },
+    {
+      "domain": "matter",
+      "name": "Matter"
+    },
+    {
+      "domain": "mealie",
+      "name": "Mealie"
+    },
+    {
+      "domain": "meater",
+      "name": "Meater"
+    },
+    {
+      "domain": "medcom_ble",
+      "name": "Medcom Bluetooth"
+    },
+    {
+      "domain": "media_extractor",
+      "name": "Media extractor"
+    },
+    {
+      "domain": "mediaroom",
+      "name": "Mediaroom"
+    },
+    {
+      "domain": "melcloud",
+      "name": "MELCloud"
+    },
+    {
+      "domain": "melcloud_home",
+      "name": "MELCloud Home"
+    },
+    {
+      "domain": "melissa",
+      "name": "Melissa"
+    },
+    {
+      "domain": "melnor",
+      "name": "Melnor Bluetooth"
+    },
+    {
+      "domain": "raincloud",
+      "name": "Melnor RainCloud"
+    },
+    {
+      "domain": "meraki",
+      "name": "Meraki"
+    },
+    {
+      "domain": "message_bird",
+      "name": "MessageBird"
+    },
+    {
+      "domain": "met_eireann",
+      "name": "Met Éireann"
+    },
+    {
+      "domain": "metoffice",
+      "name": "Met Office"
+    },
+    {
+      "domain": "meteo_france",
+      "name": "Météo-France"
+    },
+    {
+      "domain": "meteo_lt",
+      "name": "Meteo.lt"
+    },
+    {
+      "domain": "meteoalarm",
+      "name": "MeteoAlarm"
+    },
+    {
+      "domain": "meteoclimatic",
+      "name": "Meteoclimatic"
+    },
+    {
+      "domain": "met",
+      "name": "Meteorologisk institutt (Met.no)"
+    },
+    {
+      "domain": "microbees",
+      "name": "microBees"
+    },
+    {
+      "domain": "microsoft",
+      "name": "Microsoft Text-to-Speech (TTS)"
+    },
+    {
+      "domain": "midea",
+      "name": "Midea"
+    },
+    {
+      "domain": "ccm15",
+      "name": "Midea ccm15 AC Controller"
+    },
+    {
+      "domain": "miele",
+      "name": "Miele"
+    },
+    {
+      "domain": "mikrotik",
+      "name": "MikroTik"
+    },
+    {
+      "domain": "mill",
+      "name": "Mill"
+    },
+    {
+      "domain": "min_max",
+      "name": "Min/Max"
+    },
+    {
+      "domain": "minecraft_server",
+      "name": "Minecraft Server"
+    },
+    {
+      "domain": "minio",
+      "name": "Minio"
+    },
+    {
+      "domain": "point",
+      "name": "Minut Point"
+    },
+    {
+      "domain": "mitsubishi_comfort",
+      "name": "Mitsubishi Comfort"
+    },
+    {
+      "domain": "mjpeg",
+      "name": "MJPEG IP Camera"
+    },
+    {
+      "domain": "moat",
+      "name": "Moat"
+    },
+    {
+      "domain": "mobile_app",
+      "name": "Mobile App"
+    },
+    {
+      "domain": "mochad",
+      "name": "Mochad"
+    },
+    {
+      "domain": "modbus",
+      "name": "Modbus"
+    },
+    {
+      "domain": "mcp",
+      "name": "Model Context Protocol"
+    },
+    {
+      "domain": "mcp_server",
+      "name": "Model Context Protocol Server"
+    },
+    {
+      "domain": "modern_forms",
+      "name": "Modern Forms"
+    },
+    {
+      "domain": "moehlenhoff_alpha2",
+      "name": "Möhlenhoff Alpha 2"
+    },
+    {
+      "domain": "mold_indicator",
+      "name": "Mold Indicator"
+    },
+    {
+      "domain": "monarch_money",
+      "name": "Monarch Money"
+    },
+    {
+      "domain": "monoprice",
+      "name": "Monoprice 6-Zone Amplifier"
+    },
+    {
+      "domain": "blackbird",
+      "name": "Monoprice Blackbird Matrix Switch"
+    },
+    {
+      "domain": "monzo",
+      "name": "Monzo"
+    },
+    {
+      "domain": "moon",
+      "name": "Moon"
+    },
+    {
+      "domain": "mopeka",
+      "name": "Mopeka"
+    },
+    {
+      "domain": "motion_blinds",
+      "name": "Motionblinds"
+    },
+    {
+      "domain": "motionblinds_ble",
+      "name": "Motionblinds Bluetooth"
+    },
+    {
+      "domain": "motioneye",
+      "name": "motionEye"
+    },
+    {
+      "domain": "mqtt",
+      "name": "MQTT"
+    },
+    {
+      "domain": "mqtt_eventstream",
+      "name": "MQTT Eventstream"
+    },
+    {
+      "domain": "mqtt_json",
+      "name": "MQTT JSON"
+    },
+    {
+      "domain": "mqtt_room",
+      "name": "MQTT room presence"
+    },
+    {
+      "domain": "mqtt_statestream",
+      "name": "MQTT Statestream"
+    },
+    {
+      "domain": "mta",
+      "name": "MTA New York City Transit"
+    },
+    {
+      "domain": "mullvad",
+      "name": "Mullvad VPN"
+    },
+    {
+      "domain": "music_assistant",
+      "name": "Music Assistant"
+    },
+    {
+      "domain": "mpd",
+      "name": "Music Player Daemon (MPD)"
+    },
+    {
+      "domain": "yamaha_musiccast",
+      "name": "MusicCast"
+    },
+    {
+      "domain": "mutesync",
+      "name": "mutesync"
+    },
+    {
+      "domain": "mvglive",
+      "name": "MVG"
+    },
+    {
+      "domain": "myneomitis",
+      "name": "MyNeomitis"
+    },
+    {
+      "domain": "mysensors",
+      "name": "MySensors"
+    },
+    {
+      "domain": "mystrom",
+      "name": "myStrom"
+    },
+    {
+      "domain": "mythicbeastsdns",
+      "name": "Mythic Beasts DNS"
+    },
+    {
+      "domain": "myuplink",
+      "name": "myUplink"
+    },
+    {
+      "domain": "nad",
+      "name": "NAD"
+    },
+    {
+      "domain": "namecheapdns",
+      "name": "Namecheap DynamicDNS"
+    },
+    {
+      "domain": "nanoleaf",
+      "name": "Nanoleaf"
+    },
+    {
+      "domain": "nasweb",
+      "name": "NASweb"
+    },
+    {
+      "domain": "nws",
+      "name": "National Weather Service (NWS)"
+    },
+    {
+      "domain": "neato",
+      "name": "Neato Botvac"
+    },
+    {
+      "domain": "nederlandse_spoorwegen",
+      "name": "Nederlandse Spoorwegen (NS)"
+    },
+    {
+      "domain": "neopool",
+      "name": "NeoPool"
+    },
+    {
+      "domain": "ness_alarm",
+      "name": "Ness Alarm"
+    },
+    {
+      "domain": "netatmo",
+      "name": "Netatmo"
+    },
+    {
+      "domain": "netdata",
+      "name": "Netdata"
+    },
+    {
+      "domain": "netgear",
+      "name": "NETGEAR"
+    },
+    {
+      "domain": "netgear_lte",
+      "name": "NETGEAR LTE"
+    },
+    {
+      "domain": "netio",
+      "name": "Netio"
+    },
+    {
+      "domain": "nam",
+      "name": "Nettigo Air Monitor"
+    },
+    {
+      "domain": "nut",
+      "name": "Network UPS Tools (NUT)"
+    },
+    {
+      "domain": "neurio_energy",
+      "name": "Neurio energy"
+    },
+    {
+      "domain": "nexia",
+      "name": "Nexia/American Standard/Trane"
+    },
+    {
+      "domain": "nextbus",
+      "name": "NextBus"
+    },
+    {
+      "domain": "nextcloud",
+      "name": "Nextcloud"
+    },
+    {
+      "domain": "nextdns",
+      "name": "NextDNS"
+    },
+    {
+      "domain": "nibe_heatpump",
+      "name": "Nibe Heat Pump"
+    },
+    {
+      "domain": "nice_go",
+      "name": "Nice G.O."
+    },
+    {
+      "domain": "nightscout",
+      "name": "Nightscout"
+    },
+    {
+      "domain": "niko_home_control",
+      "name": "Niko Home Control"
+    },
+    {
+      "domain": "nina",
+      "name": "NINA"
+    },
+    {
+      "domain": "nintendo_parental_controls",
+      "name": "Nintendo Switch parental controls"
+    },
+    {
+      "domain": "nissan_leaf",
+      "name": "Nissan Leaf"
+    },
+    {
+      "domain": "nmap_tracker",
+      "name": "Nmap Tracker"
+    },
+    {
+      "domain": "nmbs",
+      "name": "NMBS"
+    },
+    {
+      "domain": "no_ip",
+      "name": "No-IP.com"
+    },
+    {
+      "domain": "noaa_tides",
+      "name": "NOAA Tides"
+    },
+    {
+      "domain": "nobo_hub",
+      "name": "Nobø Ecohub"
+    },
+    {
+      "domain": "nordpool",
+      "name": "Nord Pool"
+    },
+    {
+      "domain": "nilu",
+      "name": "Norwegian Institute for Air Research (NILU)"
+    },
+    {
+      "domain": "nfandroidtv",
+      "name": "Notifications for Android TV / Fire TV"
+    },
+    {
+      "domain": "notify_events",
+      "name": "Notify.Events"
+    },
+    {
+      "domain": "notion",
+      "name": "Notion"
+    },
+    {
+      "domain": "novy_cooker_hood",
+      "name": "Novy Cooker Hood"
+    },
+    {
+      "domain": "nrgkick",
+      "name": "NRGkick"
+    },
+    {
+      "domain": "nsw_fuel_station",
+      "name": "NSW Fuel Station Price"
+    },
+    {
+      "domain": "nsw_rural_fire_service_feed",
+      "name": "NSW Rural Fire Service Incidents"
+    },
+    {
+      "domain": "ntfy",
+      "name": "ntfy"
+    },
+    {
+      "domain": "nuheat",
+      "name": "NuHeat"
+    },
+    {
+      "domain": "nuki",
+      "name": "Nuki Bridge"
+    },
+    {
+      "domain": "numato",
+      "name": "Numato USB GPIO Expander"
+    },
+    {
+      "domain": "senz",
+      "name": "nVent RAYCHEM SENZ"
+    },
+    {
+      "domain": "nx584",
+      "name": "NX584"
+    },
+    {
+      "domain": "nyt_games",
+      "name": "NYT Games"
+    },
+    {
+      "domain": "nzbget",
+      "name": "NZBGet"
+    },
+    {
+      "domain": "oasa_telematics",
+      "name": "OASA Telematics"
+    },
+    {
+      "domain": "obihai",
+      "name": "Obihai"
+    },
+    {
+      "domain": "octoprint",
+      "name": "OctoPrint"
+    },
+    {
+      "domain": "ohmconnect",
+      "name": "OhmConnect"
+    },
+    {
+      "domain": "ohme",
+      "name": "Ohme"
+    },
+    {
+      "domain": "ollama",
+      "name": "Ollama"
+    },
+    {
+      "domain": "norway_air",
+      "name": "Om Luftkvalitet i Norge (Norway Air)"
+    },
+    {
+      "domain": "ombi",
+      "name": "Ombi"
+    },
+    {
+      "domain": "omie",
+      "name": "OMIE - Spain and Portugal electricity prices"
+    },
+    {
+      "domain": "ondilo_ico",
+      "name": "Ondilo ICO"
+    },
+    {
+      "domain": "otp",
+      "name": "One-Time Password (OTP)"
+    },
+    {
+      "domain": "onedrive",
+      "name": "OneDrive"
+    },
+    {
+      "domain": "onedrive_for_business",
+      "name": "OneDrive for Business"
+    },
+    {
+      "domain": "onkyo",
+      "name": "Onkyo"
+    },
+    {
+      "domain": "onvif",
+      "name": "ONVIF"
+    },
+    {
+      "domain": "openerz",
+      "name": "Open ERZ"
+    },
+    {
+      "domain": "openexchangerates",
+      "name": "Open Exchange Rates"
+    },
+    {
+      "domain": "openhardwaremonitor",
+      "name": "Open Hardware Monitor"
+    },
+    {
+      "domain": "open_meteo",
+      "name": "Open-Meteo"
+    },
+    {
+      "domain": "openai_conversation",
+      "name": "OpenAI"
+    },
+    {
+      "domain": "openalpr_cloud",
+      "name": "OpenALPR Cloud"
+    },
+    {
+      "domain": "opendisplay",
+      "name": "OpenDisplay"
+    },
+    {
+      "domain": "oem",
+      "name": "OpenEnergyMonitor WiFi Thermostat"
+    },
+    {
+      "domain": "openevse",
+      "name": "OpenEVSE"
+    },
+    {
+      "domain": "opengarage",
+      "name": "OpenGarage"
+    },
+    {
+      "domain": "openrgb",
+      "name": "OpenRGB"
+    },
+    {
+      "domain": "open_router",
+      "name": "OpenRouter"
+    },
+    {
+      "domain": "opensensemap",
+      "name": "openSenseMap"
+    },
+    {
+      "domain": "opensky",
+      "name": "OpenSky Network"
+    },
+    {
+      "domain": "opentherm_gw",
+      "name": "OpenTherm Gateway"
+    },
+    {
+      "domain": "otbr",
+      "name": "OpenThread Border Router"
+    },
+    {
+      "domain": "openuv",
+      "name": "OpenUV"
+    },
+    {
+      "domain": "openweathermap",
+      "name": "OpenWeatherMap"
+    },
+    {
+      "domain": "luci",
+      "name": "OpenWrt (luci)"
+    },
+    {
+      "domain": "ubus",
+      "name": "OpenWrt (ubus)"
+    },
+    {
+      "domain": "opnsense",
+      "name": "OPNsense"
+    },
+    {
+      "domain": "opower",
+      "name": "Opower"
+    },
+    {
+      "domain": "opple",
+      "name": "Opple"
+    },
+    {
+      "domain": "oralb",
+      "name": "Oral-B"
+    },
+    {
+      "domain": "oru",
+      "name": "Orange and Rockland Utility (ORU)"
+    },
+    {
+      "domain": "orvibo",
+      "name": "Orvibo"
+    },
+    {
+      "domain": "osoenergy",
+      "name": "OSO Energy"
+    },
+    {
+      "domain": "osramlightify",
+      "name": "Osramlightify"
+    },
+    {
+      "domain": "ouman_eh_800",
+      "name": "Ouman EH-800"
+    },
+    {
+      "domain": "ourgroceries",
+      "name": "OurGroceries"
+    },
+    {
+      "domain": "overkiz",
+      "name": "Overkiz"
+    },
+    {
+      "domain": "ovhcloud_ai_endpoints",
+      "name": "OVHcloud AI Endpoints"
+    },
+    {
+      "domain": "ovo_energy",
+      "name": "OVO Energy"
+    },
+    {
+      "domain": "forked_daapd",
+      "name": "OwnTone"
+    },
+    {
+      "domain": "owntracks",
+      "name": "OwnTracks"
+    },
+    {
+      "domain": "p1_monitor",
+      "name": "P1 Monitor"
+    },
+    {
+      "domain": "futurenow",
+      "name": "P5 FutureNow"
+    },
+    {
+      "domain": "paj_gps",
+      "name": "PAJ GPS"
+    },
+    {
+      "domain": "palazzetti",
+      "name": "Palazzetti"
+    },
+    {
+      "domain": "panasonic_bluray",
+      "name": "Panasonic Blu-Ray Player"
+    },
+    {
+      "domain": "panasonic_viera",
+      "name": "Panasonic Viera"
+    },
+    {
+      "domain": "paperless_ngx",
+      "name": "Paperless-ngx"
+    },
+    {
+      "domain": "peblar",
+      "name": "Peblar"
+    },
+    {
+      "domain": "peco",
+      "name": "PECO Outage Counter"
+    },
+    {
+      "domain": "pegel_online",
+      "name": "PEGELONLINE"
+    },
+    {
+      "domain": "pencom",
+      "name": "Pencom"
+    },
+    {
+      "domain": "screenlogic",
+      "name": "Pentair ScreenLogic"
+    },
+    {
+      "domain": "pglab",
+      "name": "PG LAB Electronics"
+    },
+    {
+      "domain": "dynalite",
+      "name": "Philips Dynalite"
+    },
+    {
+      "domain": "hue",
+      "name": "Philips Hue"
+    },
+    {
+      "domain": "hue_ble",
+      "name": "Philips Hue BLE"
+    },
+    {
+      "domain": "philips_js",
+      "name": "Philips TV"
+    },
+    {
+      "domain": "modem_callerid",
+      "name": "Phone Modem"
+    },
+    {
+      "domain": "pi_hole",
+      "name": "Pi-hole"
+    },
+    {
+      "domain": "picnic",
+      "name": "Picnic"
+    },
+    {
+      "domain": "picotts",
+      "name": "Pico TTS"
+    },
+    {
+      "domain": "pilight",
+      "name": "Pilight"
+    },
+    {
+      "domain": "ping",
+      "name": "Ping (ICMP)"
+    },
+    {
+      "domain": "pioneer",
+      "name": "Pioneer"
+    },
+    {
+      "domain": "pjlink",
+      "name": "PJLink"
+    },
+    {
+      "domain": "plaato",
+      "name": "Plaato"
+    },
+    {
+      "domain": "plant",
+      "name": "Plant Monitor"
+    },
+    {
+      "domain": "playstation_network",
+      "name": "PlayStation Network"
+    },
+    {
+      "domain": "plex",
+      "name": "Plex Media Server"
+    },
+    {
+      "domain": "plugwise",
+      "name": "Plugwise"
+    },
+    {
+      "domain": "pocketcasts",
+      "name": "Pocket Casts"
+    },
+    {
+      "domain": "poolsense",
+      "name": "PoolSense"
+    },
+    {
+      "domain": "portainer",
+      "name": "Portainer"
+    },
+    {
+      "domain": "powerfox",
+      "name": "Powerfox Cloud"
+    },
+    {
+      "domain": "powerfox_local",
+      "name": "Powerfox Local"
+    },
+    {
+      "domain": "prana",
+      "name": "Prana"
+    },
+    {
+      "domain": "device_sun_light_trigger",
+      "name": "Presence-based lights"
+    },
+    {
+      "domain": "private_ble_device",
+      "name": "Private BLE Device"
+    },
+    {
+      "domain": "probe_plus",
+      "name": "Probe Plus"
+    },
+    {
+      "domain": "profiler",
+      "name": "Profiler"
+    },
+    {
+      "domain": "progettihwsw",
+      "name": "ProgettiHWSW Automation"
+    },
+    {
+      "domain": "proliphix",
+      "name": "Proliphix"
+    },
+    {
+      "domain": "prometheus",
+      "name": "Prometheus"
+    },
+    {
+      "domain": "prosegur",
+      "name": "Prosegur Alarm"
+    },
+    {
+      "domain": "prowl",
+      "name": "Prowl"
+    },
+    {
+      "domain": "proximity",
+      "name": "Proximity"
+    },
+    {
+      "domain": "proxmoxve",
+      "name": "Proxmox VE"
+    },
+    {
+      "domain": "prusalink",
+      "name": "PrusaLink"
+    },
+    {
+      "domain": "ptdevices",
+      "name": "PTDevices"
+    },
+    {
+      "domain": "pterodactyl",
+      "name": "Pterodactyl"
+    },
+    {
+      "domain": "pulseaudio_loopback",
+      "name": "PulseAudio Loopback"
+    },
+    {
+      "domain": "pure_energie",
+      "name": "Pure Energie"
+    },
+    {
+      "domain": "purpleair",
+      "name": "PurpleAir"
+    },
+    {
+      "domain": "push",
+      "name": "Push"
+    },
+    {
+      "domain": "pushbullet",
+      "name": "Pushbullet"
+    },
+    {
+      "domain": "pushover",
+      "name": "Pushover"
+    },
+    {
+      "domain": "pushsafer",
+      "name": "Pushsafer"
+    },
+    {
+      "domain": "pvoutput",
+      "name": "PVOutput"
+    },
+    {
+      "domain": "pyload",
+      "name": "pyLoad"
+    },
+    {
+      "domain": "python_script",
+      "name": "Python Scripts"
+    },
+    {
+      "domain": "qbittorrent",
+      "name": "qBittorrent"
+    },
+    {
+      "domain": "qbus",
+      "name": "Qbus"
+    },
+    {
+      "domain": "qingping",
+      "name": "Qingping"
+    },
+    {
+      "domain": "qnap",
+      "name": "QNAP"
+    },
+    {
+      "domain": "qnap_qsw",
+      "name": "QNAP QSW"
+    },
+    {
+      "domain": "qrcode",
+      "name": "QR Code"
+    },
+    {
+      "domain": "quantum_gateway",
+      "name": "Quantum Gateway"
+    },
+    {
+      "domain": "hr_energy_qube",
+      "name": "Qube heat pump"
+    },
+    {
+      "domain": "qld_bushfire",
+      "name": "Queensland Bushfire Alert"
+    },
+    {
+      "domain": "qvr_pro",
+      "name": "QVR Pro"
+    },
+    {
+      "domain": "qwikswitch",
+      "name": "QwikSwitch QSUSB"
+    },
+    {
+      "domain": "rabbitair",
+      "name": "Rabbit Air"
+    },
+    {
+      "domain": "rachio",
+      "name": "Rachio"
+    },
+    {
+      "domain": "radarr",
+      "name": "Radarr"
+    },
+    {
+      "domain": "radio_browser",
+      "name": "Radio Browser"
+    },
+    {
+      "domain": "radiotherm",
+      "name": "Radio Thermostat"
+    },
+    {
+      "domain": "rainbird",
+      "name": "Rain Bird"
+    },
+    {
+      "domain": "rainforest_eagle",
+      "name": "Rainforest Eagle"
+    },
+    {
+      "domain": "rainforest_raven",
+      "name": "Rainforest RAVEn"
+    },
+    {
+      "domain": "rainmachine",
+      "name": "RainMachine"
+    },
+    {
+      "domain": "random",
+      "name": "Random"
+    },
+    {
+      "domain": "rapt_ble",
+      "name": "RAPT Bluetooth"
+    },
+    {
+      "domain": "rpi_power",
+      "name": "Raspberry Pi Power Supply Checker"
+    },
+    {
+      "domain": "remote_rpi_gpio",
+      "name": "Raspberry Pi Remote GPIO"
+    },
+    {
+      "domain": "raspyrfm",
+      "name": "RaspyRFM"
+    },
+    {
+      "domain": "rdw",
+      "name": "RDW"
+    },
+    {
+      "domain": "rympro",
+      "name": "Read Your Meter Pro"
+    },
+    {
+      "domain": "recollect_waste",
+      "name": "ReCollect Waste"
+    },
+    {
+      "domain": "reddit",
+      "name": "Reddit"
+    },
+    {
+      "domain": "redgtech",
+      "name": "Redgtech"
+    },
+    {
+      "domain": "refoss",
+      "name": "Refoss"
+    },
+    {
+      "domain": "rehlko",
+      "name": "Rehlko"
+    },
+    {
+      "domain": "rejseplanen",
+      "name": "Rejseplanen"
+    },
+    {
+      "domain": "remember_the_milk",
+      "name": "Remember The Milk"
+    },
+    {
+      "domain": "remote_calendar",
+      "name": "Remote Calendar"
+    },
+    {
+      "domain": "debugpy",
+      "name": "Remote Python Debugger"
+    },
+    {
+      "domain": "renault",
+      "name": "Renault"
+    },
+    {
+      "domain": "renson",
+      "name": "Renson"
+    },
+    {
+      "domain": "reolink",
+      "name": "Reolink"
+    },
+    {
+      "domain": "repetier",
+      "name": "Repetier-Server"
+    },
+    {
+      "domain": "rest",
+      "name": "RESTful"
+    },
+    {
+      "domain": "rest_command",
+      "name": "RESTful Command"
+    },
+    {
+      "domain": "rflink",
+      "name": "RFLink"
+    },
+    {
+      "domain": "rfxtrx",
+      "name": "RFXCOM RFXtrx"
+    },
+    {
+      "domain": "rhasspy",
+      "name": "Rhasspy"
+    },
+    {
+      "domain": "econet",
+      "name": "Rheem EcoNet Products"
+    },
+    {
+      "domain": "ridwell",
+      "name": "Ridwell"
+    },
+    {
+      "domain": "ring",
+      "name": "Ring"
+    },
+    {
+      "domain": "ripple",
+      "name": "Ripple"
+    },
+    {
+      "domain": "risco",
+      "name": "Risco"
+    },
+    {
+      "domain": "rituals_perfume_genie",
+      "name": "Rituals Perfume Genie"
+    },
+    {
+      "domain": "rmvtransport",
+      "name": "RMV"
+    },
+    {
+      "domain": "roborock",
+      "name": "Roborock"
+    },
+    {
+      "domain": "rocketchat",
+      "name": "Rocket.Chat"
+    },
+    {
+      "domain": "hitron_coda",
+      "name": "Rogers Hitron CODA"
+    },
+    {
+      "domain": "roku",
+      "name": "Roku"
+    },
+    {
+      "domain": "acmeda",
+      "name": "Rollease Acmeda Automate"
+    },
+    {
+      "domain": "romy",
+      "name": "ROMY Vacuum Cleaner"
+    },
+    {
+      "domain": "roon",
+      "name": "RoonLabs music player"
+    },
+    {
+      "domain": "touchline",
+      "name": "Roth Touchline"
+    },
+    {
+      "domain": "touchline_sl",
+      "name": "Roth Touchline SL"
+    },
+    {
+      "domain": "rova",
+      "name": "ROVA"
+    },
+    {
+      "domain": "rss_feed_template",
+      "name": "RSS feed template"
+    },
+    {
+      "domain": "rtorrent",
+      "name": "rTorrent"
+    },
+    {
+      "domain": "ruckus_unleashed",
+      "name": "Ruckus"
+    },
+    {
+      "domain": "russound_rio",
+      "name": "Russound RIO"
+    },
+    {
+      "domain": "russound_rnet",
+      "name": "Russound RNET"
+    },
+    {
+      "domain": "ruuvitag_ble",
+      "name": "Ruuvi BLE"
+    },
+    {
+      "domain": "ruuvi_gateway",
+      "name": "Ruuvi Gateway"
+    },
+    {
+      "domain": "sabnzbd",
+      "name": "SABnzbd"
+    },
+    {
+      "domain": "saj",
+      "name": "SAJ Solar Inverter"
+    },
+    {
+      "domain": "smarty",
+      "name": "Salda Smarty"
+    },
+    {
+      "domain": "familyhub",
+      "name": "Samsung Family Hub"
+    },
+    {
+      "domain": "samsung_infrared",
+      "name": "Samsung Infrared"
+    },
+    {
+      "domain": "samsungtv",
+      "name": "Samsung Smart TV"
+    },
+    {
+      "domain": "syncthru",
+      "name": "Samsung SyncThru Printer"
+    },
+    {
+      "domain": "sanix",
+      "name": "Sanix"
+    },
+    {
+      "domain": "satel_integra",
+      "name": "Satel Integra"
+    },
+    {
+      "domain": "saunum",
+      "name": "Saunum"
+    },
+    {
+      "domain": "schedule",
+      "name": "Schedule"
+    },
+    {
+      "domain": "schlage",
+      "name": "Schlage"
+    },
+    {
+      "domain": "schluter",
+      "name": "Schluter"
+    },
+    {
+      "domain": "scorpiontrack",
+      "name": "ScorpionTrack"
+    },
+    {
+      "domain": "scrape",
+      "name": "Scrape"
+    },
+    {
+      "domain": "season",
+      "name": "Season"
+    },
+    {
+      "domain": "overseerr",
+      "name": "Seerr"
+    },
+    {
+      "domain": "pooldose",
+      "name": "SEKO PoolDose"
+    },
+    {
+      "domain": "sendgrid",
+      "name": "SendGrid"
+    },
+    {
+      "domain": "sense",
+      "name": "Sense"
+    },
+    {
+      "domain": "sensibo",
+      "name": "Sensibo"
+    },
+    {
+      "domain": "sensirion_ble",
+      "name": "Sensirion BLE"
+    },
+    {
+      "domain": "luftdaten",
+      "name": "Sensor.Community"
+    },
+    {
+      "domain": "sensorpro",
+      "name": "SensorPro"
+    },
+    {
+      "domain": "sensorpush",
+      "name": "SensorPush"
+    },
+    {
+      "domain": "sensorpush_cloud",
+      "name": "SensorPush Cloud"
+    },
+    {
+      "domain": "sensoterra",
+      "name": "Sensoterra"
+    },
+    {
+      "domain": "sentry",
+      "name": "Sentry"
+    },
+    {
+      "domain": "serial",
+      "name": "Serial"
+    },
+    {
+      "domain": "serial_pm",
+      "name": "Serial Particulate Matter"
+    },
+    {
+      "domain": "sesame",
+      "name": "Sesame Smart Lock"
+    },
+    {
+      "domain": "seven_segments",
+      "name": "Seven Segments OCR"
+    },
+    {
+      "domain": "sfr_box",
+      "name": "SFR Box"
+    },
+    {
+      "domain": "sftp_storage",
+      "name": "SFTP Storage"
+    },
+    {
+      "domain": "sharkiq",
+      "name": "Shark IQ"
+    },
+    {
+      "domain": "aquostv",
+      "name": "Sharp Aquos TV"
+    },
+    {
+      "domain": "shell_command",
+      "name": "Shell Command"
+    },
+    {
+      "domain": "shelly",
+      "name": "Shelly"
+    },
+    {
+      "domain": "shodan",
+      "name": "Shodan"
+    },
+    {
+      "domain": "shopping_list",
+      "name": "Shopping list"
+    },
+    {
+      "domain": "sia",
+      "name": "SIA Alarm Systems"
+    },
+    {
+      "domain": "sigfox",
+      "name": "Sigfox"
+    },
+    {
+      "domain": "sighthound",
+      "name": "Sighthound"
+    },
+    {
+      "domain": "signal_messenger",
+      "name": "Signal Messenger"
+    },
+    {
+      "domain": "simplefin",
+      "name": "SimpleFin"
+    },
+    {
+      "domain": "simplepush",
+      "name": "Simplepush"
+    },
+    {
+      "domain": "simplisafe",
+      "name": "SimpliSafe"
+    },
+    {
+      "domain": "sinch",
+      "name": "Sinch SMS"
+    },
+    {
+      "domain": "sisyphus",
+      "name": "Sisyphus"
+    },
+    {
+      "domain": "emonitor",
+      "name": "SiteSage Emonitor"
+    },
+    {
+      "domain": "sky_hub",
+      "name": "Sky Hub"
+    },
+    {
+      "domain": "sky_remote",
+      "name": "Sky Remote Control"
+    },
+    {
+      "domain": "skybeacon",
+      "name": "Skybeacon"
+    },
+    {
+      "domain": "skybell",
+      "name": "SkyBell"
+    },
+    {
+      "domain": "slack",
+      "name": "Slack"
+    },
+    {
+      "domain": "sleep_as_android",
+      "name": "Sleep as Android"
+    },
+    {
+      "domain": "sleepiq",
+      "name": "SleepIQ"
+    },
+    {
+      "domain": "slide",
+      "name": "Slide"
+    },
+    {
+      "domain": "slide_local",
+      "name": "Slide Local"
+    },
+    {
+      "domain": "slimproto",
+      "name": "SlimProto (Squeezebox players)"
+    },
+    {
+      "domain": "sma",
+      "name": "SMA Solar"
+    },
+    {
+      "domain": "smappee",
+      "name": "Smappee"
+    },
+    {
+      "domain": "route_b_smart_meter",
+      "name": "Smart Meter B Route"
+    },
+    {
+      "domain": "smart_meter_texas",
+      "name": "Smart Meter Texas"
+    },
+    {
+      "domain": "smartthings",
+      "name": "SmartThings"
+    },
+    {
+      "domain": "smarttub",
+      "name": "SmartTub"
+    },
+    {
+      "domain": "smhi",
+      "name": "SMHI"
+    },
+    {
+      "domain": "smlight",
+      "name": "SMLIGHT SLZB"
+    },
+    {
+      "domain": "smtp",
+      "name": "SMTP"
+    },
+    {
+      "domain": "snapcast",
+      "name": "Snapcast"
+    },
+    {
+      "domain": "snmp",
+      "name": "SNMP"
+    },
+    {
+      "domain": "snooz",
+      "name": "Snooz"
+    },
+    {
+      "domain": "solarlog",
+      "name": "Solar-Log"
+    },
+    {
+      "domain": "solaredge",
+      "name": "SolarEdge"
+    },
+    {
+      "domain": "solaredge_local",
+      "name": "SolarEdge Local"
+    },
+    {
+      "domain": "solarman",
+      "name": "Solarman"
+    },
+    {
+      "domain": "solax",
+      "name": "SolaX Power"
+    },
+    {
+      "domain": "soma",
+      "name": "Soma Connect"
+    },
+    {
+      "domain": "somfy_mylink",
+      "name": "Somfy MyLink"
+    },
+    {
+      "domain": "sonarr",
+      "name": "Sonarr"
+    },
+    {
+      "domain": "sonos",
+      "name": "Sonos"
+    },
+    {
+      "domain": "braviatv",
+      "name": "Sony Bravia TV"
+    },
+    {
+      "domain": "ps4",
+      "name": "Sony PlayStation 4"
+    },
+    {
+      "domain": "sony_projector",
+      "name": "Sony Projector"
+    },
+    {
+      "domain": "songpal",
+      "name": "Sony Songpal"
+    },
+    {
+      "domain": "ws66i",
+      "name": "Soundavo WS66i 6-Zone Amplifier"
+    },
+    {
+      "domain": "spaceapi",
+      "name": "SpaceAPI"
+    },
+    {
+      "domain": "pvpc_hourly_pricing",
+      "name": "Spain electricity hourly pricing (PVPC)"
+    },
+    {
+      "domain": "speedtestdotnet",
+      "name": "Speedtest.net"
+    },
+    {
+      "domain": "splunk",
+      "name": "Splunk"
+    },
+    {
+      "domain": "spotify",
+      "name": "Spotify"
+    },
+    {
+      "domain": "sql",
+      "name": "SQL"
+    },
+    {
+      "domain": "squeezebox",
+      "name": "Squeezebox (Lyrion Music Server)"
+    },
+    {
+      "domain": "srp_energy",
+      "name": "SRP Energy"
+    },
+    {
+      "domain": "starline",
+      "name": "StarLine"
+    },
+    {
+      "domain": "starlingbank",
+      "name": "Starling Bank"
+    },
+    {
+      "domain": "starlink",
+      "name": "Starlink"
+    },
+    {
+      "domain": "startca",
+      "name": "Start.ca"
+    },
+    {
+      "domain": "statistics",
+      "name": "Statistics"
+    },
+    {
+      "domain": "statsd",
+      "name": "StatsD"
+    },
+    {
+      "domain": "steam_online",
+      "name": "Steam"
+    },
+    {
+      "domain": "steamist",
+      "name": "Steamist"
+    },
+    {
+      "domain": "stiebel_eltron",
+      "name": "STIEBEL ELTRON"
+    },
+    {
+      "domain": "stookwijzer",
+      "name": "Stookwijzer"
+    },
+    {
+      "domain": "streamlabswater",
+      "name": "StreamLabs"
+    },
+    {
+      "domain": "subaru",
+      "name": "Subaru"
+    },
+    {
+      "domain": "suez_water",
+      "name": "Suez Water"
+    },
+    {
+      "domain": "sun",
+      "name": "Sun"
+    },
+    {
+      "domain": "sunricher_dali",
+      "name": "Sunricher DALI"
+    },
+    {
+      "domain": "supervisord",
+      "name": "Supervisord"
+    },
+    {
+      "domain": "supla",
+      "name": "SUPLA"
+    },
+    {
+      "domain": "surepetcare",
+      "name": "Sure Petcare"
+    },
+    {
+      "domain": "smarla",
+      "name": "Swing2Sleep Smarla"
+    },
+    {
+      "domain": "swiss_hydrological_data",
+      "name": "Swiss Hydrological Data"
+    },
+    {
+      "domain": "swiss_public_transport",
+      "name": "Swiss public transport"
+    },
+    {
+      "domain": "swisscom",
+      "name": "Swisscom Internet-Box"
+    },
+    {
+      "domain": "switchbee",
+      "name": "SwitchBee"
+    },
+    {
+      "domain": "switchbot",
+      "name": "SwitchBot Bluetooth"
+    },
+    {
+      "domain": "switchbot_cloud",
+      "name": "SwitchBot Cloud"
+    },
+    {
+      "domain": "switcher_kis",
+      "name": "Switcher"
+    },
+    {
+      "domain": "switchmate",
+      "name": "Switchmate SimplySmart Home"
+    },
+    {
+      "domain": "syncthing",
+      "name": "Syncthing"
+    },
+    {
+      "domain": "synology_chat",
+      "name": "Synology Chat"
+    },
+    {
+      "domain": "synology_dsm",
+      "name": "Synology DSM"
+    },
+    {
+      "domain": "synology_srm",
+      "name": "Synology SRM"
+    },
+    {
+      "domain": "syslog",
+      "name": "Syslog"
+    },
+    {
+      "domain": "system_bridge",
+      "name": "System Bridge"
+    },
+    {
+      "domain": "systemmonitor",
+      "name": "System monitor"
+    },
+    {
+      "domain": "systemnexa2",
+      "name": "System Nexa 2"
+    },
+    {
+      "domain": "tado",
+      "name": "Tado"
+    },
+    {
+      "domain": "tailscale",
+      "name": "Tailscale"
+    },
+    {
+      "domain": "tailwind",
+      "name": "Tailwind"
+    },
+    {
+      "domain": "tami4",
+      "name": "Tami4 Edge / Edge+"
+    },
+    {
+      "domain": "tank_utility",
+      "name": "Tank Utility"
+    },
+    {
+      "domain": "tankerkoenig",
+      "name": "Tankerkoenig"
+    },
+    {
+      "domain": "tapsaff",
+      "name": "Taps Aff"
+    },
+    {
+      "domain": "tasmota",
+      "name": "Tasmota"
+    },
+    {
+      "domain": "tautulli",
+      "name": "Tautulli"
+    },
+    {
+      "domain": "tcp",
+      "name": "TCP"
+    },
+    {
+      "domain": "technove",
+      "name": "TechnoVE"
+    },
+    {
+      "domain": "tedee",
+      "name": "Tedee"
+    },
+    {
+      "domain": "telegram",
+      "name": "Telegram"
+    },
+    {
+      "domain": "telegram_bot",
+      "name": "Telegram bot"
+    },
+    {
+      "domain": "teleinfo",
+      "name": "Teleinfo"
+    },
+    {
+      "domain": "tellduslive",
+      "name": "Telldus Live"
+    },
+    {
+      "domain": "tellstick",
+      "name": "TellStick"
+    },
+    {
+      "domain": "telnet",
+      "name": "Telnet"
+    },
+    {
+      "domain": "teltonika",
+      "name": "Teltonika"
+    },
+    {
+      "domain": "temper",
+      "name": "TEMPer"
+    },
+    {
+      "domain": "template",
+      "name": "Template"
+    },
+    {
+      "domain": "tesla_fleet",
+      "name": "Tesla Fleet"
+    },
+    {
+      "domain": "powerwall",
+      "name": "Tesla Powerwall"
+    },
+    {
+      "domain": "tesla_wall_connector",
+      "name": "Tesla Wall Connector"
+    },
+    {
+      "domain": "teslemetry",
+      "name": "Teslemetry"
+    },
+    {
+      "domain": "tessie",
+      "name": "Tessie"
+    },
+    {
+      "domain": "ted5000",
+      "name": "The Energy Detective TED5000"
+    },
+    {
+      "domain": "thethingsnetwork",
+      "name": "The Things Network"
+    },
+    {
+      "domain": "thermobeacon",
+      "name": "ThermoBeacon"
+    },
+    {
+      "domain": "thermopro",
+      "name": "ThermoPro"
+    },
+    {
+      "domain": "thingspeak",
+      "name": "ThingSpeak"
+    },
+    {
+      "domain": "thinkingcleaner",
+      "name": "Thinking Cleaner"
+    },
+    {
+      "domain": "third_reality",
+      "name": "Third Reality"
+    },
+    {
+      "domain": "thomson",
+      "name": "Thomson"
+    },
+    {
+      "domain": "thread",
+      "name": "Thread"
+    },
+    {
+      "domain": "threshold",
+      "name": "Threshold"
+    },
+    {
+      "domain": "tibber",
+      "name": "Tibber"
+    },
+    {
+      "domain": "tile",
+      "name": "Tile"
+    },
+    {
+      "domain": "tilt_ble",
+      "name": "Tilt Hydrometer BLE"
+    },
+    {
+      "domain": "tilt_pi",
+      "name": "Tilt Pi"
+    },
+    {
+      "domain": "time_date",
+      "name": "Time & Date"
+    },
+    {
+      "domain": "timer",
+      "name": "Timer"
+    },
+    {
+      "domain": "tod",
+      "name": "Times of the Day"
+    },
+    {
+      "domain": "todoist",
+      "name": "Todoist"
+    },
+    {
+      "domain": "togrill",
+      "name": "ToGrill"
+    },
+    {
+      "domain": "tolo",
+      "name": "TOLO Sauna"
+    },
+    {
+      "domain": "tomato",
+      "name": "Tomato"
+    },
+    {
+      "domain": "tomorrowio",
+      "name": "Tomorrow.io"
+    },
+    {
+      "domain": "toon",
+      "name": "Toon"
+    },
+    {
+      "domain": "torque",
+      "name": "Torque"
+    },
+    {
+      "domain": "totalconnect",
+      "name": "Total Connect"
+    },
+    {
+      "domain": "tplink_omada",
+      "name": "TP-Link Omada"
+    },
+    {
+      "domain": "tplink",
+      "name": "TP-Link Smart Home"
+    },
+    {
+      "domain": "traccar",
+      "name": "Traccar Client"
+    },
+    {
+      "domain": "traccar_server",
+      "name": "Traccar Server"
+    },
+    {
+      "domain": "tractive",
+      "name": "Tractive"
+    },
+    {
+      "domain": "trafikverket_camera",
+      "name": "Trafikverket Camera"
+    },
+    {
+      "domain": "trafikverket_ferry",
+      "name": "Trafikverket Ferry"
+    },
+    {
+      "domain": "trafikverket_train",
+      "name": "Trafikverket Train"
+    },
+    {
+      "domain": "trafikverket_weatherstation",
+      "name": "Trafikverket Weather Station"
+    },
+    {
+      "domain": "trane",
+      "name": "Trane Local"
+    },
+    {
+      "domain": "transmission",
+      "name": "Transmission"
+    },
+    {
+      "domain": "transport_nsw",
+      "name": "Transport NSW"
+    },
+    {
+      "domain": "tmb",
+      "name": "Transports Metropolitans de Barcelona"
+    },
+    {
+      "domain": "travisci",
+      "name": "Travis-CI"
+    },
+    {
+      "domain": "trend",
+      "name": "Trend"
+    },
+    {
+      "domain": "viaggiatreno",
+      "name": "Trenitalia ViaggiaTreno"
+    },
+    {
+      "domain": "triggercmd",
+      "name": "TRIGGERcmd"
+    },
+    {
+      "domain": "trmnl",
+      "name": "TRMNL"
+    },
+    {
+      "domain": "tuya",
+      "name": "Tuya"
+    },
+    {
+      "domain": "twentemilieu",
+      "name": "Twente Milieu"
+    },
+    {
+      "domain": "twilio",
+      "name": "Twilio"
+    },
+    {
+      "domain": "twilio_call",
+      "name": "Twilio Call"
+    },
+    {
+      "domain": "twilio_sms",
+      "name": "Twilio SMS"
+    },
+    {
+      "domain": "twinkly",
+      "name": "Twinkly"
+    },
+    {
+      "domain": "twitch",
+      "name": "Twitch"
+    },
+    {
+      "domain": "usgs_earthquakes_feed",
+      "name": "U.S. Geological Survey Earthquake Hazards (USGS)"
+    },
+    {
+      "domain": "airos",
+      "name": "Ubiquiti airOS"
+    },
+    {
+      "domain": "mfi",
+      "name": "Ubiquiti mFi mPort"
+    },
+    {
+      "domain": "uvc",
+      "name": "Ubiquiti UniFi Video"
+    },
+    {
+      "domain": "uhoo",
+      "name": "uHoo"
+    },
+    {
+      "domain": "uk_transport",
+      "name": "UK Transport"
+    },
+    {
+      "domain": "ukraine_alarm",
+      "name": "Ukraine Alarm"
+    },
+    {
+      "domain": "unifi_access",
+      "name": "UniFi Access"
+    },
+    {
+      "domain": "unifi_direct",
+      "name": "UniFi AP"
+    },
+    {
+      "domain": "unifi",
+      "name": "UniFi Network"
+    },
+    {
+      "domain": "unifiprotect",
+      "name": "UniFi Protect"
+    },
+    {
+      "domain": "horizon",
+      "name": "Unitymedia Horizon HD Recorder"
+    },
+    {
+      "domain": "isy994",
+      "name": "Universal Devices ISY/IoX"
+    },
+    {
+      "domain": "universal",
+      "name": "Universal media player"
+    },
+    {
+      "domain": "upb",
+      "name": "Universal Powerline Bus (UPB)"
+    },
+    {
+      "domain": "upc_connect",
+      "name": "UPC Connect Box"
+    },
+    {
+      "domain": "upcloud",
+      "name": "UpCloud"
+    },
+    {
+      "domain": "upnp",
+      "name": "UPnP/IGD"
+    },
+    {
+      "domain": "uptime",
+      "name": "Uptime"
+    },
+    {
+      "domain": "uptime_kuma",
+      "name": "Uptime Kuma"
+    },
+    {
+      "domain": "uptimerobot",
+      "name": "UptimeRobot"
+    },
+    {
+      "domain": "utility_meter",
+      "name": "Utility Meter"
+    },
+    {
+      "domain": "v2c",
+      "name": "V2C"
+    },
+    {
+      "domain": "vallox",
+      "name": "Vallox"
+    },
+    {
+      "domain": "spc",
+      "name": "Vanderbilt SPC"
+    },
+    {
+      "domain": "vasttrafik",
+      "name": "Västtrafik"
+    },
+    {
+      "domain": "vegehub",
+      "name": "Vegetronix VegeHub"
+    },
+    {
+      "domain": "velbus",
+      "name": "Velbus"
+    },
+    {
+      "domain": "velux",
+      "name": "Velux"
+    },
+    {
+      "domain": "venstar",
+      "name": "Venstar"
+    },
+    {
+      "domain": "vera",
+      "name": "Vera"
+    },
+    {
+      "domain": "verisure",
+      "name": "Verisure"
+    },
+    {
+      "domain": "versasense",
+      "name": "VersaSense"
+    },
+    {
+      "domain": "version",
+      "name": "Version"
+    },
+    {
+      "domain": "vesync",
+      "name": "VeSync"
+    },
+    {
+      "domain": "victron_ble",
+      "name": "Victron BLE"
+    },
+    {
+      "domain": "victron_gx",
+      "name": "Victron GX"
+    },
+    {
+      "domain": "victron_remote_monitoring",
+      "name": "Victron Remote Monitoring"
+    },
+    {
+      "domain": "vicare",
+      "name": "Viessmann ViCare"
+    },
+    {
+      "domain": "vilfo",
+      "name": "Vilfo Router"
+    },
+    {
+      "domain": "vistapool",
+      "name": "Vistapool"
+    },
+    {
+      "domain": "vivotek",
+      "name": "VIVOTEK"
+    },
+    {
+      "domain": "vizio",
+      "name": "VIZIO SmartCast"
+    },
+    {
+      "domain": "vlc",
+      "name": "VLC media player"
+    },
+    {
+      "domain": "vlc_telnet",
+      "name": "VLC media player via Telnet"
+    },
+    {
+      "domain": "vodafone_station",
+      "name": "Vodafone Station"
+    },
+    {
+      "domain": "motionmount",
+      "name": "Vogel's MotionMount"
+    },
+    {
+      "domain": "voip",
+      "name": "Voice over IP"
+    },
+    {
+      "domain": "voicerss",
+      "name": "VoiceRSS"
+    },
+    {
+      "domain": "volkszaehler",
+      "name": "Volkszaehler"
+    },
+    {
+      "domain": "volumio",
+      "name": "Volumio"
+    },
+    {
+      "domain": "volvo",
+      "name": "Volvo"
+    },
+    {
+      "domain": "wake_on_lan",
+      "name": "Wake on LAN"
+    },
+    {
+      "domain": "wallbox",
+      "name": "Wallbox"
+    },
+    {
+      "domain": "wsdot",
+      "name": "Washington State Department of Transportation (WSDOT)"
+    },
+    {
+      "domain": "waterfurnace",
+      "name": "WaterFurnace"
+    },
+    {
+      "domain": "watergate",
+      "name": "Watergate"
+    },
+    {
+      "domain": "watts",
+      "name": "Watts Vision +"
+    },
+    {
+      "domain": "watttime",
+      "name": "WattTime"
+    },
+    {
+      "domain": "wattwaechter",
+      "name": "WattWächter Plus"
+    },
+    {
+      "domain": "waze_travel_time",
+      "name": "Waze Travel Time"
+    },
+    {
+      "domain": "weatherflow",
+      "name": "WeatherFlow"
+    },
+    {
+      "domain": "weatherflow_cloud",
+      "name": "WeatherflowCloud"
+    },
+    {
+      "domain": "webdav",
+      "name": "WebDAV"
+    },
+    {
+      "domain": "webmin",
+      "name": "Webmin"
+    },
+    {
+      "domain": "weheat",
+      "name": "Weheat"
+    },
+    {
+      "domain": "w800rf32",
+      "name": "WGL Designs W800RF32"
+    },
+    {
+      "domain": "whirlpool",
+      "name": "Whirlpool Appliances"
+    },
+    {
+      "domain": "litterrobot",
+      "name": "Whisker"
+    },
+    {
+      "domain": "whois",
+      "name": "Whois"
+    },
+    {
+      "domain": "wiffi",
+      "name": "Wiffi"
+    },
+    {
+      "domain": "wiim",
+      "name": "WiiM"
+    },
+    {
+      "domain": "wilight",
+      "name": "WiLight"
+    },
+    {
+      "domain": "wirelesstag",
+      "name": "Wireless Sensor Tags"
+    },
+    {
+      "domain": "withings",
+      "name": "Withings"
+    },
+    {
+      "domain": "wiz",
+      "name": "WiZ"
+    },
+    {
+      "domain": "wled",
+      "name": "WLED"
+    },
+    {
+      "domain": "wmspro",
+      "name": "WMS WebControl pro"
+    },
+    {
+      "domain": "wolflink",
+      "name": "Wolf SmartSet Service"
+    },
+    {
+      "domain": "workday",
+      "name": "Workday"
+    },
+    {
+      "domain": "waqi",
+      "name": "World Air Quality Index (WAQI)"
+    },
+    {
+      "domain": "worldtidesinfo",
+      "name": "World Tides"
+    },
+    {
+      "domain": "worldclock",
+      "name": "Worldclock"
+    },
+    {
+      "domain": "worxlandroid",
+      "name": "Worx Landroid"
+    },
+    {
+      "domain": "wyoming",
+      "name": "Wyoming Protocol"
+    },
+    {
+      "domain": "twitter",
+      "name": "X"
+    },
+    {
+      "domain": "xbox",
+      "name": "Xbox"
+    },
+    {
+      "domain": "xeoma",
+      "name": "Xeoma"
+    },
+    {
+      "domain": "xiaomi",
+      "name": "Xiaomi"
+    },
+    {
+      "domain": "xiaomi_ble",
+      "name": "Xiaomi BLE"
+    },
+    {
+      "domain": "xiaomi_aqara",
+      "name": "Xiaomi Gateway (Aqara)"
+    },
+    {
+      "domain": "xiaomi_miio",
+      "name": "Xiaomi Home"
+    },
+    {
+      "domain": "xiaomi_tv",
+      "name": "Xiaomi TV"
+    },
+    {
+      "domain": "xthings_cloud",
+      "name": "Xthings Cloud"
+    },
+    {
+      "domain": "yalexs_ble",
+      "name": "Yale Access Bluetooth"
+    },
+    {
+      "domain": "yale",
+      "name": "Yale Home"
+    },
+    {
+      "domain": "yale_smart_alarm",
+      "name": "Yale Smart Living"
+    },
+    {
+      "domain": "yamaha",
+      "name": "Yamaha Network Receivers"
+    },
+    {
+      "domain": "yandex_transport",
+      "name": "Yandex Transport"
+    },
+    {
+      "domain": "yandextts",
+      "name": "Yandex TTS"
+    },
+    {
+      "domain": "yardian",
+      "name": "Yardian"
+    },
+    {
+      "domain": "yeelight",
+      "name": "Yeelight"
+    },
+    {
+      "domain": "yeelightsunflower",
+      "name": "Yeelight Sunflower"
+    },
+    {
+      "domain": "yi",
+      "name": "Yi Home Cameras"
+    },
+    {
+      "domain": "yolink",
+      "name": "YoLink"
+    },
+    {
+      "domain": "yoto",
+      "name": "Yoto"
+    },
+    {
+      "domain": "youless",
+      "name": "YouLess"
+    },
+    {
+      "domain": "youtube",
+      "name": "YouTube"
+    },
+    {
+      "domain": "zwave_js",
+      "name": "Z-Wave"
+    },
+    {
+      "domain": "zwave_me",
+      "name": "Z-Wave.Me"
+    },
+    {
+      "domain": "zabbix",
+      "name": "Zabbix"
+    },
+    {
+      "domain": "comfoconnect",
+      "name": "Zehnder ComfoAir Q"
+    },
+    {
+      "domain": "zerproc",
+      "name": "Zerproc"
+    },
+    {
+      "domain": "zestimate",
+      "name": "Zestimate"
+    },
+    {
+      "domain": "zeversolar",
+      "name": "Zeversolar"
+    },
+    {
+      "domain": "zhong_hong",
+      "name": "ZhongHong"
+    },
+    {
+      "domain": "zha",
+      "name": "Zigbee Home Automation"
+    },
+    {
+      "domain": "ziggo_mediabox_xl",
+      "name": "Ziggo Mediabox XL"
+    },
+    {
+      "domain": "zimi",
+      "name": "zimi"
+    },
+    {
+      "domain": "zinvolt",
+      "name": "Zinvolt"
+    },
+    {
+      "domain": "zodiac",
+      "name": "Zodiac"
+    },
+    {
+      "domain": "zoneminder",
+      "name": "ZoneMinder"
+    }
+  ]
+}

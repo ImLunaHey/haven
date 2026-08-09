@@ -1,0 +1,32 @@
+import source from "../data/homeAssistantIntegrations.json";
+import { integrationCatalogue } from "../data/catalogue";
+import { supportOverrides } from "../data/supportOverrides";
+import { describe, expect, it } from "vitest";
+
+describe("integration catalogue", () => {
+  it("keeps all named integrations without installation statistics", () => {
+    expect(source.integrations).toHaveLength(1215);
+    for (const integration of source.integrations) {
+      expect(Object.keys(integration).sort()).toEqual(["domain", "name"]);
+    }
+    expect(JSON.stringify(source)).not.toMatch(/installations|percentage|popularity|ranking/i);
+  });
+
+  it("only applies support overrides to upstream domains", () => {
+    const upstreamDomains = new Set(source.integrations.map((integration) => integration.domain));
+    for (const domain of Object.keys(supportOverrides)) {
+      expect(upstreamDomains.has(domain), `${domain} is not in the upstream catalogue`).toBe(true);
+    }
+  });
+
+  it("keeps native, partial and protocol claims distinct", () => {
+    expect(integrationCatalogue.find(({ domain }) => domain === "jellyfin")?.level).toBe("supported");
+    expect(integrationCatalogue.find(({ domain }) => domain === "zwave_js")?.level).toBe("partial");
+    expect(integrationCatalogue.find(({ domain }) => domain === "leviton_z_wave")?.level).toBe(
+      "protocol",
+    );
+    expect(integrationCatalogue.find(({ domain }) => domain === "openweathermap")?.level).toBe(
+      "unsupported",
+    );
+  });
+});
