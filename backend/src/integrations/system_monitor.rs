@@ -9,6 +9,12 @@ pub struct SystemMonitor {
     system: System,
 }
 
+impl Default for SystemMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl SystemMonitor {
     pub fn new() -> Self {
         Self {

@@ -115,7 +115,7 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.mediaLibrary });
         }
         if (e.type === "weather_changed")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.weather(48) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.weatherRoot });
         if (e.type === "zigbee_changed") {
           void queryClient.invalidateQueries({ queryKey: queryKeys.zigbeeCommissioning });
           void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });

@@ -37,6 +37,7 @@ export const queryKeys = {
   automationPacks: ["automation-packs"] as const,
   calendar: ["calendar"] as const,
   todos: ["todos"] as const,
+  weatherRoot: ["weather"] as const,
   weather: (hours: number) => ["weather", hours] as const,
   automationRuns: (automationId: string) =>
     ["automations", automationId, "runs"] as const,

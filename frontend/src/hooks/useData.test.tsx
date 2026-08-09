@@ -97,5 +97,5 @@ it("invalidates weather when a fresh forecast arrives", () => {
     );
   });
 
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.weather(48) });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.weatherRoot });
 });

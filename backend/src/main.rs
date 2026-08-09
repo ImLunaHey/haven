@@ -5359,7 +5359,7 @@ async fn weather(
     Ok(Json(WeatherForecast {
         generated_at: forecast.generated_at,
         unit: forecast.unit,
-        points: forecast.points.into_iter().take(hours as usize).collect(),
+        points: forecast.points.into_iter().take(hours).collect(),
     }))
 }
 async fn discovered_devices(
