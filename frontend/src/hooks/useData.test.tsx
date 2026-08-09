@@ -81,3 +81,21 @@ it("invalidates live network data when UniFi publishes a snapshot", () => {
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.networkOverview });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.energyOverview });
 });
+
+it("invalidates weather when a fresh forecast arrives", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(
+    <QueryClientProvider client={client}>
+      <DataStatus />
+    </QueryClientProvider>,
+  );
+
+  act(() => {
+    FakeWebSocket.instances[0].onmessage?.(
+      new MessageEvent("message", { data: JSON.stringify({ type: "weather_changed" }) }),
+    );
+  });
+
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.weather(48) });
+});

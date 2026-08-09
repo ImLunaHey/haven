@@ -1,5 +1,8 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
 pub mod jellyfin;
+pub mod open_meteo;
+pub mod ping;
+pub mod system_monitor;
 pub mod unifi;
 pub mod unifi_protect;
 use crate::domain::{CapabilityKind, CapabilityValue};

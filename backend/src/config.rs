@@ -19,6 +19,9 @@ pub struct Config {
     pub mqtt: MqttConfig,
     pub unifi: UnifiConfig,
     pub jellyfin: JellyfinConfig,
+    pub weather: WeatherConfig,
+    pub ping: PingConfig,
+    pub system_monitor: SystemMonitorConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -180,6 +183,70 @@ pub struct JellyfinConfig {
     pub base_url: String,
     pub api_key: String,
     pub poll_seconds: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct WeatherConfig {
+    pub enabled: bool,
+    pub provider: String,
+    pub poll_seconds: u64,
+}
+
+impl Default for WeatherConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            provider: "open_meteo".into(),
+            poll_seconds: 900,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct PingConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub timeout_seconds: u64,
+    pub targets: Vec<PingTargetConfig>,
+}
+
+impl Default for PingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 30,
+            timeout_seconds: 2,
+            targets: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct PingTargetConfig {
+    pub address: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct SystemMonitorConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub name: String,
+    pub disk_path: String,
+}
+
+impl Default for SystemMonitorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 30,
+            name: "Haven host".into(),
+            disk_path: "/".into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
@@ -804,6 +871,43 @@ impl Config {
             "{}: devices.availability_timeout_seconds must be at least 10",
             path.display()
         );
+        anyhow::ensure!(
+            self.weather.provider == "open_meteo"
+                && (300..=86_400).contains(&self.weather.poll_seconds),
+            "{}: weather requires provider open_meteo and a poll interval between 300 and 86400 seconds",
+            path.display()
+        );
+        anyhow::ensure!(
+            (5..=3_600).contains(&self.ping.poll_seconds)
+                && (1..=30).contains(&self.ping.timeout_seconds),
+            "{}: ping poll_seconds must be 5..3600 and timeout_seconds must be 1..30",
+            path.display()
+        );
+        let mut ping_addresses = std::collections::HashSet::new();
+        for target in &self.ping.targets {
+            anyhow::ensure!(
+                !target.address.trim().is_empty()
+                    && target.address.len() <= 253
+                    && !target.name.trim().is_empty()
+                    && target.name.len() <= 100
+                    && !target.address.chars().any(char::is_whitespace),
+                "{}: ping targets require a hostname/address and name",
+                path.display()
+            );
+            anyhow::ensure!(
+                ping_addresses.insert(target.address.to_ascii_lowercase()),
+                "{}: ping target addresses must be unique",
+                path.display()
+            );
+        }
+        anyhow::ensure!(
+            (5..=3_600).contains(&self.system_monitor.poll_seconds)
+                && !self.system_monitor.name.trim().is_empty()
+                && self.system_monitor.name.len() <= 100
+                && !self.system_monitor.disk_path.trim().is_empty(),
+            "{}: system_monitor requires a name, disk path, and poll interval between 5 and 3600 seconds",
+            path.display()
+        );
         for schedule in &self.schedules {
             anyhow::ensure!(
                 !schedule.id.trim().is_empty(),
@@ -931,6 +1035,42 @@ network_client_ids = ["CLIENT:PHONE"]"#,
             toml::from_str("[household]\nlatitude = 51.5074\nlongitude = -0.1278")
                 .expect("valid coordinates");
         assert!(complete.validate(Path::new("test.toml")).is_ok());
+    }
+
+    #[test]
+    fn local_observability_integrations_are_validated() {
+        let valid: Config = toml::from_str(
+            r#"[weather]
+enabled = true
+
+[ping]
+enabled = true
+poll_seconds = 30
+timeout_seconds = 2
+
+[[ping.targets]]
+address = "10.0.0.1"
+name = "Gateway"
+
+[system_monitor]
+enabled = true
+name = "Haven host"
+disk_path = "/""#,
+        )
+        .expect("valid integration config");
+        assert!(valid.validate(Path::new("test.toml")).is_ok());
+
+        let duplicate: Config = toml::from_str(
+            r#"[[ping.targets]]
+address = "gateway.local"
+name = "Gateway"
+
+[[ping.targets]]
+address = "GATEWAY.LOCAL"
+name = "Duplicate""#,
+        )
+        .expect("valid TOML shape");
+        assert!(duplicate.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]

@@ -85,6 +85,10 @@ struct AppState {
     protect_status: Arc<RwLock<String>>,
     protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
     jellyfin_status: Arc<RwLock<String>>,
+    weather_status: Arc<RwLock<String>>,
+    ping_status: Arc<RwLock<String>>,
+    system_monitor_status: Arc<RwLock<String>>,
+    weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
     media: Arc<RwLock<MediaOverview>>,
     media_library: Arc<RwLock<Vec<MediaItem>>>,
     jellyfin_initialized: Arc<AtomicBool>,
@@ -420,6 +424,10 @@ async fn main() -> anyhow::Result<()> {
         protect_status: Arc::new(RwLock::new("disabled".into())),
         protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
         jellyfin_status: Arc::new(RwLock::new("disabled".into())),
+        weather_status: Arc::new(RwLock::new("disabled".into())),
+        ping_status: Arc::new(RwLock::new("disabled".into())),
+        system_monitor_status: Arc::new(RwLock::new("disabled".into())),
+        weather_forecast: Arc::new(RwLock::new(None)),
         media: Arc::new(RwLock::new(MediaOverview {
             status: "disabled".into(),
             server_name: None,
@@ -499,6 +507,9 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));
+    tokio::spawn(open_meteo_adapter(state.clone()));
+    tokio::spawn(ping_adapter(state.clone()));
+    tokio::spawn(system_monitor_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
     tokio::spawn(resume_pending_automations(state.clone()));
     let protected = Router::new()
@@ -1340,12 +1351,15 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let unifi = s.unifi_status.read().await.clone();
     let protect = s.protect_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
+    let weather = s.weather_status.read().await.clone();
+    let ping = s.ping_status.read().await.clone();
+    let system_monitor = s.system_monitor_status.read().await.clone();
     let zigbee = s.zigbee.integration_status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -5336,57 +5350,16 @@ async fn weather(
     if !(1..=168).contains(&hours) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let outside = s
-        .home
+    let forecast = s
+        .weather_forecast
         .read()
         .await
-        .rooms
-        .iter()
-        .find(|room| room.name.eq_ignore_ascii_case("outside"))
-        .and_then(|room| {
-            room.devices
-                .iter()
-                .flat_map(|device| &device.capabilities)
-                .find(|capability| matches!(capability.kind, CapabilityKind::Temperature))
-                .and_then(|capability| capability.value.number())
-        })
-        .unwrap_or(14.0);
-    let generated_at = Utc::now();
-    let points = (0..hours)
-        .map(|offset| {
-            let timestamp = generated_at + Duration::hours(offset as i64);
-            let phase = (f64::from(timestamp.hour()) - 14.0) / 24.0 * std::f64::consts::TAU;
-            let day_wave = phase.cos() * 3.2;
-            let slow_wave = ((offset as f64) / 18.0).sin() * 1.1;
-            let precipitation_probability = if offset % 17 > 12 {
-                68.0
-            } else {
-                12.0 + (offset % 5) as f64 * 4.0
-            };
-            WeatherForecastPoint {
-                timestamp,
-                condition: if precipitation_probability > 50.0 {
-                    "rainy"
-                } else if !(7..=19).contains(&timestamp.hour()) {
-                    "clear_night"
-                } else if offset % 7 < 3 {
-                    "partly_cloudy"
-                } else {
-                    "sunny"
-                }
-                .into(),
-                temperature: ((outside + day_wave + slow_wave) * 10.0).round() / 10.0,
-                temperature_low: ((outside + day_wave + slow_wave - 2.4) * 10.0).round() / 10.0,
-                precipitation_probability,
-                wind_speed: (9.0 + ((offset as f64) / 5.0).sin() * 4.0).max(0.0),
-                wind_bearing: (215.0 + offset as f64 * 7.0) % 360.0,
-            }
-        })
-        .collect();
+        .clone()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     Ok(Json(WeatherForecast {
-        generated_at,
-        unit: "°C".into(),
-        points,
+        generated_at: forecast.generated_at,
+        unit: forecast.unit,
+        points: forecast.points.into_iter().take(hours as usize).collect(),
     }))
 }
 async fn discovered_devices(
@@ -8252,6 +8225,163 @@ async fn ingest_observations_with_metadata(
             },
         )
         .await;
+    }
+}
+
+async fn open_meteo_adapter(state: AppState) {
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .user_agent("Haven local-first home automation")
+        .build()
+    {
+        Ok(client) => client,
+        Err(error) => {
+            tracing::error!(%error, "could not create Open-Meteo client");
+            *state.weather_status.write().await = "error".into();
+            return;
+        }
+    };
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load();
+        let weather = config.weather.clone();
+        let coordinates = (config.household.latitude, config.household.longitude);
+        drop(config);
+        let current = (weather.clone(), coordinates);
+        let changed = previous.as_ref() != Some(&current);
+        previous = Some(current);
+
+        if !weather.enabled {
+            *state.weather_status.write().await = "disabled".into();
+            if changed && state.weather_forecast.write().await.take().is_some() {
+                let _ = state.tx.send(RealtimeEvent::WeatherChanged);
+            }
+        } else if let (Some(latitude), Some(longitude)) = coordinates {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(weather.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                match integrations::open_meteo::fetch(&client, latitude, longitude).await {
+                    Ok(forecast) => {
+                        *state.weather_forecast.write().await = Some(forecast);
+                        *state.weather_status.write().await = "connected".into();
+                        let _ = state.tx.send(RealtimeEvent::WeatherChanged);
+                    }
+                    Err(error) => {
+                        *state.weather_status.write().await = "error".into();
+                        tracing::warn!(%error, "Open-Meteo forecast update failed; retaining the last forecast");
+                    }
+                }
+            }
+        } else {
+            *state.weather_status.write().await = "unconfigured".into();
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn ping_adapter(state: AppState) {
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().ping.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if changed {
+            let addresses = config
+                .targets
+                .iter()
+                .map(|target| format!("ping:{}", target.address.to_ascii_lowercase()))
+                .collect::<HashSet<_>>();
+            state
+                .discoveries
+                .write()
+                .await
+                .retain(|device| device.protocol != "ping" || addresses.contains(&device.address));
+        }
+        if !config.enabled {
+            *state.ping_status.write().await = "disabled".into();
+        } else if config.targets.is_empty() {
+            *state.ping_status.write().await = "unconfigured".into();
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let mut failed = false;
+                for target in &config.targets {
+                    match integrations::ping::probe(
+                        target,
+                        std::time::Duration::from_secs(config.timeout_seconds),
+                    )
+                    .await
+                    {
+                        Ok(result) => {
+                            ingest_observations(
+                                &state,
+                                &format!("ping:{}", target.address.to_ascii_lowercase()),
+                                &target.name,
+                                "ping",
+                                None,
+                                integrations::ping::observations(&result),
+                            )
+                            .await;
+                        }
+                        Err(error) => {
+                            failed = true;
+                            tracing::warn!(target = %target.address, %error, "ping probe failed");
+                        }
+                    }
+                }
+                *state.ping_status.write().await =
+                    if failed { "error" } else { "connected" }.into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn system_monitor_adapter(state: AppState) {
+    let mut monitor = integrations::system_monitor::SystemMonitor::new();
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().system_monitor.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if !config.enabled {
+            *state.system_monitor_status.write().await = "disabled".into();
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed()
+                        >= integrations::system_monitor::polling_delay(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let observations = monitor
+                    .sample(std::path::Path::new(&config.disk_path))
+                    .await;
+                ingest_observations_with_metadata(
+                    &state,
+                    "system-monitor:local",
+                    &config.name,
+                    "system_monitor",
+                    None,
+                    Some("Haven".into()),
+                    Some(std::env::consts::OS.into()),
+                    observations,
+                )
+                .await;
+                *state.system_monitor_status.write().await = "connected".into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
 }
 
