@@ -38,7 +38,7 @@ export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
         <p className="m-0 px-4 py-8 text-center text-[11px] text-[var(--text-muted)]">
           {isLoading
             ? "Checking nearby adapters…"
-            : "No native Bluetooth sensors discovered yet. Enable Bluetooth in haven.toml to scan."}
+            : "No unassigned devices nearby. Open Zigbee pairing above or enable Bluetooth discovery in haven.toml."}
         </p>
       )}
       {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: () => setSelectedAddress(null) })} />}

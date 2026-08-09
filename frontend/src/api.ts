@@ -39,6 +39,8 @@ import type {
   MediaAutomationPresetInput,
   MediaAutomationReadiness,
   IntegrationControllerStatus,
+  ZigbeeCommissioningStatus,
+  StartZigbeeCommissioningInput,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
 } from "./types";
@@ -117,6 +119,17 @@ export const api = {
       body: JSON.stringify(input),
     }),
   integrationControllers: () => request<IntegrationControllerStatus[]>("/api/integrations/controllers"),
+  zigbeeCommissioning: () =>
+    request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/commissioning"),
+  startZigbeeCommissioning: (input: StartZigbeeCommissioningInput) =>
+    request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/commissioning", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  stopZigbeeCommissioning: () =>
+    request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/commissioning", {
+      method: "DELETE",
+    }),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

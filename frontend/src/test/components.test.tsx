@@ -70,6 +70,7 @@ import MediaAutomationSetup from "../components/MediaAutomationSetup";
 import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
+import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
@@ -100,6 +101,9 @@ vi.mock("../api", () => ({
     mediaAutomationReadiness: vi.fn(),
     createMediaAutomationPreset: vi.fn(),
     integrationControllers: vi.fn(),
+    zigbeeCommissioning: vi.fn(),
+    startZigbeeCommissioning: vi.fn(),
+    stopZigbeeCommissioning: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -491,6 +495,36 @@ beforeEach(() => {
     { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Enable after a fabric is available." },
     { id: "bluetooth", name: "Bluetooth / BTHome", enabled: true, status: "connected", detail: "Direct local advertisements." },
   ]);
+  vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
+    enabled: true,
+    state: "ready",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Coordinator connected. Pairing is closed.",
+  });
+  vi.mocked(api.startZigbeeCommissioning).mockResolvedValue({
+    enabled: true,
+    state: "commissioning",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: "pairing-session",
+    permit_join_until: new Date(Date.now() + 180_000).toISOString(),
+    discovered_devices: 0,
+    detail: "Pairing is open.",
+  });
+  vi.mocked(api.stopZigbeeCommissioning).mockResolvedValue({
+    enabled: true,
+    state: "ready",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Coordinator connected. Pairing is closed.",
+  });
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -1366,11 +1400,34 @@ describe("page components", () => {
       camera_id: protectCamera.id,
     }));
   });
-  it("explains native controller readiness without claiming unfinished transports", async () => {
+  it("explains local controller readiness without duplicating Zigbee setup", async () => {
     wrap(<IntegrationControllerReadiness />);
-    expect(await screen.findByText("Native Zigbee")).toBeInTheDocument();
+    expect(await screen.findByText("Matter controller")).toBeInTheDocument();
+    expect(screen.queryByText("Native Zigbee")).not.toBeInTheDocument();
     expect(screen.queryByText("transport pending", { exact: false })).not.toBeInTheDocument();
     expect(screen.getByText("Direct local advertisements.")).toBeInTheDocument();
+  });
+  it("opens native Zigbee pairing through the backend coordinator", async () => {
+    wrap(<ZigbeeCommissioningPanel />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pair a device" }));
+    expect(api.startZigbeeCommissioning).toHaveBeenCalledWith({ duration_seconds: 180 });
+    expect(await screen.findByRole("button", { name: "Close pairing" })).toBeInTheDocument();
+  });
+  it("closes an active Zigbee pairing session", async () => {
+    vi.mocked(api.zigbeeCommissioning).mockResolvedValueOnce({
+      enabled: true,
+      state: "commissioning",
+      transport: "tcp://zigbee.local:6638",
+      channel: 15,
+      session_id: "pairing-session",
+      permit_join_until: new Date(Date.now() + 120_000).toISOString(),
+      discovered_devices: 1,
+      detail: "Pairing is open.",
+    });
+    wrap(<ZigbeeCommissioningPanel />);
+    await userEvent.click(await screen.findByRole("button", { name: "Close pairing" }));
+    expect(api.stopZigbeeCommissioning).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("button", { name: "Pair a device" })).toBeInTheDocument();
   });
   it("renders Dashboard when real rooms have no climate sensors yet", () => {
     wrap(
