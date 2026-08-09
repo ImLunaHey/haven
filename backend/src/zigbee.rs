@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
+    fs::File,
     io::Write,
     num::NonZeroUsize,
     path::{Path, PathBuf},
@@ -10,7 +11,7 @@ use std::{
 use apis_saltans_coordinator::{
     Attributes, Binding, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
     Event as CoordinatorEvent, Joining, Level, LocalNode, Network as CoordinatorNetworkEvent,
-    OnOff, Zcl,
+    OnOff, Ota, OtaImage, ParseImage, Zcl,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -35,6 +36,7 @@ use crate::{
     domain::{
         CapabilityKind, CapabilityValue, RealtimeEvent, RestoreZigbeeNetworkInput,
         ZigbeeBackupStatus, ZigbeeCommissioningStatus, ZigbeeControllerState, ZigbeeNetworkBackup,
+        ZigbeeOtaState, ZigbeeOtaStatus,
     },
     integrations::{DiscoveredDevice, ObservedCapability},
 };
@@ -49,6 +51,7 @@ const HOME_AUTOMATION_PROFILE_ID: u16 = 0x0104;
 const CONFIGURE_REPORTING_COMMAND_ID: u8 = 0x06;
 const COORDINATOR_ENDPOINT: u8 = 1;
 const REPORTING_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_OTA_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ReportingSpec {
@@ -84,12 +87,20 @@ enum Command {
         value: CapabilityValue,
         response: oneshot::Sender<Result<(), String>>,
     },
+    StartOta {
+        address: String,
+        image: Box<OtaImage>,
+        image_path: PathBuf,
+        status: ZigbeeOtaStatus,
+        response: oneshot::Sender<Result<(), String>>,
+    },
 }
 
 #[derive(Clone)]
 struct ZigbeeTarget {
     address: core::FullAddress,
     endpoints: HashMap<u16, core::Endpoint>,
+    ota_endpoint: Option<core::Endpoint>,
 }
 
 #[derive(Clone)]
@@ -99,6 +110,9 @@ pub struct ZigbeeService {
     targets: Arc<RwLock<HashMap<String, ZigbeeTarget>>>,
     network_startup: Arc<tokio::sync::Mutex<Option<NetworkStartup>>>,
     backup_path: Arc<RwLock<PathBuf>>,
+    ota_storage: Arc<RwLock<PathBuf>>,
+    ota_statuses: Arc<RwLock<HashMap<String, ZigbeeOtaStatus>>>,
+    ota_cancellations: Arc<tokio::sync::Mutex<HashMap<String, oneshot::Sender<()>>>>,
     realtime: broadcast::Sender<RealtimeEvent>,
 }
 
@@ -110,6 +124,9 @@ impl ZigbeeService {
             targets: Arc::new(RwLock::new(HashMap::new())),
             network_startup: Arc::new(tokio::sync::Mutex::new(None)),
             backup_path: Arc::new(RwLock::new(PathBuf::from(&config.network_backup))),
+            ota_storage: Arc::new(RwLock::new(PathBuf::from(&config.ota_storage))),
+            ota_statuses: Arc::new(RwLock::new(HashMap::new())),
+            ota_cancellations: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
             realtime,
         }
     }
@@ -218,6 +235,89 @@ impl ZigbeeService {
         load_network_backup(path).await
     }
 
+    pub async fn ota_status(&self, address: &str) -> ZigbeeOtaStatus {
+        self.ota_statuses
+            .read()
+            .await
+            .get(address)
+            .cloned()
+            .unwrap_or_else(idle_ota_status)
+    }
+
+    pub async fn schedule_ota(
+        &self,
+        address: &str,
+        bytes: Vec<u8>,
+    ) -> Result<ZigbeeOtaStatus, String> {
+        validate_ota_size(bytes.len())?;
+        let target = self
+            .targets
+            .read()
+            .await
+            .get(address)
+            .cloned()
+            .ok_or_else(|| "the Zigbee device has not announced since Haven started".to_owned())?;
+        if target.ota_endpoint.is_none() {
+            return Err("the Zigbee device does not advertise OTA upgrade support".into());
+        }
+        if self.ota_cancellations.lock().await.contains_key(address) {
+            return Err("a firmware update is already active for this device".into());
+        }
+        let storage = self.ota_storage.read().await.clone();
+        let image_path = storage.join(format!("{}.ota", Uuid::new_v4()));
+        persist_ota_image(image_path.clone(), bytes).await?;
+        let (image, status) = match parse_ota_image(image_path.clone()).await {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                let _ = tokio::fs::remove_file(&image_path).await;
+                return Err(error);
+            }
+        };
+        let sender = self
+            .commands
+            .read()
+            .await
+            .clone()
+            .ok_or_else(|| "the Zigbee coordinator is not ready".to_owned())?;
+        let (response, result) = oneshot::channel();
+        if sender
+            .send(Command::StartOta {
+                address: address.to_owned(),
+                image: Box::new(image),
+                image_path: image_path.clone(),
+                status: status.clone(),
+                response,
+            })
+            .await
+            .is_err()
+        {
+            let _ = tokio::fs::remove_file(&image_path).await;
+            return Err("the Zigbee coordinator stopped".into());
+        }
+        match result.await {
+            Ok(Ok(())) => Ok(status),
+            Ok(Err(error)) => {
+                let _ = tokio::fs::remove_file(&image_path).await;
+                Err(error)
+            }
+            Err(_) => {
+                let _ = tokio::fs::remove_file(&image_path).await;
+                Err("the Zigbee coordinator stopped".into())
+            }
+        }
+    }
+
+    pub async fn cancel_ota(&self, address: &str) -> Result<ZigbeeOtaStatus, String> {
+        let cancellation = self
+            .ota_cancellations
+            .lock()
+            .await
+            .remove(address)
+            .ok_or_else(|| "there is no active firmware update for this device".to_owned())?;
+        let _ = cancellation.send(());
+        Ok(self.ota_status(address).await)
+    }
+
     pub async fn start_commissioning(
         &self,
         duration_seconds: u64,
@@ -317,8 +417,12 @@ impl ZigbeeService {
     }
 
     async fn configure(&self, config: &ZigbeeConfig) {
+        for (_, cancellation) in self.ota_cancellations.lock().await.drain() {
+            let _ = cancellation.send(());
+        }
         self.targets.write().await.clear();
         *self.backup_path.write().await = PathBuf::from(&config.network_backup);
+        *self.ota_storage.write().await = PathBuf::from(&config.ota_storage);
         self.update(|status| {
             status.enabled = config.enabled;
             status.transport = display_transport(&config.transport);
@@ -552,6 +656,64 @@ async fn load_network_backup(path: PathBuf) -> Result<ZigbeeNetworkBackup, Netwo
     Ok(backup)
 }
 
+fn idle_ota_status() -> ZigbeeOtaStatus {
+    ZigbeeOtaStatus {
+        state: ZigbeeOtaState::Idle,
+        description: None,
+        manufacturer_code: None,
+        image_type: None,
+        file_version: None,
+        bytes_total: None,
+        progress_percent: None,
+        detail: "No firmware update is active.".into(),
+        updated_at: Utc::now(),
+    }
+}
+
+fn validate_ota_size(bytes: usize) -> Result<(), String> {
+    if bytes < 56 {
+        return Err("the OTA image is too small to contain a Zigbee header".into());
+    }
+    if bytes > MAX_OTA_IMAGE_BYTES {
+        return Err("the OTA image exceeds the 64 MiB safety limit".into());
+    }
+    Ok(())
+}
+
+async fn persist_ota_image(path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || persist_network_backup_sync(&path, &bytes))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+async fn parse_ota_image(path: PathBuf) -> Result<(OtaImage, ZigbeeOtaStatus), String> {
+    tokio::task::spawn_blocking(move || {
+        let image = File::open(&path)
+            .map_err(|error| format!("could not open OTA image: {error}"))?
+            .parse()
+            .map_err(|error| format!("invalid Zigbee OTA image: {error}"))?;
+        let id = image.id();
+        let description = image.header_string().as_str().trim().to_owned();
+        let status = ZigbeeOtaStatus {
+            state: ZigbeeOtaState::Offered,
+            description: (!description.is_empty()).then_some(description),
+            manufacturer_code: Some(id.manufacturer_code()),
+            image_type: Some(id.image_type()),
+            file_version: Some(id.file_version()),
+            bytes_total: u64::try_from(image.len()).ok(),
+            progress_percent: None,
+            detail:
+                "The validated image is offered locally. The device controls when transfer begins."
+                    .into(),
+            updated_at: Utc::now(),
+        };
+        Ok((image, status))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 pub async fn supervise(
     service: ZigbeeService,
     config: Arc<ArcSwap<Config>>,
@@ -715,6 +877,17 @@ where
                         let result = execute_device_command(&coordinator, &service, &address, kind, value).await;
                         let _ = response.send(result);
                     }
+                    Command::StartOta { address, image, image_path, status, response } => {
+                        let result = start_ota_update(
+                            coordinator.clone(),
+                            service.clone(),
+                            address,
+                            *image,
+                            image_path,
+                            status,
+                        ).await;
+                        let _ = response.send(result);
+                    }
                 }
             }
             event = event_rx.recv() => {
@@ -849,6 +1022,12 @@ async fn interview_device(
                 .map(move |cluster| (*cluster, descriptor.endpoint()))
         })
         .collect::<HashMap<_, _>>();
+    let ota_endpoint = descriptors
+        .values()
+        .filter_map(|descriptor| descriptor.as_ref().ok())
+        .flatten()
+        .find(|descriptor| descriptor.output_clusters().contains(&0x0019))
+        .map(|descriptor| descriptor.endpoint());
     let clusters = descriptors
         .into_values()
         .filter_map(Result::ok)
@@ -868,6 +1047,7 @@ async fn interview_device(
         ZigbeeTarget {
             address,
             endpoints: endpoints.clone(),
+            ota_endpoint,
         },
     );
     let short_name = ieee
@@ -911,6 +1091,73 @@ async fn interview_device(
     tokio::spawn(async move {
         configure_device_reporting(&reporting_coordinator, address, endpoints, clusters).await;
     });
+}
+
+async fn start_ota_update(
+    coordinator: Coordinator,
+    service: ZigbeeService,
+    address: String,
+    image: OtaImage,
+    image_path: PathBuf,
+    status: ZigbeeOtaStatus,
+) -> Result<(), String> {
+    let target = service
+        .targets
+        .read()
+        .await
+        .get(&address)
+        .cloned()
+        .ok_or_else(|| "the Zigbee device is no longer available".to_owned())?;
+    let target_endpoint = target
+        .ota_endpoint
+        .and_then(apis_saltans_hw::aps::apsde::IndividualEndpoint::new)
+        .ok_or_else(|| "the Zigbee device does not advertise OTA upgrade support".to_owned())?;
+    let source_endpoint = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(
+        core::Endpoint::new(COORDINATOR_ENDPOINT),
+    )
+    .ok_or_else(|| "invalid coordinator OTA endpoint".to_owned())?;
+    let (cancel, cancelled) = oneshot::channel();
+    service
+        .ota_cancellations
+        .lock()
+        .await
+        .insert(address.clone(), cancel);
+    service
+        .ota_statuses
+        .write()
+        .await
+        .insert(address.clone(), status.clone());
+    let _ = service.realtime.send(RealtimeEvent::ZigbeeChanged);
+
+    tokio::spawn(async move {
+        let update = coordinator.update(target.address, target_endpoint, source_endpoint, image);
+        let outcome = tokio::select! {
+            result = update => result.map_err(|error| error.to_string()),
+            _ = cancelled => Err("Firmware update cancelled by the owner.".into()),
+        };
+        service.ota_cancellations.lock().await.remove(&address);
+        let mut finished = status;
+        finished.updated_at = Utc::now();
+        match outcome {
+            Ok(()) => {
+                finished.state = ZigbeeOtaState::Completed;
+                finished.progress_percent = Some(100.0);
+                finished.detail = "The device confirmed its firmware update.".into();
+            }
+            Err(error) if error.contains("cancelled by the owner") => {
+                finished.state = ZigbeeOtaState::Cancelled;
+                finished.detail = error;
+            }
+            Err(error) => {
+                finished.state = ZigbeeOtaState::Failed;
+                finished.detail = error;
+            }
+        }
+        service.ota_statuses.write().await.insert(address, finished);
+        let _ = tokio::fs::remove_file(image_path).await;
+        let _ = service.realtime.send(RealtimeEvent::ZigbeeChanged);
+    });
+    Ok(())
 }
 
 async fn configure_device_reporting(
@@ -1706,6 +1953,45 @@ mod tests {
             validate_network_backup(&tampered),
             Err("checksum does not match the network credentials".into())
         );
+    }
+
+    #[tokio::test]
+    async fn validates_zigbee_ota_headers_before_offering_images() {
+        let image_path = std::env::temp_dir().join(format!("haven-ota-{}.ota", Uuid::new_v4()));
+        let mut bytes = Vec::with_capacity(56);
+        bytes.extend_from_slice(&0x0bee_f11e_u32.to_le_bytes());
+        bytes.extend_from_slice(&0x0100_u16.to_le_bytes());
+        bytes.extend_from_slice(&56_u16.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&0x1234_u16.to_le_bytes());
+        bytes.extend_from_slice(&0x0001_u16.to_le_bytes());
+        bytes.extend_from_slice(&0x0102_0304_u32.to_le_bytes());
+        bytes.extend_from_slice(&2_u16.to_le_bytes());
+        let mut description = [0_u8; 32];
+        description[..10].copy_from_slice(b"Haven test");
+        bytes.extend_from_slice(&description);
+        bytes.extend_from_slice(&56_u32.to_le_bytes());
+        assert_eq!(bytes.len(), 56);
+
+        persist_ota_image(image_path.clone(), bytes)
+            .await
+            .expect("write test OTA image");
+        let (image, status) = parse_ota_image(image_path.clone())
+            .await
+            .expect("parse valid OTA image");
+        assert_eq!(status.state, ZigbeeOtaState::Offered);
+        assert_eq!(status.description.as_deref(), Some("Haven test"));
+        assert_eq!(status.manufacturer_code, Some(0x1234));
+        assert_eq!(status.file_version, Some(0x0102_0304));
+        drop(image);
+        std::fs::remove_file(image_path).expect("remove test OTA image");
+    }
+
+    #[test]
+    fn rejects_oversized_and_truncated_ota_uploads() {
+        assert!(validate_ota_size(55).is_err());
+        assert!(validate_ota_size(MAX_OTA_IMAGE_BYTES + 1).is_err());
+        assert!(validate_ota_size(56).is_ok());
     }
 
     #[tokio::test]

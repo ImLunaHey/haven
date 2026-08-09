@@ -43,6 +43,7 @@ import type {
   StartZigbeeCommissioningInput,
   CreateZigbeeNetworkInput,
   ZigbeeBackupStatus,
+  ZigbeeOtaStatus,
   AutomationSuggestion,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
@@ -161,6 +162,19 @@ export const api = {
       }),
     });
   },
+  zigbeeOtaStatus: (deviceId: string) =>
+    request<ZigbeeOtaStatus>(`/api/devices/${deviceId}/firmware`),
+  startZigbeeOta: async (deviceId: string, file: File) => {
+    const response = await fetch(`/api/devices/${deviceId}/firmware`, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: file,
+    });
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    return response.json() as Promise<ZigbeeOtaStatus>;
+  },
+  cancelZigbeeOta: (deviceId: string) =>
+    request<ZigbeeOtaStatus>(`/api/devices/${deviceId}/firmware`, { method: "DELETE" }),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

@@ -118,6 +118,7 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.zigbeeCommissioning });
           void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
           void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.zigbeeOtaRoot });
         }
       }
     };

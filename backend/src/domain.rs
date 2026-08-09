@@ -819,6 +819,31 @@ pub struct RestoreZigbeeNetworkInput {
     pub backup: ZigbeeNetworkBackup,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ZigbeeOtaState {
+    Idle,
+    Offered,
+    Completed,
+    Cancelled,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct ZigbeeOtaStatus {
+    pub state: ZigbeeOtaState,
+    pub description: Option<String>,
+    pub manufacturer_code: Option<u16>,
+    pub image_type: Option<u16>,
+    pub file_version: Option<u32>,
+    pub bytes_total: Option<u64>,
+    pub progress_percent: Option<f64>,
+    pub detail: String,
+    pub updated_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {

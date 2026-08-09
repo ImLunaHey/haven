@@ -169,6 +169,7 @@ pub struct ZigbeeConfig {
     pub baud_rate: u32,
     pub channel: u8,
     pub network_backup: String,
+    pub ota_storage: String,
 }
 
 impl Default for ZigbeeConfig {
@@ -179,6 +180,7 @@ impl Default for ZigbeeConfig {
             baud_rate: 115_200,
             channel: 15,
             network_backup: "data/zigbee-network.json".into(),
+            ota_storage: "data/zigbee-ota".into(),
         }
     }
 }
@@ -508,6 +510,11 @@ impl Config {
         anyhow::ensure!(
             !self.zigbee.network_backup.trim().is_empty(),
             "{}: zigbee.network_backup cannot be empty",
+            path.display()
+        );
+        anyhow::ensure!(
+            !self.zigbee.ota_storage.trim().is_empty(),
+            "{}: zigbee.ota_storage cannot be empty",
             path.display()
         );
         anyhow::ensure!(

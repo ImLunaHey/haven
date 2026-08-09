@@ -12,6 +12,7 @@ import DeviceCapabilityControl from "./DeviceCapabilityControl";
 import CleanerControls from "./CleanerControls";
 import MiniChart from "./MiniChart";
 import { useDeviceDetailQuery } from "../queries/useDeviceDetailQuery";
+import DeviceFirmwareUpdate from "./DeviceFirmwareUpdate";
 
 export default function DeviceDetailModal({
   device,
@@ -191,6 +192,8 @@ export default function DeviceDetailModal({
               </div>
             </section>
           )}
+
+          {device.metadata.protocol === "zigbee" && <DeviceFirmwareUpdate device={device} />}
 
           <details className="mt-5 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
             <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold"><Cpu className="size-3.5 text-[var(--text-muted)]" />Advanced details</summary>

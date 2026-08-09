@@ -72,6 +72,7 @@ import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
 import ZigbeeBackupControls from "../components/ZigbeeBackupControls";
+import DeviceFirmwareUpdate from "../components/DeviceFirmwareUpdate";
 import DeviceAutomationSuggestionsModal from "../components/DeviceAutomationSuggestionsModal";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
@@ -112,6 +113,9 @@ vi.mock("../api", () => ({
     zigbeeBackupStatus: vi.fn(),
     exportZigbeeBackup: vi.fn(),
     restoreZigbeeNetwork: vi.fn(),
+    zigbeeOtaStatus: vi.fn(),
+    startZigbeeOta: vi.fn(),
+    cancelZigbeeOta: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -567,6 +571,39 @@ beforeEach(() => {
     permit_join_until: null,
     discovered_devices: 0,
     detail: "Restoring the encrypted Zigbee network…",
+  });
+  vi.mocked(api.zigbeeOtaStatus).mockResolvedValue({
+    state: "idle",
+    description: null,
+    manufacturer_code: null,
+    image_type: null,
+    file_version: null,
+    bytes_total: null,
+    progress_percent: null,
+    detail: "No firmware update is active.",
+    updated_at: "2026-08-09T12:00:00Z",
+  });
+  vi.mocked(api.startZigbeeOta).mockResolvedValue({
+    state: "offered",
+    description: "Test image",
+    manufacturer_code: 4660,
+    image_type: 1,
+    file_version: 16909060,
+    bytes_total: 1024,
+    progress_percent: null,
+    detail: "The validated image is offered locally.",
+    updated_at: "2026-08-09T12:01:00Z",
+  });
+  vi.mocked(api.cancelZigbeeOta).mockResolvedValue({
+    state: "cancelled",
+    description: "Test image",
+    manufacturer_code: 4660,
+    image_type: 1,
+    file_version: 16909060,
+    bytes_total: 1024,
+    progress_percent: null,
+    detail: "Firmware update cancelled by the owner.",
+    updated_at: "2026-08-09T12:02:00Z",
   });
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
@@ -1506,6 +1543,20 @@ describe("page components", () => {
     expect(screen.getByText(/replaces the network on this coordinator/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Restore network" }));
     await waitFor(() => expect(api.restoreZigbeeNetwork).toHaveBeenCalledWith(file));
+  });
+  it("validates and offers native Zigbee firmware from the device modal control", async () => {
+    const zigbeeLight: Device = {
+      ...light,
+      metadata: { ...light.metadata, protocol: "zigbee", integration: "native_zigbee" },
+    };
+    wrap(<DeviceFirmwareUpdate device={zigbeeLight} />);
+    expect(await screen.findByText("No firmware update is active.")).toBeInTheDocument();
+    const image = new File([new Uint8Array(56)], "lamp.ota", { type: "application/octet-stream" });
+    await userEvent.upload(screen.getByLabelText("Choose Zigbee OTA image"), image);
+    await userEvent.click(screen.getByRole("button", { name: "Offer update" }));
+
+    await waitFor(() => expect(api.startZigbeeOta).toHaveBeenCalledWith(light.id, image));
+    expect(await screen.findByRole("button", { name: "Cancel offer" })).toBeInTheDocument();
   });
   it("installs a capability-aware automation after onboarding", async () => {
     wrap(<DeviceAutomationSuggestionsModal deviceId="presence" deviceName="Presence sensor" onClose={vi.fn()} />);

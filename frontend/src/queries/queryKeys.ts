@@ -13,6 +13,8 @@ export const queryKeys = {
   integrationControllers: ["integration-controllers"] as const,
   zigbeeCommissioning: ["zigbee-commissioning"] as const,
   zigbeeBackup: ["zigbee-backup"] as const,
+  zigbeeOtaRoot: ["zigbee-ota"] as const,
+  zigbeeOta: (deviceId: string) => ["zigbee-ota", deviceId] as const,
   notifications: ["notifications"] as const,
   activity: ["activity"] as const,
   householdContext: ["household-context"] as const,

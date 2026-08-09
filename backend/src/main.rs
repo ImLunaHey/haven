@@ -11,7 +11,7 @@ use argon2::{
 };
 use axum::{
     Json, Router,
-    body::Body,
+    body::{Body, to_bytes},
     extract::{
         Path, Query, Request, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -477,6 +477,12 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/devices/{id}", get(device))
         .route("/api/devices/{id}/details", get(device_detail))
         .route(
+            "/api/devices/{id}/firmware",
+            get(zigbee_ota_status)
+                .post(start_zigbee_ota)
+                .delete(cancel_zigbee_ota),
+        )
+        .route(
             "/api/devices/{id}/automation-suggestions",
             get(device_automation_suggestions),
         )
@@ -790,6 +796,7 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
                 && path != "/api/integrations/zigbee/network"
                 && path != "/api/integrations/zigbee/backup/export"
                 && !(method == Method::POST && path == "/api/integrations/zigbee/backup")
+                && !(method == Method::POST && path.ends_with("/firmware"))
                 && !path.ends_with("/recording")
         }
         UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
@@ -2070,6 +2077,66 @@ async fn restore_zigbee_network(
             };
             (status, error.to_string())
         })
+}
+
+async fn zigbee_ota_status(
+    State(state): State<AppState>,
+    Path(device_id): Path<Uuid>,
+) -> Result<Json<ZigbeeOtaStatus>, StatusCode> {
+    let address = zigbee_device_address(&state, device_id)
+        .await
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(state.zigbee.ota_status(&address).await))
+}
+
+async fn start_zigbee_ota(
+    State(state): State<AppState>,
+    Path(device_id): Path<Uuid>,
+    request: Request,
+) -> Result<Json<ZigbeeOtaStatus>, (StatusCode, String)> {
+    let address = zigbee_device_address(&state, device_id).await.ok_or((
+        StatusCode::NOT_FOUND,
+        "native Zigbee device not found".into(),
+    ))?;
+    let bytes = to_bytes(request.into_body(), 64 * 1024 * 1024)
+        .await
+        .map_err(|error| (StatusCode::PAYLOAD_TOO_LARGE, error.to_string()))?;
+    state
+        .zigbee
+        .schedule_ota(&address, bytes.to_vec())
+        .await
+        .map(Json)
+        .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error))
+}
+
+async fn cancel_zigbee_ota(
+    State(state): State<AppState>,
+    Path(device_id): Path<Uuid>,
+) -> Result<Json<ZigbeeOtaStatus>, (StatusCode, String)> {
+    let address = zigbee_device_address(&state, device_id).await.ok_or((
+        StatusCode::NOT_FOUND,
+        "native Zigbee device not found".into(),
+    ))?;
+    state
+        .zigbee
+        .cancel_ota(&address)
+        .await
+        .map(Json)
+        .map_err(|error| (StatusCode::CONFLICT, error))
+}
+
+async fn zigbee_device_address(state: &AppState, device_id: Uuid) -> Option<String> {
+    state
+        .home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .find(|device| {
+            device.id == device_id && device.metadata.protocol.as_deref() == Some("zigbee")
+        })
+        .and_then(|device| device.metadata.address.clone())
 }
 
 async fn media_session_command(
@@ -7909,6 +7976,16 @@ mod tests {
             &UserRole::Member,
             &Method::POST,
             "/api/integrations/zigbee/backup"
+        ));
+        assert!(role_allows(
+            &UserRole::Member,
+            &Method::GET,
+            "/api/devices/device/firmware"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/devices/device/firmware"
         ));
         assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
         assert!(!role_allows(
