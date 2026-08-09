@@ -63,6 +63,19 @@ struct ReportingSpec {
     reportable_change: &'static [u8],
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ZigbeeQuirk {
+    Aqara,
+    Ikea,
+    Sonoff,
+}
+
+impl ZigbeeQuirk {
+    const fn configures_reporting(self) -> bool {
+        !matches!(self, Self::Aqara)
+    }
+}
+
 #[derive(Clone, Debug)]
 enum NetworkStartup {
     Create(ZigbeeNetworkBackup),
@@ -101,6 +114,7 @@ struct ZigbeeTarget {
     address: core::FullAddress,
     endpoints: HashMap<u16, core::Endpoint>,
     ota_endpoint: Option<core::Endpoint>,
+    quirk: Option<ZigbeeQuirk>,
 }
 
 #[derive(Clone)]
@@ -950,7 +964,7 @@ async fn handle_attribute_report(
     // positive LQI value as dBm in the protocol-independent UI.
     let rssi = None;
     let source = indication.metadata().source();
-    let address = {
+    let target = {
         let targets = service.targets.read().await;
         targets.iter().find_map(|(platform_address, target)| {
             let matches = match source {
@@ -961,10 +975,10 @@ async fn handle_attribute_report(
                     target.address.ieee_address() == address
                 }
             };
-            matches.then(|| platform_address.clone())
+            matches.then(|| (platform_address.clone(), target.quirk))
         })
     };
-    let Some(address) = address else {
+    let Some((address, quirk)) = target else {
         tracing::debug!(
             ?source,
             cluster,
@@ -983,7 +997,7 @@ async fn handle_attribute_report(
         .into_iter()
         .filter_map(|report| {
             let (attribute, value) = report.into_parts();
-            decode_attribute_report(cluster, attribute, &value)
+            decode_attribute_report_with_quirk(cluster, attribute, &value, quirk)
         })
         .collect::<Vec<_>>();
     if decoded.is_empty() {
@@ -1040,6 +1054,7 @@ async fn interview_device(
         .filter_map(seed_capability_for_cluster)
         .collect::<Vec<_>>();
     let (manufacturer, model) = read_basic_identity(coordinator, address, &endpoints).await;
+    let quirk = zigbee_quirk(manufacturer.as_deref(), model.as_deref());
     let ieee = address.ieee_address().to_string();
     let platform_address = format!("zigbee:{ieee}");
     service.targets.write().await.insert(
@@ -1048,6 +1063,7 @@ async fn interview_device(
             address,
             endpoints: endpoints.clone(),
             ota_endpoint,
+            quirk,
         },
     );
     let short_name = ieee
@@ -1089,7 +1105,8 @@ async fn interview_device(
 
     let reporting_coordinator = coordinator.clone();
     tokio::spawn(async move {
-        configure_device_reporting(&reporting_coordinator, address, endpoints, clusters).await;
+        configure_device_reporting(&reporting_coordinator, address, endpoints, clusters, quirk)
+            .await;
     });
 }
 
@@ -1165,6 +1182,7 @@ async fn configure_device_reporting(
     address: core::FullAddress,
     endpoints: HashMap<u16, core::Endpoint>,
     clusters: BTreeSet<u16>,
+    quirk: Option<ZigbeeQuirk>,
 ) {
     let coordinator_ieee = match tokio::time::timeout(
         REPORTING_REQUEST_TIMEOUT,
@@ -1200,7 +1218,7 @@ async fn configure_device_reporting(
     };
     let mut bound_clusters = BTreeSet::new();
 
-    for spec in reporting_specs(&clusters) {
+    for spec in reporting_specs(&clusters, quirk) {
         let Some(endpoint) = endpoints.get(&spec.cluster).copied() else {
             continue;
         };
@@ -1228,6 +1246,11 @@ async fn configure_device_reporting(
                     "Zigbee cluster binding timed out"
                 ),
             }
+        }
+
+        if quirk.is_some_and(|quirk| !quirk.configures_reporting()) {
+            tracing::debug!(%address, ?quirk, "device quirk uses autonomous attribute reporting");
+            continue;
         }
 
         let frame = configure_reporting_frame(spec);
@@ -1287,7 +1310,7 @@ fn configure_reporting_frame(spec: ReportingSpec) -> apis_saltans_zcl::Unsequenc
     )
 }
 
-fn reporting_specs(clusters: &BTreeSet<u16>) -> Vec<ReportingSpec> {
+fn reporting_specs(clusters: &BTreeSet<u16>, quirk: Option<ZigbeeQuirk>) -> Vec<ReportingSpec> {
     const SPECS: &[ReportingSpec] = &[
         ReportingSpec {
             cluster: 0x0001,
@@ -1402,11 +1425,30 @@ fn reporting_specs(clusters: &BTreeSet<u16>) -> Vec<ReportingSpec> {
             reportable_change: &[1, 0],
         },
     ];
-    SPECS
+    let mut specs = SPECS
         .iter()
         .copied()
         .filter(|spec| clusters.contains(&spec.cluster))
-        .collect()
+        .collect::<Vec<_>>();
+    for spec in &mut specs {
+        match (quirk, spec.cluster, spec.attribute) {
+            (Some(ZigbeeQuirk::Sonoff), 0x0402, 0x0000) => {
+                spec.minimum_interval = 10;
+                spec.maximum_interval = 300;
+                spec.reportable_change = &[5, 0];
+            }
+            (Some(ZigbeeQuirk::Sonoff), 0x0405, 0x0000) => {
+                spec.minimum_interval = 10;
+                spec.maximum_interval = 300;
+                spec.reportable_change = &[50, 0];
+            }
+            (Some(ZigbeeQuirk::Ikea), 0x0006, 0x0000) => {
+                spec.maximum_interval = 60;
+            }
+            _ => {}
+        }
+    }
+    specs
 }
 
 async fn read_basic_identity(
@@ -1555,6 +1597,44 @@ fn color_temperature_mireds(value: &CapabilityValue) -> Result<core::units::Mire
         .ok_or_else(|| "color temperature must be between 153 and 500 mired".to_owned())?;
     core::units::Mireds::try_from(value.round() as u16)
         .map_err(|_| "invalid color temperature".to_owned())
+}
+
+fn zigbee_quirk(manufacturer: Option<&str>, model: Option<&str>) -> Option<ZigbeeQuirk> {
+    let manufacturer = manufacturer.unwrap_or_default().to_ascii_lowercase();
+    let model = model.unwrap_or_default().to_ascii_lowercase();
+    if manufacturer.contains("lumi") || manufacturer.contains("aqara") || model.starts_with("lumi.")
+    {
+        Some(ZigbeeQuirk::Aqara)
+    } else if manufacturer.contains("ikea") || model.starts_with("tradfri") {
+        Some(ZigbeeQuirk::Ikea)
+    } else if manufacturer.contains("sonoff")
+        || manufacturer.contains("ewelink")
+        || model.starts_with("snzb-")
+    {
+        Some(ZigbeeQuirk::Sonoff)
+    } else {
+        None
+    }
+}
+
+fn decode_attribute_report_with_quirk(
+    cluster: u16,
+    attribute: u16,
+    data: &apis_saltans_hw::core::types::Type,
+    quirk: Option<ZigbeeQuirk>,
+) -> Option<ObservedCapability> {
+    if cluster == 0x0001 && attribute == 0x0020 && quirk == Some(ZigbeeQuirk::Aqara) {
+        let voltage = unsigned_value(data)? / 10.0;
+        let percentage = ((voltage - 2.7) / 0.3 * 100.0).clamp(0.0, 100.0);
+        return Some(ObservedCapability {
+            kind: CapabilityKind::Battery,
+            value: CapabilityValue::Number(percentage.round()),
+            unit: Some("%".into()),
+            writable: false,
+            options: vec![],
+        });
+    }
+    decode_attribute_report(cluster, attribute, data)
 }
 
 fn decode_attribute_report(
@@ -1855,7 +1935,7 @@ mod tests {
 
     #[test]
     fn builds_standard_configure_reporting_payloads() {
-        let temperature = reporting_specs(&BTreeSet::from([0x0402]))
+        let temperature = reporting_specs(&BTreeSet::from([0x0402]), None)
             .into_iter()
             .next()
             .expect("temperature reporting spec");
@@ -1871,7 +1951,7 @@ mod tests {
 
     #[test]
     fn only_configures_attributes_for_discovered_clusters() {
-        let specs = reporting_specs(&BTreeSet::from([0x0006, 0x0B04, 0xFFFF]));
+        let specs = reporting_specs(&BTreeSet::from([0x0006, 0x0B04, 0xFFFF]), None);
 
         assert_eq!(specs.len(), 4);
         assert_eq!(
@@ -1879,6 +1959,56 @@ mod tests {
             3
         );
         assert!(specs.iter().all(|spec| spec.cluster != 0xFFFF));
+    }
+
+    #[test]
+    fn selects_bounded_manufacturer_quirks() {
+        assert_eq!(
+            zigbee_quirk(Some("LUMI"), Some("lumi.weather")),
+            Some(ZigbeeQuirk::Aqara)
+        );
+        assert_eq!(
+            zigbee_quirk(Some("IKEA of Sweden"), Some("TRADFRI bulb E27")),
+            Some(ZigbeeQuirk::Ikea)
+        );
+        assert_eq!(
+            zigbee_quirk(Some("eWeLink"), Some("SNZB-02D")),
+            Some(ZigbeeQuirk::Sonoff)
+        );
+        assert_eq!(zigbee_quirk(Some("Unknown"), Some("Sensor")), None);
+    }
+
+    #[test]
+    fn normalises_aqara_battery_voltage_to_percentage() {
+        let battery = decode_attribute_report_with_quirk(
+            0x0001,
+            0x0020,
+            &core::types::Type::Uint8(core::types::Uint8::new(29)),
+            Some(ZigbeeQuirk::Aqara),
+        )
+        .expect("Aqara battery voltage");
+        assert_eq!(battery.kind, CapabilityKind::Battery);
+        assert_eq!(battery.value, CapabilityValue::Number(67.0));
+        assert!(
+            decode_attribute_report_with_quirk(
+                0x0001,
+                0x0020,
+                &core::types::Type::Uint8(core::types::Uint8::new(29)),
+                None,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn applies_sonoff_reporting_thresholds_without_affecting_standard_devices() {
+        let clusters = BTreeSet::from([0x0402, 0x0405]);
+        let standard = reporting_specs(&clusters, None);
+        let sonoff = reporting_specs(&clusters, Some(ZigbeeQuirk::Sonoff));
+        assert_eq!(standard[0].minimum_interval, 30);
+        assert_eq!(sonoff[0].minimum_interval, 10);
+        assert_eq!(sonoff[0].reportable_change, &[5, 0]);
+        assert_eq!(sonoff[1].reportable_change, &[50, 0]);
     }
 
     #[tokio::test]
