@@ -42,7 +42,7 @@ IKEA currently lists INSPELNING at a low UK price and documents energy monitorin
 - Treat the desk as an Office room inside the Bedroom area. Separate sensors let automations distinguish working at the desk from sleeping without pretending there is another physical wall.
 - Keep the SLZB-MR1 on a normal trusted-infrastructure or dedicated automation VLAN that the Haven host can reach. Zigbee end devices are not IP clients and do not belong on the Wi-Fi IoT VLAN.
 - Give the coordinator and Haven host DHCP reservations. Permit the frontend/API ports only where intended; Tailscale remains the remote-access path.
-- Haven can experimentally poll UniFi's undocumented local controller response with a dedicated local account. PoE ports then appear in native discovery for naming and room assignment. Because `poe_power` is not in Ubiquiti's supported Integration API, expect compatibility checks after Network updates and never use your primary UniFi administrator account.
+- Haven polls the apartment's UniFi Network console with a dedicated local account. Active PoE ports feed device and room energy using their reconciled client names; they remain implementation-level loads rather than cluttering Devices. Because `poe_power` is not in Ubiquiti's supported Integration API, expect compatibility checks after Network updates and never use your primary UniFi administrator account.
 
 Your Apple TV may already be useful later. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: the Matter controller is not complete, and the SLZB-MR1 provides an independent open Thread radio.
 
@@ -64,7 +64,7 @@ PIR motion is activity evidence, not reliable “someone is still sitting here�
 - Fixed wall switches, in-wall relays, radiator valves, smart locks, blind motors, a wired alarm panel or a whole-home energy meter. The house wiring, neutral availability, heating system, consumer unit and door hardware determine those choices.
 - DIRIGERA, Hue Bridge, Aqara Hub or a Shelly BLU Gateway solely for Haven. The native BTHome sensors talk directly to the Haven host; Zigbee uses the open coordinator.
 - New Matter-over-Thread bulbs or sensors for Haven testing yet. They are sensible future products, but current Haven support stops before commissioning and secure sessions.
-- A UniFi Protect camera solely for Haven. It can be a good fit if your gateway already runs Protect, but Haven’s local camera pipeline and Protect adapter are still incomplete.
+- Another UniFi Protect camera solely for Haven. The existing G5 Flex is already discovered with a private local live preview, Network/PoE identity and health details, so add cameras only where they serve an actual security or automation need. Recording playback, event timelines and talkback are not implemented yet.
 - Smart power control for the PS5, Apple TV, servers or network. Presence/playback and graceful shutdown are software integration tasks, not relay tasks.
 - Cheap mains relays of uncertain certification. Anything inside a wall or consumer unit should be selected for the final property and installed by a qualified electrician.
 

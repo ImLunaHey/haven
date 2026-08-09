@@ -33,7 +33,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Media player | 🟡 | ✅ | Playback state, source, volume, mute and position are typed; transport-specific commands pending |
 | Cover / valve | 🟡 | ✅ | Typed position/tilt/state, responsive controls, scenes and automations work in simulation; hardware adapters pending |
 | Alarm control panel / siren | 🟡 | ✅ | States, siren tone/duration and actions are typed; secure code handling and hardware adapters pending |
-| Camera / image | 🟡 | ✅ | Stream/snapshot capabilities are typed; local media pipeline pending |
+| Camera / image | 🟡 | ✅ | Real local UniFi Protect inventory, health, JPEG live preview and device details work; recordings, event timelines, talkback and non-Protect transports remain |
 | Button / event | 🟡 | ✅ | BTHome button/dimmer events decode and repeatedly trigger; MQTT discovery command buttons publish configured press payloads through a dedicated UI control; other hardware adapters remain |
 | Number / select / text | ✅ | ✅ | Typed values, range validation, options, dedicated editors and backend command flow work |
 | Humidifier / water heater | 🟡 | ✅ | Power, current/target humidity or temperature, and operating modes work through multi-property MQTT discovery; physical-controller verification remains |
@@ -56,7 +56,8 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
 | MQTT | 🟡 | ✅ | Live Mosquitto round trip verifies hot-reloaded broker sessions, Home Assistant discovery/config, base-topic expansion, explicit availability, state ingestion and commands for typed sensor/binary classes, buttons and compound devices; arbitrary Jinja templates remain |
-| UniFi Network PoE | 🟡 | ✅ | Experimental adapter for Network's undocumented local controller response; parses `poe_power`, discovers each port as a normal load and feeds state/history/room energy. This field is absent from Ubiquiti's published Integration API, is version-sensitive and still needs live-console verification |
+| UniFi Network PoE | ✅ | ✅ | Verified against the local console: active PoE ports feed device/room energy as internal loads, reconcile client names, and never appear as fake devices. The isolated `poe_power` response is undocumented and therefore version-sensitive |
+| UniFi Protect | 🟡 | ✅ | Verified against the local console: discovers real cameras, reconciles Network client/switch/PoE identity, reports health and stream capabilities, and serves private live JPEG previews through a reused server-side session. Recordings, detections timeline and talkback remain |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan speed/oscillation/direction, target humidity, valves, light colour/effects and button events have bidirectional typed mappings; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
 | Matter | 🟡 | ✅ | Cluster mappings/config exist; controller commissioning/session transport pending |
