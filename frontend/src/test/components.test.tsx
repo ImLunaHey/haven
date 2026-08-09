@@ -22,6 +22,7 @@ import ScheduleList from "../components/ScheduleList";
 import NativeDiscovery from "../components/NativeDiscovery";
 import NativeDiscoveryDevice from "../components/NativeDiscoveryDevice";
 import AutomationEditor from "../components/AutomationEditor";
+import AutomationToggle from "../components/AutomationToggle";
 import DeviceCapabilityControl from "../components/DeviceCapabilityControl";
 import CapabilityNumberControl from "../components/CapabilityNumberControl";
 import CapabilityRangeControl from "../components/CapabilityRangeControl";
@@ -805,6 +806,26 @@ describe("page components", () => {
     expect(api.updateAutomation).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: /Delete Lamp rule/ }));
     expect(api.deleteAutomation).toHaveBeenCalledWith("automation");
+  });
+  it("renders an accessible automation toggle with stable visual state", async () => {
+    const onChange = vi.fn();
+    const { rerender } = wrap(
+      <AutomationToggle enabled name="Morning routine" disabled={false} onChange={onChange} />,
+    );
+    const toggle = screen.getByRole("button", { name: "Disable Morning routine" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveAttribute("data-enabled", "true");
+    await userEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledOnce();
+
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <AutomationToggle enabled={false} name="Morning routine" disabled onChange={onChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Enable Morning routine" })).toBeDisabled();
   });
   it("shows automation condition counts in rule summaries", () => {
     wrap(

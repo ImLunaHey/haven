@@ -894,31 +894,6 @@ html[data-theme="dark"] .native-device-list article > span {
 .icon-action svg {
   width: 16px;
 }
-.automation-row .switch {
-  position: relative;
-  width: 38px;
-  height: 22px;
-  border-radius: 20px;
-  background: #cfd5df;
-  padding: 0;
-}
-.automation-row .switch i {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  background: white;
-  border-radius: 50%;
-  top: 2px;
-  left: 2px;
-  box-shadow: 0 1px 3px #0003;
-  transition: 0.2s;
-}
-.automation-row .switch.on {
-  background: #3478f6;
-}
-.automation-row .switch.on i {
-  left: 18px;
-}
 .toast {
   position: fixed;
   right: 24px;
@@ -1206,9 +1181,6 @@ html[data-theme="dark"] .home .mode-mark {
 html[data-theme="dark"] .holiday .mode-mark {
   color: #c4a8f3;
   background: #382e46;
-}
-html[data-theme="dark"] .automation-row .switch i {
-  background: #a8a9ad;
 }
 html[data-theme="dark"] .context-card.holiday {
   color: var(--text);
@@ -3405,6 +3377,58 @@ header p {
 .automation-row button {
   min-height: 32px;
   border-radius: var(--control-radius);
+}
+
+.automation-controls .automation-toggle {
+  display: flex;
+  flex: 0 0 34px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 34px;
+  height: 20px;
+  min-height: 20px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--text-muted) 42%, transparent);
+  border-radius: 999px;
+  color: inherit;
+  background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 3%, transparent);
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.automation-controls .automation-toggle span {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #0004;
+  transform: translateX(0);
+  transition: transform 160ms ease;
+}
+
+.automation-controls .automation-toggle[data-enabled="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.automation-controls .automation-toggle[data-enabled="true"] span {
+  transform: translateX(14px);
+}
+
+.automation-controls .automation-toggle:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.automation-controls .automation-toggle:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 3px;
+}
+
+.automation-controls .automation-toggle:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 
 .schedule-panel,

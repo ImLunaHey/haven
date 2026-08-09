@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import type { AppData } from "../appTypes";
 import type { Automation } from "../types";
 import AutomationEditor from "../components/AutomationEditor";
+import AutomationToggle from "../components/AutomationToggle";
 import Page from "../components/Page";
 import ScheduleList from "../components/ScheduleList";
 import { useAutomationRunsQuery } from "../queries/useAutomationRunsQuery";
@@ -143,14 +144,12 @@ export default function AutomationsPage({
                 >
                   <Trash2 />
                 </button>
-                <button
-                  className={automation.enabled ? "switch on" : "switch"}
+                <AutomationToggle
+                  enabled={automation.enabled}
                   disabled={update.isPending && update.variables?.id === automation.id}
-                  onClick={() => toggle(automation)}
-                  aria-label={`${automation.enabled ? "Disable" : "Enable"} ${automation.name}`}
-                >
-                  <i />
-                </button>
+                  name={automation.name}
+                  onChange={() => toggle(automation)}
+                />
               </div>
             </div>
             {expanded === automation.id && (
