@@ -1411,6 +1411,19 @@ describe("page components", () => {
     await userEvent.click(screen.getByRole("button", { name: /wireless/i }));
     expect(screen.getByText("No clients match this view.")).toBeInTheDocument();
   });
+  it("keeps NetworkPage loading until its first UniFi snapshot arrives", async () => {
+    vi.mocked(api.network).mockResolvedValueOnce({
+      ...networkOverview,
+      status: "starting",
+      devices: [],
+      clients: [],
+    });
+
+    wrap(<NetworkPage />);
+
+    expect(await screen.findByLabelText("Loading network")).toBeInTheDocument();
+    expect(screen.queryByText("0 visible now")).not.toBeInTheDocument();
+  });
   it("changes HistoryPage range", async () => {
     wrap(<HistoryPage rooms={[lounge]} />);
     await userEvent.click(screen.getByRole("button", { name: "7D" }));

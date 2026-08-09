@@ -29,7 +29,7 @@ export default function NetworkPage() {
     );
   }, [filter, network.data?.clients, search]);
 
-  if (network.isPending) {
+  if (network.isPending || network.data?.status === "starting") {
     return <div className="loading" aria-label="Loading network"><span /><span /><span /></div>;
   }
   if (network.isError) {

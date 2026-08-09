@@ -779,6 +779,7 @@ pub enum RealtimeEvent {
         available: bool,
         timestamp: DateTime<Utc>,
     },
+    NetworkChanged,
     CamerasChanged,
     CameraEventCreated {
         event: CameraEvent,

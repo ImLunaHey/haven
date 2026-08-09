@@ -4684,6 +4684,7 @@ async fn unifi_adapter(s: AppState) {
                 };
                 *s.network.write().await = network;
                 *s.poe_loads.write().await = poe_loads;
+                let _ = s.tx.send(RealtimeEvent::NetworkChanged);
                 s.discoveries
                     .write()
                     .await

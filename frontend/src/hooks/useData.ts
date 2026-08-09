@@ -98,6 +98,10 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.calendar });
         if (e.type === "todos_changed")
           void queryClient.invalidateQueries({ queryKey: queryKeys.todos });
+        if (e.type === "network_changed") {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.energyOverview });
+        }
         if (e.type === "cameras_changed")
           void queryClient.invalidateQueries({ queryKey: queryKeys.cameras });
         if (e.type === "camera_event_created")
@@ -112,7 +116,10 @@ export default function useAppData(enabled = true) {
       ws = new WebSocket(
         `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`,
       );
-      ws.onopen = () => setConnected(true);
+      ws.onopen = () => {
+        setConnected(true);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
+      };
       ws.onmessage = handleMessage;
       ws.onclose = () => {
         setConnected(false);

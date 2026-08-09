@@ -7,6 +7,5 @@ export function useNetworkQuery() {
     queryKey: queryKeys.networkOverview,
     queryFn: api.network,
     staleTime: 5_000,
-    refetchInterval: 15_000,
   });
 }
