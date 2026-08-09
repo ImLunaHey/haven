@@ -10,6 +10,7 @@ argon2 = "0.5"
 aes = "0.8"
 apis-saltans-coordinator = "0.13"
 apis-saltans-hw = "0.13"
+apis-saltans-zcl = "0.9"
 ashv2 = { version = "12", features = ["ezsp"] }
 async-trait = "0.1.91"
 axum = { version = "0.8", features = ["ws"] }

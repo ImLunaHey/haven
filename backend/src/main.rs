@@ -356,6 +356,7 @@ async fn main() -> anyhow::Result<()> {
     let (tx, _) = broadcast::channel(256);
     let zigbee = zigbee::ZigbeeService::new(&config.zigbee, tx.clone());
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();
+    let (zigbee_observation_tx, zigbee_observation_rx) = mpsc::unbounded_channel();
     let (adapter_tx, _) = broadcast::channel(256);
     let state = AppState {
         home: Arc::new(RwLock::new(snapshot.home)),
@@ -429,6 +430,11 @@ async fn main() -> anyhow::Result<()> {
         state.zigbee.clone(),
         state.config.clone(),
         state.discoveries.clone(),
+        zigbee_observation_tx,
+    ));
+    tokio::spawn(zigbee_observation_engine(
+        state.clone(),
+        zigbee_observation_rx,
     ));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
@@ -3119,6 +3125,20 @@ async fn dispatch_capability_command(
     };
     if !integration.2.accepts(&value) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    if integration.0.as_deref() == Some("zigbee") {
+        let address = integration
+            .1
+            .clone()
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        s.zigbee
+            .command(address, integration.2.kind, value)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "native Zigbee command failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        return Ok(None);
     }
     if integration.0.as_deref() == Some("zigbee2mqtt") {
         let publisher = s
@@ -6069,6 +6089,31 @@ fn mqtt_default_observation(
             writable: entity.writable(),
             options: entity.options.clone(),
         })
+}
+
+async fn zigbee_observation_engine(
+    state: AppState,
+    mut receiver: mpsc::UnboundedReceiver<zigbee::ObservationBatch>,
+) {
+    while let Some(batch) = receiver.recv().await {
+        let name = batch
+            .address
+            .strip_prefix("zigbee:")
+            .and_then(|address| address.rsplit(':').next())
+            .map_or_else(
+                || "Zigbee device".to_owned(),
+                |suffix| format!("Zigbee device {suffix}"),
+            );
+        ingest_observations(
+            &state,
+            &batch.address,
+            &name,
+            "zigbee",
+            batch.rssi,
+            batch.observations,
+        )
+        .await;
+    }
 }
 
 async fn ingest_observations(

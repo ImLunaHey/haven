@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeSet, HashMap, VecDeque},
     num::NonZeroUsize,
     sync::Arc,
     time::Duration,
@@ -7,7 +7,7 @@ use std::{
 
 use apis_saltans_coordinator::{
     Coordinator, Device as CoordinatorDeviceEvent, Endpoints, Event as CoordinatorEvent, Joining,
-    Network as CoordinatorNetworkEvent,
+    Level, Network as CoordinatorNetworkEvent, OnOff,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -23,7 +23,10 @@ use uuid::Uuid;
 
 use crate::{
     config::{Config, ZigbeeConfig},
-    domain::{CapabilityValue, RealtimeEvent, ZigbeeCommissioningStatus, ZigbeeControllerState},
+    domain::{
+        CapabilityKind, CapabilityValue, RealtimeEvent, ZigbeeCommissioningStatus,
+        ZigbeeControllerState,
+    },
     integrations::{DiscoveredDevice, ObservedCapability},
 };
 
@@ -31,17 +34,37 @@ const ACTOR_CAPACITY: usize = 128;
 const MIN_COMMISSIONING_SECONDS: u64 = 30;
 const MAX_COMMISSIONING_SECONDS: u64 = 254;
 
+#[derive(Debug)]
+pub struct ObservationBatch {
+    pub address: String,
+    pub rssi: Option<i16>,
+    pub observations: Vec<ObservedCapability>,
+}
+
 enum Command {
     PermitJoin {
         seconds: u8,
         response: oneshot::Sender<Result<chrono::DateTime<Utc>, String>>,
     },
+    SetCapability {
+        address: String,
+        kind: CapabilityKind,
+        value: CapabilityValue,
+        response: oneshot::Sender<Result<(), String>>,
+    },
+}
+
+#[derive(Clone)]
+struct ZigbeeTarget {
+    address: core::FullAddress,
+    endpoints: HashMap<u16, core::Endpoint>,
 }
 
 #[derive(Clone)]
 pub struct ZigbeeService {
     status: Arc<RwLock<ZigbeeCommissioningStatus>>,
     commands: Arc<RwLock<Option<mpsc::Sender<Command>>>>,
+    targets: Arc<RwLock<HashMap<String, ZigbeeTarget>>>,
     realtime: broadcast::Sender<RealtimeEvent>,
 }
 
@@ -50,6 +73,7 @@ impl ZigbeeService {
         Self {
             status: Arc::new(RwLock::new(status_for_config(config))),
             commands: Arc::new(RwLock::new(None)),
+            targets: Arc::new(RwLock::new(HashMap::new())),
             realtime,
         }
     }
@@ -118,6 +142,33 @@ impl ZigbeeService {
         Ok(self.status().await)
     }
 
+    pub async fn command(
+        &self,
+        address: String,
+        kind: CapabilityKind,
+        value: CapabilityValue,
+    ) -> Result<(), String> {
+        let sender = self
+            .commands
+            .read()
+            .await
+            .clone()
+            .ok_or_else(|| "the Zigbee coordinator is not ready".to_owned())?;
+        let (response, result) = oneshot::channel();
+        sender
+            .send(Command::SetCapability {
+                address,
+                kind,
+                value,
+                response,
+            })
+            .await
+            .map_err(|_| "the Zigbee coordinator stopped".to_owned())?;
+        result
+            .await
+            .map_err(|_| "the Zigbee coordinator stopped".to_owned())?
+    }
+
     async fn set_commands(&self, commands: Option<mpsc::Sender<Command>>) {
         *self.commands.write().await = commands;
     }
@@ -130,6 +181,7 @@ impl ZigbeeService {
     }
 
     async fn configure(&self, config: &ZigbeeConfig) {
+        self.targets.write().await.clear();
         self.update(|status| {
             status.enabled = config.enabled;
             status.transport = display_transport(&config.transport);
@@ -204,6 +256,7 @@ pub async fn supervise(
     service: ZigbeeService,
     config: Arc<ArcSwap<Config>>,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
+    observations: mpsc::UnboundedSender<ObservationBatch>,
 ) {
     let mut active_config: Option<ZigbeeConfig> = None;
     let mut controller: Option<JoinHandle<Result<(), String>>> = None;
@@ -233,8 +286,15 @@ pub async fn supervise(
         if next.enabled {
             let runtime_service = service.clone();
             let runtime_discoveries = discoveries.clone();
+            let runtime_observations = observations.clone();
             controller = Some(tokio::spawn(async move {
-                run_controller(runtime_service, next, runtime_discoveries).await
+                run_controller(
+                    runtime_service,
+                    next,
+                    runtime_discoveries,
+                    runtime_observations,
+                )
+                .await
             }));
         }
     }
@@ -244,6 +304,7 @@ async fn run_controller(
     service: ZigbeeService,
     config: ZigbeeConfig,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
+    observations: mpsc::UnboundedSender<ObservationBatch>,
 ) -> Result<(), String> {
     if let Some(address) = config.transport.strip_prefix("tcp://") {
         let stream = tokio::net::TcpStream::connect(address)
@@ -252,13 +313,13 @@ async fn run_controller(
         stream
             .set_nodelay(true)
             .map_err(|error| format!("cannot configure coordinator socket: {error}"))?;
-        return run_ash_transport(stream, service, discoveries).await;
+        return run_ash_transport(stream, service, discoveries, observations).await;
     }
     if let Some(path) = config.transport.strip_prefix("serial://") {
         let stream = tokio_serial::new(path, config.baud_rate)
             .open_native_async()
             .map_err(|error| format!("cannot open {path}: {error}"))?;
-        return run_ash_transport(stream, service, discoveries).await;
+        return run_ash_transport(stream, service, discoveries, observations).await;
     }
     Err("transport must start with tcp:// or serial://".into())
 }
@@ -267,6 +328,7 @@ async fn run_ash_transport<T>(
     transport: T,
     service: ZigbeeService,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
+    observations: mpsc::UnboundedSender<ObservationBatch>,
 ) -> Result<(), String>
 where
     T: AsyncRead + AsyncWrite + Send + Sync + Unpin + 'static,
@@ -321,20 +383,35 @@ where
     loop {
         tokio::select! {
             command = command_rx.recv() => {
-                let Some(Command::PermitJoin { seconds, response }) = command else {
+                let Some(command) = command else {
                     return Ok(());
                 };
-                let requested = Duration::from_secs(u64::from(seconds));
-                let result = coordinator.allow_joining(requested).await
-                    .map(|actual| Utc::now() + chrono::Duration::from_std(actual).unwrap_or_default())
-                    .map_err(|error| error.to_string());
-                let _ = response.send(result);
+                match command {
+                    Command::PermitJoin { seconds, response } => {
+                        let requested = Duration::from_secs(u64::from(seconds));
+                        let result = coordinator.allow_joining(requested).await
+                            .map(|actual| Utc::now() + chrono::Duration::from_std(actual).unwrap_or_default())
+                            .map_err(|error| error.to_string());
+                        let _ = response.send(result);
+                    }
+                    Command::SetCapability { address, kind, value, response } => {
+                        let result = execute_device_command(&coordinator, &service, &address, kind, value).await;
+                        let _ = response.send(result);
+                    }
+                }
             }
             event = event_rx.recv() => {
                 let Some(event) = event else {
                     return Err("coordinator event stream closed".into());
                 };
-                handle_event(event, &coordinator, &service, &discoveries).await;
+                handle_event(
+                    event,
+                    &coordinator,
+                    &service,
+                    &discoveries,
+                    &observations,
+                )
+                .await;
             }
         }
     }
@@ -345,6 +422,7 @@ async fn handle_event(
     coordinator: &Coordinator,
     service: &ZigbeeService,
     discoveries: &Arc<RwLock<VecDeque<DiscoveredDevice>>>,
+    observations: &mpsc::UnboundedSender<ObservationBatch>,
 ) {
     match event {
         CoordinatorEvent::Network(event) => service.mark_network(event).await,
@@ -359,7 +437,75 @@ async fn handle_event(
                 interview_device(coordinator, address, service, discoveries).await;
             }
         }
-        CoordinatorEvent::Zcl { .. } => {}
+        CoordinatorEvent::Zcl { indication } => {
+            handle_attribute_report(indication, service, observations).await;
+        }
+    }
+}
+
+async fn handle_attribute_report(
+    indication: apis_saltans_hw::aps::apsde::DataIndication<
+        apis_saltans_zcl::Frame<apis_saltans_zcl::Cluster>,
+        (),
+        (),
+    >,
+    service: &ZigbeeService,
+    observations: &mpsc::UnboundedSender<ObservationBatch>,
+) {
+    use apis_saltans_hw::aps::apsde::Source;
+    use apis_saltans_zcl::{Cluster, global};
+
+    let cluster = indication.metadata().cluster_id();
+    let rssi = Some(i16::from(indication.metadata().link_quality()));
+    let source = indication.metadata().source();
+    let address = {
+        let targets = service.targets.read().await;
+        targets.iter().find_map(|(platform_address, target)| {
+            let matches = match source {
+                Source::Network { address, .. } => {
+                    target.address.short_id().as_u16() == address.as_u16()
+                }
+                Source::Extended { address, .. } | Source::ExtendedWithoutEndpoint(address) => {
+                    target.address.ieee_address() == address
+                }
+            };
+            matches.then(|| platform_address.clone())
+        })
+    };
+    let Some(address) = address else {
+        tracing::debug!(
+            ?source,
+            cluster,
+            "ignored a report from an unknown Zigbee device"
+        );
+        return;
+    };
+    let Cluster::Global(global::Command::ReportAttributes(report)) =
+        indication.into_parts().1.into_payload()
+    else {
+        return;
+    };
+    let decoded = report
+        .into_reports()
+        .into_vec()
+        .into_iter()
+        .filter_map(|report| {
+            let (attribute, value) = report.into_parts();
+            decode_attribute_report(cluster, attribute, &value)
+        })
+        .collect::<Vec<_>>();
+    if decoded.is_empty() {
+        return;
+    }
+    if observations
+        .send(ObservationBatch {
+            address,
+            rssi,
+            observations: decoded,
+        })
+        .is_err()
+    {
+        tracing::warn!("Zigbee observation pipeline stopped");
     }
 }
 
@@ -373,6 +519,17 @@ async fn interview_device(
         tracing::warn!(%address, "could not interview joined Zigbee device");
         return;
     };
+    let endpoints = descriptors
+        .values()
+        .filter_map(|descriptor| descriptor.as_ref().ok())
+        .flatten()
+        .flat_map(|descriptor| {
+            descriptor
+                .input_clusters()
+                .iter()
+                .map(move |cluster| (*cluster, descriptor.endpoint()))
+        })
+        .collect::<HashMap<_, _>>();
     let clusters = descriptors
         .into_values()
         .filter_map(Result::ok)
@@ -384,6 +541,11 @@ async fn interview_device(
         .filter_map(seed_capability_for_cluster)
         .collect::<Vec<_>>();
     let ieee = address.ieee_address().to_string();
+    let platform_address = format!("zigbee:{ieee}");
+    service.targets.write().await.insert(
+        platform_address.clone(),
+        ZigbeeTarget { address, endpoints },
+    );
     let short_name = ieee
         .replace(':', "")
         .chars()
@@ -391,7 +553,7 @@ async fn interview_device(
         .take(4)
         .collect::<String>();
     let discovered = DiscoveredDevice {
-        address: format!("zigbee:{ieee}"),
+        address: platform_address,
         name: format!(
             "Zigbee device {}",
             short_name.chars().rev().collect::<String>()
@@ -416,6 +578,206 @@ async fn interview_device(
             status.detail = "A Zigbee device joined and is ready to be assigned to a room.".into();
         })
         .await;
+}
+
+async fn execute_device_command(
+    coordinator: &Coordinator,
+    service: &ZigbeeService,
+    address: &str,
+    kind: CapabilityKind,
+    value: CapabilityValue,
+) -> Result<(), String> {
+    let target = service
+        .targets
+        .read()
+        .await
+        .get(address)
+        .cloned()
+        .ok_or_else(|| "the Zigbee device has not announced since Haven started".to_owned())?;
+    let source = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(core::Endpoint::new(1))
+        .ok_or_else(|| "invalid coordinator endpoint".to_owned())?;
+    match kind {
+        CapabilityKind::Switch | CapabilityKind::Fan => {
+            let endpoint = target
+                .endpoints
+                .get(&0x0006)
+                .copied()
+                .ok_or_else(|| "the device does not expose an On/Off cluster".to_owned())?;
+            let destination =
+                core::destination::Device::new(target.address.short_id(), endpoint).into();
+            match value.boolean() {
+                Some(true) => coordinator.on(destination, source).await,
+                Some(false) => coordinator.off(destination, source).await,
+                None => return Err("On/Off commands require a boolean value".into()),
+            }
+            .map_err(|error| error.to_string())
+        }
+        CapabilityKind::Brightness => {
+            let endpoint = target
+                .endpoints
+                .get(&0x0008)
+                .copied()
+                .ok_or_else(|| "the device does not expose a Level cluster".to_owned())?;
+            let percent = value
+                .number()
+                .filter(|value| (0.0..=100.0).contains(value))
+                .ok_or_else(|| "brightness must be between 0 and 100 percent".to_owned())?;
+            let level = (percent * 2.54).round() as u8;
+            let transition = core::units::Deciseconds::try_from(3_u16)
+                .map_err(|_| "invalid transition duration".to_owned())?;
+            let destination =
+                core::destination::Device::new(target.address.short_id(), endpoint).into();
+            coordinator
+                .move_to_level_with_on_off(
+                    destination,
+                    source,
+                    level,
+                    transition,
+                    apis_saltans_zcl::Options::default(),
+                )
+                .await
+                .map_err(|error| error.to_string())
+        }
+        _ => Err(
+            "this Zigbee capability is read-only or does not have a native command codec".into(),
+        ),
+    }
+}
+
+fn decode_attribute_report(
+    cluster: u16,
+    attribute: u16,
+    data: &apis_saltans_hw::core::types::Type,
+) -> Option<ObservedCapability> {
+    let kind = crate::integrations::zigbee_cluster_capability(cluster, attribute)?;
+    let (value, unit, writable) = match kind {
+        CapabilityKind::Temperature => (
+            CapabilityValue::Number(signed_value(data)? / 100.0),
+            Some("°C"),
+            false,
+        ),
+        CapabilityKind::Pressure => (
+            CapabilityValue::Number(signed_value(data)?),
+            Some("hPa"),
+            false,
+        ),
+        CapabilityKind::Humidity => (
+            CapabilityValue::Number(unsigned_value(data)? / 100.0),
+            Some("%"),
+            false,
+        ),
+        CapabilityKind::Illuminance => {
+            let encoded = unsigned_value(data)?;
+            let lux = if encoded <= 0.0 {
+                0.0
+            } else {
+                10_f64.powf((encoded - 1.0) / 10_000.0)
+            };
+            (CapabilityValue::Number(lux), Some("lx"), false)
+        }
+        CapabilityKind::Battery => (
+            CapabilityValue::Number(unsigned_value(data)? / 2.0),
+            Some("%"),
+            false,
+        ),
+        CapabilityKind::Switch => (CapabilityValue::Boolean(boolean_value(data)?), None, true),
+        CapabilityKind::Brightness => (
+            CapabilityValue::Number((unsigned_value(data)? / 254.0 * 100.0).clamp(0.0, 100.0)),
+            Some("%"),
+            true,
+        ),
+        CapabilityKind::Occupancy => (
+            CapabilityValue::Boolean(bitmap_value(data)? & 1 != 0),
+            None,
+            false,
+        ),
+        CapabilityKind::Contact => (
+            CapabilityValue::Boolean(bitmap_value(data)? & 1 != 0),
+            None,
+            false,
+        ),
+        CapabilityKind::Energy => (
+            CapabilityValue::Number(unsigned_value(data)?),
+            Some("kWh"),
+            false,
+        ),
+        CapabilityKind::Voltage => (
+            CapabilityValue::Number(unsigned_value(data)? / 10.0),
+            Some("V"),
+            false,
+        ),
+        CapabilityKind::Current => (
+            CapabilityValue::Number(unsigned_value(data)? / 1_000.0),
+            Some("A"),
+            false,
+        ),
+        CapabilityKind::Power => (
+            CapabilityValue::Number(signed_value(data).or_else(|| unsigned_value(data))?),
+            Some("W"),
+            false,
+        ),
+        _ => return None,
+    };
+    Some(ObservedCapability {
+        kind,
+        value,
+        unit: unit.map(str::to_owned),
+        writable,
+        options: vec![],
+    })
+}
+
+fn boolean_value(data: &apis_saltans_hw::core::types::Type) -> Option<bool> {
+    use apis_saltans_hw::core::types::Type;
+
+    match data {
+        Type::Boolean(value) => bool::try_from(*value).ok(),
+        _ => unsigned_value(data).map(|value| value != 0.0),
+    }
+}
+
+fn bitmap_value(data: &apis_saltans_hw::core::types::Type) -> Option<u64> {
+    use apis_saltans_hw::core::types::Type;
+
+    match data {
+        Type::Map8(value) => Some(u64::from(*value)),
+        Type::Map16(value) => Some(u64::from(value.into_inner())),
+        Type::Map32(value) => Some(u64::from(value.into_inner())),
+        Type::Map64(value) => Some(*value),
+        _ => unsigned_value(data).map(|value| value as u64),
+    }
+}
+
+fn unsigned_value(data: &apis_saltans_hw::core::types::Type) -> Option<f64> {
+    use apis_saltans_hw::core::types::Type;
+
+    match data {
+        Type::Uint8(value) => value.as_option().map(f64::from),
+        Type::Uint16(value) => value.as_option().map(f64::from),
+        Type::Uint24(value) => Option::<u32>::from(*value).map(f64::from),
+        Type::Uint32(value) => value.as_option().map(f64::from),
+        Type::Uint40(value) => Option::<u64>::from(*value).map(|value| value as f64),
+        Type::Uint48(value) => Option::<u64>::from(*value).map(|value| value as f64),
+        Type::Uint56(value) => Option::<u64>::from(*value).map(|value| value as f64),
+        Type::Uint64(value) => value.as_option().map(|value| value as f64),
+        _ => None,
+    }
+}
+
+fn signed_value(data: &apis_saltans_hw::core::types::Type) -> Option<f64> {
+    use apis_saltans_hw::core::types::Type;
+
+    match data {
+        Type::Int8(value) => value.as_option().map(f64::from),
+        Type::Int16(value) => value.as_option().map(f64::from),
+        Type::Int24(value) => Option::<i32>::from(*value).map(f64::from),
+        Type::Int32(value) => value.as_option().map(f64::from),
+        Type::Int40(value) => Option::<i64>::from(*value).map(|value| value as f64),
+        Type::Int48(value) => Option::<i64>::from(*value).map(|value| value as f64),
+        Type::Int56(value) => Option::<i64>::from(*value).map(|value| value as f64),
+        Type::Int64(value) => value.as_option().map(|value| value as f64),
+        _ => None,
+    }
 }
 
 fn seed_capability_for_cluster(cluster: u16) -> Option<ObservedCapability> {
@@ -519,6 +881,34 @@ mod tests {
         assert!(seed_capability_for_cluster(0xFFFF).is_none());
     }
 
+    #[test]
+    fn decodes_standard_zcl_reports_into_platform_values() {
+        let temperature = decode_attribute_report(
+            0x0402,
+            0x0000,
+            &core::types::Type::Int16(core::types::Int16::new(2_210)),
+        )
+        .expect("temperature report");
+        assert_eq!(temperature.kind, CapabilityKind::Temperature);
+        assert_eq!(temperature.value, CapabilityValue::Number(22.1));
+
+        let humidity = decode_attribute_report(
+            0x0405,
+            0x0000,
+            &core::types::Type::Uint16(core::types::Uint16::new(6_725)),
+        )
+        .expect("humidity report");
+        assert_eq!(humidity.value, CapabilityValue::Number(67.25));
+
+        let battery = decode_attribute_report(
+            0x0001,
+            0x0021,
+            &core::types::Type::Uint8(core::types::Uint8::new(171)),
+        )
+        .expect("battery report");
+        assert_eq!(battery.value, CapabilityValue::Number(85.5));
+    }
+
     #[tokio::test]
     async fn rejects_commissioning_without_a_ready_controller() {
         let (realtime, _) = broadcast::channel(4);
@@ -566,5 +956,43 @@ mod tests {
         assert_eq!(status.state, ZigbeeControllerState::Commissioning);
         assert!(status.session_id.is_some());
         assert!(status.permit_join_until.is_some());
+    }
+
+    #[tokio::test]
+    async fn capability_commands_use_the_coordinator_boundary() {
+        let (realtime, _) = broadcast::channel(4);
+        let service = ZigbeeService::new(
+            &ZigbeeConfig {
+                enabled: true,
+                ..ZigbeeConfig::default()
+            },
+            realtime,
+        );
+        let (commands, mut receiver) = mpsc::channel(1);
+        service.set_commands(Some(commands)).await;
+        tokio::spawn(async move {
+            let Some(Command::SetCapability {
+                address,
+                kind,
+                value,
+                response,
+            }) = receiver.recv().await
+            else {
+                return;
+            };
+            assert_eq!(address, "zigbee:00:11:22:33:44:55:66:77");
+            assert_eq!(kind, CapabilityKind::Switch);
+            assert_eq!(value, CapabilityValue::Boolean(true));
+            let _ = response.send(Ok(()));
+        });
+
+        service
+            .command(
+                "zigbee:00:11:22:33:44:55:66:77".into(),
+                CapabilityKind::Switch,
+                CapabilityValue::Boolean(true),
+            )
+            .await
+            .expect("command reaches coordinator boundary");
     }
 }
