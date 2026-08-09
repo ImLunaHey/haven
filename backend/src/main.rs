@@ -84,6 +84,9 @@ struct AppState {
     bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
     sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
     login_failures: Arc<RwLock<HashMap<String, VecDeque<chrono::DateTime<Utc>>>>>,
+    automation_trigger_memory: Arc<Mutex<HashMap<Uuid, AutomationTriggerMemory>>>,
+    automation_run_tokens: Arc<Mutex<HashMap<Uuid, Uuid>>>,
+    automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -106,6 +109,13 @@ struct StateTransition {
     capability_id: Uuid,
     previous: CapabilityValue,
     current: CapabilityValue,
+}
+
+#[derive(Clone, Default)]
+struct AutomationTriggerMemory {
+    initialized: bool,
+    armed: bool,
+    pending_token: Option<Uuid>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, sqlx::FromRow)]
 struct HistoryPoint {
@@ -156,12 +166,8 @@ struct AutomationInput {
     conditions: Vec<AutomationCondition>,
     #[serde(default)]
     actions: Vec<AutomationAction>,
-    #[serde(default = "default_input_cooldown")]
     cooldown_seconds: u64,
-}
-
-fn default_input_cooldown() -> u64 {
-    300
+    policy: AutomationPolicy,
 }
 
 #[derive(Deserialize)]
@@ -392,6 +398,9 @@ async fn main() -> anyhow::Result<()> {
         bthome_counters: Arc::new(RwLock::new(HashMap::new())),
         sessions: Arc::new(RwLock::new(HashMap::new())),
         login_failures: Arc::new(RwLock::new(HashMap::new())),
+        automation_trigger_memory: Arc::new(Mutex::new(HashMap::new())),
+        automation_run_tokens: Arc::new(Mutex::new(HashMap::new())),
+        automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
     };
     tokio::spawn(simulator(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -1633,6 +1642,7 @@ async fn create_media_automation_preset(
             conditions: input.conditions,
             actions: input.actions,
             cooldown_seconds: input.cooldown_seconds,
+            policy: input.policy,
             last_run: None,
         })
         .collect::<Vec<_>>();
@@ -1671,6 +1681,7 @@ fn media_automation_preset_inputs(
                 restore_key: restore_key.clone(),
             }],
             cooldown_seconds: 300,
+            policy: AutomationPolicy::default(),
         },
         AutomationInput {
             name: format!("Restore lights after {label}"),
@@ -1684,6 +1695,7 @@ fn media_automation_preset_inputs(
                 restore_key: restore_key.clone(),
             }],
             cooldown_seconds: 5,
+            policy: AutomationPolicy::default(),
         },
     ];
     if let Some(camera_id) = preset.camera_id.clone() {
@@ -1716,6 +1728,7 @@ fn media_automation_preset_inputs(
             conditions: vec![AutomationCondition::SunBelowHorizon { offset_minutes: 0 }],
             actions,
             cooldown_seconds: 60,
+            policy: AutomationPolicy::default(),
         });
     }
     inputs
@@ -2825,6 +2838,7 @@ async fn create_automation(
         conditions: input.conditions,
         actions: input.actions,
         cooldown_seconds: input.cooldown_seconds,
+        policy: input.policy,
         last_run: None,
     };
     s.automations.write().await.push(automation.clone());
@@ -2849,6 +2863,7 @@ async fn update_automation(
         conditions: input.conditions,
         actions: input.actions,
         cooldown_seconds: input.cooldown_seconds,
+        policy: input.policy,
         last_run: current.last_run,
     };
     *current = updated.clone();
@@ -3377,7 +3392,29 @@ async fn read_notification(
     Ok(StatusCode::NO_CONTENT)
 }
 async fn validate_automation(s: &AppState, input: &AutomationInput) -> Result<(), StatusCode> {
-    if input.name.trim().is_empty() || input.actions.is_empty() || input.cooldown_seconds > 86_400 {
+    let supports_sustained_state = matches!(
+        input.trigger,
+        AutomationTrigger::NumericAbove { .. }
+            | AutomationTrigger::NumericBelow { .. }
+            | AutomationTrigger::BooleanBecameTrue { .. }
+            | AutomationTrigger::BooleanBecameFalse { .. }
+    );
+    let supports_hysteresis = matches!(
+        input.trigger,
+        AutomationTrigger::NumericAbove { .. } | AutomationTrigger::NumericBelow { .. }
+    );
+    if input.name.trim().is_empty()
+        || input.actions.is_empty()
+        || input.cooldown_seconds > 86_400
+        || input.policy.for_seconds > 86_400
+        || !input.policy.hysteresis.is_finite()
+        || !(0.0..=1_000_000.0).contains(&input.policy.hysteresis)
+        || !(1..=86_400).contains(&input.policy.max_runtime_seconds)
+        || input.policy.retry_attempts > 10
+        || input.policy.retry_delay_seconds > 3_600
+        || (input.policy.for_seconds > 0 && !supports_sustained_state)
+        || (input.policy.hysteresis > 0.0 && !supports_hysteresis)
+    {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let camera_ids = s
@@ -3692,13 +3729,79 @@ async fn run_automation(
         return Err(StatusCode::CONFLICT);
     }
     tokio::spawn(async move {
-        execute_automation(&s, &a, "manual", "You asked Haven to run it now.").await;
+        dispatch_automation(&s, &a, "manual", "You asked Haven to run it now.").await;
     });
     Ok(StatusCode::ACCEPTED)
 }
 
-async fn execute_automation(s: &AppState, a: &Automation, trigger: &str, reason: &str) {
+async fn dispatch_automation(s: &AppState, a: &Automation, trigger: &str, reason: &str) {
+    let run_token = Uuid::new_v4();
+    let run_lock = {
+        let mut locks = s.automation_run_locks.lock().await;
+        locks
+            .entry(a.id)
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone()
+    };
+    match a.policy.execution_mode {
+        AutomationExecutionMode::Single => {
+            let mut active = s.automation_run_tokens.lock().await;
+            if active.contains_key(&a.id) {
+                drop(active);
+                record_run(
+                    s,
+                    a,
+                    trigger,
+                    Utc::now(),
+                    0,
+                    vec!["another run is already active".into()],
+                    Some("skipped"),
+                )
+                .await;
+                return;
+            }
+            active.insert(a.id, run_token);
+        }
+        AutomationExecutionMode::Restart => {
+            s.automation_run_tokens.lock().await.insert(a.id, run_token);
+        }
+        AutomationExecutionMode::Queued => {}
+    }
+
+    let _run_guard = run_lock.lock().await;
+    if a.policy.execution_mode == AutomationExecutionMode::Queued {
+        s.automation_run_tokens.lock().await.insert(a.id, run_token);
+    } else if !automation_run_is_current(s, a.id, run_token).await {
+        record_run(
+            s,
+            a,
+            trigger,
+            Utc::now(),
+            0,
+            vec!["a newer run replaced this one".into()],
+            Some("cancelled"),
+        )
+        .await;
+        return;
+    }
+
+    execute_automation_run(s, a, trigger, reason, run_token).await;
+    let mut active = s.automation_run_tokens.lock().await;
+    if active.get(&a.id) == Some(&run_token) {
+        active.remove(&a.id);
+    }
+}
+
+async fn execute_automation_run(
+    s: &AppState,
+    a: &Automation,
+    trigger: &str,
+    reason: &str,
+    run_token: Uuid,
+) {
     let started = Utc::now();
+    let deadline =
+        Instant::now() + std::time::Duration::from_secs(a.policy.max_runtime_seconds.max(1));
     if let Some(current) = s
         .automations
         .write()
@@ -3710,52 +3813,39 @@ async fn execute_automation(s: &AppState, a: &Automation, trigger: &str, reason:
     }
     let mut executed = 0;
     let mut errors = Vec::new();
-    for action in &a.actions {
-        let result = match action {
-            AutomationAction::SetCapability {
-                device_id,
-                capability_id,
-                value,
-            } => apply_event(s, *device_id, *capability_id, value.clone(), "automation")
-                .await
-                .map(|_| ()),
-            AutomationAction::ActivateScene { scene_id } => {
-                execute_scene(s, *scene_id, "An automation activated this scene.").await
-            }
-            AutomationAction::ActivateSceneWithRestore {
-                scene_id,
-                restore_key,
-            } => execute_scene_with_restore(s, *scene_id, restore_key).await,
-            AutomationAction::RestoreScene { restore_key } => {
-                restore_scene_point(s, restore_key).await
-            }
-            AutomationAction::ControlMedia {
-                device_name,
-                command,
-            } => execute_media_automation_action(s, device_name.as_deref(), command).await,
-            AutomationAction::CreateNotification { message } => {
-                create_notification(s, message.clone()).await;
-                Ok(())
-            }
-            AutomationAction::Delay { seconds } => {
-                tokio::time::sleep(std::time::Duration::from_secs(*seconds)).await;
-                Ok(())
-            }
-            AutomationAction::LogEvent { message } => {
-                record_activity(
-                    s,
-                    "automation",
-                    a.name.clone(),
-                    reason.into(),
-                    message.clone(),
-                )
-                .await;
-                Ok(())
-            }
-        };
+    let mut status_override = None;
+    for (index, action) in a.actions.iter().enumerate() {
+        if !automation_run_is_current(s, a.id, run_token).await {
+            errors.push("a newer run replaced this one".into());
+            status_override = Some("cancelled");
+            break;
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            errors.push("maximum runtime expired".into());
+            status_override = Some("timed_out");
+            break;
+        }
+        let result = tokio::time::timeout(
+            remaining,
+            execute_action_with_retry(s, a, action, reason, run_token),
+        )
+        .await;
         match result {
-            Ok(()) => executed += 1,
-            Err(status) => errors.push(format!("action {} failed with {status}", executed + 1)),
+            Ok(Ok(())) => executed += 1,
+            Ok(Err(AutomationActionError::Cancelled)) => {
+                errors.push("a newer run replaced this one".into());
+                status_override = Some("cancelled");
+                break;
+            }
+            Ok(Err(AutomationActionError::Failed(status))) => {
+                errors.push(format!("action {} failed with {status}", index + 1));
+            }
+            Err(_) => {
+                errors.push(format!("action {} exceeded the maximum runtime", index + 1));
+                status_override = Some("timed_out");
+                break;
+            }
         }
     }
     let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
@@ -3778,7 +3868,116 @@ async fn execute_automation(s: &AppState, a: &Automation, trigger: &str, reason:
         outcome,
     )
     .await;
-    record_run(s, a, trigger, started, executed, errors).await;
+    record_run(s, a, trigger, started, executed, errors, status_override).await;
+}
+
+enum AutomationActionError {
+    Failed(StatusCode),
+    Cancelled,
+}
+
+async fn execute_action_with_retry(
+    s: &AppState,
+    automation: &Automation,
+    action: &AutomationAction,
+    reason: &str,
+    run_token: Uuid,
+) -> Result<(), AutomationActionError> {
+    for attempt in 0..=automation.policy.retry_attempts {
+        match execute_action_once(s, automation, action, reason, run_token).await {
+            Ok(()) => return Ok(()),
+            Err(AutomationActionError::Cancelled) => {
+                return Err(AutomationActionError::Cancelled);
+            }
+            Err(error @ AutomationActionError::Failed(_))
+                if attempt == automation.policy.retry_attempts =>
+            {
+                return Err(error);
+            }
+            Err(AutomationActionError::Failed(_)) => {
+                cancellable_automation_sleep(
+                    s,
+                    automation.id,
+                    run_token,
+                    automation.policy.retry_delay_seconds,
+                )
+                .await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn execute_action_once(
+    s: &AppState,
+    automation: &Automation,
+    action: &AutomationAction,
+    reason: &str,
+    run_token: Uuid,
+) -> Result<(), AutomationActionError> {
+    let result = match action {
+        AutomationAction::SetCapability {
+            device_id,
+            capability_id,
+            value,
+        } => apply_event(s, *device_id, *capability_id, value.clone(), "automation")
+            .await
+            .map(|_| ()),
+        AutomationAction::ActivateScene { scene_id } => {
+            execute_scene(s, *scene_id, "An automation activated this scene.").await
+        }
+        AutomationAction::ActivateSceneWithRestore {
+            scene_id,
+            restore_key,
+        } => execute_scene_with_restore(s, *scene_id, restore_key).await,
+        AutomationAction::RestoreScene { restore_key } => restore_scene_point(s, restore_key).await,
+        AutomationAction::ControlMedia {
+            device_name,
+            command,
+        } => execute_media_automation_action(s, device_name.as_deref(), command).await,
+        AutomationAction::CreateNotification { message } => {
+            create_notification(s, message.clone()).await;
+            Ok(())
+        }
+        AutomationAction::Delay { seconds } => {
+            return cancellable_automation_sleep(s, automation.id, run_token, *seconds).await;
+        }
+        AutomationAction::LogEvent { message } => {
+            record_activity(
+                s,
+                "automation",
+                automation.name.clone(),
+                reason.into(),
+                message.clone(),
+            )
+            .await;
+            Ok(())
+        }
+    };
+    result.map_err(AutomationActionError::Failed)
+}
+
+async fn automation_run_is_current(s: &AppState, automation_id: Uuid, run_token: Uuid) -> bool {
+    s.automation_run_tokens.lock().await.get(&automation_id) == Some(&run_token)
+}
+
+async fn cancellable_automation_sleep(
+    s: &AppState,
+    automation_id: Uuid,
+    run_token: Uuid,
+    seconds: u64,
+) -> Result<(), AutomationActionError> {
+    let deadline = Instant::now() + std::time::Duration::from_secs(seconds);
+    loop {
+        if !automation_run_is_current(s, automation_id, run_token).await {
+            return Err(AutomationActionError::Cancelled);
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Ok(());
+        }
+        tokio::time::sleep(remaining.min(std::time::Duration::from_millis(500))).await;
+    }
 }
 async fn record_run(
     s: &AppState,
@@ -3787,11 +3986,14 @@ async fn record_run(
     started: chrono::DateTime<Utc>,
     actions_executed: usize,
     errors: Vec<String>,
+    status_override: Option<&str>,
 ) {
     let run = AutomationRun {
         id: Uuid::new_v4(),
         automation_id: a.id,
-        status: if errors.is_empty() {
+        status: if let Some(status) = status_override {
+            status.into()
+        } else if errors.is_empty() {
             "succeeded".into()
         } else if actions_executed > 0 {
             "partially_succeeded".into()
@@ -4157,7 +4359,7 @@ async fn schedule_engine(s: AppState) {
                 let state = s.clone();
                 let reason = format!("Its scheduled time reached {time} UTC.");
                 tokio::spawn(async move {
-                    execute_automation(&state, &automation, "time", &reason).await;
+                    dispatch_automation(&state, &automation, "time", &reason).await;
                 });
             }
             fired.insert(key);
@@ -5681,34 +5883,207 @@ async fn evaluate_transition(
     current: &CapabilityValue,
 ) {
     let autos = s.automations.read().await.clone();
-    for a in autos
-        .into_iter()
-        .filter(|a| trigger_matches(&a.trigger, a.enabled, cap, previous, current))
-    {
-        if !conditions_match(s, &a.conditions).await {
+    for automation in autos {
+        let candidate = {
+            let mut memories = s.automation_trigger_memory.lock().await;
+            let memory = memories.entry(automation.id).or_default();
+            policy_trigger_candidate(&automation, cap, previous, current, memory)
+        };
+        let Some(candidate_token) = candidate else {
             continue;
-        }
-        let recently = automation_in_cooldown(&a, Utc::now());
-        if !recently {
-            let reason = format!(
-                "Its monitored value changed from {} to {}.",
-                capability_value_label(previous),
-                capability_value_label(current)
-            );
-            if let Some(current) = s
-                .automations
-                .write()
-                .await
-                .iter_mut()
-                .find(|current| current.id == a.id)
-            {
-                current.last_run = Some(Utc::now());
+        };
+        let reason = format!(
+            "Its monitored value changed from {} to {}{}.",
+            capability_value_label(previous),
+            capability_value_label(current),
+            if automation.policy.for_seconds > 0 {
+                format!(
+                    " and remained there for {} seconds",
+                    automation.policy.for_seconds
+                )
+            } else {
+                String::new()
             }
-            let state = s.clone();
-            tokio::spawn(async move {
-                execute_automation(&state, &a, "state_transition", &reason).await;
-            });
+        );
+        let state = s.clone();
+        tokio::spawn(async move {
+            confirm_and_dispatch_transition(&state, automation, candidate_token, cap, reason).await;
+        });
+    }
+}
+
+fn policy_trigger_candidate(
+    automation: &Automation,
+    capability_id: Uuid,
+    previous: &CapabilityValue,
+    current: &CapabilityValue,
+    memory: &mut AutomationTriggerMemory,
+) -> Option<Uuid> {
+    if !automation.enabled {
+        return None;
+    }
+    let candidate = match &automation.trigger {
+        AutomationTrigger::NumericAbove {
+            capability_id: expected,
+            value: threshold,
+        } if *expected == capability_id => {
+            let (Some(previous), Some(current)) = (previous.number(), current.number()) else {
+                return None;
+            };
+            if !memory.initialized {
+                memory.initialized = true;
+                memory.armed = previous <= *threshold;
+            }
+            if current <= *threshold - automation.policy.hysteresis {
+                memory.armed = true;
+            }
+            if current <= *threshold {
+                memory.pending_token = None;
+            }
+            current > *threshold && memory.armed
         }
+        AutomationTrigger::NumericBelow {
+            capability_id: expected,
+            value: threshold,
+        } if *expected == capability_id => {
+            let (Some(previous), Some(current)) = (previous.number(), current.number()) else {
+                return None;
+            };
+            if !memory.initialized {
+                memory.initialized = true;
+                memory.armed = previous >= *threshold;
+            }
+            if current >= *threshold + automation.policy.hysteresis {
+                memory.armed = true;
+            }
+            if current >= *threshold {
+                memory.pending_token = None;
+            }
+            current < *threshold && memory.armed
+        }
+        AutomationTrigger::BooleanBecameTrue {
+            capability_id: expected,
+        } if *expected == capability_id => {
+            if current.boolean() == Some(false) {
+                memory.armed = true;
+                memory.pending_token = None;
+            }
+            previous.boolean() == Some(false)
+                && current.boolean() == Some(true)
+                && (!memory.initialized || memory.armed)
+        }
+        AutomationTrigger::BooleanBecameFalse {
+            capability_id: expected,
+        } if *expected == capability_id => {
+            if current.boolean() == Some(true) {
+                memory.armed = true;
+                memory.pending_token = None;
+            }
+            previous.boolean() == Some(true)
+                && current.boolean() == Some(false)
+                && (!memory.initialized || memory.armed)
+        }
+        _ => trigger_matches(
+            &automation.trigger,
+            automation.enabled,
+            capability_id,
+            previous,
+            current,
+        ),
+    };
+    memory.initialized = true;
+    if !candidate {
+        return None;
+    }
+    memory.armed = false;
+    let token = Uuid::new_v4();
+    memory.pending_token = (automation.policy.for_seconds > 0).then_some(token);
+    Some(token)
+}
+
+async fn confirm_and_dispatch_transition(
+    s: &AppState,
+    automation: Automation,
+    candidate_token: Uuid,
+    capability_id: Uuid,
+    reason: String,
+) {
+    if automation.policy.for_seconds > 0 {
+        tokio::time::sleep(std::time::Duration::from_secs(
+            automation.policy.for_seconds,
+        ))
+        .await;
+        let still_pending = s
+            .automation_trigger_memory
+            .lock()
+            .await
+            .get(&automation.id)
+            .is_some_and(|memory| memory.pending_token == Some(candidate_token));
+        if !still_pending
+            || !trigger_is_currently_active(s, &automation.trigger, capability_id).await
+        {
+            return;
+        }
+        if let Some(memory) = s
+            .automation_trigger_memory
+            .lock()
+            .await
+            .get_mut(&automation.id)
+        {
+            memory.pending_token = None;
+        }
+    }
+    if automation_in_cooldown(&automation, Utc::now())
+        || !conditions_match(s, &automation.conditions).await
+    {
+        return;
+    }
+    dispatch_automation(s, &automation, "state_transition", &reason).await;
+}
+
+async fn trigger_is_currently_active(
+    s: &AppState,
+    trigger: &AutomationTrigger,
+    capability_id: Uuid,
+) -> bool {
+    let current = s
+        .home
+        .read()
+        .await
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .flat_map(|device| &device.capabilities)
+        .find(|capability| capability.id == capability_id)
+        .map(|capability| capability.value.clone());
+    match (trigger, current) {
+        (
+            AutomationTrigger::NumericAbove {
+                capability_id: expected,
+                value,
+            },
+            Some(CapabilityValue::Number(current)),
+        ) => *expected == capability_id && current > *value,
+        (
+            AutomationTrigger::NumericBelow {
+                capability_id: expected,
+                value,
+            },
+            Some(CapabilityValue::Number(current)),
+        ) => *expected == capability_id && current < *value,
+        (
+            AutomationTrigger::BooleanBecameTrue {
+                capability_id: expected,
+            },
+            Some(CapabilityValue::Boolean(current)),
+        ) => *expected == capability_id && current,
+        (
+            AutomationTrigger::BooleanBecameFalse {
+                capability_id: expected,
+            },
+            Some(CapabilityValue::Boolean(current)),
+        ) => *expected == capability_id && !current,
+        _ => false,
     }
 }
 
@@ -5741,7 +6116,7 @@ async fn evaluate_household_mode_transition(
         let state = s.clone();
         let reason = format!("Household mode changed from {previous:?} to {current:?}.");
         tokio::spawn(async move {
-            execute_automation(&state, &automation, "household_mode", &reason).await;
+            dispatch_automation(&state, &automation, "household_mode", &reason).await;
         });
     }
 }
@@ -5781,7 +6156,7 @@ async fn evaluate_camera_event(s: &AppState, event: &CameraEvent) {
             )
         };
         tokio::spawn(async move {
-            execute_automation(&state, &automation, "camera_event", &reason).await;
+            dispatch_automation(&state, &automation, "camera_event", &reason).await;
         });
     }
 }
@@ -5843,7 +6218,7 @@ async fn evaluate_media_transition(
             ),
         };
         tokio::spawn(async move {
-            execute_automation(&app_state, &automation, "media_playback", &reason).await;
+            dispatch_automation(&app_state, &automation, "media_playback", &reason).await;
         });
     }
 }
@@ -6348,6 +6723,7 @@ mod tests {
                 conditions: vec![],
                 actions: vec![],
                 cooldown_seconds: 30,
+                policy: AutomationPolicy::default(),
                 last_run: None,
             },
             Automation {
@@ -6358,6 +6734,7 @@ mod tests {
                 conditions: vec![],
                 actions: vec![AutomationAction::ActivateScene { scene_id }],
                 cooldown_seconds: 30,
+                policy: AutomationPolicy::default(),
                 last_run: None,
             },
         ];
@@ -6492,8 +6869,72 @@ mod tests {
             }],
             conditions: vec![],
             cooldown_seconds: 300,
+            policy: AutomationPolicy::default(),
             last_run: None,
         }
+    }
+
+    #[test]
+    fn hysteresis_requires_a_real_reset_before_threshold_retriggers() {
+        let mut automation = automation(true);
+        automation.policy.hysteresis = 2.0;
+        automation.policy.for_seconds = 30;
+        let capability_id = match automation.trigger {
+            AutomationTrigger::NumericAbove { capability_id, .. } => capability_id,
+            _ => panic!("numeric trigger"),
+        };
+        let mut memory = AutomationTriggerMemory::default();
+
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(69.0),
+                &CapabilityValue::Number(71.0),
+                &mut memory,
+            )
+            .is_some()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(71.0),
+                &CapabilityValue::Number(69.0),
+                &mut memory,
+            )
+            .is_none()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(69.0),
+                &CapabilityValue::Number(71.0),
+                &mut memory,
+            )
+            .is_none()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(71.0),
+                &CapabilityValue::Number(67.0),
+                &mut memory,
+            )
+            .is_none()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(67.0),
+                &CapabilityValue::Number(71.0),
+                &mut memory,
+            )
+            .is_some()
+        );
     }
     #[test]
     fn humidity_threshold_triggers_fan() {

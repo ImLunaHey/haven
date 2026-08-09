@@ -826,13 +826,42 @@ pub struct Automation {
     pub conditions: Vec<AutomationCondition>,
     #[serde(default)]
     pub actions: Vec<AutomationAction>,
-    #[serde(default = "default_automation_cooldown")]
     pub cooldown_seconds: u64,
+    pub policy: AutomationPolicy,
     pub last_run: Option<DateTime<Utc>>,
 }
 
-fn default_automation_cooldown() -> u64 {
-    300
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum AutomationExecutionMode {
+    Single,
+    Restart,
+    Queued,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct AutomationPolicy {
+    pub for_seconds: u64,
+    pub hysteresis: f64,
+    pub execution_mode: AutomationExecutionMode,
+    pub max_runtime_seconds: u64,
+    pub retry_attempts: u8,
+    pub retry_delay_seconds: u64,
+}
+
+impl Default for AutomationPolicy {
+    fn default() -> Self {
+        Self {
+            for_seconds: 0,
+            hysteresis: 0.0,
+            execution_mode: AutomationExecutionMode::Single,
+            max_runtime_seconds: 300,
+            retry_attempts: 0,
+            retry_delay_seconds: 2,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -1035,6 +1064,22 @@ mod tests {
     fn typed_values_only_expose_matching_kind() {
         assert_eq!(CapabilityValue::Number(2.0).number(), Some(2.0));
         assert_eq!(CapabilityValue::Boolean(true).number(), None);
+    }
+
+    #[test]
+    fn automation_policy_is_required_in_serialized_rules() {
+        let document = serde_json::json!({
+            "id": Uuid::new_v4(),
+            "name": "New rule",
+            "enabled": true,
+            "trigger": { "type": "manual" },
+            "conditions": [],
+            "actions": [{ "type": "log_event", "message": "done" }],
+            "cooldown_seconds": 0,
+            "last_run": null
+        });
+
+        assert!(serde_json::from_value::<Automation>(document).is_err());
     }
 
     #[test]

@@ -453,6 +453,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             }],
             conditions: vec![],
             cooldown_seconds: 300,
+            policy: AutomationPolicy {
+                for_seconds: 180,
+                hysteresis: 3.0,
+                ..AutomationPolicy::default()
+            },
             last_run: None,
         },
         Automation {
@@ -470,6 +475,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             }],
             conditions: vec![],
             cooldown_seconds: 300,
+            policy: AutomationPolicy {
+                for_seconds: 300,
+                hysteresis: 3.0,
+                ..AutomationPolicy::default()
+            },
             last_run: None,
         },
         Automation {
@@ -485,6 +495,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             }],
             conditions: vec![],
             cooldown_seconds: 5,
+            policy: AutomationPolicy::default(),
             last_run: None,
         },
         Automation {
@@ -505,6 +516,11 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
                 message: "It's cooler outside. Consider opening the windows.".into(),
             }],
             cooldown_seconds: 1_800,
+            policy: AutomationPolicy {
+                for_seconds: 300,
+                hysteresis: 0.5,
+                ..AutomationPolicy::default()
+            },
             last_run: None,
         },
         Automation {
@@ -517,6 +533,7 @@ pub fn seed() -> (Home, Vec<Scene>, Vec<Automation>) {
             conditions: vec![],
             actions: away_actions,
             cooldown_seconds: 0,
+            policy: AutomationPolicy::default(),
             last_run: None,
         },
     ];
