@@ -1603,6 +1603,7 @@ pub fn zigbee_cluster_capability(cluster: u16, attribute: u16) -> Option<Capabil
         (0x0001, 0x0021) => Some(CapabilityKind::Battery),
         (0x0006, 0x0000) => Some(CapabilityKind::Switch),
         (0x0008, 0x0000) => Some(CapabilityKind::Brightness),
+        (0x0300, 0x0007) => Some(CapabilityKind::ColorTemperature),
         (0x0500, 0x0002) => Some(CapabilityKind::Contact),
         (0x0702, 0x0000) => Some(CapabilityKind::Energy),
         (0x0B04, 0x0505) => Some(CapabilityKind::Voltage),
@@ -1974,6 +1975,10 @@ mod tests {
         assert!(matches!(
             zigbee_cluster_capability(0x0402, 0),
             Some(CapabilityKind::Temperature)
+        ));
+        assert!(matches!(
+            zigbee_cluster_capability(0x0300, 0x0007),
+            Some(CapabilityKind::ColorTemperature)
         ));
         assert!(matches!(
             matter_cluster_capability(0x0406, 0),

@@ -9,8 +9,8 @@ use std::{
 };
 
 use apis_saltans_coordinator::{
-    Coordinator, Device as CoordinatorDeviceEvent, Endpoints, Event as CoordinatorEvent, Joining,
-    Level, Network as CoordinatorNetworkEvent, OnOff,
+    ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
+    Event as CoordinatorEvent, Joining, Level, Network as CoordinatorNetworkEvent, OnOff,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -726,10 +726,40 @@ async fn execute_device_command(
                 .await
                 .map_err(|error| error.to_string())
         }
+        CapabilityKind::ColorTemperature => {
+            let endpoint =
+                target.endpoints.get(&0x0300).copied().ok_or_else(|| {
+                    "the device does not expose a Color Control cluster".to_owned()
+                })?;
+            let mireds = color_temperature_mireds(&value)?;
+            let transition = core::units::Deciseconds::try_from(3_u16)
+                .map_err(|_| "invalid transition duration".to_owned())?;
+            let destination =
+                core::destination::Device::new(target.address.short_id(), endpoint).into();
+            coordinator
+                .move_to_color_temperature(
+                    destination,
+                    source,
+                    mireds,
+                    transition,
+                    apis_saltans_zcl::Options::default(),
+                )
+                .await
+                .map_err(|error| error.to_string())
+        }
         _ => Err(
             "this Zigbee capability is read-only or does not have a native command codec".into(),
         ),
     }
+}
+
+fn color_temperature_mireds(value: &CapabilityValue) -> Result<core::units::Mireds, String> {
+    let value = value
+        .number()
+        .filter(|value| (153.0..=500.0).contains(value))
+        .ok_or_else(|| "color temperature must be between 153 and 500 mired".to_owned())?;
+    core::units::Mireds::try_from(value.round() as u16)
+        .map_err(|_| "invalid color temperature".to_owned())
 }
 
 fn decode_attribute_report(
@@ -772,6 +802,11 @@ fn decode_attribute_report(
         CapabilityKind::Brightness => (
             CapabilityValue::Number((unsigned_value(data)? / 254.0 * 100.0).clamp(0.0, 100.0)),
             Some("%"),
+            true,
+        ),
+        CapabilityKind::ColorTemperature => (
+            CapabilityValue::Number(unsigned_value(data)?),
+            Some("mired"),
             true,
         ),
         CapabilityKind::Occupancy => (
@@ -873,6 +908,7 @@ fn seed_capability_for_cluster(cluster: u16) -> Option<ObservedCapability> {
         0x0001 => (0x0021, CapabilityValue::Number(0.0), Some("%"), false),
         0x0006 => (0x0000, CapabilityValue::Boolean(false), None, true),
         0x0008 => (0x0000, CapabilityValue::Number(0.0), Some("%"), true),
+        0x0300 => (0x0007, CapabilityValue::Number(250.0), Some("mired"), true),
         0x0400 => (0x0000, CapabilityValue::Number(0.0), Some("lx"), false),
         0x0402 => (0x0000, CapabilityValue::Number(0.0), Some("°C"), false),
         0x0403 => (0x0000, CapabilityValue::Number(0.0), Some("hPa"), false),
@@ -901,8 +937,8 @@ fn coordinator_endpoints() -> Box<[ezsp::Endpoint]> {
         zdp::AppFlags::empty(),
         [0x0000_u16, 0x0003, 0x0019].into_iter().collect(),
         [
-            0x0000_u16, 0x0001, 0x0003, 0x0006, 0x0008, 0x0019, 0x0400, 0x0402, 0x0403, 0x0405,
-            0x0406, 0x0500, 0x0702, 0x0B04,
+            0x0000_u16, 0x0001, 0x0003, 0x0006, 0x0008, 0x0019, 0x0300, 0x0400, 0x0402, 0x0403,
+            0x0405, 0x0406, 0x0500, 0x0702, 0x0B04,
         ]
         .into_iter()
         .collect(),
@@ -966,6 +1002,10 @@ mod tests {
             seed_capability_for_cluster(0x0006).map(|capability| capability.kind),
             Some(crate::domain::CapabilityKind::Switch)
         );
+        assert_eq!(
+            seed_capability_for_cluster(0x0300).map(|capability| capability.kind),
+            Some(crate::domain::CapabilityKind::ColorTemperature)
+        );
         assert!(seed_capability_for_cluster(0xFFFF).is_none());
     }
 
@@ -995,6 +1035,27 @@ mod tests {
         )
         .expect("battery report");
         assert_eq!(battery.value, CapabilityValue::Number(85.5));
+
+        let color_temperature = decode_attribute_report(
+            0x0300,
+            0x0007,
+            &core::types::Type::Uint16(core::types::Uint16::new(370)),
+        )
+        .expect("color temperature report");
+        assert_eq!(color_temperature.kind, CapabilityKind::ColorTemperature);
+        assert_eq!(color_temperature.value, CapabilityValue::Number(370.0));
+        assert_eq!(color_temperature.unit.as_deref(), Some("mired"));
+        assert!(color_temperature.writable);
+    }
+
+    #[test]
+    fn validates_native_color_temperature_commands() {
+        assert_eq!(
+            color_temperature_mireds(&CapabilityValue::Number(250.0)).map(u16::from),
+            Ok(250)
+        );
+        assert!(color_temperature_mireds(&CapabilityValue::Number(152.0)).is_err());
+        assert!(color_temperature_mireds(&CapabilityValue::Boolean(true)).is_err());
     }
 
     #[tokio::test]

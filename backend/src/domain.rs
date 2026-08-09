@@ -269,11 +269,23 @@ impl Capability {
                         | CapabilityKind::ValvePosition
                         | CapabilityKind::FanPercentage
                         | CapabilityKind::TargetHumidity
+                        | CapabilityKind::ColorSaturation
                         | CapabilityKind::MediaVolume
                         | CapabilityKind::UpdateProgress
                 ) =>
             {
                 (0.0..=100.0).contains(number)
+            }
+            CapabilityValue::Number(number) if self.kind == CapabilityKind::ColorTemperature => {
+                (153.0..=500.0).contains(number)
+            }
+            CapabilityValue::Number(number) if self.kind == CapabilityKind::ColorHue => {
+                (0.0..=360.0).contains(number)
+            }
+            CapabilityValue::Number(number)
+                if matches!(self.kind, CapabilityKind::ColorX | CapabilityKind::ColorY) =>
+            {
+                (0.0..=1.0).contains(number)
             }
             CapabilityValue::Text(value) if !self.options.is_empty() => {
                 self.options.iter().any(|option| option == value)
@@ -1233,6 +1245,17 @@ mod tests {
         assert!(capability.accepts(&CapabilityValue::Number(100.0)));
         assert!(!capability.accepts(&CapabilityValue::Number(101.0)));
         assert!(!capability.accepts(&CapabilityValue::Boolean(true)));
+
+        let color_temperature = Capability {
+            kind: CapabilityKind::ColorTemperature,
+            name: "White temperature".into(),
+            unit: Some("mired".into()),
+            value: CapabilityValue::Number(250.0),
+            ..capability
+        };
+        assert!(color_temperature.accepts(&CapabilityValue::Number(153.0)));
+        assert!(color_temperature.accepts(&CapabilityValue::Number(500.0)));
+        assert!(!color_temperature.accepts(&CapabilityValue::Number(501.0)));
     }
 
     #[test]
