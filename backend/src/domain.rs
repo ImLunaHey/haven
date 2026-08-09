@@ -319,6 +319,48 @@ pub struct Device {
     pub metadata: DeviceMetadata,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceDiagnosticSeverity {
+    Info,
+    Warning,
+    Critical,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct DeviceDiagnostic {
+    pub code: String,
+    pub severity: DeviceDiagnosticSeverity,
+    pub label: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DeviceTimelineEvent {
+    pub id: Uuid,
+    pub device_id: Uuid,
+    pub event_type: String,
+    pub capability_id: Option<Uuid>,
+    pub capability_name: Option<String>,
+    pub value: Option<CapabilityValue>,
+    pub source: String,
+    pub timestamp: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DeviceDetail {
+    pub device: Device,
+    pub room_name: String,
+    pub diagnostics: Vec<DeviceDiagnostic>,
+    pub events: Vec<DeviceTimelineEvent>,
+    pub automation_ids: Vec<Uuid>,
+    pub scene_ids: Vec<Uuid>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Room {

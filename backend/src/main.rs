@@ -51,6 +51,7 @@ struct AppState {
     todos: Arc<RwLock<Vec<TodoItem>>>,
     context: Arc<RwLock<HouseholdContext>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
+    device_events: Arc<RwLock<VecDeque<DeviceTimelineEvent>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     automation_tx: mpsc::UnboundedSender<StateTransition>,
     adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
@@ -89,6 +90,16 @@ struct HistoryPoint {
     capability_id: Uuid,
     timestamp: chrono::DateTime<Utc>,
     value: f64,
+}
+
+#[derive(sqlx::FromRow)]
+struct StoredDeviceTimelineEvent {
+    id: Uuid,
+    event_type: String,
+    capability_id: Option<Uuid>,
+    value: Option<serde_json::Value>,
+    source: String,
+    created_at: chrono::DateTime<Utc>,
 }
 #[derive(Deserialize)]
 struct HistoryQuery {
@@ -303,6 +314,7 @@ async fn main() -> anyhow::Result<()> {
         todos: Arc::new(RwLock::new(snapshot.todos)),
         context: Arc::new(RwLock::new(initial_context)),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
+        device_events: Arc::new(RwLock::new(VecDeque::with_capacity(1000))),
         tx,
         automation_tx,
         adapter_tx,
@@ -350,6 +362,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/rooms/{id}", get(room).put(update_room))
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}", get(device))
+        .route("/api/devices/{id}/details", get(device_detail))
         .route("/api/devices/{id}", put(update_device))
         .route("/api/devices/{id}/capabilities/{capability}", post(command))
         .route("/api/history", get(history))
@@ -1331,6 +1344,297 @@ async fn device(
         .map(Json)
         .ok_or(StatusCode::NOT_FOUND)
 }
+
+async fn device_detail(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<DeviceDetail>, StatusCode> {
+    let (device, room_name) = {
+        let home = s.home.read().await;
+        home.rooms
+            .iter()
+            .find_map(|room| {
+                room.devices
+                    .iter()
+                    .find(|device| device.id == id)
+                    .cloned()
+                    .map(|device| (device, room.name.clone()))
+            })
+            .ok_or(StatusCode::NOT_FOUND)?
+    };
+    let integration_status = device_integration_status(&s, &device).await;
+    let timeout = s.config.load().devices.availability_timeout_seconds;
+    let diagnostics =
+        build_device_diagnostics(&device, Utc::now(), timeout, integration_status.as_deref());
+    let scenes = s.scenes.read().await.clone();
+    let scene_ids = related_scene_ids(&device, &scenes);
+    let automation_ids = related_automation_ids(
+        &device,
+        &s.automations.read().await,
+        &scene_ids.iter().copied().collect(),
+    );
+    let events = load_device_timeline(&s, &device).await;
+    Ok(Json(DeviceDetail {
+        device,
+        room_name,
+        diagnostics,
+        events,
+        automation_ids,
+        scene_ids,
+    }))
+}
+
+async fn device_integration_status(state: &AppState, device: &Device) -> Option<String> {
+    match device
+        .metadata
+        .integration
+        .as_deref()
+        .or(device.metadata.protocol.as_deref())?
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "bluetooth" | "bthome" => Some(state.bluetooth_status.read().await.clone()),
+        "mqtt" | "zigbee2mqtt" => Some(state.mqtt_status.read().await.clone()),
+        "unifi" => Some(state.unifi_status.read().await.clone()),
+        _ => None,
+    }
+}
+
+fn build_device_diagnostics(
+    device: &Device,
+    now: chrono::DateTime<Utc>,
+    availability_timeout_seconds: i64,
+    integration_status: Option<&str>,
+) -> Vec<DeviceDiagnostic> {
+    let mut diagnostics = Vec::new();
+    if !device.available {
+        diagnostics.push(DeviceDiagnostic {
+            code: "unavailable".into(),
+            severity: DeviceDiagnosticSeverity::Critical,
+            label: "Device unavailable".into(),
+            detail: "Haven is waiting for this device to report again.".into(),
+        });
+    }
+    if let Some(last_seen) = device.metadata.last_seen {
+        let elapsed = (now - last_seen).num_seconds().max(0);
+        if elapsed > availability_timeout_seconds {
+            diagnostics.push(DeviceDiagnostic {
+                code: "stale".into(),
+                severity: if elapsed > availability_timeout_seconds.saturating_mul(3) {
+                    DeviceDiagnosticSeverity::Critical
+                } else {
+                    DeviceDiagnosticSeverity::Warning
+                },
+                label: "Telemetry is stale".into(),
+                detail: format!("No update has arrived for {elapsed} seconds."),
+            });
+        }
+    }
+    if integration_status.is_some_and(|status| {
+        matches!(
+            status.to_ascii_lowercase().as_str(),
+            "unavailable" | "disconnected" | "error" | "failed"
+        )
+    }) {
+        diagnostics.push(DeviceDiagnostic {
+            code: "integration_unavailable".into(),
+            severity: DeviceDiagnosticSeverity::Critical,
+            label: "Integration unavailable".into(),
+            detail: "The device connection is not currently healthy.".into(),
+        });
+    }
+    for capability in &device.capabilities {
+        match (&capability.kind, &capability.value) {
+            (CapabilityKind::Battery, CapabilityValue::Number(level)) if *level < 20.0 => {
+                diagnostics.push(DeviceDiagnostic {
+                    code: "low_battery".into(),
+                    severity: if *level < 10.0 {
+                        DeviceDiagnosticSeverity::Critical
+                    } else {
+                        DeviceDiagnosticSeverity::Warning
+                    },
+                    label: "Battery is low".into(),
+                    detail: format!("{} has {:.0}% battery remaining.", device.name, level),
+                });
+            }
+            (CapabilityKind::BatteryLow, CapabilityValue::Boolean(true)) => {
+                diagnostics.push(DeviceDiagnostic {
+                    code: "low_battery".into(),
+                    severity: DeviceDiagnosticSeverity::Warning,
+                    label: "Battery is low".into(),
+                    detail: "The device has reported a low-battery warning.".into(),
+                });
+            }
+            (CapabilityKind::Connectivity, CapabilityValue::Boolean(false)) => {
+                diagnostics.push(DeviceDiagnostic {
+                    code: "connectivity".into(),
+                    severity: DeviceDiagnosticSeverity::Critical,
+                    label: "Connection lost".into(),
+                    detail: "The device reports that its network connection is down.".into(),
+                });
+            }
+            (
+                CapabilityKind::Smoke
+                | CapabilityKind::CarbonMonoxide
+                | CapabilityKind::GasDetected
+                | CapabilityKind::Problem
+                | CapabilityKind::Tamper,
+                CapabilityValue::Boolean(true),
+            ) => diagnostics.push(DeviceDiagnostic {
+                code: format!("{:?}", capability.kind).to_ascii_lowercase(),
+                severity: DeviceDiagnosticSeverity::Critical,
+                label: format!("{} detected", capability.name),
+                detail: format!("{} requires attention now.", device.name),
+            }),
+            (CapabilityKind::SignalStrength, CapabilityValue::Number(signal))
+                if *signal < -75.0 =>
+            {
+                diagnostics.push(DeviceDiagnostic {
+                    code: "weak_signal".into(),
+                    severity: if *signal < -90.0 {
+                        DeviceDiagnosticSeverity::Critical
+                    } else {
+                        DeviceDiagnosticSeverity::Warning
+                    },
+                    label: "Weak signal".into(),
+                    detail: format!("Signal strength is {:.0} dBm.", signal),
+                });
+            }
+            _ => {}
+        }
+    }
+    if diagnostics.is_empty() {
+        diagnostics.push(DeviceDiagnostic {
+            code: "healthy".into(),
+            severity: DeviceDiagnosticSeverity::Info,
+            label: "Working normally".into(),
+            detail: "No device issues are currently detected.".into(),
+        });
+    }
+    diagnostics
+}
+
+fn related_scene_ids(device: &Device, scenes: &[Scene]) -> Vec<Uuid> {
+    scenes
+        .iter()
+        .filter(|scene| {
+            scene
+                .actions
+                .iter()
+                .any(|action| action.device_id == device.id)
+        })
+        .map(|scene| scene.id)
+        .collect()
+}
+
+fn related_automation_ids(
+    device: &Device,
+    automations: &[Automation],
+    device_scene_ids: &HashSet<Uuid>,
+) -> Vec<Uuid> {
+    let capability_ids = device
+        .capabilities
+        .iter()
+        .map(|capability| capability.id)
+        .collect::<HashSet<_>>();
+    automations
+        .iter()
+        .filter(|automation| {
+            let trigger_related = match &automation.trigger {
+                AutomationTrigger::CapabilityChanged { capability_id }
+                | AutomationTrigger::NumericAbove { capability_id, .. }
+                | AutomationTrigger::NumericBelow { capability_id, .. }
+                | AutomationTrigger::BooleanBecameTrue { capability_id }
+                | AutomationTrigger::BooleanBecameFalse { capability_id }
+                | AutomationTrigger::EventReceived { capability_id, .. } => {
+                    capability_ids.contains(capability_id)
+                }
+                _ => false,
+            };
+            let condition_related = automation
+                .conditions
+                .iter()
+                .any(|condition| match condition {
+                    AutomationCondition::Comparison { capability_id, .. } => {
+                        capability_ids.contains(capability_id)
+                    }
+                    AutomationCondition::CapabilityComparison {
+                        left_capability_id,
+                        right_capability_id,
+                        ..
+                    } => {
+                        capability_ids.contains(left_capability_id)
+                            || capability_ids.contains(right_capability_id)
+                    }
+                    AutomationCondition::RoomOccupancy { room_id, .. } => {
+                        *room_id == device.room_id
+                    }
+                    _ => false,
+                });
+            let action_related = automation.actions.iter().any(|action| match action {
+                AutomationAction::SetCapability { device_id, .. } => *device_id == device.id,
+                AutomationAction::ActivateScene { scene_id } => device_scene_ids.contains(scene_id),
+                _ => false,
+            });
+            trigger_related || condition_related || action_related
+        })
+        .map(|automation| automation.id)
+        .collect()
+}
+
+async fn load_device_timeline(state: &AppState, device: &Device) -> Vec<DeviceTimelineEvent> {
+    let capability_names = device
+        .capabilities
+        .iter()
+        .map(|capability| (capability.id, capability.name.clone()))
+        .collect::<HashMap<_, _>>();
+    if let Some(pool) = &state.pool {
+        match sqlx::query_as::<_, StoredDeviceTimelineEvent>(
+            "SELECT id,event_type,capability_id,value,source,created_at FROM events WHERE device_id=$1 ORDER BY created_at DESC LIMIT 50",
+        )
+        .bind(device.id)
+        .fetch_all(pool)
+        .await
+        {
+            Ok(events) => {
+                return events
+                    .into_iter()
+                    .map(|event| DeviceTimelineEvent {
+                        id: event.id,
+                        device_id: device.id,
+                        event_type: event.event_type,
+                        capability_id: event.capability_id,
+                        capability_name: event
+                            .capability_id
+                            .and_then(|id| capability_names.get(&id).cloned()),
+                        value: event
+                            .value
+                            .and_then(|value| serde_json::from_value(value).ok()),
+                        source: event.source,
+                        timestamp: event.created_at,
+                    })
+                    .collect();
+            }
+            Err(error) => tracing::warn!(%error, "device timeline query failed"),
+        }
+    }
+    state
+        .device_events
+        .read()
+        .await
+        .iter()
+        .rev()
+        .filter(|event| event.device_id == device.id)
+        .take(50)
+        .cloned()
+        .map(|mut event| {
+            event.capability_name = event
+                .capability_id
+                .and_then(|id| capability_names.get(&id).cloned());
+            event
+        })
+        .collect()
+}
 async fn update_device(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
@@ -2121,13 +2425,22 @@ async fn claim_discovered_device(
     Json(input): Json<ClaimDeviceInput>,
 ) -> Result<(StatusCode, Json<Device>), StatusCode> {
     let discovery = {
-        let mut discoveries = s.discoveries.write().await;
-        let index = discoveries
+        let discoveries = s.discoveries.read().await;
+        discoveries
             .iter()
-            .position(|device| device.address == input.address)
-            .ok_or(StatusCode::NOT_FOUND)?;
-        discoveries.remove(index).ok_or(StatusCode::NOT_FOUND)?
+            .find(|device| device.address == input.address)
+            .cloned()
+            .ok_or(StatusCode::NOT_FOUND)?
     };
+    let name = input
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| discovery.name.trim());
+    if name.is_empty() || name.len() > 80 {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
     let mut home = s.home.write().await;
     if home
         .rooms
@@ -2147,10 +2460,7 @@ async fn claim_discovered_device(
     let device = Device {
         id: device_id,
         room_id: room.id,
-        name: input
-            .name
-            .filter(|name| !name.trim().is_empty())
-            .unwrap_or(discovery.name),
+        name: name.into(),
         available: true,
         capabilities: discovery
             .observations
@@ -2175,7 +2485,7 @@ async fn claim_discovered_device(
         metadata: DeviceMetadata {
             protocol: Some(protocol.clone()),
             integration: Some(protocol),
-            address: Some(input.address),
+            address: Some(input.address.clone()),
             last_seen: Some(discovery.last_seen),
             energy_role: (discovery.protocol == "unifi").then_some(EnergyRole::Load),
             ..DeviceMetadata::default()
@@ -2183,6 +2493,28 @@ async fn claim_discovered_device(
     };
     room.devices.push(device.clone());
     drop(home);
+    s.discoveries
+        .write()
+        .await
+        .retain(|discovered| discovered.address != input.address);
+    persist_device_timeline(
+        &s,
+        DeviceTimelineEvent {
+            id: Uuid::new_v4(),
+            device_id: device.id,
+            event_type: "device_added".into(),
+            capability_id: None,
+            capability_name: None,
+            value: None,
+            source: device
+                .metadata
+                .integration
+                .clone()
+                .unwrap_or_else(|| "native_discovery".into()),
+            timestamp: Utc::now(),
+        },
+    )
+    .await;
     let _ = s.tx.send(RealtimeEvent::DeviceAdded {
         device: device.clone(),
     });
@@ -2849,16 +3181,25 @@ async fn apply_event(
             value: v,
         });
     }
-    if let Some(pool) = &s.pool {
-        if let Err(error) = sqlx::query("INSERT INTO events (id,event_type,device_id,capability_id,value,source,created_at) VALUES ($1,'device_state_changed',$2,$3,$4,$5,$6)")
-            .bind(event.event_id).bind(event.device_id).bind(event.capability_id).bind(serde_json::to_value(&event.value).unwrap_or(serde_json::Value::Null)).bind(&event.source).bind(event.timestamp).execute(pool).await {
-            tracing::warn!(%error, "event persistence failed");
-        }
-        if let Some(number) = event.value.number()
-            && let Err(error) = sqlx::query("INSERT INTO sensor_history (capability_id,recorded_at,value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
-                .bind(event.capability_id).bind(event.timestamp).bind(number).execute(pool).await {
-            tracing::warn!(%error, "history persistence failed");
-        }
+    persist_device_timeline(
+        s,
+        DeviceTimelineEvent {
+            id: event.event_id,
+            device_id: event.device_id,
+            event_type: "device_state_changed".into(),
+            capability_id: Some(event.capability_id),
+            capability_name: None,
+            value: Some(event.value.clone()),
+            source: event.source.clone(),
+            timestamp: event.timestamp,
+        },
+    )
+    .await;
+    if let Some(pool) = &s.pool
+        && let Some(number) = event.value.number()
+        && let Err(error) = sqlx::query("INSERT INTO sensor_history (capability_id,recorded_at,value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
+            .bind(event.capability_id).bind(event.timestamp).bind(number).execute(pool).await {
+        tracing::warn!(%error, "history persistence failed");
     }
     let _ = s.tx.send(RealtimeEvent::StateChanged {
         event: event.clone(),
@@ -2869,6 +3210,37 @@ async fn apply_event(
         current: value,
     });
     Ok(event)
+}
+
+async fn persist_device_timeline(state: &AppState, event: DeviceTimelineEvent) {
+    {
+        let mut events = state.device_events.write().await;
+        if events.len() >= 1000 {
+            events.pop_front();
+        }
+        events.push_back(event.clone());
+    }
+    if let Some(pool) = &state.pool {
+        let value = event
+            .value
+            .as_ref()
+            .and_then(|value| serde_json::to_value(value).ok());
+        if let Err(error) = sqlx::query(
+            "INSERT INTO events (id,event_type,device_id,capability_id,value,source,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING",
+        )
+        .bind(event.id)
+        .bind(&event.event_type)
+        .bind(event.device_id)
+        .bind(event.capability_id)
+        .bind(value)
+        .bind(&event.source)
+        .bind(event.timestamp)
+        .execute(pool)
+        .await
+        {
+            tracing::warn!(%error, "device timeline persistence failed");
+        }
+    }
 }
 async fn bluetooth_scanner(s: AppState) {
     loop {
@@ -3210,11 +3582,13 @@ async fn set_external_availability(s: &AppState, address: &str, available: bool)
     let Some((device_id, name)) = changed else {
         return;
     };
+    let timestamp = Utc::now();
     let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
         device_id,
         available,
-        timestamp: Utc::now(),
+        timestamp,
     });
+    record_availability_event(s, device_id, available, "integration", timestamp).await;
     record_activity(
         s,
         "system",
@@ -3294,11 +3668,13 @@ async fn ingest_observations(
     };
     if let Some((device_id, recovered, targets)) = target {
         if recovered {
+            let timestamp = Utc::now();
             let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
                 device_id,
                 available: true,
-                timestamp: Utc::now(),
+                timestamp,
             });
+            record_availability_event(s, device_id, true, protocol, timestamp).await;
         }
         for (device, capability, value) in targets {
             let _ = apply_event(s, device, capability, value, protocol).await;
@@ -3499,6 +3875,7 @@ async fn availability_monitor(s: AppState) {
                 available: false,
                 timestamp: now,
             });
+            record_availability_event(&s, device_id, false, "availability_monitor", now).await;
             record_activity(
                 &s,
                 "system",
@@ -3509,6 +3886,29 @@ async fn availability_monitor(s: AppState) {
             .await;
         }
     }
+}
+
+async fn record_availability_event(
+    state: &AppState,
+    device_id: Uuid,
+    available: bool,
+    source: &str,
+    timestamp: chrono::DateTime<Utc>,
+) {
+    persist_device_timeline(
+        state,
+        DeviceTimelineEvent {
+            id: Uuid::new_v4(),
+            device_id,
+            event_type: "device_availability_changed".into(),
+            capability_id: None,
+            capability_name: None,
+            value: Some(CapabilityValue::Boolean(available)),
+            source: source.into(),
+            timestamp,
+        },
+    )
+    .await;
 }
 
 fn is_device_stale(
@@ -4002,6 +4402,103 @@ mod tests {
         ]);
         trim_login_failures(&mut failures, now, 300);
         assert_eq!(failures.len(), 2);
+    }
+
+    #[test]
+    fn device_diagnostics_surface_battery_signal_and_safety_issues() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.capabilities.extend([
+            Capability {
+                id: Uuid::new_v4(),
+                kind: CapabilityKind::Battery,
+                name: "Battery".into(),
+                writable: false,
+                unit: Some("%".into()),
+                value: CapabilityValue::Number(8.0),
+                state_class: Some(CapabilityStateClass::Measurement),
+                options: vec![],
+            },
+            Capability {
+                id: Uuid::new_v4(),
+                kind: CapabilityKind::SignalStrength,
+                name: "Signal".into(),
+                writable: false,
+                unit: Some("dBm".into()),
+                value: CapabilityValue::Number(-82.0),
+                state_class: Some(CapabilityStateClass::Measurement),
+                options: vec![],
+            },
+            Capability {
+                id: Uuid::new_v4(),
+                kind: CapabilityKind::Smoke,
+                name: "Smoke".into(),
+                writable: false,
+                unit: None,
+                value: CapabilityValue::Boolean(true),
+                state_class: None,
+                options: vec![],
+            },
+        ]);
+        let diagnostics = build_device_diagnostics(&device, Utc::now(), 180, Some("connected"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "low_battery"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "weak_signal"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "smoke"));
+        assert!(diagnostics.iter().all(|issue| issue.code != "healthy"));
+    }
+
+    #[test]
+    fn healthy_device_receives_a_quiet_positive_diagnostic() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.available = true;
+        device.metadata.last_seen = Some(Utc::now());
+        let diagnostics = build_device_diagnostics(&device, Utc::now(), 180, Some("connected"));
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].code, "healthy");
+        assert_eq!(diagnostics[0].severity, DeviceDiagnosticSeverity::Info);
+    }
+
+    #[test]
+    fn device_relationships_include_capability_rules_and_scene_actions() {
+        let device = seed::seed().0.rooms[0].devices[0].clone();
+        let capability_id = device.capabilities[0].id;
+        let scene_id = Uuid::new_v4();
+        let scene = Scene {
+            id: scene_id,
+            name: "Device scene".into(),
+            icon: "sparkles".into(),
+            actions: vec![SceneAction {
+                device_id: device.id,
+                capability_id,
+                value: device.capabilities[0].value.clone(),
+            }],
+        };
+        let automations = [
+            Automation {
+                id: Uuid::new_v4(),
+                name: "Observe device".into(),
+                enabled: true,
+                trigger: AutomationTrigger::CapabilityChanged { capability_id },
+                conditions: vec![],
+                actions: vec![],
+                cooldown_seconds: 30,
+                last_run: None,
+            },
+            Automation {
+                id: Uuid::new_v4(),
+                name: "Run scene".into(),
+                enabled: true,
+                trigger: AutomationTrigger::Manual,
+                conditions: vec![],
+                actions: vec![AutomationAction::ActivateScene { scene_id }],
+                cooldown_seconds: 30,
+                last_run: None,
+            },
+        ];
+        let scene_ids = related_scene_ids(&device, &[scene]);
+        let automation_ids =
+            related_automation_ids(&device, &automations, &scene_ids.iter().copied().collect());
+        assert_eq!(scene_ids, vec![scene_id]);
+        assert_eq!(automation_ids.len(), 2);
     }
 
     #[test]
