@@ -181,8 +181,8 @@ export const supportOverrides = {
   generic: {
     level: "partial",
     summary:
-      "Haven has protocol-neutral camera devices and private media proxying, but arbitrary Generic Camera URL setup is not yet exposed.",
-    evidence: "SUPPORT.md#device-and-capability-coverage",
+      "Hot-reloaded HTTP(S) snapshot cameras support private proxying, Basic/bearer authentication, custom headers, health and room discovery; RTSP/MJPEG streaming and digest authentication remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
   },
   roomba: {
     level: "protocol",

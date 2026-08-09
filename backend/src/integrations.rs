@@ -1,4 +1,5 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
+pub mod generic_camera;
 pub mod jellyfin;
 pub mod open_meteo;
 pub mod ping;

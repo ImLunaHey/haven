@@ -67,6 +67,7 @@ struct AppState {
     device_events: Arc<RwLock<VecDeque<DeviceTimelineEvent>>>,
     certifications: Arc<RwLock<VecDeque<DeviceCertification>>>,
     cameras: Arc<RwLock<Vec<CameraDevice>>>,
+    generic_cameras: Arc<RwLock<Vec<CameraDevice>>>,
     camera_events: Arc<RwLock<VecDeque<CameraEvent>>>,
     protect_events_initialized: Arc<AtomicBool>,
     poe_loads: Arc<RwLock<Vec<PoeEnergyLoad>>>,
@@ -83,6 +84,7 @@ struct AppState {
     mqtt_status: Arc<RwLock<String>>,
     unifi_status: Arc<RwLock<String>>,
     protect_status: Arc<RwLock<String>>,
+    generic_camera_status: Arc<RwLock<String>>,
     protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
     jellyfin_status: Arc<RwLock<String>>,
     weather_status: Arc<RwLock<String>>,
@@ -407,6 +409,7 @@ async fn main() -> anyhow::Result<()> {
         device_events: Arc::new(RwLock::new(VecDeque::with_capacity(1000))),
         certifications: Arc::new(RwLock::new(snapshot.certifications)),
         cameras: Arc::new(RwLock::new(Vec::new())),
+        generic_cameras: Arc::new(RwLock::new(Vec::new())),
         camera_events: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
         protect_events_initialized: Arc::new(AtomicBool::new(false)),
         poe_loads: Arc::new(RwLock::new(Vec::new())),
@@ -423,6 +426,7 @@ async fn main() -> anyhow::Result<()> {
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         unifi_status: Arc::new(RwLock::new("disabled".into())),
         protect_status: Arc::new(RwLock::new("disabled".into())),
+        generic_camera_status: Arc::new(RwLock::new("disabled".into())),
         protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
         jellyfin_status: Arc::new(RwLock::new("disabled".into())),
         weather_status: Arc::new(RwLock::new("disabled".into())),
@@ -508,6 +512,7 @@ async fn main() -> anyhow::Result<()> {
     ));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
+    tokio::spawn(generic_camera_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));
     tokio::spawn(open_meteo_adapter(state.clone()));
     tokio::spawn(ping_adapter(state.clone()));
@@ -1353,6 +1358,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let mqtt = s.mqtt_status.read().await.clone();
     let unifi = s.unifi_status.read().await.clone();
     let protect = s.protect_status.read().await.clone();
+    let generic_camera = s.generic_camera_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
     let weather = s.weather_status.read().await.clone();
     let ping = s.ping_status.read().await.clone();
@@ -1363,7 +1369,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -1602,6 +1608,7 @@ async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
 }
 async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
     let mut cameras = s.cameras.read().await.clone();
+    cameras.extend(s.generic_cameras.read().await.clone());
     let home = s.home.read().await;
     cameras.extend(virtual_cameras(&home));
     Json(cameras)
@@ -1667,6 +1674,7 @@ fn virtual_cameras(home: &Home) -> Vec<CameraDevice> {
                     .model
                     .clone()
                     .unwrap_or_else(|| "Virtual camera".into()),
+                integration: "virtual".into(),
                 online: device.available,
                 recording: recording_mode != Some("never"),
                 recording_mode: match recording_mode {
@@ -1706,6 +1714,19 @@ async fn update_camera_recording(
     Path(id): Path<String>,
     Json(input): Json<CameraRecordingInput>,
 ) -> Result<StatusCode, StatusCode> {
+    if id.starts_with("generic:") {
+        return if s
+            .generic_cameras
+            .read()
+            .await
+            .iter()
+            .any(|camera| camera.id == id)
+        {
+            Err(StatusCode::METHOD_NOT_ALLOWED)
+        } else {
+            Err(StatusCode::NOT_FOUND)
+        };
+    }
     if let Ok(device_id) = Uuid::parse_str(&id) {
         let capabilities = {
             let home = s.home.read().await;
@@ -2787,6 +2808,36 @@ async fn camera_snapshot(
     Path(id): Path<String>,
     Query(query): Query<CameraSnapshotQuery>,
 ) -> Result<Response, StatusCode> {
+    if let Some(target) = s
+        .config
+        .load()
+        .generic_camera
+        .cameras
+        .iter()
+        .find(|target| integrations::generic_camera::camera_id(&target.id) == id)
+        .cloned()
+    {
+        if !s.config.load().generic_camera.enabled {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        let response = integrations::generic_camera::request_snapshot(&target)
+            .await
+            .map_err(|error| {
+                tracing::warn!(camera = %target.id, %error, "generic camera snapshot failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .cloned()
+            .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, content_type)
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from_stream(response.bytes_stream()))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
     if let Ok(device_id) = Uuid::parse_str(&id) {
         let name = s
             .home
@@ -8484,6 +8535,130 @@ async fn system_monitor_adapter(state: AppState) {
                 )
                 .await;
                 *state.system_monitor_status.write().await = "connected".into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn generic_camera_adapter(state: AppState) {
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().generic_camera.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if changed {
+            let addresses = config
+                .cameras
+                .iter()
+                .map(|target| integrations::generic_camera::camera_id(&target.id))
+                .collect::<HashSet<_>>();
+            state.discoveries.write().await.retain(|device| {
+                device.protocol != "generic_camera" || addresses.contains(&device.address)
+            });
+        }
+        if !config.enabled {
+            *state.generic_camera_status.write().await = "disabled".into();
+            if !state.generic_cameras.read().await.is_empty() {
+                state.generic_cameras.write().await.clear();
+                let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+            }
+        } else if config.cameras.is_empty() {
+            *state.generic_camera_status.write().await = "unconfigured".into();
+            if !state.generic_cameras.read().await.is_empty() {
+                state.generic_cameras.write().await.clear();
+                let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+            }
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let mut cameras = Vec::with_capacity(config.cameras.len());
+                let mut failures = 0;
+                for target in &config.cameras {
+                    let online = match integrations::generic_camera::request_snapshot(target).await
+                    {
+                        Ok(response) => {
+                            drop(response);
+                            true
+                        }
+                        Err(error) => {
+                            failures += 1;
+                            tracing::warn!(camera = %target.id, %error, "generic camera health check failed");
+                            false
+                        }
+                    };
+                    let id = integrations::generic_camera::camera_id(&target.id);
+                    cameras.push(CameraDevice {
+                        id: id.clone(),
+                        name: target.name.clone(),
+                        model: "Generic HTTP camera".into(),
+                        integration: "generic_camera".into(),
+                        online,
+                        recording: false,
+                        recording_mode: CameraRecordingMode::Never,
+                        motion_detection: false,
+                        firmware: None,
+                        ip_address: None,
+                        network_client_id: None,
+                        connected_to: Some("Direct local HTTP".into()),
+                        connected_to_id: None,
+                        poe_power_w: None,
+                        has_smart_detect: false,
+                        has_package_camera: false,
+                        has_speaker: false,
+                        microphone_enabled: false,
+                        last_seen: online.then(Utc::now),
+                        channels: vec![CameraChannel {
+                            id: 0,
+                            name: "Snapshot".into(),
+                            width: target.width,
+                            height: target.height,
+                            fps: target.fps,
+                        }],
+                    });
+                    ingest_observations_with_metadata(
+                        &state,
+                        &id,
+                        &target.name,
+                        "generic_camera",
+                        None,
+                        Some("Generic".into()),
+                        Some("HTTP camera".into()),
+                        vec![
+                            integrations::ObservedCapability {
+                                kind: CapabilityKind::CameraStream,
+                                value: CapabilityValue::Text(format!("/api/cameras/{id}/snapshot")),
+                                unit: None,
+                                writable: false,
+                                options: vec![],
+                            },
+                            integrations::ObservedCapability {
+                                kind: CapabilityKind::Connectivity,
+                                value: CapabilityValue::Boolean(online),
+                                unit: None,
+                                writable: false,
+                                options: vec![],
+                            },
+                        ],
+                    )
+                    .await;
+                }
+                let cameras_changed = *state.generic_cameras.read().await != cameras;
+                *state.generic_cameras.write().await = cameras;
+                *state.generic_camera_status.write().await = match failures {
+                    0 => "connected",
+                    count if count == config.cameras.len() => "error",
+                    _ => "degraded",
+                }
+                .into();
+                if cameras_changed {
+                    let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+                }
             }
         }
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;

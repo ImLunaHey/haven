@@ -15,7 +15,7 @@ export default function CamerasPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CameraEvent | null>(null);
   if (cameras.isPending) return <div className="loading" aria-label="Loading cameras"><span /><span /><span /></div>;
-  if (cameras.isError) return <div className="empty"><Cctv /><h2>Protect cameras are unavailable</h2><p>Haven will reconnect to your local UniFi console automatically.</p></div>;
+  if (cameras.isError) return <div className="empty"><Cctv /><h2>Cameras are unavailable</h2><p>Haven will reconnect to configured local camera integrations automatically.</p></div>;
   const selected = cameras.data.find((camera) => camera.id === selectedId) ?? null;
   const online = cameras.data.filter((camera) => camera.online).length;
   const recording = cameras.data.filter((camera) => camera.recording).length;
@@ -23,11 +23,11 @@ export default function CamerasPage() {
   const poe = cameras.data.reduce((total, camera) => total + (camera.poe_power_w ?? 0), 0);
   const metrics = [[Video, "Cameras", `${online}/${cameras.data.length} online`], [CircleDot, "Recording", `${recording} active`], [Brain, "Smart detection", `${smart} capable`], [Zap, "Camera PoE", `${poe.toFixed(1)} W`]] as const;
   return (
-    <Page title="Cameras" sub="Private live views and camera health from your local UniFi Protect console">
+    <Page title="Cameras" sub="Private live views and health from your local camera integrations">
       <section className="grid grid-cols-4 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] max-lg:grid-cols-2">
         {metrics.map(([Icon, label, value]) => <div key={label} className="flex min-w-0 items-center gap-3 border-r border-[var(--separator)] p-4 last:border-r-0 max-lg:[&:nth-child(even)]:border-r-0 max-lg:[&:nth-child(-n+2)]:border-b"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]"><Icon className="size-4" /></span><div className="min-w-0"><strong className="block truncate text-sm">{value}</strong><small className="block truncate text-[10px] text-[var(--text-muted)]">{label}</small></div></div>)}
       </section>
-      {cameras.data.length ? <section className="mt-6 grid grid-cols-2 gap-4 max-lg:grid-cols-1">{cameras.data.map((camera) => <CameraCard key={camera.id} camera={camera} onOpen={() => setSelectedId(camera.id)} />)}</section> : <div className="empty mt-6"><Cctv /><h2>No Protect cameras found</h2><p>Compatible cameras will appear automatically when Protect is enabled in your Haven configuration.</p></div>}
+      {cameras.data.length ? <section className="mt-6 grid grid-cols-2 gap-4 max-lg:grid-cols-1">{cameras.data.map((camera) => <CameraCard key={camera.id} camera={camera} onOpen={() => setSelectedId(camera.id)} />)}</section> : <div className="empty mt-6"><Cctv /><h2>No cameras found</h2><p>Compatible cameras appear automatically when a local camera integration is configured.</p></div>}
       <CameraEventTimeline events={events.data ?? []} loading={events.isPending} onSelect={setSelectedEvent} />
       {selected && <CameraDetailModal camera={selected} onClose={() => setSelectedId(null)} />}
       {selectedEvent && <CameraEventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />}

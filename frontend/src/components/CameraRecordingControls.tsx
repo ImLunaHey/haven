@@ -12,12 +12,13 @@ const modes: { value: CameraRecordingMode; label: string }[] = [
 export default function CameraRecordingControls({ camera }: { camera: CameraDevice }) {
   const update = useUpdateCameraRecording(camera.id);
   const diagnostics = useProtectDiagnosticsQuery();
-  const managementDenied = diagnostics.data?.management_access === "denied";
+  const isProtect = camera.integration === "unifi_protect";
+  const managementDenied = isProtect && diagnostics.data?.management_access === "denied";
   const save = (mode: CameraRecordingMode, motionDetection = camera.motion_detection) =>
     update.mutate({ mode, motion_detection: motionDetection });
   return (
     <section className="mt-3 rounded-lg border border-[var(--separator)] p-4">
-      <div className="flex items-start gap-3"><CircleDot className="mt-0.5 size-3.5 text-[var(--accent)]" /><div><h3 className="m-0 text-xs font-semibold">Recording</h3><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">Stored locally by UniFi Protect. Detection mode keeps event clips without recording continuously.</p></div></div>
+      <div className="flex items-start gap-3"><CircleDot className="mt-0.5 size-3.5 text-[var(--accent)]" /><div><h3 className="m-0 text-xs font-semibold">Recording</h3><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">{isProtect ? "Stored locally by UniFi Protect. Detection mode keeps event clips without recording continuously." : "Virtual recording modes let you exercise camera automations without physical hardware."}</p></div></div>
       <div className="mt-3 grid grid-cols-3 gap-1 rounded-md bg-[var(--surface-muted)] p-1" role="group" aria-label="Recording mode">
         {modes.map((mode) => <button type="button" className={`min-w-0 rounded-sm px-2 py-2 text-[9px] font-medium ${camera.recording_mode === mode.value ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)]"}`} aria-pressed={camera.recording_mode === mode.value} disabled={update.isPending || managementDenied} onClick={() => save(mode.value, mode.value !== "never")} key={mode.value}>{mode.label}</button>)}
       </div>

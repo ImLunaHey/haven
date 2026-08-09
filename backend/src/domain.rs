@@ -644,6 +644,7 @@ pub struct CameraDevice {
     pub id: String,
     pub name: String,
     pub model: String,
+    pub integration: String,
     pub online: bool,
     pub recording: bool,
     pub recording_mode: CameraRecordingMode,

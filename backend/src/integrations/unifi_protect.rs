@@ -205,6 +205,7 @@ fn parse_camera(camera: &Value, network: &NetworkOverview) -> Option<CameraDevic
         id,
         name,
         model,
+        integration: "unifi_protect".into(),
         online: camera
             .get("isConnected")
             .and_then(Value::as_bool)
@@ -339,6 +340,7 @@ mod tests {
             id: "camera".into(),
             name: "Balcony camera".into(),
             model: "G5 Flex".into(),
+            integration: "unifi_protect".into(),
             online: true,
             recording: true,
             recording_mode: CameraRecordingMode::Detections,

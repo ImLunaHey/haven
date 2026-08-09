@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -385,6 +385,7 @@ const protectCamera: CameraDevice = {
   id: "protect-camera",
   name: "Balcony camera",
   model: "G5 Flex",
+  integration: "unifi_protect",
   online: true,
   recording: false,
   recording_mode: "never",
@@ -401,6 +402,17 @@ const protectCamera: CameraDevice = {
   microphone_enabled: true,
   last_seen: new Date().toISOString(),
   channels: [{ id: 0, name: "High", width: 2688, height: 1512, fps: 30 }],
+};
+const genericCamera: CameraDevice = {
+  ...protectCamera,
+  id: "generic:hallway",
+  name: "Hallway camera",
+  model: "Generic HTTP camera",
+  integration: "generic_camera",
+  recording: false,
+  has_smart_detect: false,
+  connected_to: "Direct local HTTP",
+  poe_power_w: null,
 };
 const protectEvent: CameraEvent = {
   id: "protect-event",
@@ -1786,6 +1798,14 @@ describe("page components", () => {
     expect(dialog).toHaveTextContent("G5 Flex");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+  it("shows generic camera provenance without unsupported Protect controls", () => {
+    wrap(<CameraDetailModal camera={genericCamera} onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog", { name: "Hallway camera" });
+    expect(dialog).toHaveTextContent("Snapshot");
+    expect(dialog).toHaveTextContent("Direct local HTTP");
+    expect(within(dialog).queryByRole("heading", { name: "Recording" })).not.toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("Protect diagnostics");
   });
   it("filters and opens camera timeline events", async () => {
     const onSelect = vi.fn();

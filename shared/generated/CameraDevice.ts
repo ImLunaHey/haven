@@ -2,4 +2,4 @@
 import type { CameraChannel } from "./CameraChannel";
 import type { CameraRecordingMode } from "./CameraRecordingMode";
 
-export type CameraDevice = { id: string, name: string, model: string, online: boolean, recording: boolean, recording_mode: CameraRecordingMode, motion_detection: boolean, firmware: string | null, ip_address: string | null, network_client_id: string | null, connected_to: string | null, connected_to_id: string | null, poe_power_w: number | null, has_smart_detect: boolean, has_package_camera: boolean, has_speaker: boolean, microphone_enabled: boolean, last_seen: string | null, channels: Array<CameraChannel>, };
+export type CameraDevice = { id: string, name: string, model: string, integration: string, online: boolean, recording: boolean, recording_mode: CameraRecordingMode, motion_detection: boolean, firmware: string | null, ip_address: string | null, network_client_id: string | null, connected_to: string | null, connected_to_id: string | null, poe_power_w: number | null, has_smart_detect: boolean, has_package_camera: boolean, has_speaker: boolean, microphone_enabled: boolean, last_seen: string | null, channels: Array<CameraChannel>, };

@@ -25,7 +25,7 @@ export default function CameraEventTimeline({ events, loading, onSelect }: { eve
   return (
     <section className="mt-6 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)]">
       <header className="flex items-center justify-between gap-4 border-b border-[var(--separator)] p-4">
-        <div><h2 className="m-0 text-sm font-semibold">Camera activity</h2><p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Detections and camera health arrive directly from Protect.</p></div>
+        <div><h2 className="m-0 text-sm font-semibold">Camera activity</h2><p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Detections and camera health arrive from supported local integrations.</p></div>
         <div className="flex rounded-md bg-[var(--surface-muted)] p-0.5" aria-label="Camera event filter">
           {(["all", "detections", "system"] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded px-2.5 py-1 text-[9px] font-medium capitalize ${filter === value ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)]"}`}>{value}</button>)}
         </div>

@@ -136,6 +136,26 @@ poll_seconds = 30
 name = "Haven host"
 disk_path = "/"
 
+[generic_camera]
+# Proxy local HTTP(S) snapshot cameras without exposing source URLs or
+# credentials to browsers. Changes hot-reload. These cameras appear in the
+# Cameras page immediately and can also be claimed into a room from discovery.
+enabled = false
+poll_seconds = 15
+
+# [[generic_camera.cameras]]
+# id = "hallway"
+# name = "Hallway camera"
+# snapshot_url = "http://10.0.0.30/snapshot.jpg"
+# username = "camera-user"
+# password = "change-me"
+# bearer_token = "" # use either bearer auth or username/password
+# headers = {} # optional vendor-specific request headers
+# verify_tls = true
+# width = 1920
+# height = 1080
+# fps = 1
+
 [zigbee]
 # Direct ASHv2/EZSP access; Zigbee2MQTT is not required. SMLIGHT network
 # coordinators can use tcp://HOST:6638; USB coordinators use serial:///dev/ttyUSB0.

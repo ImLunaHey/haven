@@ -23,6 +23,7 @@ pub struct Config {
     pub ping: PingConfig,
     pub wake_on_lan: WakeOnLanConfig,
     pub system_monitor: SystemMonitorConfig,
+    pub generic_camera: GenericCameraConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -281,6 +282,58 @@ pub struct SystemMonitorConfig {
     pub poll_seconds: u64,
     pub name: String,
     pub disk_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct GenericCameraConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub cameras: Vec<GenericCameraTargetConfig>,
+}
+
+impl Default for GenericCameraConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 30,
+            cameras: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct GenericCameraTargetConfig {
+    pub id: String,
+    pub name: String,
+    pub snapshot_url: String,
+    pub username: String,
+    pub password: String,
+    pub bearer_token: String,
+    pub headers: HashMap<String, String>,
+    pub verify_tls: bool,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u16,
+}
+
+impl Default for GenericCameraTargetConfig {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            snapshot_url: String::new(),
+            username: String::new(),
+            password: String::new(),
+            bearer_token: String::new(),
+            headers: HashMap::new(),
+            verify_tls: true,
+            width: 1280,
+            height: 720,
+            fps: 1,
+        }
+    }
 }
 
 impl Default for SystemMonitorConfig {
@@ -982,6 +1035,41 @@ impl Config {
             "{}: system_monitor requires a name, disk path, and poll interval between 5 and 3600 seconds",
             path.display()
         );
+        anyhow::ensure!(
+            (5..=3_600).contains(&self.generic_camera.poll_seconds),
+            "{}: generic_camera poll_seconds must be between 5 and 3600",
+            path.display()
+        );
+        let mut camera_ids = std::collections::HashSet::new();
+        for camera in &self.generic_camera.cameras {
+            let id_valid = !camera.id.is_empty()
+                && camera.id.len() <= 80
+                && camera.id.chars().all(|character| {
+                    character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
+                });
+            anyhow::ensure!(
+                id_valid
+                    && camera_ids.insert(camera.id.to_ascii_lowercase())
+                    && !camera.name.trim().is_empty()
+                    && camera.name.len() <= 100
+                    && reqwest::Url::parse(&camera.snapshot_url)
+                        .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+                    && camera.username.is_empty() == camera.password.is_empty()
+                    && (camera.bearer_token.is_empty() || camera.username.is_empty())
+                    && (160..=7680).contains(&camera.width)
+                    && (90..=4320).contains(&camera.height)
+                    && (1..=60).contains(&camera.fps)
+                    && camera.headers.len() <= 32
+                    && camera.headers.iter().all(|(name, value)| {
+                        name.len() <= 100
+                            && value.len() <= 4096
+                            && reqwest::header::HeaderName::from_bytes(name.as_bytes()).is_ok()
+                            && reqwest::header::HeaderValue::from_str(value).is_ok()
+                    }),
+                "{}: generic cameras require a unique safe id, name, HTTP(S) snapshot URL, one authentication method, valid dimensions and safe headers",
+                path.display()
+            );
+        }
         for schedule in &self.schedules {
             anyhow::ensure!(
                 !schedule.id.trim().is_empty(),
