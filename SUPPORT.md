@@ -56,6 +56,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
 | MQTT | 🟡 | ✅ | Live Mosquitto round trip verifies hot-reloaded broker sessions, Home Assistant discovery/config, base-topic expansion, explicit availability, state ingestion and commands for typed sensor/binary classes, buttons and compound devices; arbitrary Jinja templates remain |
+| UniFi Network PoE | 🟡 | ✅ | Hot-reloaded local-console client supports API-key auth or dedicated-account fallback, parses per-port PoE watts, discovers each port as a normal power device and feeds state/history/room energy; parser and authenticated HTTP path are tested, live-console verification pending |
 | Zigbee2MQTT | 🟡 | ✅ through MQTT | Sensors, binary sensors, covers, locks, climate targets/modes, fan speed/oscillation/direction, target humidity, valves, light colour/effects and button events have bidirectional typed mappings; live-broker hardware verification pending |
 | Native Zigbee coordinator | 🟡 | ✅ through ZHA | ZCL mappings/config exist; coordinator network stack, pairing and backups pending |
 | Matter | 🟡 | ✅ | Cluster mappings/config exist; controller commissioning/session transport pending |
@@ -75,6 +76,7 @@ Home Assistant’s own [Matter documentation](https://www.home-assistant.io/inte
 | Generated API contract | ✅ | N/A | Core TypeScript DTOs are generated from Rust during backend tests and consumed directly by the frontend |
 | PostgreSQL persistence and restart snapshots | ✅ | ✅ | Fresh-container migrations and live startup are verified; home state, rules, runs, notifications, activity and household context are checkpointed and restored |
 | Raw and aggregated history ranges | ✅ | ✅ | PostgreSQL serves bounded 5-minute/30-minute/2-hour/daily buckets; resilient memory mode applies the same aggregation |
+| Energy management | ✅ | ✅ | Typed grid/solar/battery/load roles, coherent simulation, imports/exports, storage state, self-sufficiency and live device/room breakdowns share the event and history pipeline |
 | Scenes | ✅ | ✅ | Validated create/edit/delete UI and coordinated activation share the normal device event pipeline |
 | Automations | ✅ | ✅ | Typed change/threshold/boolean/event/time/household-mode/manual triggers, fixed and live capability-to-capability comparisons, occupancy/time/mode conditions, device/scene/notification/delay/log actions, async runs, partial-failure records and loop guard |
 | Time schedules | ✅ | ✅ | Scheduled automations have CRUD UI/API and restart-safe daily reservations; hot-reloaded config routines remain intentionally read-only |

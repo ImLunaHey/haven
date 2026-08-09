@@ -42,6 +42,20 @@ zigbee2mqtt_topic = "zigbee2mqtt"
 # Standard Home Assistant MQTT discovery prefix.
 discovery_topic = "homeassistant"
 
+[unifi]
+# Polls PoE port wattage directly from a UniFi OS console. Changes hot-reload.
+enabled = false
+base_url = "https://192.168.1.1"
+site = "default"
+api_key = ""
+# Username/password is a fallback for consoles that do not allow API keys on
+# the local Network statistics endpoint. Use a dedicated read-only account.
+username = ""
+password = ""
+poll_seconds = 30
+# Keep true with a trusted certificate. Self-signed consoles may require false.
+verify_tls = true
+
 [zigbee]
 # Direct coordinator access; Zigbee2MQTT is not required.
 enabled = false

@@ -17,6 +17,7 @@ pub struct Config {
     pub simulation: SimulationConfig,
     pub household: HouseholdConfig,
     pub mqtt: MqttConfig,
+    pub unifi: UnifiConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub bluetooth: BluetoothConfig,
@@ -96,6 +97,19 @@ pub struct MqttConfig {
     pub password: String,
     pub zigbee2mqtt_topic: String,
     pub discovery_topic: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct UnifiConfig {
+    pub enabled: bool,
+    pub base_url: String,
+    pub site: String,
+    pub api_key: String,
+    pub username: String,
+    pub password: String,
+    pub poll_seconds: u64,
+    pub verify_tls: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -244,6 +258,21 @@ impl Default for MqttConfig {
     }
 }
 
+impl Default for UnifiConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            base_url: "https://192.168.1.1".into(),
+            site: "default".into(),
+            api_key: String::new(),
+            username: String::new(),
+            password: String::new(),
+            poll_seconds: 30,
+            verify_tls: true,
+        }
+    }
+}
+
 impl Config {
     pub fn load() -> Result<(Self, Option<PathBuf>)> {
         let explicit = std::env::args()
@@ -318,6 +347,30 @@ impl Config {
                 path.display()
             );
         }
+        if self.unifi.enabled {
+            anyhow::ensure!(
+                self.unifi.base_url.starts_with("https://")
+                    || self.unifi.base_url.starts_with("http://"),
+                "{}: unifi.base_url must be an http or https URL",
+                path.display()
+            );
+            anyhow::ensure!(
+                !self.unifi.site.trim().is_empty(),
+                "{}: unifi.site cannot be empty",
+                path.display()
+            );
+            anyhow::ensure!(
+                !self.unifi.api_key.trim().is_empty()
+                    || (!self.unifi.username.trim().is_empty() && !self.unifi.password.is_empty()),
+                "{}: enabled UniFi requires an API key or username and password",
+                path.display()
+            );
+            anyhow::ensure!(
+                (5..=3_600).contains(&self.unifi.poll_seconds),
+                "{}: unifi.poll_seconds must be between 5 and 3600",
+                path.display()
+            );
+        }
         anyhow::ensure!(
             self.household.away_grace_seconds >= 5,
             "{}: household.away_grace_seconds must be at least 5",
@@ -386,6 +439,18 @@ mod tests {
             .keys
             .insert("sensor".into(), "not-a-key".into());
         assert!(invalid.validate(Path::new("test.toml")).is_err());
+    }
+
+    #[test]
+    fn unifi_configuration_requires_credentials_when_enabled() {
+        let missing: Config =
+            toml::from_str("[unifi]\nenabled = true").expect("valid config shape");
+        assert!(missing.validate(Path::new("test.toml")).is_err());
+        let configured: Config = toml::from_str(
+            "[unifi]\nenabled = true\nbase_url = 'https://unifi.local'\napi_key = 'secret'\npoll_seconds = 15",
+        )
+        .expect("valid config");
+        assert!(configured.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]

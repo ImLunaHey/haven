@@ -23,6 +23,7 @@ export default function EnergyPage() {
   }
   const overview = energy.data;
   const gridIsExporting = overview.grid_export_w > 0;
+  const gridPower = gridIsExporting ? overview.grid_export_w : overview.grid_import_w;
   const batteryDetail = overview.battery_charge_percent == null
     ? overview.battery_power_w >= 0 ? "Supplying the home" : "Charging now"
     : `${Math.round(overview.battery_charge_percent)}% charged`;
@@ -53,8 +54,8 @@ export default function EnergyPage() {
         <EnergySourceCard
           icon={<UtilityPole />}
           label="Grid"
-          value={formatPower(gridIsExporting ? overview.grid_export_w : overview.grid_import_w)}
-          detail={gridIsExporting ? "Exporting surplus" : "Importing now"}
+          value={formatPower(gridPower)}
+          detail={gridPower < 1 ? "Supply is balanced" : gridIsExporting ? "Exporting surplus" : "Importing now"}
           tone="grid"
         />
       </div>

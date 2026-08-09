@@ -50,8 +50,8 @@ The UI never branches on Zigbee, Matter, BLE, or MQTT. An adapter only needs to 
 
 ## API
 
-Implemented endpoints include health, authentication, versioned backup/restore, home/room/device reads, capability commands, range-filtered history, automations/manual runs, scenes/activation, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
+Implemented endpoints include health, authentication, versioned backup/restore, home/room/device reads, whole-home energy flows, capability commands, range-filtered history, automations/manual runs, scenes/activation, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
 
 ## Current integration boundary
 
-Simulation, native BTHome and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. A discovered BTHome sensor can be assigned to a room without an MQTT bridge. Native Zigbee and Matter configuration and capability mappings exist, while their full controller transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.
+Simulation, native BTHome, UniFi PoE and MQTT/Zigbee2MQTT use the same domain boundary as commands and automation actions. A discovered BTHome sensor or UniFi PoE port can be assigned to a room without a bridge. Native Zigbee and Matter configuration and capability mappings exist, while their full controller transports remain tracked in `SUPPORT.md`. Protocol metadata belongs in advanced device details, never in normal UI state.

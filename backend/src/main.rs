@@ -60,6 +60,7 @@ struct AppState {
     discoveries: Arc<RwLock<VecDeque<integrations::DiscoveredDevice>>>,
     bluetooth_status: Arc<RwLock<String>>,
     mqtt_status: Arc<RwLock<String>>,
+    unifi_status: Arc<RwLock<String>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
     mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
     bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
@@ -310,6 +311,7 @@ async fn main() -> anyhow::Result<()> {
         discoveries: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
         bluetooth_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
+        unifi_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_client: Arc::new(RwLock::new(None)),
         mqtt_discovery: Arc::new(RwLock::new(HashMap::new())),
         bthome_counters: Arc::new(RwLock::new(HashMap::new())),
@@ -326,6 +328,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(schedule_engine(state.clone()));
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(mqtt_adapter(state.clone()));
+    tokio::spawn(unifi_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
     let protected = Router::new()
         .route("/api/home", get(home))
@@ -962,8 +965,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let config = s.config.load();
     let bluetooth = s.bluetooth_status.read().await.clone();
     let mqtt = s.mqtt_status.read().await.clone();
+    let unifi = s.unifi_status.read().await.clone();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"unifi":unifi,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -2159,6 +2163,7 @@ async fn claim_discovered_device(
             integration: Some(protocol),
             address: Some(input.address),
             last_seen: Some(discovery.last_seen),
+            energy_role: (discovery.protocol == "unifi").then_some(EnergyRole::Load),
             ..DeviceMetadata::default()
         },
     };
@@ -3300,6 +3305,104 @@ async fn ingest_observations(
     }
 }
 
+async fn unifi_adapter(s: AppState) {
+    loop {
+        let config = s.config.load().unifi.clone();
+        if !config.enabled {
+            *s.unifi_status.write().await = "disabled".into();
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            continue;
+        }
+        match fetch_unifi_poe(&config).await {
+            Ok(readings) => {
+                *s.unifi_status.write().await = "connected".into();
+                for reading in readings {
+                    ingest_observations(
+                        &s,
+                        &reading.address(),
+                        &reading.name,
+                        "unifi",
+                        None,
+                        vec![integrations::ObservedCapability {
+                            kind: CapabilityKind::Power,
+                            value: CapabilityValue::Number(reading.power_w),
+                            unit: Some("W".into()),
+                            writable: false,
+                            options: vec![],
+                        }],
+                    )
+                    .await;
+                }
+            }
+            Err(error) => {
+                *s.unifi_status.write().await = "error".into();
+                tracing::warn!(%error, "UniFi PoE polling failed");
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(config.poll_seconds)).await;
+    }
+}
+
+async fn fetch_unifi_poe(
+    config: &config::UnifiConfig,
+) -> anyhow::Result<Vec<integrations::unifi::PoeReading>> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .cookie_store(true)
+        .danger_accept_invalid_certs(!config.verify_tls)
+        .build()?;
+    let base = config.base_url.trim_end_matches('/');
+
+    if !config.username.trim().is_empty() {
+        let credentials = serde_json::json!({
+            "username": config.username,
+            "password": config.password,
+            "remember": true
+        });
+        let primary = client
+            .post(format!("{base}/api/auth/login"))
+            .json(&credentials)
+            .send()
+            .await?;
+        if !primary.status().is_success() {
+            let legacy = client
+                .post(format!("{base}/api/login"))
+                .json(&credentials)
+                .send()
+                .await?;
+            anyhow::ensure!(legacy.status().is_success(), "UniFi login was rejected");
+        }
+    }
+
+    let paths = [
+        format!("/proxy/network/api/s/{}/stat/device", config.site),
+        format!("/api/s/{}/stat/device", config.site),
+    ];
+    let mut last_error = None;
+    for path in paths {
+        let mut request = client
+            .get(format!("{base}{path}"))
+            .header(reqwest::header::ACCEPT, "application/json");
+        if !config.api_key.trim().is_empty() {
+            request = request.header("X-API-Key", config.api_key.trim());
+        }
+        match request.send().await {
+            Ok(response) if response.status().is_success() => {
+                let payload = response.bytes().await?;
+                return integrations::unifi::parse_poe_readings(&payload);
+            }
+            Ok(response) => {
+                last_error = Some(anyhow::anyhow!(
+                    "UniFi statistics returned HTTP {}",
+                    response.status()
+                ));
+            }
+            Err(error) => last_error = Some(error.into()),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("UniFi statistics were unavailable")))
+}
+
 async fn availability_monitor(s: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(10));
     loop {
@@ -4258,5 +4361,41 @@ mod tests {
         power.value = CapabilityValue::Number(1.5);
         let overview = build_energy_overview(&home);
         assert_eq!(overview.grid_import_w, 1_500.0);
+    }
+
+    #[tokio::test]
+    async fn unifi_client_authenticates_and_reads_poe_statistics() {
+        async fn statistics(headers: HeaderMap) -> Json<serde_json::Value> {
+            assert_eq!(
+                headers
+                    .get("x-api-key")
+                    .and_then(|value| value.to_str().ok()),
+                Some("test-key")
+            );
+            Json(serde_json::json!({"data":[{
+                "mac":"AA:BB:CC:DD:EE:FF",
+                "name":"Office Switch",
+                "port_table":[{"port_idx":4,"name":"Office AP","poe_power":"7.25"}]
+            }]}))
+        }
+        let app = Router::new().route("/proxy/network/api/s/default/stat/device", get(statistics));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("test listener");
+        let address = listener.local_addr().expect("listener address");
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("test server");
+        });
+        let config = config::UnifiConfig {
+            enabled: true,
+            base_url: format!("http://{address}"),
+            api_key: "test-key".into(),
+            verify_tls: true,
+            ..config::UnifiConfig::default()
+        };
+        let readings = fetch_unifi_poe(&config).await.expect("PoE readings");
+        assert_eq!(readings.len(), 1);
+        assert_eq!(readings[0].name, "Office AP");
+        assert_eq!(readings[0].power_w, 7.25);
     }
 }

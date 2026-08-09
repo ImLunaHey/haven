@@ -610,22 +610,35 @@ pub fn ensure_energy_devices(home: &mut Home) {
         }
     }
 
-    for (room_name, device_name, watts) in [
-        ("Kitchen", "Refrigerator", 94.0),
-        ("Office", "Network Rack", 72.0),
-        ("Lounge", "Entertainment", 38.0),
+    for (room_name, device_name, watts, energy_kwh) in [
+        ("Kitchen", "Refrigerator", 94.0, 0.84),
+        ("Office", "Network Rack", 72.0, 0.63),
+        ("Lounge", "Entertainment", 38.0, 0.32),
     ] {
-        if let Some(room) = home.rooms.iter_mut().find(|room| room.name == room_name)
-            && !room.devices.iter().any(|device| device.name == device_name)
-        {
-            room.devices.push(simulated_energy_device(
-                room.id,
-                device_name,
-                EnergyRole::Load,
-                watts,
-                Some(0.0),
-                None,
-            ));
+        if let Some(room) = home.rooms.iter_mut().find(|room| room.name == room_name) {
+            if let Some(device) = room
+                .devices
+                .iter_mut()
+                .find(|device| device.name == device_name)
+            {
+                if let Some(capability) = device
+                    .capabilities
+                    .iter_mut()
+                    .find(|capability| capability.kind == CapabilityKind::Energy)
+                    && capability.value.number().is_some_and(|value| value < 0.1)
+                {
+                    capability.value = CapabilityValue::Number(energy_kwh);
+                }
+            } else {
+                room.devices.push(simulated_energy_device(
+                    room.id,
+                    device_name,
+                    EnergyRole::Load,
+                    watts,
+                    Some(energy_kwh),
+                    None,
+                ));
+            }
         }
     }
 

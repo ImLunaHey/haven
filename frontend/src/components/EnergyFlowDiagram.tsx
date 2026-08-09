@@ -6,8 +6,12 @@ export default function EnergyFlowDiagram({ energy }: { energy: EnergyOverview }
   const gridValue = energy.grid_export_w > 0
     ? energy.grid_export_w
     : energy.grid_import_w;
-  const gridDirection = energy.grid_export_w > 0 ? "Exporting" : "Importing";
-  const batteryDirection = energy.battery_power_w >= 0 ? "Powering home" : "Charging";
+  const gridDirection = gridValue < 1
+    ? "Balanced"
+    : energy.grid_export_w > 0 ? "Exporting" : "Importing";
+  const batteryDirection = Math.abs(energy.battery_power_w) < 1
+    ? "Idle"
+    : energy.battery_power_w >= 0 ? "Powering home" : "Charging";
   return (
     <section className="panel energy-flow" aria-label="Live energy flow">
       <div className="flow-node solar">
