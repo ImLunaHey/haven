@@ -357,9 +357,10 @@ async fn main() -> anyhow::Result<()> {
     });
     let (tx, _) = broadcast::channel(256);
     let zigbee = zigbee::ZigbeeService::new(&config.zigbee, tx.clone());
-    let matter = matter::MatterService::new(&config.matter);
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();
     let (zigbee_observation_tx, zigbee_observation_rx) = mpsc::unbounded_channel();
+    let (matter_observation_tx, matter_observation_rx) = mpsc::unbounded_channel();
+    let matter = matter::MatterService::new(&config.matter, matter_observation_tx);
     let (adapter_tx, _) = broadcast::channel(256);
     let state = AppState {
         home: Arc::new(RwLock::new(snapshot.home)),
@@ -443,6 +444,10 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(zigbee_observation_engine(
         state.clone(),
         zigbee_observation_rx,
+    ));
+    tokio::spawn(matter_observation_engine(
+        state.clone(),
+        matter_observation_rx,
     ));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
@@ -1998,7 +2003,9 @@ async fn commission_matter_device(
                 StatusCode::UNPROCESSABLE_ENTITY
             }
             matter::MatterServiceError::ControllerUnavailable => StatusCode::SERVICE_UNAVAILABLE,
-            matter::MatterServiceError::Commissioning(_) => StatusCode::BAD_GATEWAY,
+            matter::MatterServiceError::Commissioning(_)
+            | matter::MatterServiceError::Command(_)
+            | matter::MatterServiceError::UnsupportedCommand => StatusCode::BAD_GATEWAY,
         };
         (code, error.to_string())
     })?;
@@ -3330,6 +3337,20 @@ async fn dispatch_capability_command(
             .await
             .map_err(|error| {
                 tracing::warn!(%error, "native Zigbee command failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        return Ok(None);
+    }
+    if integration.0.as_deref() == Some("matter") {
+        let address = integration
+            .1
+            .clone()
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        s.matter
+            .command(&address, integration.2.kind, value)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "native Matter command failed");
                 StatusCode::BAD_GATEWAY
             })?;
         return Ok(None);
@@ -6020,12 +6041,20 @@ async fn record_discovery(s: &AppState, discovery: integrations::DiscoveredDevic
                 existing.observations.push(observation);
             }
         }
+        drop(items);
+        send_discovery_changed(s);
         return;
     }
     if items.len() >= 200 {
         items.pop_back();
     }
     items.push_front(discovery);
+    drop(items);
+    send_discovery_changed(s);
+}
+
+fn send_discovery_changed(state: &AppState) {
+    let _ = state.tx.send(RealtimeEvent::NativeDiscoveryChanged);
 }
 
 async fn mqtt_adapter(s: AppState) {
@@ -6317,12 +6346,46 @@ async fn zigbee_observation_engine(
     }
 }
 
+async fn matter_observation_engine(
+    state: AppState,
+    mut receiver: mpsc::UnboundedReceiver<matter::MatterObservationBatch>,
+) {
+    while let Some(batch) = receiver.recv().await {
+        ingest_observations_with_metadata(
+            &state,
+            &batch.address,
+            &batch.name,
+            "matter",
+            None,
+            batch.manufacturer,
+            batch.model,
+            batch.observations,
+        )
+        .await;
+    }
+}
+
 async fn ingest_observations(
     s: &AppState,
     address: &str,
     name: &str,
     protocol: &str,
     rssi: Option<i16>,
+    observations: Vec<integrations::ObservedCapability>,
+) {
+    ingest_observations_with_metadata(s, address, name, protocol, rssi, None, None, observations)
+        .await;
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn ingest_observations_with_metadata(
+    s: &AppState,
+    address: &str,
+    name: &str,
+    protocol: &str,
+    rssi: Option<i16>,
+    manufacturer: Option<String>,
+    model: Option<String>,
     observations: Vec<integrations::ObservedCapability>,
 ) {
     let target = {
@@ -6379,8 +6442,8 @@ async fn ingest_observations(
                 address: address.into(),
                 name: name.replace('_', " "),
                 protocol: protocol.into(),
-                manufacturer: None,
-                model: None,
+                manufacturer,
+                model,
                 last_seen: Utc::now(),
                 rssi,
                 observations,

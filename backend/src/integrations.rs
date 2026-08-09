@@ -1619,15 +1619,172 @@ pub fn zigbee_cluster_capability(cluster: u16, attribute: u16) -> Option<Capabil
 pub fn matter_cluster_capability(cluster: u32, attribute: u32) -> Option<CapabilityKind> {
     match (cluster, attribute) {
         (0x0402, 0x0000) => Some(CapabilityKind::Temperature),
+        (0x0403, 0x0000) => Some(CapabilityKind::Pressure),
+        (0x0404, 0x0000) => Some(CapabilityKind::VolumeFlowRate),
         (0x0405, 0x0000) => Some(CapabilityKind::Humidity),
         (0x0406, 0x0000) => Some(CapabilityKind::Occupancy),
         (0x0400, 0x0000) => Some(CapabilityKind::Illuminance),
         (0x0006, 0x0000) => Some(CapabilityKind::Switch),
         (0x0008, 0x0000) => Some(CapabilityKind::Brightness),
-        (0x002F, 0x0000) => Some(CapabilityKind::Power),
-        (0x0091, 0x0000) => Some(CapabilityKind::Energy),
+        (0x0300, 0x0007) => Some(CapabilityKind::ColorTemperature),
+        (0x0101, 0x0000) => Some(CapabilityKind::Lock),
+        (0x0201, 0x0000) => Some(CapabilityKind::Temperature),
+        (0x0201, 0x0011 | 0x0012) => Some(CapabilityKind::TargetTemperature),
+        (0x002F, 0x000C) => Some(CapabilityKind::Battery),
+        (0x005B, 0x0000) => Some(CapabilityKind::AirQuality),
+        (0x0045, 0x0000) => Some(CapabilityKind::GenericBoolean),
+        (0x0090, 0x0004 | 0x000B) => Some(CapabilityKind::Voltage),
+        (0x0090, 0x0005 | 0x000C) => Some(CapabilityKind::Current),
+        (0x0090, 0x0008 | 0x000D) => Some(CapabilityKind::Power),
+        (0x0090, 0x0009) => Some(CapabilityKind::ReactivePower),
+        (0x0090, 0x000A) => Some(CapabilityKind::ApparentPower),
+        (0x0090, 0x000E) => Some(CapabilityKind::Frequency),
+        (0x0090, 0x0011) => Some(CapabilityKind::PowerFactor),
         _ => None,
     }
+}
+
+pub fn matter_attribute_observation(
+    cluster: u32,
+    attribute: u32,
+    value: &matter_codec::Value,
+) -> Option<ObservedCapability> {
+    let kind = matter_cluster_capability(cluster, attribute)?;
+    let numeric = || match value {
+        matter_codec::Value::Uint(value) => Some(*value as f64),
+        matter_codec::Value::Int(value) => Some(*value as f64),
+        matter_codec::Value::Float(value) => Some(f64::from(*value)),
+        matter_codec::Value::Double(value) => Some(*value),
+        _ => None,
+    };
+    let (value, unit, options) = match kind {
+        CapabilityKind::Switch | CapabilityKind::GenericBoolean => (
+            CapabilityValue::Boolean(match value {
+                matter_codec::Value::Bool(value) => *value,
+                matter_codec::Value::Uint(value) => *value != 0,
+                _ => return None,
+            }),
+            None,
+            vec![],
+        ),
+        CapabilityKind::Occupancy => (
+            CapabilityValue::Boolean(match value {
+                matter_codec::Value::Uint(value) => value & 1 != 0,
+                _ => return None,
+            }),
+            None,
+            vec![],
+        ),
+        CapabilityKind::Temperature | CapabilityKind::TargetTemperature => (
+            CapabilityValue::Number(numeric()? / 100.0),
+            Some("°C".into()),
+            vec![],
+        ),
+        CapabilityKind::Humidity => (
+            CapabilityValue::Number(numeric()? / 100.0),
+            Some("%".into()),
+            vec![],
+        ),
+        CapabilityKind::Battery => (
+            CapabilityValue::Number(numeric()? / 2.0),
+            Some("%".into()),
+            vec![],
+        ),
+        CapabilityKind::Brightness => (
+            CapabilityValue::Number((numeric()? * 100.0 / 254.0).clamp(0.0, 100.0)),
+            Some("%".into()),
+            vec![],
+        ),
+        CapabilityKind::Illuminance => {
+            let encoded = numeric()?;
+            if encoded <= 0.0 || encoded >= 65_535.0 {
+                return None;
+            }
+            (
+                CapabilityValue::Number(10_f64.powf((encoded - 1.0) / 10_000.0)),
+                Some("lx".into()),
+                vec![],
+            )
+        }
+        CapabilityKind::Lock => (
+            CapabilityValue::Boolean(matches!(value, matter_codec::Value::Uint(1))),
+            None,
+            vec![],
+        ),
+        CapabilityKind::AirQuality => {
+            let rating = match value {
+                matter_codec::Value::Uint(1) => "good",
+                matter_codec::Value::Uint(2) => "fair",
+                matter_codec::Value::Uint(3) => "moderate",
+                matter_codec::Value::Uint(4) => "poor",
+                matter_codec::Value::Uint(5) => "very_poor",
+                matter_codec::Value::Uint(6) => "extremely_poor",
+                _ => "unknown",
+            };
+            (
+                CapabilityValue::Text(rating.into()),
+                None,
+                vec![
+                    "good".into(),
+                    "fair".into(),
+                    "moderate".into(),
+                    "poor".into(),
+                    "very_poor".into(),
+                    "extremely_poor".into(),
+                ],
+            )
+        }
+        CapabilityKind::ColorTemperature => (
+            CapabilityValue::Number(numeric()?),
+            Some("mired".into()),
+            vec![],
+        ),
+        CapabilityKind::Pressure => (
+            CapabilityValue::Number(numeric()?),
+            Some("kPa".into()),
+            vec![],
+        ),
+        CapabilityKind::VolumeFlowRate => (
+            CapabilityValue::Number(numeric()? / 10.0),
+            Some("m³/h".into()),
+            vec![],
+        ),
+        CapabilityKind::Voltage => (
+            CapabilityValue::Number(numeric()? / 1_000.0),
+            Some("V".into()),
+            vec![],
+        ),
+        CapabilityKind::Current => (
+            CapabilityValue::Number(numeric()? / 1_000.0),
+            Some("A".into()),
+            vec![],
+        ),
+        CapabilityKind::Power | CapabilityKind::ReactivePower | CapabilityKind::ApparentPower => (
+            CapabilityValue::Number(numeric()? / 1_000.0),
+            Some("W".into()),
+            vec![],
+        ),
+        CapabilityKind::Frequency => (
+            CapabilityValue::Number(numeric()? / 1_000.0),
+            Some("Hz".into()),
+            vec![],
+        ),
+        CapabilityKind::PowerFactor => (CapabilityValue::Number(numeric()? / 100.0), None, vec![]),
+        _ => return None,
+    };
+    Some(ObservedCapability {
+        writable: matches!(
+            kind,
+            CapabilityKind::Switch
+                | CapabilityKind::Brightness
+                | CapabilityKind::Lock
+                | CapabilityKind::TargetTemperature
+        ),
+        kind,
+        value,
+        unit,
+        options,
+    })
 }
 
 /// Maps BTHome v2 object identifiers received directly from BLE advertisements.
@@ -1990,6 +2147,35 @@ mod tests {
             bthome_object_capability(0x12),
             Some(CapabilityKind::CarbonDioxide)
         ));
+    }
+
+    #[test]
+    fn matter_attributes_use_human_units_and_writable_capabilities() {
+        let temperature = matter_attribute_observation(0x0402, 0, &matter_codec::Value::Int(2_215))
+            .expect("temperature observation");
+        assert_eq!(temperature.kind, CapabilityKind::Temperature);
+        assert_eq!(temperature.value, CapabilityValue::Number(22.15));
+        assert_eq!(temperature.unit.as_deref(), Some("°C"));
+        assert!(!temperature.writable);
+
+        let level = matter_attribute_observation(0x0008, 0, &matter_codec::Value::Uint(127))
+            .expect("level observation");
+        assert_eq!(level.kind, CapabilityKind::Brightness);
+        assert!(level.writable);
+        assert!(
+            level
+                .value
+                .number()
+                .is_some_and(|value| (value - 50.0).abs() < 0.1)
+        );
+    }
+
+    #[test]
+    fn matter_power_source_is_battery_not_instantaneous_power() {
+        let battery = matter_attribute_observation(0x002F, 0x000C, &matter_codec::Value::Uint(150))
+            .expect("battery observation");
+        assert_eq!(battery.kind, CapabilityKind::Battery);
+        assert_eq!(battery.value, CapabilityValue::Number(75.0));
     }
 
     #[test]

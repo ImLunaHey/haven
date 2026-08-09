@@ -379,6 +379,7 @@ dependencies = [
  "ezsp",
  "futures",
  "hex",
+ "matter-codec",
  "matter-controller",
  "rand 0.10.2",
  "reqwest",

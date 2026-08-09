@@ -123,6 +123,8 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.matterCommissioning });
           void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
           void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
+        } else if (e.type === "native_discovery_changed") {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
         }
       }
     };
