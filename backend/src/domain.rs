@@ -756,6 +756,69 @@ pub struct IntegrationControllerStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
+pub struct ZigbeeIntegrationSettings {
+    pub enabled: bool,
+    pub transport: String,
+    pub channel: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct BluetoothIntegrationSettings {
+    pub enabled: bool,
+    pub adapter: String,
+    pub active_scan: bool,
+    pub encrypted_device_count: usize,
+    pub gatt_device_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct MatterIntegrationSettings {
+    pub enabled: bool,
+    pub production_attestation: bool,
+    pub paa_roots_configured: bool,
+    pub cd_roots_configured: bool,
+    pub thread_credentials_configured: bool,
+    pub wifi_credentials_configured: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct IntegrationSettings {
+    pub config_writable: bool,
+    pub zigbee: ZigbeeIntegrationSettings,
+    pub bluetooth: BluetoothIntegrationSettings,
+    pub matter: MatterIntegrationSettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(tag = "integration", rename_all = "snake_case")]
+pub enum UpdateIntegrationSettingsInput {
+    Zigbee {
+        enabled: bool,
+        transport: String,
+        channel: u8,
+    },
+    Bluetooth {
+        enabled: bool,
+        adapter: String,
+        active_scan: bool,
+    },
+    Matter {
+        enabled: bool,
+        allow_test_roots: bool,
+        paa_roots: Option<String>,
+        cd_roots: Option<String>,
+        thread_dataset_hex: Option<String>,
+        wifi_ssid: Option<String>,
+        wifi_password: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum ZigbeeControllerState {
     Disabled,

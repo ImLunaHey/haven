@@ -38,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -72,6 +73,8 @@ struct AppState {
     pool: Option<PgPool>,
     started: Instant,
     config: Arc<ArcSwap<Config>>,
+    config_path: Option<Arc<PathBuf>>,
+    config_write_lock: Arc<Mutex<()>>,
     discoveries: Arc<RwLock<VecDeque<integrations::DiscoveredDevice>>>,
     bluetooth_status: Arc<RwLock<String>>,
     mqtt_status: Arc<RwLock<String>>,
@@ -372,6 +375,7 @@ async fn main() -> anyhow::Result<()> {
     let (matter_observation_tx, matter_observation_rx) = mpsc::unbounded_channel();
     let matter = matter::MatterService::new(&config.matter, matter_observation_tx);
     let (adapter_tx, _) = broadcast::channel(256);
+    let state_config_path = config_path.clone().map(Arc::new);
     let state = AppState {
         home: Arc::new(RwLock::new(snapshot.home)),
         scenes: Arc::new(RwLock::new(snapshot.scenes)),
@@ -394,6 +398,8 @@ async fn main() -> anyhow::Result<()> {
         pool,
         started: Instant::now(),
         config: Arc::new(ArcSwap::from_pointee(config)),
+        config_path: state_config_path,
+        config_write_lock: Arc::new(Mutex::new(())),
         discoveries: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
         bluetooth_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
@@ -556,6 +562,10 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/api/integrations/controllers",
             get(integration_controllers),
+        )
+        .route(
+            "/api/integrations/settings",
+            get(integration_settings).put(update_integration_settings),
         )
         .route(
             "/api/integrations/matter/commissioning",
@@ -826,6 +836,7 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
         UserRole::Member => {
             method != Method::DELETE
                 && path != "/api/backups/restore"
+                && path != "/api/integrations/settings"
                 && path != "/api/integrations/zigbee/network"
                 && path != "/api/integrations/zigbee/backup/export"
                 && !(method == Method::POST && path == "/api/integrations/matter/commissioning")
@@ -1995,6 +2006,115 @@ async fn integration_controllers(
             detail: "Direct local advertisements, including encrypted BTHome devices.".into(),
         },
     ])
+}
+
+fn integration_settings_snapshot(config: &Config, config_writable: bool) -> IntegrationSettings {
+    IntegrationSettings {
+        config_writable,
+        zigbee: ZigbeeIntegrationSettings {
+            enabled: config.zigbee.enabled,
+            transport: config.zigbee.transport.clone(),
+            channel: config.zigbee.channel,
+        },
+        bluetooth: BluetoothIntegrationSettings {
+            enabled: config.bluetooth.enabled,
+            adapter: config.bluetooth.adapter.clone(),
+            active_scan: config.bluetooth.active_scan,
+            encrypted_device_count: config.bluetooth.keys.len(),
+            gatt_device_count: config.bluetooth.gatt_devices.len(),
+        },
+        matter: MatterIntegrationSettings {
+            enabled: config.matter.enabled,
+            production_attestation: !config.matter.allow_test_roots
+                && !config.matter.paa_roots.trim().is_empty()
+                && !config.matter.cd_roots.trim().is_empty(),
+            paa_roots_configured: !config.matter.paa_roots.trim().is_empty(),
+            cd_roots_configured: !config.matter.cd_roots.trim().is_empty(),
+            thread_credentials_configured: !config.matter.thread_dataset_hex.trim().is_empty(),
+            wifi_credentials_configured: !config.matter.wifi_ssid.trim().is_empty(),
+        },
+    }
+}
+
+async fn integration_settings(State(state): State<AppState>) -> Json<IntegrationSettings> {
+    let config = state.config.load();
+    Json(integration_settings_snapshot(
+        &config,
+        state.config_path.is_some(),
+    ))
+}
+
+async fn update_integration_settings(
+    State(state): State<AppState>,
+    Json(input): Json<UpdateIntegrationSettingsInput>,
+) -> Result<Json<IntegrationSettings>, (StatusCode, String)> {
+    let _guard = state.config_write_lock.lock().await;
+    let path = state.config_path.as_ref().cloned().ok_or_else(|| {
+        (
+            StatusCode::CONFLICT,
+            "Haven was started without a config file; create haven.toml before changing integrations."
+                .into(),
+        )
+    })?;
+    let mut next = (*state.config.load_full()).clone();
+    match input {
+        UpdateIntegrationSettingsInput::Zigbee {
+            enabled,
+            transport,
+            channel,
+        } => {
+            next.zigbee.enabled = enabled;
+            next.zigbee.transport = transport.trim().to_owned();
+            next.zigbee.channel = channel;
+        }
+        UpdateIntegrationSettingsInput::Bluetooth {
+            enabled,
+            adapter,
+            active_scan,
+        } => {
+            next.bluetooth.enabled = enabled;
+            next.bluetooth.adapter = adapter.trim().to_owned();
+            next.bluetooth.active_scan = active_scan;
+        }
+        UpdateIntegrationSettingsInput::Matter {
+            enabled,
+            allow_test_roots,
+            paa_roots,
+            cd_roots,
+            thread_dataset_hex,
+            wifi_ssid,
+            wifi_password,
+        } => {
+            next.matter.enabled = enabled;
+            next.matter.allow_test_roots = allow_test_roots;
+            if let Some(value) = paa_roots {
+                next.matter.paa_roots = value.trim().to_owned();
+            }
+            if let Some(value) = cd_roots {
+                next.matter.cd_roots = value.trim().to_owned();
+            }
+            if let Some(value) = thread_dataset_hex {
+                next.matter.thread_dataset_hex = value.trim().to_owned();
+            }
+            if let Some(value) = wifi_ssid {
+                next.matter.wifi_ssid = value.trim().to_owned();
+            }
+            if let Some(value) = wifi_password {
+                next.matter.wifi_password = value;
+            }
+        }
+    }
+    let save_path = path.clone();
+    let saved = tokio::task::spawn_blocking(move || {
+        next.save_path(&save_path)?;
+        Ok::<Config, anyhow::Error>(next)
+    })
+    .await
+    .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+    .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
+    state.config.store(Arc::new(saved.clone()));
+    tracing::info!(path = %path.display(), "integration configuration updated");
+    Ok(Json(integration_settings_snapshot(&saved, true)))
 }
 
 async fn matter_commissioning_status(
@@ -8558,6 +8678,11 @@ mod tests {
             &UserRole::Member,
             &Method::POST,
             "/api/integrations/zigbee/network"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::PUT,
+            "/api/integrations/settings"
         ));
         assert!(!role_allows(
             &UserRole::Member,

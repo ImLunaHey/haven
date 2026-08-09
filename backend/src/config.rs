@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
     pub server: ServerConfig,
@@ -27,7 +27,7 @@ pub struct Config {
     pub schedules: Vec<ScheduleConfig>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct AuthConfig {
     pub enabled: bool,
@@ -37,7 +37,7 @@ pub struct AuthConfig {
     pub users: Vec<AuthUserConfig>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct AuthUserConfig {
     pub username: String,
     pub name: String,
@@ -57,31 +57,31 @@ impl Default for AuthConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct ServerConfig {
     pub bind: String,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct DatabaseConfig {
     pub url: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct LoggingConfig {
     pub filter: String,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct NotificationConfig {
     pub brrr: BrrrConfig,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct BrrrConfig {
     pub enabled: bool,
@@ -127,7 +127,7 @@ impl Default for BrrrConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct HouseholdConfig {
     pub away_grace_seconds: i64,
@@ -139,14 +139,14 @@ pub struct HouseholdConfig {
     pub members: Vec<HouseholdMemberConfig>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct HouseholdMemberConfig {
     pub id: String,
     pub name: String,
     pub network_client_ids: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct MqttConfig {
     pub enabled: bool,
@@ -157,7 +157,7 @@ pub struct MqttConfig {
     pub discovery_topic: String,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct UnifiConfig {
     pub enabled: bool,
@@ -171,7 +171,7 @@ pub struct UnifiConfig {
     pub verify_tls: bool,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct JellyfinConfig {
     pub enabled: bool,
@@ -180,14 +180,14 @@ pub struct JellyfinConfig {
     pub poll_seconds: u64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct AdapterConfig {
     pub enabled: bool,
     pub tokens: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct ZigbeeConfig {
     pub enabled: bool,
@@ -211,7 +211,7 @@ impl Default for ZigbeeConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct MatterConfig {
     pub enabled: bool,
@@ -245,7 +245,7 @@ impl Default for MatterConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct BluetoothConfig {
     pub enabled: bool,
@@ -255,7 +255,7 @@ pub struct BluetoothConfig {
     pub gatt_devices: Vec<BluetoothGattDeviceConfig>,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct BluetoothGattDeviceConfig {
     pub address: String,
@@ -275,7 +275,7 @@ impl Default for BluetoothGattDeviceConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct BluetoothGattCharacteristicConfig {
     pub uuid: String,
@@ -301,7 +301,7 @@ impl Default for BluetoothGattCharacteristicConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum BluetoothGattValueFormat {
     Boolean,
@@ -314,7 +314,7 @@ pub enum BluetoothGattValueFormat {
     Utf8,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct DeviceConfig {
     pub availability_timeout_seconds: i64,
@@ -456,6 +456,22 @@ impl Config {
             .with_context(|| format!("invalid configuration in {}", path.display()))?;
         config.validate(path)?;
         Ok(config)
+    }
+
+    pub fn save_path(&self, path: &Path) -> Result<()> {
+        self.validate(path)?;
+        let text = toml::to_string_pretty(self).context("could not serialize configuration")?;
+        let temporary = path.with_extension("toml.tmp");
+        std::fs::write(&temporary, text)
+            .with_context(|| format!("could not write {}", temporary.display()))?;
+        if let Ok(metadata) = std::fs::metadata(path) {
+            std::fs::set_permissions(&temporary, metadata.permissions()).with_context(|| {
+                format!("could not secure temporary config {}", temporary.display())
+            })?;
+        }
+        std::fs::rename(&temporary, path)
+            .with_context(|| format!("could not replace {}", path.display()))?;
+        Ok(())
     }
 
     fn validate(&self, path: &Path) -> Result<()> {
@@ -745,6 +761,22 @@ mod tests {
         assert_eq!(config.household.network_presence_grace_seconds, 300);
         assert_eq!(config.server.bind, "0.0.0.0:8080");
         assert!(!config.notifications.brrr.enabled);
+    }
+
+    #[test]
+    fn saved_configuration_round_trips_integration_changes() {
+        let path = std::env::temp_dir().join(format!("haven-config-{}.toml", uuid::Uuid::new_v4()));
+        let mut config = Config::default();
+        config.zigbee.enabled = true;
+        config.zigbee.transport = "tcp://10.0.0.20:6638".into();
+        config.bluetooth.enabled = true;
+        config.bluetooth.active_scan = true;
+
+        config.save_path(&path).expect("save test configuration");
+        let loaded = Config::load_path(&path).expect("reload test configuration");
+        std::fs::remove_file(&path).expect("remove test configuration");
+
+        assert_eq!(loaded, config);
     }
 
     #[test]
