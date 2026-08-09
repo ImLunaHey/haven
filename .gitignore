@@ -4,8 +4,10 @@ backend/target/
 backend/bindings/
 frontend/node_modules/
 frontend/dist/
+zwave-driver/node_modules/
 .DS_Store
 *.log
 data/zigbee-network.json
 data/zigbee-ota/
 data/matter/
+data/zwave/

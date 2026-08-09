@@ -131,6 +131,23 @@ enabled = false
 pairing_storage = "data/homekit/controller.json"
 discovery_seconds = 5
 
+[zwave]
+# Haven supervises the bundled Z-Wave JS radio driver directly. There is no
+# MQTT bridge or separately managed Z-Wave service. S2/S0 keys are generated
+# when the controller is enabled from Settings and never returned by the API.
+enabled = false
+serial_port = "/dev/ttyACM0"
+node_command = "node"
+driver_script = "../zwave-driver/driver.mjs"
+cache_dir = "data/zwave/cache"
+network_backup = "data/zwave/controller.nvm"
+s2_access_control_key = ""
+s2_authenticated_key = ""
+s2_unauthenticated_key = ""
+s0_legacy_key = ""
+s2_lr_access_control_key = ""
+s2_lr_authenticated_key = ""
+
 [bluetooth]
 enabled = false
 adapter = "auto"

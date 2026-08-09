@@ -882,12 +882,23 @@ pub struct HomeKitIntegrationSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
+pub struct ZWaveIntegrationSettings {
+    pub enabled: bool,
+    pub serial_port: String,
+    pub driver_script: String,
+    pub cache_dir: String,
+    pub security_keys_configured: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
     pub zigbee: ZigbeeIntegrationSettings,
     pub bluetooth: BluetoothIntegrationSettings,
     pub matter: MatterIntegrationSettings,
     pub homekit: HomeKitIntegrationSettings,
+    pub zwave: ZWaveIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -917,6 +928,90 @@ pub enum UpdateIntegrationSettingsInput {
         enabled: bool,
         pairing_storage: String,
     },
+    Zwave {
+        enabled: bool,
+        serial_port: String,
+        driver_script: String,
+        cache_dir: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ZWaveControllerState {
+    Disabled,
+    Starting,
+    Ready,
+    Including,
+    Excluding,
+    Healing,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZWaveNodeSummary {
+    pub node_id: u16,
+    pub name: String,
+    pub manufacturer: Option<String>,
+    pub model: Option<String>,
+    pub firmware_version: Option<String>,
+    pub ready: bool,
+    pub secure: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZWaveControllerStatus {
+    pub enabled: bool,
+    pub state: ZWaveControllerState,
+    pub serial_port: String,
+    pub driver_version: Option<String>,
+    pub home_id: Option<String>,
+    pub controller_node_id: Option<u16>,
+    pub nodes: Vec<ZWaveNodeSummary>,
+    pub backup_available: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum ZWaveOperationInput {
+    StartInclusion { pin: Option<String> },
+    StartExclusion,
+    Stop,
+    ProvisionSmartstart { qr_code: String },
+    UnprovisionSmartstart { dsk_or_node_id: String },
+    Heal,
+    Ping { node_id: u16 },
+    RefreshNode { node_id: u16 },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZWaveBackupStatus {
+    pub available: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZWaveNetworkBackup {
+    pub format: String,
+    pub created_at: DateTime<Utc>,
+    pub driver_version: Option<String>,
+    pub data_base64: String,
+    pub checksum: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct RestoreZWaveNetworkInput {
+    pub confirmation: String,
+    pub backup: ZWaveNetworkBackup,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]

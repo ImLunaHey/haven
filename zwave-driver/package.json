@@ -1,0 +1,13 @@
+{
+  "name": "@haven/zwave-driver",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@zwave-js/core": "15.27.0",
+    "zwave-js": "15.27.0"
+  }
+}

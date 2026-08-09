@@ -396,6 +396,7 @@ dependencies = [
  "ashv2",
  "async-trait",
  "axum",
+ "base64",
  "btleplug 0.11.8",
  "bytes",
  "ccm",

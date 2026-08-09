@@ -1,0 +1,4 @@
+allowBuilds:
+  '@serialport/bindings-cpp': true
+onlyBuiltDependencies:
+  - "@serialport/bindings-cpp"

@@ -6,6 +6,7 @@ mod matter;
 mod seed;
 mod storage;
 mod zigbee;
+mod zwave;
 use arc_swap::ArcSwap;
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
@@ -103,6 +104,7 @@ struct AppState {
     zigbee: zigbee::ZigbeeService,
     matter: matter::MatterService,
     homekit: homekit::HomeKitService,
+    zwave: zwave::ZWaveService,
 }
 #[derive(Clone)]
 struct AuthSession {
@@ -382,6 +384,8 @@ async fn main() -> anyhow::Result<()> {
     let matter = matter::MatterService::new(&config.matter, matter_observation_tx);
     let (homekit_observation_tx, homekit_observation_rx) = mpsc::unbounded_channel();
     let homekit = homekit::HomeKitService::new(&config.homekit, homekit_observation_tx);
+    let (zwave_observation_tx, zwave_observation_rx) = mpsc::unbounded_channel();
+    let zwave = zwave::ZWaveService::new(&config.zwave, zwave_observation_tx);
     let (adapter_tx, _) = broadcast::channel(256);
     let state_config_path = config_path.clone().map(Arc::new);
     let state = AppState {
@@ -449,6 +453,7 @@ async fn main() -> anyhow::Result<()> {
         zigbee,
         matter,
         homekit,
+        zwave,
     };
     tokio::spawn(virtual_device_engine(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
@@ -474,6 +479,7 @@ async fn main() -> anyhow::Result<()> {
         state.homekit.clone(),
         state.config.clone(),
     ));
+    tokio::spawn(zwave::supervise(state.zwave.clone(), state.config.clone()));
     tokio::spawn(zigbee_observation_engine(
         state.clone(),
         zigbee_observation_rx,
@@ -485,6 +491,10 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(homekit_observation_engine(
         state.clone(),
         homekit_observation_rx,
+    ));
+    tokio::spawn(zwave_observation_engine(
+        state.clone(),
+        zwave_observation_rx,
     ));
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
@@ -613,6 +623,20 @@ async fn main() -> anyhow::Result<()> {
             get(homekit_status).post(discover_homekit),
         )
         .route("/api/integrations/homekit/pair", post(pair_homekit))
+        .route(
+            "/api/integrations/zwave",
+            get(zwave_status).post(zwave_operation),
+        )
+        .route(
+            "/api/integrations/zwave/backup",
+            get(zwave_backup_status)
+                .post(create_zwave_backup)
+                .put(restore_zwave_backup),
+        )
+        .route(
+            "/api/integrations/zwave/backup/export",
+            get(export_zwave_backup),
+        )
         .route(
             "/api/integrations/zigbee/commissioning",
             get(zigbee_commissioning_status)
@@ -884,10 +908,15 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
                 && path != "/api/integrations/zigbee/backup/export"
                 && !(method == Method::POST && path == "/api/integrations/matter/commissioning")
                 && !(method == Method::POST && path == "/api/integrations/zigbee/backup")
+                && !(method != Method::GET && path.starts_with("/api/integrations/zwave"))
+                && path != "/api/integrations/zwave/backup/export"
                 && !(method == Method::POST && path.ends_with("/firmware"))
                 && !path.ends_with("/recording")
         }
-        UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
+        UserRole::Viewer => {
+            matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS)
+                && path != "/api/integrations/zwave/backup/export"
+        }
     }
 }
 
@@ -1314,8 +1343,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let zigbee = s.zigbee.integration_status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
+    let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -2066,6 +2096,7 @@ async fn integration_controllers(
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
+    let zwave = s.zwave.status().await;
     let bluetooth_status = s.bluetooth_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
@@ -2097,6 +2128,16 @@ async fn integration_controllers(
                 .and_then(|value| value.as_str().map(str::to_owned))
                 .unwrap_or_else(|| "error".into()),
             detail: homekit.detail,
+        },
+        IntegrationControllerStatus {
+            id: "zwave".into(),
+            name: "Z-Wave controller".into(),
+            enabled: zwave.enabled,
+            status: serde_json::to_value(&zwave.state)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "error".into()),
+            detail: zwave.detail,
         },
         IntegrationControllerStatus {
             id: "bluetooth".into(),
@@ -2140,7 +2181,27 @@ fn integration_settings_snapshot(config: &Config, config_writable: bool) -> Inte
             enabled: config.homekit.enabled,
             pairing_storage: config.homekit.pairing_storage.clone(),
         },
+        zwave: ZWaveIntegrationSettings {
+            enabled: config.zwave.enabled,
+            serial_port: config.zwave.serial_port.clone(),
+            driver_script: config.zwave.driver_script.clone(),
+            cache_dir: config.zwave.cache_dir.clone(),
+            security_keys_configured: zwave_keys_configured(&config.zwave),
+        },
     }
+}
+
+fn zwave_keys_configured(config: &config::ZWaveConfig) -> bool {
+    [
+        &config.s2_access_control_key,
+        &config.s2_authenticated_key,
+        &config.s2_unauthenticated_key,
+        &config.s0_legacy_key,
+        &config.s2_lr_access_control_key,
+        &config.s2_lr_authenticated_key,
+    ]
+    .into_iter()
+    .all(|key| hex::decode(key).is_ok_and(|bytes| bytes.len() == 16))
 }
 
 async fn integration_settings(State(state): State<AppState>) -> Json<IntegrationSettings> {
@@ -2217,6 +2278,25 @@ async fn update_integration_settings(
             next.homekit.enabled = enabled;
             next.homekit.pairing_storage = pairing_storage.trim().to_owned();
         }
+        UpdateIntegrationSettingsInput::Zwave {
+            enabled,
+            serial_port,
+            driver_script,
+            cache_dir,
+        } => {
+            next.zwave.enabled = enabled;
+            next.zwave.serial_port = serial_port.trim().to_owned();
+            next.zwave.driver_script = driver_script.trim().to_owned();
+            next.zwave.cache_dir = cache_dir.trim().to_owned();
+            if enabled && !zwave_keys_configured(&next.zwave) {
+                next.zwave.s2_access_control_key = hex::encode(rand::random::<[u8; 16]>());
+                next.zwave.s2_authenticated_key = hex::encode(rand::random::<[u8; 16]>());
+                next.zwave.s2_unauthenticated_key = hex::encode(rand::random::<[u8; 16]>());
+                next.zwave.s0_legacy_key = hex::encode(rand::random::<[u8; 16]>());
+                next.zwave.s2_lr_access_control_key = hex::encode(rand::random::<[u8; 16]>());
+                next.zwave.s2_lr_authenticated_key = hex::encode(rand::random::<[u8; 16]>());
+            }
+        }
     }
     let save_path = path.clone();
     let saved = tokio::task::spawn_blocking(move || {
@@ -2272,6 +2352,70 @@ fn homekit_api_error(error: homekit::HomeKitError) -> (StatusCode, String) {
         homekit::HomeKitError::Protocol(_) | homekit::HomeKitError::UnsupportedCommand => {
             StatusCode::BAD_GATEWAY
         }
+    };
+    (status, error.to_string())
+}
+
+async fn zwave_status(State(state): State<AppState>) -> Json<ZWaveControllerStatus> {
+    Json(state.zwave.status().await)
+}
+
+async fn zwave_operation(
+    State(state): State<AppState>,
+    Json(input): Json<ZWaveOperationInput>,
+) -> Result<Json<ZWaveControllerStatus>, (StatusCode, String)> {
+    state
+        .zwave
+        .operate(input)
+        .await
+        .map(Json)
+        .map_err(zwave_api_error)
+}
+
+async fn zwave_backup_status(State(state): State<AppState>) -> Json<ZWaveBackupStatus> {
+    Json(state.zwave.backup_status().await)
+}
+
+async fn create_zwave_backup(
+    State(state): State<AppState>,
+) -> Result<Json<ZWaveBackupStatus>, (StatusCode, String)> {
+    state
+        .zwave
+        .create_backup()
+        .await
+        .map(Json)
+        .map_err(zwave_api_error)
+}
+
+async fn export_zwave_backup(
+    State(state): State<AppState>,
+) -> Result<Json<ZWaveNetworkBackup>, (StatusCode, String)> {
+    state
+        .zwave
+        .export_backup()
+        .await
+        .map(Json)
+        .map_err(zwave_api_error)
+}
+
+async fn restore_zwave_backup(
+    State(state): State<AppState>,
+    Json(input): Json<RestoreZWaveNetworkInput>,
+) -> Result<Json<ZWaveControllerStatus>, (StatusCode, String)> {
+    state
+        .zwave
+        .restore_backup(input)
+        .await
+        .map(Json)
+        .map_err(zwave_api_error)
+}
+
+fn zwave_api_error(error: zwave::ZWaveError) -> (StatusCode, String) {
+    let status = match error {
+        zwave::ZWaveError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+        zwave::ZWaveError::InvalidInput(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        zwave::ZWaveError::Driver(_) => StatusCode::BAD_GATEWAY,
+        zwave::ZWaveError::Backup(_) => StatusCode::CONFLICT,
     };
     (status, error.to_string())
 }
@@ -4364,6 +4508,21 @@ async fn dispatch_capability_command(
             .await
             .map_err(|error| {
                 tracing::warn!(%error, "native HomeKit command failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        record_device_command(s, id, cap, value, source).await;
+        return Ok(None);
+    }
+    if integration.0.as_deref() == Some("zwave") {
+        let address = integration
+            .1
+            .clone()
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        s.zwave
+            .command(&address, integration.2.kind, value.clone())
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "Z-Wave command failed");
                 StatusCode::BAD_GATEWAY
             })?;
         record_device_command(s, id, cap, value, source).await;
@@ -7980,6 +8139,25 @@ async fn homekit_observation_engine(
             &batch.address,
             &batch.name,
             "homekit",
+            None,
+            batch.manufacturer,
+            batch.model,
+            batch.observations,
+        )
+        .await;
+    }
+}
+
+async fn zwave_observation_engine(
+    state: AppState,
+    mut receiver: mpsc::UnboundedReceiver<zwave::ZWaveObservationBatch>,
+) {
+    while let Some(batch) = receiver.recv().await {
+        ingest_observations_with_metadata(
+            &state,
+            &batch.address,
+            &batch.name,
+            "zwave",
             None,
             batch.manufacturer,
             batch.model,
