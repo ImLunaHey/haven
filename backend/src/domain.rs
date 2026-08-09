@@ -790,6 +790,35 @@ pub struct CreateZigbeeNetworkInput {
     pub confirmation: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZigbeeNetworkBackup {
+    pub format: String,
+    pub version: u16,
+    pub created_at: DateTime<Utc>,
+    pub channel: u8,
+    pub extended_pan_id: String,
+    pub pan_id: u16,
+    pub trust_center_eui64: String,
+    pub network_key: String,
+    pub checksum: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct ZigbeeBackupStatus {
+    pub available: bool,
+    pub created_at: Option<DateTime<Utc>>,
+    pub network_fingerprint: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct RestoreZigbeeNetworkInput {
+    pub confirmation: String,
+    pub backup: ZigbeeNetworkBackup,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {

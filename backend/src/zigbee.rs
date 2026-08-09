@@ -1,10 +1,9 @@
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
+    io::Write,
     num::NonZeroUsize,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
@@ -22,6 +21,7 @@ use ezsp::{
     ember::{join::Method, security::initial::Bitmask},
     ezsp::network::InitBitmask,
 };
+use sha2::{Digest, Sha256};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     sync::{RwLock, broadcast, mpsc, oneshot},
@@ -33,8 +33,8 @@ use uuid::Uuid;
 use crate::{
     config::{Config, ZigbeeConfig},
     domain::{
-        CapabilityKind, CapabilityValue, RealtimeEvent, ZigbeeCommissioningStatus,
-        ZigbeeControllerState,
+        CapabilityKind, CapabilityValue, RealtimeEvent, RestoreZigbeeNetworkInput,
+        ZigbeeBackupStatus, ZigbeeCommissioningStatus, ZigbeeControllerState, ZigbeeNetworkBackup,
     },
     integrations::{DiscoveredDevice, ObservedCapability},
 };
@@ -43,6 +43,7 @@ const ACTOR_CAPACITY: usize = 128;
 const MIN_COMMISSIONING_SECONDS: u64 = 30;
 const MAX_COMMISSIONING_SECONDS: u64 = 254;
 const FORM_NETWORK_CONFIRMATION: &str = "CREATE NEW ZIGBEE NETWORK";
+const RESTORE_NETWORK_CONFIRMATION: &str = "RESTORE ZIGBEE NETWORK";
 const ZIGBEE_ALLIANCE_LINK_KEY: [u8; 16] = *b"ZigBeeAlliance09";
 const HOME_AUTOMATION_PROFILE_ID: u16 = 0x0104;
 const CONFIGURE_REPORTING_COMMAND_ID: u8 = 0x06;
@@ -57,6 +58,12 @@ struct ReportingSpec {
     minimum_interval: u16,
     maximum_interval: u16,
     reportable_change: &'static [u8],
+}
+
+#[derive(Clone, Debug)]
+enum NetworkStartup {
+    Create(ZigbeeNetworkBackup),
+    Restore(ZigbeeNetworkBackup),
 }
 
 #[derive(Debug)]
@@ -90,7 +97,8 @@ pub struct ZigbeeService {
     status: Arc<RwLock<ZigbeeCommissioningStatus>>,
     commands: Arc<RwLock<Option<mpsc::Sender<Command>>>>,
     targets: Arc<RwLock<HashMap<String, ZigbeeTarget>>>,
-    formation_requested: Arc<AtomicBool>,
+    network_startup: Arc<tokio::sync::Mutex<Option<NetworkStartup>>>,
+    backup_path: Arc<RwLock<PathBuf>>,
     realtime: broadcast::Sender<RealtimeEvent>,
 }
 
@@ -100,7 +108,8 @@ impl ZigbeeService {
             status: Arc::new(RwLock::new(status_for_config(config))),
             commands: Arc::new(RwLock::new(None)),
             targets: Arc::new(RwLock::new(HashMap::new())),
-            formation_requested: Arc::new(AtomicBool::new(false)),
+            network_startup: Arc::new(tokio::sync::Mutex::new(None)),
+            backup_path: Arc::new(RwLock::new(PathBuf::from(&config.network_backup))),
             realtime,
         }
     }
@@ -133,8 +142,14 @@ impl ZigbeeService {
         if status.state != ZigbeeControllerState::Error {
             return Err(CreateNetworkError::ControllerNotFailed);
         }
+        let channel = status.channel;
         drop(status);
-        self.formation_requested.store(true, Ordering::Release);
+        let backup = new_network_backup(channel);
+        let path = self.backup_path.read().await.clone();
+        persist_network_backup(path, backup.clone())
+            .await
+            .map_err(CreateNetworkError::Backup)?;
+        *self.network_startup.lock().await = Some(NetworkStartup::Create(backup));
         self.update(|status| {
             status.state = ZigbeeControllerState::Connecting;
             status.detail = "Creating a new encrypted Zigbee network…".into();
@@ -143,8 +158,64 @@ impl ZigbeeService {
         Ok(self.status().await)
     }
 
-    fn take_formation_request(&self) -> bool {
-        self.formation_requested.swap(false, Ordering::AcqRel)
+    async fn take_network_startup(&self) -> Option<NetworkStartup> {
+        self.network_startup.lock().await.take()
+    }
+
+    pub async fn backup_status(&self) -> ZigbeeBackupStatus {
+        match self.load_backup().await {
+            Ok(backup) => ZigbeeBackupStatus {
+                available: true,
+                created_at: Some(backup.created_at),
+                network_fingerprint: Some(network_fingerprint(&backup)),
+            },
+            Err(_) => ZigbeeBackupStatus {
+                available: false,
+                created_at: None,
+                network_fingerprint: None,
+            },
+        }
+    }
+
+    pub async fn export_backup(&self) -> Result<ZigbeeNetworkBackup, NetworkBackupError> {
+        self.load_backup().await
+    }
+
+    pub async fn restore_network(
+        &self,
+        input: RestoreZigbeeNetworkInput,
+    ) -> Result<ZigbeeCommissioningStatus, RestoreNetworkError> {
+        if input.confirmation != RESTORE_NETWORK_CONFIRMATION {
+            return Err(RestoreNetworkError::ConfirmationRequired);
+        }
+        let status = self.status.read().await;
+        if !status.enabled {
+            return Err(RestoreNetworkError::Disabled);
+        }
+        if matches!(
+            status.state,
+            ZigbeeControllerState::Connecting | ZigbeeControllerState::Commissioning
+        ) {
+            return Err(RestoreNetworkError::Busy);
+        }
+        drop(status);
+        validate_network_backup(&input.backup).map_err(RestoreNetworkError::InvalidBackup)?;
+        let path = self.backup_path.read().await.clone();
+        persist_network_backup(path, input.backup.clone())
+            .await
+            .map_err(RestoreNetworkError::Storage)?;
+        *self.network_startup.lock().await = Some(NetworkStartup::Restore(input.backup));
+        self.update(|status| {
+            status.state = ZigbeeControllerState::Connecting;
+            status.detail = "Restoring the encrypted Zigbee network…".into();
+        })
+        .await;
+        Ok(self.status().await)
+    }
+
+    async fn load_backup(&self) -> Result<ZigbeeNetworkBackup, NetworkBackupError> {
+        let path = self.backup_path.read().await.clone();
+        load_network_backup(path).await
     }
 
     pub async fn start_commissioning(
@@ -247,6 +318,7 @@ impl ZigbeeService {
 
     async fn configure(&self, config: &ZigbeeConfig) {
         self.targets.write().await.clear();
+        *self.backup_path.write().await = PathBuf::from(&config.network_backup);
         self.update(|status| {
             status.enabled = config.enabled;
             status.transport = display_transport(&config.transport);
@@ -325,6 +397,159 @@ pub enum CreateNetworkError {
     Disabled,
     #[error("a new network can only be created after network startup fails")]
     ControllerNotFailed,
+    #[error("could not safeguard the new Zigbee network: {0}")]
+    Backup(NetworkBackupError),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RestoreNetworkError {
+    #[error("type the required confirmation before restoring a Zigbee network")]
+    ConfirmationRequired,
+    #[error("native Zigbee is disabled")]
+    Disabled,
+    #[error("the coordinator is busy")]
+    Busy,
+    #[error("invalid Zigbee network backup: {0}")]
+    InvalidBackup(String),
+    #[error("could not store the Zigbee network backup: {0}")]
+    Storage(NetworkBackupError),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum NetworkBackupError {
+    #[error("backup file is unavailable: {0}")]
+    Io(String),
+    #[error("backup file is invalid: {0}")]
+    Invalid(String),
+}
+
+fn new_network_backup(channel: u8) -> ZigbeeNetworkBackup {
+    let mut extended_pan_id: [u8; 8] = rand::random();
+    let mut trust_center_eui64: [u8; 8] = rand::random();
+    for identifier in [&mut extended_pan_id, &mut trust_center_eui64] {
+        identifier[0] = (identifier[0] & !0x01) | 0x02;
+    }
+    let mut backup = ZigbeeNetworkBackup {
+        format: "haven-zigbee-network".into(),
+        version: 1,
+        created_at: Utc::now(),
+        channel,
+        extended_pan_id: hex::encode(extended_pan_id),
+        pan_id: loop {
+            let candidate: u16 = rand::random();
+            if candidate != u16::MAX {
+                break candidate;
+            }
+        },
+        trust_center_eui64: hex::encode(trust_center_eui64),
+        network_key: hex::encode(rand::random::<[u8; 16]>()),
+        checksum: String::new(),
+    };
+    backup.checksum = network_backup_checksum(&backup);
+    backup
+}
+
+fn network_backup_checksum(backup: &ZigbeeNetworkBackup) -> String {
+    let mut digest = Sha256::new();
+    digest.update(backup.format.as_bytes());
+    digest.update(backup.version.to_le_bytes());
+    digest.update(backup.created_at.timestamp_millis().to_le_bytes());
+    digest.update([backup.channel]);
+    digest.update(backup.extended_pan_id.as_bytes());
+    digest.update(backup.pan_id.to_le_bytes());
+    digest.update(backup.trust_center_eui64.as_bytes());
+    digest.update(backup.network_key.as_bytes());
+    hex::encode(digest.finalize())
+}
+
+fn network_fingerprint(backup: &ZigbeeNetworkBackup) -> String {
+    network_backup_checksum(backup)[..12].to_ascii_uppercase()
+}
+
+fn validate_network_backup(backup: &ZigbeeNetworkBackup) -> Result<(), String> {
+    if backup.format != "haven-zigbee-network" || backup.version != 1 {
+        return Err("unsupported format or version".into());
+    }
+    if !(11..=26).contains(&backup.channel) || backup.pan_id == u16::MAX {
+        return Err("channel or PAN ID is outside the Zigbee range".into());
+    }
+    decode_backup_bytes::<8>(&backup.extended_pan_id, "extended PAN ID")?;
+    decode_backup_bytes::<8>(&backup.trust_center_eui64, "trust-center EUI-64")?;
+    decode_backup_bytes::<16>(&backup.network_key, "network key")?;
+    if backup.checksum != network_backup_checksum(backup) {
+        return Err("checksum does not match the network credentials".into());
+    }
+    Ok(())
+}
+
+fn decode_backup_bytes<const N: usize>(value: &str, label: &str) -> Result<[u8; N], String> {
+    let decoded = hex::decode(value).map_err(|_| format!("{label} is not hexadecimal"))?;
+    decoded
+        .try_into()
+        .map_err(|_| format!("{label} must contain exactly {N} bytes"))
+}
+
+fn network_credentials(backup: &ZigbeeNetworkBackup) -> Result<NetworkCredentials, String> {
+    validate_network_backup(backup)?;
+    Ok(NetworkCredentials::new(
+        decode_backup_bytes::<8>(&backup.extended_pan_id, "extended PAN ID")?.into(),
+        backup.pan_id,
+        decode_backup_bytes::<8>(&backup.trust_center_eui64, "trust-center EUI-64")?.into(),
+        decode_backup_bytes::<16>(&backup.network_key, "network key")?,
+    ))
+}
+
+async fn persist_network_backup(
+    path: PathBuf,
+    backup: ZigbeeNetworkBackup,
+) -> Result<(), NetworkBackupError> {
+    validate_network_backup(&backup).map_err(NetworkBackupError::Invalid)?;
+    let document = serde_json::to_vec_pretty(&backup)
+        .map_err(|error| NetworkBackupError::Invalid(error.to_string()))?;
+    tokio::task::spawn_blocking(move || persist_network_backup_sync(&path, &document))
+        .await
+        .map_err(|error| NetworkBackupError::Io(error.to_string()))?
+}
+
+fn persist_network_backup_sync(path: &Path, document: &[u8]) -> Result<(), NetworkBackupError> {
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| NetworkBackupError::Io(error.to_string()))?;
+    }
+    let temporary = path.with_extension(format!("tmp-{}", Uuid::new_v4()));
+    let write_result = (|| {
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options
+            .open(&temporary)
+            .map_err(|error| NetworkBackupError::Io(error.to_string()))?;
+        file.write_all(document)
+            .and_then(|()| file.sync_all())
+            .map_err(|error| NetworkBackupError::Io(error.to_string()))?;
+        std::fs::rename(&temporary, path).map_err(|error| NetworkBackupError::Io(error.to_string()))
+    })();
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    write_result
+}
+
+async fn load_network_backup(path: PathBuf) -> Result<ZigbeeNetworkBackup, NetworkBackupError> {
+    let document = tokio::fs::read(&path)
+        .await
+        .map_err(|error| NetworkBackupError::Io(error.to_string()))?;
+    let backup: ZigbeeNetworkBackup = serde_json::from_slice(&document)
+        .map_err(|error| NetworkBackupError::Invalid(error.to_string()))?;
+    validate_network_backup(&backup).map_err(NetworkBackupError::Invalid)?;
+    Ok(backup)
 }
 
 pub async fn supervise(
@@ -339,9 +564,9 @@ pub async fn supervise(
     loop {
         tick.tick().await;
         let next = config.load().zigbee.clone();
-        let form_network = service.take_formation_request();
+        let network_startup = service.take_network_startup().await;
         let finished = controller.as_ref().is_some_and(JoinHandle::is_finished);
-        if active_config.as_ref() == Some(&next) && !finished && !form_network {
+        if active_config.as_ref() == Some(&next) && !finished && network_startup.is_none() {
             continue;
         }
         if let Some(task) = controller.take() {
@@ -369,7 +594,7 @@ pub async fn supervise(
                     next,
                     runtime_discoveries,
                     runtime_observations,
-                    form_network,
+                    network_startup,
                 )
                 .await
             }));
@@ -382,7 +607,7 @@ async fn run_controller(
     config: ZigbeeConfig,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
     observations: mpsc::UnboundedSender<ObservationBatch>,
-    form_network: bool,
+    network_startup: Option<NetworkStartup>,
 ) -> Result<(), String> {
     if let Some(address) = config.transport.strip_prefix("tcp://") {
         let stream = tokio::net::TcpStream::connect(address)
@@ -391,29 +616,15 @@ async fn run_controller(
         stream
             .set_nodelay(true)
             .map_err(|error| format!("cannot configure coordinator socket: {error}"))?;
-        return run_ash_transport(
-            stream,
-            service,
-            discoveries,
-            observations,
-            form_network,
-            config.channel,
-        )
-        .await;
+        return run_ash_transport(stream, service, discoveries, observations, network_startup)
+            .await;
     }
     if let Some(path) = config.transport.strip_prefix("serial://") {
         let stream = tokio_serial::new(path, config.baud_rate)
             .open_native_async()
             .map_err(|error| format!("cannot open {path}: {error}"))?;
-        return run_ash_transport(
-            stream,
-            service,
-            discoveries,
-            observations,
-            form_network,
-            config.channel,
-        )
-        .await;
+        return run_ash_transport(stream, service, discoveries, observations, network_startup)
+            .await;
     }
     Err("transport must start with tcp:// or serial://".into())
 }
@@ -423,8 +634,7 @@ async fn run_ash_transport<T>(
     service: ZigbeeService,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
     observations: mpsc::UnboundedSender<ObservationBatch>,
-    form_network: bool,
-    channel: u8,
+    network_startup: Option<NetworkStartup>,
 ) -> Result<(), String>
 where
     T: AsyncRead + AsyncWrite + Send + Sync + Unpin + 'static,
@@ -442,12 +652,15 @@ where
     tasks.spawn(ezsp_futures.receiver);
 
     let (hardware_events, hardware_event_rx) = mpsc::channel(ACTOR_CAPACITY);
-    let startup = if form_network {
-        let credentials: NetworkCredentials = rand::random();
+    let startup = if let Some(network_startup) = network_startup {
+        let backup = match network_startup {
+            NetworkStartup::Create(backup) | NetworkStartup::Restore(backup) => backup,
+        };
+        let credentials = network_credentials(&backup)?;
         Startup::Initialize(InitializationParameters::new(
             credentials,
             ZIGBEE_ALLIANCE_LINK_KEY,
-            channel,
+            backup.channel,
             Method::MacAssociation,
             Bitmask::STANDARD_SECURITY_MODE,
         ))
@@ -1445,9 +1658,12 @@ mod tests {
     #[tokio::test]
     async fn network_formation_is_explicit_and_consumed_once() {
         let (realtime, _) = broadcast::channel(4);
+        let backup_path =
+            std::env::temp_dir().join(format!("haven-zigbee-network-{}.json", Uuid::new_v4()));
         let service = ZigbeeService::new(
             &ZigbeeConfig {
                 enabled: true,
+                network_backup: backup_path.to_string_lossy().into_owned(),
                 ..ZigbeeConfig::default()
             },
             realtime,
@@ -1457,15 +1673,78 @@ mod tests {
             service.create_network("yes").await,
             Err(CreateNetworkError::ConfirmationRequired)
         ));
-        assert!(!service.take_formation_request());
+        assert!(service.take_network_startup().await.is_none());
 
         let status = service
             .create_network(FORM_NETWORK_CONFIRMATION)
             .await
             .expect("explicit formation request");
         assert_eq!(status.state, ZigbeeControllerState::Connecting);
-        assert!(service.take_formation_request());
-        assert!(!service.take_formation_request());
+        assert!(matches!(
+            service.take_network_startup().await,
+            Some(NetworkStartup::Create(_))
+        ));
+        assert!(service.take_network_startup().await.is_none());
+        assert!(service.backup_status().await.available);
+        std::fs::remove_file(backup_path).expect("remove test backup");
+    }
+
+    #[test]
+    fn network_backups_reject_tampered_credentials() {
+        let backup = new_network_backup(15);
+        assert!(validate_network_backup(&backup).is_ok());
+        assert!(network_credentials(&backup).is_ok());
+
+        let mut tampered = backup;
+        let replacement = if tampered.network_key.starts_with("00") {
+            "ff"
+        } else {
+            "00"
+        };
+        tampered.network_key.replace_range(..2, replacement);
+        assert_eq!(
+            validate_network_backup(&tampered),
+            Err("checksum does not match the network credentials".into())
+        );
+    }
+
+    #[tokio::test]
+    async fn restore_requires_confirmation_before_reinitializing_radio() {
+        let (realtime, _) = broadcast::channel(4);
+        let backup_path =
+            std::env::temp_dir().join(format!("haven-zigbee-restore-{}.json", Uuid::new_v4()));
+        let service = ZigbeeService::new(
+            &ZigbeeConfig {
+                enabled: true,
+                network_backup: backup_path.to_string_lossy().into_owned(),
+                ..ZigbeeConfig::default()
+            },
+            realtime,
+        );
+        service.mark_error("radio requires restore").await;
+        let backup = new_network_backup(20);
+
+        assert!(matches!(
+            service
+                .restore_network(RestoreZigbeeNetworkInput {
+                    confirmation: "restore".into(),
+                    backup: backup.clone(),
+                })
+                .await,
+            Err(RestoreNetworkError::ConfirmationRequired)
+        ));
+        service
+            .restore_network(RestoreZigbeeNetworkInput {
+                confirmation: RESTORE_NETWORK_CONFIRMATION.into(),
+                backup,
+            })
+            .await
+            .expect("confirmed restore");
+        assert!(matches!(
+            service.take_network_startup().await,
+            Some(NetworkStartup::Restore(_))
+        ));
+        std::fs::remove_file(backup_path).expect("remove test backup");
     }
 
     #[tokio::test]

@@ -59,6 +59,9 @@ export type { ZigbeeCommissioningStatus } from "../../shared/generated/ZigbeeCom
 export type { ZigbeeControllerState } from "../../shared/generated/ZigbeeControllerState";
 export type { StartZigbeeCommissioningInput } from "../../shared/generated/StartZigbeeCommissioningInput";
 export type { CreateZigbeeNetworkInput } from "../../shared/generated/CreateZigbeeNetworkInput";
+export type { ZigbeeBackupStatus } from "../../shared/generated/ZigbeeBackupStatus";
+export type { ZigbeeNetworkBackup } from "../../shared/generated/ZigbeeNetworkBackup";
+export type { RestoreZigbeeNetworkInput } from "../../shared/generated/RestoreZigbeeNetworkInput";
 export type { AutomationSuggestion } from "../../shared/generated/AutomationSuggestion";
 export type { VirtualDeviceTemplate } from "../../shared/generated/VirtualDeviceTemplate";
 export type { VirtualDeviceTemplateInfo } from "../../shared/generated/VirtualDeviceTemplateInfo";

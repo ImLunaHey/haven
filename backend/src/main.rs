@@ -537,6 +537,14 @@ async fn main() -> anyhow::Result<()> {
             post(create_zigbee_network),
         )
         .route(
+            "/api/integrations/zigbee/backup",
+            get(zigbee_backup_status).post(restore_zigbee_network),
+        )
+        .route(
+            "/api/integrations/zigbee/backup/export",
+            get(export_zigbee_backup),
+        )
+        .route(
             "/api/integrations/discovered/claim",
             post(claim_discovered_device),
         )
@@ -780,6 +788,8 @@ fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool {
             method != Method::DELETE
                 && path != "/api/backups/restore"
                 && path != "/api/integrations/zigbee/network"
+                && path != "/api/integrations/zigbee/backup/export"
+                && !(method == Method::POST && path == "/api/integrations/zigbee/backup")
                 && !path.ends_with("/recording")
         }
         UserRole::Viewer => matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS),
@@ -2005,6 +2015,58 @@ async fn create_zigbee_network(
                 }
                 zigbee::CreateNetworkError::Disabled => StatusCode::SERVICE_UNAVAILABLE,
                 zigbee::CreateNetworkError::ControllerNotFailed => StatusCode::CONFLICT,
+                zigbee::CreateNetworkError::Backup(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            };
+            (status, error.to_string())
+        })
+}
+
+async fn zigbee_backup_status(State(state): State<AppState>) -> Json<ZigbeeBackupStatus> {
+    Json(state.zigbee.backup_status().await)
+}
+
+async fn export_zigbee_backup(State(state): State<AppState>) -> Response {
+    let backup = match state.zigbee.export_backup().await {
+        Ok(backup) => backup,
+        Err(error) => {
+            return (StatusCode::NOT_FOUND, error.to_string()).into_response();
+        }
+    };
+    let body = match serde_json::to_vec_pretty(&backup) {
+        Ok(body) => body,
+        Err(error) => {
+            tracing::error!(%error, "could not serialize Zigbee network backup");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+    let mut response = body.into_response();
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    response.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=haven-zigbee-network.json"),
+    );
+    response
+}
+
+async fn restore_zigbee_network(
+    State(state): State<AppState>,
+    Json(input): Json<RestoreZigbeeNetworkInput>,
+) -> Result<Json<ZigbeeCommissioningStatus>, (StatusCode, String)> {
+    state
+        .zigbee
+        .restore_network(input)
+        .await
+        .map(Json)
+        .map_err(|error| {
+            let status = match error {
+                zigbee::RestoreNetworkError::ConfirmationRequired
+                | zigbee::RestoreNetworkError::InvalidBackup(_) => StatusCode::UNPROCESSABLE_ENTITY,
+                zigbee::RestoreNetworkError::Disabled => StatusCode::SERVICE_UNAVAILABLE,
+                zigbee::RestoreNetworkError::Busy => StatusCode::CONFLICT,
+                zigbee::RestoreNetworkError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
             };
             (status, error.to_string())
         })
@@ -7837,6 +7899,16 @@ mod tests {
             &UserRole::Member,
             &Method::POST,
             "/api/integrations/zigbee/network"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::GET,
+            "/api/integrations/zigbee/backup/export"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/integrations/zigbee/backup"
         ));
         assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
         assert!(!role_allows(

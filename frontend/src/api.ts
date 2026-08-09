@@ -42,6 +42,7 @@ import type {
   ZigbeeCommissioningStatus,
   StartZigbeeCommissioningInput,
   CreateZigbeeNetworkInput,
+  ZigbeeBackupStatus,
   AutomationSuggestion,
   VirtualDeviceTemplateInfo,
   CreateVirtualDeviceInput,
@@ -143,6 +144,23 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  zigbeeBackupStatus: () =>
+    request<ZigbeeBackupStatus>("/api/integrations/zigbee/backup"),
+  exportZigbeeBackup: async () => {
+    const response = await fetch("/api/integrations/zigbee/backup/export");
+    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    return response.blob();
+  },
+  restoreZigbeeNetwork: async (file: File) => {
+    const backup: unknown = JSON.parse(await file.text());
+    return request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/backup", {
+      method: "POST",
+      body: JSON.stringify({
+        confirmation: "RESTORE ZIGBEE NETWORK",
+        backup,
+      }),
+    });
+  },
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

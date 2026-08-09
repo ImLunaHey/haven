@@ -168,6 +168,7 @@ pub struct ZigbeeConfig {
     pub transport: String,
     pub baud_rate: u32,
     pub channel: u8,
+    pub network_backup: String,
 }
 
 impl Default for ZigbeeConfig {
@@ -177,6 +178,7 @@ impl Default for ZigbeeConfig {
             transport: "serial:///dev/ttyUSB0".into(),
             baud_rate: 115_200,
             channel: 15,
+            network_backup: "data/zigbee-network.json".into(),
         }
     }
 }
@@ -502,6 +504,11 @@ impl Config {
         anyhow::ensure!(
             (11..=26).contains(&self.zigbee.channel),
             "zigbee.channel must be between 11 and 26"
+        );
+        anyhow::ensure!(
+            !self.zigbee.network_backup.trim().is_empty(),
+            "{}: zigbee.network_backup cannot be empty",
+            path.display()
         );
         anyhow::ensure!(
             self.household.quiet_hours_start < 24 && self.household.quiet_hours_end < 24,

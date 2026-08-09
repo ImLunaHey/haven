@@ -1,7 +1,9 @@
 haven.toml
 target/
 backend/target/
+backend/bindings/
 frontend/node_modules/
 frontend/dist/
 .DS_Store
 *.log
+data/zigbee-network.json

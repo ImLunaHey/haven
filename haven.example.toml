@@ -92,6 +92,8 @@ enabled = false
 transport = "serial:///dev/ttyUSB0"
 baud_rate = 115200
 channel = 15
+# Owner-only network credentials are written here before a new network starts.
+network_backup = "data/zigbee-network.json"
 
 [matter]
 enabled = false

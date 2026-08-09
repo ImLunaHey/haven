@@ -71,6 +71,7 @@ import IntegrationControllerReadiness from "../components/IntegrationControllerR
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
+import ZigbeeBackupControls from "../components/ZigbeeBackupControls";
 import DeviceAutomationSuggestionsModal from "../components/DeviceAutomationSuggestionsModal";
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
@@ -108,6 +109,9 @@ vi.mock("../api", () => ({
     startZigbeeCommissioning: vi.fn(),
     stopZigbeeCommissioning: vi.fn(),
     createZigbeeNetwork: vi.fn(),
+    zigbeeBackupStatus: vi.fn(),
+    exportZigbeeBackup: vi.fn(),
+    restoreZigbeeNetwork: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -547,6 +551,22 @@ beforeEach(() => {
     permit_join_until: null,
     discovered_devices: 0,
     detail: "Creating a new encrypted Zigbee network…",
+  });
+  vi.mocked(api.zigbeeBackupStatus).mockResolvedValue({
+    available: true,
+    created_at: "2026-08-09T12:00:00Z",
+    network_fingerprint: "A1B2C3D4E5F6",
+  });
+  vi.mocked(api.exportZigbeeBackup).mockResolvedValue(new Blob(["{}"], { type: "application/json" }));
+  vi.mocked(api.restoreZigbeeNetwork).mockResolvedValue({
+    enabled: true,
+    state: "connecting",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Restoring the encrypted Zigbee network…",
   });
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
@@ -1475,6 +1495,17 @@ describe("page components", () => {
     expect(api.createZigbeeNetwork).toHaveBeenCalledWith({
       confirmation: "CREATE NEW ZIGBEE NETWORK",
     });
+  });
+  it("requires confirmation before restoring a Zigbee radio recovery copy", async () => {
+    wrap(<ZigbeeBackupControls />);
+    expect(await screen.findByText(/A1B2C3D4E5F6/)).toBeInTheDocument();
+    const file = new File(["{}"], "radio.json", { type: "application/json" });
+    await userEvent.upload(screen.getByLabelText("Choose Zigbee network backup"), file);
+
+    expect(api.restoreZigbeeNetwork).not.toHaveBeenCalled();
+    expect(screen.getByText(/replaces the network on this coordinator/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Restore network" }));
+    await waitFor(() => expect(api.restoreZigbeeNetwork).toHaveBeenCalledWith(file));
   });
   it("installs a capability-aware automation after onboarding", async () => {
     wrap(<DeviceAutomationSuggestionsModal deviceId="presence" deviceName="Presence sensor" onClose={vi.fn()} />);

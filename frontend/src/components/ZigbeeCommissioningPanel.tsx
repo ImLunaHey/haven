@@ -4,6 +4,7 @@ import { useCreateZigbeeNetwork } from "../queries/useCreateZigbeeNetwork";
 import { useStartZigbeeCommissioning } from "../queries/useStartZigbeeCommissioning";
 import { useStopZigbeeCommissioning } from "../queries/useStopZigbeeCommissioning";
 import { useZigbeeCommissioningQuery } from "../queries/useZigbeeCommissioningQuery";
+import ZigbeeBackupControls from "./ZigbeeBackupControls";
 
 function secondsRemaining(expiresAt: string | null | undefined) {
   if (!expiresAt) return 0;
@@ -105,6 +106,7 @@ export default function ZigbeeCommissioningPanel() {
           </button>
         )}
       </div>
+      <ZigbeeBackupControls />
       {confirmFormation && (
         <div className="border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--danger)_6%,var(--surface))] px-4 py-3">
           <div className="flex items-start gap-2">
