@@ -1501,14 +1501,9 @@ async fn create_media_automation_preset(
         .as_ref()
         .map(|name| name.trim().to_owned())
         .filter(|name| !name.is_empty());
+    let sessions = s.media.read().await.sessions.clone();
     if let Some(name) = player.as_ref()
-        && !s
-            .media
-            .read()
-            .await
-            .sessions
-            .iter()
-            .any(|session| session.device_name == *name)
+        && !sessions.iter().any(|session| session.device_name == *name)
     {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
@@ -1522,7 +1517,13 @@ async fn create_media_automation_preset(
     {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let inputs = media_automation_preset_inputs(&preset, player);
+    let player_can_control = sessions.iter().any(|session| {
+        session.supports_remote_control
+            && player
+                .as_ref()
+                .is_none_or(|name| session.device_name.eq_ignore_ascii_case(name))
+    });
+    let inputs = media_automation_preset_inputs(&preset, player, player_can_control);
     for input in &inputs {
         validate_automation(&s, input).await?;
     }
@@ -1552,6 +1553,7 @@ async fn create_media_automation_preset(
 fn media_automation_preset_inputs(
     preset: &MediaAutomationPresetInput,
     player: Option<String>,
+    player_can_control: bool,
 ) -> Vec<AutomationInput> {
     let label = player.clone().unwrap_or_else(|| "Media".into());
     let restore_key = format!(
@@ -1593,15 +1595,23 @@ fn media_automation_preset_inputs(
         },
     ];
     if let Some(camera_id) = preset.camera_id.clone() {
-        let mut actions = vec![AutomationAction::ControlMedia {
-            device_name: player,
-            command: MediaControlAction::Pause,
-        }];
+        let mut actions = Vec::new();
+        if player_can_control {
+            actions.push(AutomationAction::ControlMedia {
+                device_name: player,
+                command: MediaControlAction::Pause,
+            });
+        }
         if let Some(scene_id) = preset.attention_scene_id {
             actions.push(AutomationAction::ActivateScene { scene_id });
         }
         actions.push(AutomationAction::CreateNotification {
-            message: "A person was detected outside. Playback has been paused.".into(),
+            message: if player_can_control {
+                "A person was detected outside. Playback has been paused."
+            } else {
+                "A person was detected outside. This player does not allow remote pause."
+            }
+            .into(),
         });
         inputs.push(AutomationInput {
             name: "Pause media for balcony activity".into(),
@@ -6447,6 +6457,7 @@ mod tests {
                 camera_id: Some("balcony-camera".into()),
             },
             Some("Apple TV".into()),
+            true,
         );
         assert_eq!(inputs.len(), 3);
         assert!(matches!(
