@@ -8,12 +8,17 @@ import SectionTitle from "../components/SectionTitle";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import { useNetworkQuery } from "../queries/useNetworkQuery";
+import { useCamerasQuery } from "../queries/useCamerasQuery";
+import CameraCard from "../components/CameraCard";
+import CameraDetailModal from "../components/CameraDetailModal";
 export default function Devices({ data }: { data: AppData }) {
   const network = useNetworkQuery();
+  const cameras = useCamerasQuery();
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [selectedNetworkDeviceId, setSelectedNetworkDeviceId] = useState<string | null>(null);
   const [selectedPortIndex, setSelectedPortIndex] = useState<number | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
   const visibleRooms = data.home.rooms
     .filter((room) => room.name !== "Outside")
     .map((room) => ({
@@ -28,17 +33,27 @@ export default function Devices({ data }: { data: AppData }) {
     }));
   const deviceCount =
     visibleRooms.flatMap((room) => room.devices).length +
-    (network.data?.devices.length ?? 0);
+    (network.data?.devices.length ?? 0) +
+    (cameras.data?.length ?? 0);
   const selectedRoom = visibleRooms.find((room) => room.devices.some((device) => device.id === selectedDeviceId));
   const selectedDevice = selectedRoom?.devices.find((device) => device.id === selectedDeviceId);
   const selectedNetworkDevice = network.data?.devices.find((device) => device.id === selectedNetworkDeviceId);
   const selectedPort = selectedNetworkDevice?.ports.find((port) => port.index === selectedPortIndex) ?? null;
   const selectedClient = network.data?.clients.find((client) => client.id === selectedClientId);
+  const selectedCamera = cameras.data?.find((camera) => camera.id === selectedCameraId) ?? null;
   return (
     <Page
       title="Devices"
       sub={`${deviceCount} devices connected`}
     >
+      {cameras.data?.length ? (
+        <section className="mb-5">
+          <SectionTitle title="Cameras" action="Open cameras" actionTo="/cameras" />
+          <div className="grid grid-cols-2 gap-3 max-lg:grid-cols-1">
+            {cameras.data.map((camera) => <CameraCard key={camera.id} camera={camera} onOpen={() => setSelectedCameraId(camera.id)} />)}
+          </div>
+        </section>
+      ) : null}
       {network.data?.devices.length ? (
         <section className="mb-4">
           <SectionTitle title="Lounge · Network" action="Open network" actionTo="/network" />
@@ -95,6 +110,7 @@ export default function Devices({ data }: { data: AppData }) {
         />
       )}
       {selectedClient && <NetworkClientModal client={selectedClient} onClose={() => setSelectedClientId(null)} />}
+      {selectedCamera && <CameraDetailModal camera={selectedCamera} onClose={() => setSelectedCameraId(null)} />}
     </Page>
   );
 }

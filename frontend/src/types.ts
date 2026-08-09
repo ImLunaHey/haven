@@ -35,6 +35,8 @@ export type { NetworkClient } from "../../shared/generated/NetworkClient";
 export type { NetworkPort } from "../../shared/generated/NetworkPort";
 export type { NetworkInfrastructure } from "../../shared/generated/NetworkInfrastructure";
 export type { NetworkOverview } from "../../shared/generated/NetworkOverview";
+export type { CameraChannel } from "../../shared/generated/CameraChannel";
+export type { CameraDevice } from "../../shared/generated/CameraDevice";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

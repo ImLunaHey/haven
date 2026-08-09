@@ -30,6 +30,7 @@ import type {
   EnergyOverview,
   NetworkOverview,
   DeviceDetail,
+  CameraDevice,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -70,6 +71,7 @@ export const api = {
   deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
+  cameras: () => request<CameraDevice[]>("/api/cameras"),
   createArea: (input: AreaInput) =>
     request<Area>("/api/areas", { method: "POST", body: JSON.stringify(input) }),
   updateArea: (id: string, input: AreaInput) =>

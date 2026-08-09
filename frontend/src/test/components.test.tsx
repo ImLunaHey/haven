@@ -57,9 +57,13 @@ import NetworkClientModal from "../components/NetworkClientModal";
 import NetworkClientTable from "../components/NetworkClientTable";
 import NetworkPortGrid from "../components/NetworkPortGrid";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
+import CameraCard from "../components/CameraCard";
+import CameraDetailModal from "../components/CameraDetailModal";
+import CameraLivePreview from "../components/CameraLivePreview";
+import CamerasPage from "../pages/CamerasPage";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
-import type { Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
+import type { CameraDevice, Capability, Device, EnergyOverview, NetworkOverview, Room } from "../types";
 import { comfortLabel } from "../domain";
 vi.mock("../api", () => ({
   api: {
@@ -73,6 +77,7 @@ vi.mock("../api", () => ({
     deviceDetail: vi.fn(),
     energy: vi.fn(),
     network: vi.fn(),
+    cameras: vi.fn(),
     createArea: vi.fn(),
     updateArea: vi.fn(),
     deleteArea: vi.fn(),
@@ -320,6 +325,25 @@ const networkOverview: NetworkOverview = {
     },
   ],
 };
+const protectCamera: CameraDevice = {
+  id: "protect-camera",
+  name: "Balcony camera",
+  model: "G5 Flex",
+  online: true,
+  recording: false,
+  firmware: "5.3.95",
+  ip_address: "10.0.0.103",
+  network_client_id: "camera-client",
+  connected_to: "Lounge Switch",
+  connected_to_id: "switch",
+  poe_power_w: 4.2,
+  has_smart_detect: true,
+  has_package_camera: false,
+  has_speaker: false,
+  microphone_enabled: true,
+  last_seen: new Date().toISOString(),
+  channels: [{ id: 0, name: "High", width: 2688, height: 1512, fps: 30 }],
+};
 const wrap = (ui: ReactNode, path = "/") =>
   render(
     <QueryClientProvider
@@ -369,6 +393,7 @@ beforeEach(() => {
   });
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
+  vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
   vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
   vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
   vi.mocked(api.deleteArea).mockResolvedValue();
@@ -1088,6 +1113,33 @@ describe("page components", () => {
     wrap(<EnergyPage />);
     expect(await screen.findByText("Home use")).toBeInTheDocument();
     expect(screen.getByText("Usage by device")).toBeInTheDocument();
+  });
+  it("renders a camera live preview from Haven's local proxy", () => {
+    wrap(<CameraLivePreview cameraId={protectCamera.id} cameraName={protectCamera.name} online />);
+    expect(screen.getByRole("img", { name: "Balcony camera live preview" })).toHaveAttribute("src", expect.stringContaining("/api/cameras/protect-camera/snapshot"));
+  });
+  it("opens camera details from a camera card", async () => {
+    const onOpen = vi.fn();
+    wrap(<CameraCard camera={protectCamera} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open Balcony camera details" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.getByText("4.2 W")).toBeInTheDocument();
+  });
+  it("shows reconciled Protect and network details in the camera modal", async () => {
+    const onClose = vi.fn();
+    wrap(<CameraDetailModal camera={protectCamera} onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "Balcony camera" });
+    expect(dialog).toHaveTextContent("2688×1512 · 30fps");
+    expect(dialog).toHaveTextContent("Lounge Switch");
+    expect(dialog).toHaveTextContent("G5 Flex");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+  it("renders the dedicated CamerasPage", async () => {
+    wrap(<CamerasPage />);
+    expect(await screen.findByRole("heading", { name: "Balcony camera" })).toBeInTheDocument();
+    expect(screen.getByText("1/1 online")).toBeInTheDocument();
+    expect(screen.getAllByText("4.2 W")).toHaveLength(2);
   });
   it("filters live clients on NetworkPage", async () => {
     wrap(<NetworkPage />);
