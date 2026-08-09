@@ -33,7 +33,17 @@ Start with one H&T and one Motion before ordering the rest. Confirm that the Hav
 
 The [SLZB-MR1](https://smlight.tech/global/slzb-mr1) has separate CC2652P7 and EFR32MG21 radios, Ethernet/USB, 802.3af PoE and simultaneous Zigbee/Thread capability. Haven's native driver targets its EFR32 radio directly over ASHv2/EZSP. Native network formation, checksummed recovery export/restore, safe restart/resume, pairing, endpoint interview, cluster binding/reporting, standard sensor reports, On/Off/Level commands and validated OTA offers are implemented and software-tested. Download the recovery copy from Settings immediately after formation and keep it offline. Start with one plug and one sensor because the driver still needs real-hardware verification and manufacturer quirks; only upload an OTA image published for the exact model. Never run Haven and another coordinator application against one radio concurrently.
 
-IKEA currently lists INSPELNING at a low UK price and documents energy monitoring. Verify the label and model before buying because IKEA is replacing much of its range. Its new [KAJPLATS bulbs use Matter over Thread](https://www.ikea.com/gb/en/p/kajplats-led-bulb-e27-806-lumen-smart-white-spectrum-clear-globe-10611482/), so do not assume a current IKEA bulb is Zigbee. Haven cannot commission those bulbs directly yet.
+IKEA currently lists INSPELNING at a low UK price and documents energy monitoring. Verify the label and model before buying because IKEA is replacing much of its range. Its new [KAJPLATS bulbs use Matter over Thread](https://www.ikea.com/gb/en/product-guides/ikea-home-smart-system/matter-smart-home-systems-pub7ab815e0/), so do not assume a current IKEA bulb is Zigbee.
+
+### Phase 3 — one-device Matter acceptance test
+
+| Qty | Buy | Put it here | What it proves |
+| ---: | --- | --- | --- |
+| 1 | [Eve Energy UK with Matter](https://www.evehome.com/en/eve-energy), exact Matter-labelled model | Desk lamp or another non-essential load | Apple Home multi-admin sharing, Haven's production attestation, secure CASE session, Thread subscription recovery, on/off commands and energy telemetry when exposed by the device |
+
+Haven now has a native Matter controller: persistent fabric state, production attestation roots, IP and BLE commissioning, Thread/Wi-Fi credential provisioning, typed attribute subscriptions and writable capability commands are implemented. This is still an acceptance purchase, not permission to replace the apartment with one unverified family. Add the plug to Apple Home first, place it in commissioning mode for another ecosystem, then enter the new pairing code in Haven. This reuses the Apple TV's Thread network without extracting Apple's operational dataset. Keep the Zigbee washing-machine monitor separate; the Matter plug is a controllable test load.
+
+If the exact Apple TV is not a Thread border router, run the SLZB-MR1's other radio as a standards-compliant OpenThread Border Router before testing a Thread device. Haven can provision a new Thread device directly when an operational dataset is configured, but multi-admin is the cleaner first test in this apartment.
 
 ## Use the hardware you already own
 
@@ -45,7 +55,7 @@ IKEA currently lists INSPELNING at a low UK price and documents energy monitorin
 - Haven polls the apartment's UniFi Network console with a dedicated local account. Active PoE ports feed device and room energy using their reconciled client names; they remain implementation-level loads rather than cluttering Devices. Because `poe_power` is not in Ubiquiti's supported Integration API, expect compatibility checks after Network updates and never use your primary UniFi administrator account.
 - Map only personal mobile devices—not stationary computers—to household members under `[[household.members]]`. Haven now fuses the phone's live UniFi client identity with room sensors, tolerates normal Wi-Fi sleep, and pauses Away inference if the controller is unavailable. This is local presence evidence, not invasive location history.
 
-Your Apple TV may already be useful later. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: the Matter controller is not complete, and the SLZB-MR1 provides an independent open Thread radio.
+Your Apple TV may already be the Thread border router. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: use Apple Home multi-admin for the first Matter test, while the SLZB-MR1's second radio remains an independent future Thread path.
 
 ## Automations this kit should prove
 
@@ -64,7 +74,7 @@ PIR motion is activity evidence, not reliable “someone is still sitting here�
 
 - Fixed wall switches, in-wall relays, radiator valves, smart locks, blind motors, a wired alarm panel or a whole-home energy meter. The house wiring, neutral availability, heating system, consumer unit and door hardware determine those choices.
 - DIRIGERA, Hue Bridge, Aqara Hub or a Shelly BLU Gateway solely for Haven. The native BTHome sensors talk directly to the Haven host; Zigbee uses the open coordinator.
-- New Matter-over-Thread bulbs or sensors for Haven testing yet. They are sensible future products, but current Haven support stops before commissioning and secure sessions.
+- A roomful of Matter-over-Thread bulbs or sensors before the single-device acceptance test passes. Haven supports commissioning and secure sessions, but real products still need per-model certification, subscription-recovery and command testing.
 - Another UniFi Protect camera solely for Haven. The existing G5 Flex already has local live preview, Network/PoE identity, event timelines, retained thumbnail/clip playback and person-detection automation triggers. Add cameras only where they serve a real security need. Talkback remains unsupported, and the dedicated controller account must be granted Protect management permission before Haven can switch the current camera to detection-only recording.
 - Smart power control for the PS5, Apple TV, servers or network. Presence/playback and graceful shutdown are software integration tasks, not relay tasks.
 - Cheap mains relays of uncertain certification. Anything inside a wall or consumer unit should be selected for the final property and installed by a qualified electrician.
@@ -74,8 +84,9 @@ PIR motion is activity evidence, not reliable “someone is still sitting here�
 1. One BLU H&T and one BLU Motion; verify native discovery, room claiming, encrypted updates and range.
 2. Complete the Phase 1 sensor/button set only after that range test.
 3. Buy the SLZB-MR1, one INSPELNING and one leak sensor. Give the EFR32 radio exclusively to Haven, create the network from Settings, then run a one-week native Zigbee soak test before expanding.
-4. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
-5. Stop. Learn from the apartment for at least a month before buying another device family.
+4. Add one Matter-labelled Eve Energy through Apple Home multi-admin. Verify live state, command acknowledgement, restart recovery and at least 48 hours of stable subscriptions before trying another Matter model.
+5. Add the remaining plugs/leak sensors and VINDSTYRKA after automations have sensible debounce, cooldown and failure behavior.
+6. Stop. Learn from the apartment for at least a month before buying another device family.
 
 Before installing movie-lighting routines, add the apartment latitude and longitude under `[household]` in `haven.toml`, then create real Movie Night and attention scenes after the first controllable lamps are paired. The config hot-reloads. Haven can then dim only after local sunset, capture the exact existing light state, restore it when Apple TV/Jellyfin playback stops, and pause playback when the balcony camera reports a person. No simulated light is substituted when those prerequisites are absent.
 
