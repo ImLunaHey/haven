@@ -51,7 +51,8 @@ import LoginPage from "../pages/LoginPage";
 import PlannerPage from "../pages/PlannerPage";
 import NetworkPage from "../pages/NetworkPage";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
-import NetworkClientRow from "../components/NetworkClientRow";
+import NetworkClientModal from "../components/NetworkClientModal";
+import NetworkClientTable from "../components/NetworkClientTable";
 import NetworkPortGrid from "../components/NetworkPortGrid";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import { api } from "../api";
@@ -863,6 +864,7 @@ describe("shared components", () => {
         selectedPort={networkOverview.devices[0].ports[0]}
         clients={networkOverview.clients}
         onSelectPort={vi.fn()}
+        onSelectClient={vi.fn()}
         onClose={onClose}
       />,
     );
@@ -873,10 +875,24 @@ describe("shared components", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
-  it("renders a connected network client row", () => {
-    wrap(<NetworkClientRow client={networkOverview.clients[0]} />);
+  it("sorts and selects clients through the network table", async () => {
+    const onSelect = vi.fn();
+    const secondClient = { ...networkOverview.clients[0], id: "second-client", name: "Zed TV" };
+    wrap(<NetworkClientTable clients={[...networkOverview.clients, secondClient]} onSelect={onSelect} />);
     expect(screen.getByRole("heading", { name: "Apple TV" })).toBeInTheDocument();
-    expect(screen.getByText(/Cloud Gateway/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Cloud Gateway/)).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Client" }));
+    expect(screen.getAllByRole("heading")[0]).toHaveTextContent("Zed TV");
+    await userEvent.click(screen.getByRole("row", { name: "Open Apple TV details" }));
+    expect(onSelect).toHaveBeenCalledWith(networkOverview.clients[0]);
+  });
+  it("shows live network client details in a modal", async () => {
+    const onClose = vi.fn();
+    wrap(<NetworkClientModal client={networkOverview.clients[0]} onClose={onClose} />);
+    expect(screen.getByRole("dialog", { name: "Apple TV" })).toHaveTextContent("Connected now");
+    expect(screen.getByRole("dialog", { name: "Apple TV" })).toHaveTextContent("10.0.0.20");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
   it("renders NotFoundPage", () => {
     wrap(<NotFoundPage />);
@@ -1041,6 +1057,9 @@ describe("page components", () => {
       await screen.findByRole("heading", { name: "Cloud Gateway" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Apple TV" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("row", { name: "Open Apple TV details" }));
+    expect(screen.getByRole("dialog", { name: "Apple TV" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await userEvent.click(screen.getByRole("button", { name: /wireless/i }));
     expect(screen.getByText("No clients match this view.")).toBeInTheDocument();
   });

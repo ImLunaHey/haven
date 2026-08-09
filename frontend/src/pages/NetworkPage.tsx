@@ -1,6 +1,7 @@
 import { ArrowDownUp, Network, Search, Users, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
-import NetworkClientRow from "../components/NetworkClientRow";
+import NetworkClientModal from "../components/NetworkClientModal";
+import NetworkClientTable from "../components/NetworkClientTable";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import Page from "../components/Page";
@@ -15,6 +16,7 @@ export default function NetworkPage() {
   const [search, setSearch] = useState("");
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [selectedPortIndex, setSelectedPortIndex] = useState<number | null>(null);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const clients = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (network.data?.clients ?? []).filter(
@@ -36,7 +38,6 @@ export default function NetworkPage() {
         <Network />
         <h2>Network data is unavailable</h2>
         <p>Haven will reconnect to your UniFi controller automatically.</p>
-        <button className="primary" onClick={() => void network.refetch()}>Try again</button>
       </div>
     );
   }
@@ -47,6 +48,9 @@ export default function NetworkPage() {
   ) ?? null;
   const selectedPort = selectedDevice?.ports.find(
     (port) => port.index === selectedPortIndex,
+  ) ?? null;
+  const selectedClient = overview.clients.find(
+    (client) => client.id === selectedClientId,
   ) ?? null;
   const online = overview.devices.filter((device) => device.online).length;
   const metrics = [
@@ -130,15 +134,9 @@ export default function NetworkPage() {
             </div>
           </div>
         </div>
-        <div>
-          {clients.length ? (
-            clients.map((client) => <NetworkClientRow key={client.id} client={client} />)
-          ) : (
-            <p className="p-8 text-center text-sm text-[var(--text-muted)]">No clients match this view.</p>
-          )}
-        </div>
+        <NetworkClientTable clients={clients} onSelect={(client) => setSelectedClientId(client.id)} />
       </section>
-      {selectedDevice && (
+      {selectedDevice && !selectedClient && (
         <NetworkDeviceModal
           device={selectedDevice}
           selectedPort={selectedPort}
@@ -150,11 +148,15 @@ export default function NetworkPage() {
                 )
           }
           onSelectPort={(port) => setSelectedPortIndex(port?.index ?? null)}
+          onSelectClient={(client) => setSelectedClientId(client.id)}
           onClose={() => {
             setSelectedDeviceId(null);
             setSelectedPortIndex(null);
           }}
         />
+      )}
+      {selectedClient && (
+        <NetworkClientModal client={selectedClient} onClose={() => setSelectedClientId(null)} />
       )}
     </Page>
   );

@@ -2,19 +2,21 @@ import { ArrowDown, ArrowUp, Cable, Router, Wifi, X, Zap } from "lucide-react";
 import { useEffect } from "react";
 import { formatDataRate, formatNetworkKind, formatPortSpeed, formatUptime } from "../network";
 import type { NetworkClient, NetworkInfrastructure, NetworkPort } from "../types";
-import NetworkClientRow from "./NetworkClientRow";
+import NetworkClientTable from "./NetworkClientTable";
 
 export default function NetworkDeviceModal({
   device,
   selectedPort,
   clients,
   onSelectPort,
+  onSelectClient,
   onClose,
 }: {
   device: NetworkInfrastructure;
   selectedPort: NetworkPort | null;
   clients: NetworkClient[];
   onSelectPort: (port: NetworkPort | null) => void;
+  onSelectClient: (client: NetworkClient) => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -111,11 +113,7 @@ export default function NetworkDeviceModal({
               </div>
               <span className="inline-flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]"><i className="size-1.5 rounded-full bg-emerald-500" />Live</span>
             </div>
-            {clients.length ? (
-              clients.map((client) => <NetworkClientRow key={client.id} client={client} />)
-            ) : (
-              <p className="m-0 px-4 py-6 text-center text-[11px] text-[var(--text-muted)]">No clients are connected to this device.</p>
-            )}
+            <NetworkClientTable clients={clients} onSelect={onSelectClient} emptyMessage="No clients are connected to this device." />
           </section>
 
           <footer className="mt-5 border-t border-[var(--separator)] pt-4">
