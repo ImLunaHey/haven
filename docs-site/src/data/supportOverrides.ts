@@ -100,6 +100,12 @@ export const supportOverrides = {
       "Hot-reloaded ICMP targets publish reachability and latency through native discovery, typed state, history and realtime updates.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  wake_on_lan: {
+    level: "supported",
+    summary:
+      "Native UDP magic packets, broadcast/port selection, SecureOn, optional Ping connectivity and typed Wake actions work without an external service.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   thread: {
     level: "partial",
     summary:

@@ -113,6 +113,21 @@ timeout_seconds = 2
 # address = "10.0.0.1"
 # name = "Gateway reachability"
 
+[wake_on_lan]
+# Native UDP magic packets. A host is optional; when provided, Haven adds real
+# Ping-backed connectivity without inventing an assumed power/off state.
+enabled = false
+poll_seconds = 30
+timeout_seconds = 2
+
+# [[wake_on_lan.targets]]
+# mac = "00:11:22:AA:BB:CC"
+# name = "Storage server"
+# host = "10.0.0.20"
+# broadcast = "10.0.0.255"
+# port = 9
+# secure_on = "" # optional six-byte SecureOn value
+
 [system_monitor]
 # CPU, memory, disk, load and uptime for the machine running Haven. This is
 # disabled by default because host telemetry should be an explicit choice.

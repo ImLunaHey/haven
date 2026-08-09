@@ -54,6 +54,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery, guided Settings onboarding and atomically hot-reloaded configuration |
 | Open-Meteo | ✅ | ✅ | Native keyless UTC hourly forecasts, WMO condition mapping, bounded caching and realtime refresh replace the old synthetic weather endpoint. The real API and Haven endpoint are acceptance-tested; enabling it requires household coordinates |
 | Ping (ICMP) | ✅ | ✅ | Hot-reloaded targets publish reachability and round-trip latency through native discovery and the normal state/history/realtime pipeline. Cross-platform parser tests and the live Haven adapter path are acceptance-tested |
+| Wake on LAN | ✅ | ✅ | Native UDP magic packets, configurable broadcast/port, optional SecureOn bytes, optional Ping-backed connectivity, typed Wake actions and automation/scene command routing work without an external service. Packet construction and real UDP delivery are tested |
 | System Monitor | ✅ | ✅ | CPU, memory, disk, load and uptime are sampled locally with typed capabilities, hot-reloaded polling, native discovery and the normal state/history/realtime pipeline |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
