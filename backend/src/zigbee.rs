@@ -9,11 +9,13 @@ use std::{
 };
 
 use apis_saltans_coordinator::{
-    Attributes, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
-    Event as CoordinatorEvent, Joining, Level, Network as CoordinatorNetworkEvent, OnOff,
+    Attributes, Binding, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
+    Event as CoordinatorEvent, Joining, Level, LocalNode, Network as CoordinatorNetworkEvent,
+    OnOff, Zcl,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
+use bytes::Bytes;
 use chrono::Utc;
 use ezsp::{
     Builder, Client, InitializationParameters, NetworkCredentials, Startup,
@@ -42,6 +44,20 @@ const MIN_COMMISSIONING_SECONDS: u64 = 30;
 const MAX_COMMISSIONING_SECONDS: u64 = 254;
 const FORM_NETWORK_CONFIRMATION: &str = "CREATE NEW ZIGBEE NETWORK";
 const ZIGBEE_ALLIANCE_LINK_KEY: [u8; 16] = *b"ZigBeeAlliance09";
+const HOME_AUTOMATION_PROFILE_ID: u16 = 0x0104;
+const CONFIGURE_REPORTING_COMMAND_ID: u8 = 0x06;
+const COORDINATOR_ENDPOINT: u8 = 1;
+const REPORTING_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct ReportingSpec {
+    cluster: u16,
+    attribute: u16,
+    data_type: u8,
+    minimum_interval: u16,
+    maximum_interval: u16,
+    reportable_change: &'static [u8],
+}
 
 #[derive(Debug)]
 pub struct ObservationBatch {
@@ -627,7 +643,8 @@ async fn interview_device(
         .flat_map(|descriptor| descriptor.input_clusters().to_vec())
         .collect::<BTreeSet<_>>();
     let observations = clusters
-        .into_iter()
+        .iter()
+        .copied()
         .filter_map(seed_capability_for_cluster)
         .collect::<Vec<_>>();
     let (manufacturer, model) = read_basic_identity(coordinator, address, &endpoints).await;
@@ -635,7 +652,10 @@ async fn interview_device(
     let platform_address = format!("zigbee:{ieee}");
     service.targets.write().await.insert(
         platform_address.clone(),
-        ZigbeeTarget { address, endpoints },
+        ZigbeeTarget {
+            address,
+            endpoints: endpoints.clone(),
+        },
     );
     let short_name = ieee
         .replace(':', "")
@@ -673,6 +693,260 @@ async fn interview_device(
             status.detail = "A Zigbee device joined and is ready to be assigned to a room.".into();
         })
         .await;
+
+    let reporting_coordinator = coordinator.clone();
+    tokio::spawn(async move {
+        configure_device_reporting(&reporting_coordinator, address, endpoints, clusters).await;
+    });
+}
+
+async fn configure_device_reporting(
+    coordinator: &Coordinator,
+    address: core::FullAddress,
+    endpoints: HashMap<u16, core::Endpoint>,
+    clusters: BTreeSet<u16>,
+) {
+    let coordinator_ieee = match tokio::time::timeout(
+        REPORTING_REQUEST_TIMEOUT,
+        coordinator.get_ieee_address(),
+    )
+    .await
+    {
+        Ok(Ok(address)) => address,
+        Ok(Err(error)) => {
+            tracing::warn!(%address, %error, "could not read coordinator identity for Zigbee binding");
+            return;
+        }
+        Err(_) => {
+            tracing::warn!(%address, "timed out reading coordinator identity for Zigbee binding");
+            return;
+        }
+    };
+    let Some(source) = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(core::Endpoint::new(
+        COORDINATOR_ENDPOINT,
+    )) else {
+        tracing::error!("configured Zigbee coordinator endpoint is invalid");
+        return;
+    };
+    let Some(network_address) =
+        apis_saltans_hw::aps::apsde::NetworkAddress::new(address.short_id().as_u16())
+    else {
+        tracing::warn!(%address, "joined Zigbee device has an invalid network address");
+        return;
+    };
+    let destination = zdp::Destination::Extended {
+        address: coordinator_ieee,
+        endpoint: core::Endpoint::new(COORDINATOR_ENDPOINT),
+    };
+    let mut bound_clusters = BTreeSet::new();
+
+    for spec in reporting_specs(&clusters) {
+        let Some(endpoint) = endpoints.get(&spec.cluster).copied() else {
+            continue;
+        };
+        if bound_clusters.insert((endpoint, spec.cluster)) {
+            let Ok(cluster) = core::Cluster::try_from(spec.cluster) else {
+                tracing::debug!(%address, cluster = spec.cluster, "cannot bind an unknown Zigbee cluster");
+                continue;
+            };
+            match tokio::time::timeout(
+                REPORTING_REQUEST_TIMEOUT,
+                coordinator.bind(address, endpoint, cluster, destination),
+            )
+            .await
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => tracing::debug!(
+                    %address,
+                    cluster = spec.cluster,
+                    %error,
+                    "Zigbee device rejected cluster binding"
+                ),
+                Err(_) => tracing::debug!(
+                    %address,
+                    cluster = spec.cluster,
+                    "Zigbee cluster binding timed out"
+                ),
+            }
+        }
+
+        let frame = configure_reporting_frame(spec);
+        let request = apis_saltans_hw::aps::apsde::DataRequest::new(
+            apis_saltans_hw::aps::apsde::RequestDestination::Network {
+                address: network_address,
+                endpoint,
+            },
+            HOME_AUTOMATION_PROFILE_ID,
+            spec.cluster,
+            source,
+            frame,
+        )
+        .with_tx_options(apis_saltans_hw::TxOptions::ACKNOWLEDGED_TRANSMISSION);
+        match tokio::time::timeout(REPORTING_REQUEST_TIMEOUT, coordinator.transmit(request)).await {
+            Ok(Ok(())) => tracing::debug!(
+                %address,
+                cluster = spec.cluster,
+                attribute = spec.attribute,
+                "configured Zigbee attribute reporting"
+            ),
+            Ok(Err(error)) => tracing::debug!(
+                %address,
+                cluster = spec.cluster,
+                attribute = spec.attribute,
+                %error,
+                "Zigbee reporting configuration was not accepted"
+            ),
+            Err(_) => tracing::debug!(
+                %address,
+                cluster = spec.cluster,
+                attribute = spec.attribute,
+                "Zigbee reporting configuration timed out"
+            ),
+        }
+    }
+}
+
+fn configure_reporting_frame(spec: ReportingSpec) -> apis_saltans_zcl::UnsequencedFrame<Bytes> {
+    let mut payload = Vec::with_capacity(8 + spec.reportable_change.len());
+    // Direction 0 configures reports emitted by this cluster server.
+    payload.push(0x00);
+    payload.extend_from_slice(&spec.attribute.to_le_bytes());
+    payload.push(spec.data_type);
+    payload.extend_from_slice(&spec.minimum_interval.to_le_bytes());
+    payload.extend_from_slice(&spec.maximum_interval.to_le_bytes());
+    payload.extend_from_slice(spec.reportable_change);
+    apis_saltans_zcl::UnsequencedFrame::new(
+        apis_saltans_zcl::UnsequencedHeader::new(
+            apis_saltans_zcl::Scope::Global,
+            core::Direction::ClientToServer,
+            true,
+            None,
+            CONFIGURE_REPORTING_COMMAND_ID,
+        ),
+        Bytes::from(payload),
+    )
+}
+
+fn reporting_specs(clusters: &BTreeSet<u16>) -> Vec<ReportingSpec> {
+    const SPECS: &[ReportingSpec] = &[
+        ReportingSpec {
+            cluster: 0x0001,
+            attribute: 0x0021,
+            data_type: 0x20,
+            minimum_interval: 30,
+            maximum_interval: 21_600,
+            reportable_change: &[2],
+        },
+        ReportingSpec {
+            cluster: 0x0006,
+            attribute: 0x0000,
+            data_type: 0x10,
+            minimum_interval: 0,
+            maximum_interval: 300,
+            reportable_change: &[],
+        },
+        ReportingSpec {
+            cluster: 0x0008,
+            attribute: 0x0000,
+            data_type: 0x20,
+            minimum_interval: 1,
+            maximum_interval: 300,
+            reportable_change: &[1],
+        },
+        ReportingSpec {
+            cluster: 0x0300,
+            attribute: 0x0007,
+            data_type: 0x21,
+            minimum_interval: 5,
+            maximum_interval: 300,
+            reportable_change: &[1, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0400,
+            attribute: 0x0000,
+            data_type: 0x21,
+            minimum_interval: 5,
+            maximum_interval: 600,
+            reportable_change: &[1, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0402,
+            attribute: 0x0000,
+            data_type: 0x29,
+            minimum_interval: 30,
+            maximum_interval: 600,
+            reportable_change: &[10, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0403,
+            attribute: 0x0000,
+            data_type: 0x29,
+            minimum_interval: 30,
+            maximum_interval: 600,
+            reportable_change: &[1, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0405,
+            attribute: 0x0000,
+            data_type: 0x21,
+            minimum_interval: 30,
+            maximum_interval: 600,
+            reportable_change: &[100, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0406,
+            attribute: 0x0000,
+            data_type: 0x18,
+            minimum_interval: 0,
+            maximum_interval: 300,
+            reportable_change: &[],
+        },
+        ReportingSpec {
+            cluster: 0x0500,
+            attribute: 0x0002,
+            data_type: 0x19,
+            minimum_interval: 0,
+            maximum_interval: 300,
+            reportable_change: &[],
+        },
+        ReportingSpec {
+            cluster: 0x0702,
+            attribute: 0x0000,
+            data_type: 0x25,
+            minimum_interval: 5,
+            maximum_interval: 300,
+            reportable_change: &[1, 0, 0, 0, 0, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0B04,
+            attribute: 0x0505,
+            data_type: 0x21,
+            minimum_interval: 5,
+            maximum_interval: 300,
+            reportable_change: &[1, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0B04,
+            attribute: 0x0508,
+            data_type: 0x21,
+            minimum_interval: 5,
+            maximum_interval: 300,
+            reportable_change: &[1, 0],
+        },
+        ReportingSpec {
+            cluster: 0x0B04,
+            attribute: 0x050B,
+            data_type: 0x29,
+            minimum_interval: 5,
+            maximum_interval: 300,
+            reportable_change: &[1, 0],
+        },
+    ];
+    SPECS
+        .iter()
+        .copied()
+        .filter(|spec| clusters.contains(&spec.cluster))
+        .collect()
 }
 
 async fn read_basic_identity(
@@ -1117,6 +1391,34 @@ mod tests {
         );
         assert!(color_temperature_mireds(&CapabilityValue::Number(152.0)).is_err());
         assert!(color_temperature_mireds(&CapabilityValue::Boolean(true)).is_err());
+    }
+
+    #[test]
+    fn builds_standard_configure_reporting_payloads() {
+        let temperature = reporting_specs(&BTreeSet::from([0x0402]))
+            .into_iter()
+            .next()
+            .expect("temperature reporting spec");
+        let frame = configure_reporting_frame(temperature);
+
+        assert_eq!(frame.header().command_id(), CONFIGURE_REPORTING_COMMAND_ID);
+        assert!(frame.header().control().disable_default_response());
+        assert_eq!(
+            frame.payload().as_ref(),
+            &[0x00, 0x00, 0x00, 0x29, 30, 0, 88, 2, 10, 0]
+        );
+    }
+
+    #[test]
+    fn only_configures_attributes_for_discovered_clusters() {
+        let specs = reporting_specs(&BTreeSet::from([0x0006, 0x0B04, 0xFFFF]));
+
+        assert_eq!(specs.len(), 4);
+        assert_eq!(
+            specs.iter().filter(|spec| spec.cluster == 0x0B04).count(),
+            3
+        );
+        assert!(specs.iter().all(|spec| spec.cluster != 0xFFFF));
     }
 
     #[tokio::test]

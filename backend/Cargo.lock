@@ -334,6 +334,7 @@ dependencies = [
  "async-trait",
  "axum",
  "btleplug",
+ "bytes",
  "ccm",
  "chrono",
  "ezsp",
