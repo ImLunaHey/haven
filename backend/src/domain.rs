@@ -487,6 +487,38 @@ pub struct NetworkOverview {
     pub upload_bps: f64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct CameraChannel {
+    pub id: u8,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct CameraDevice {
+    pub id: String,
+    pub name: String,
+    pub model: String,
+    pub online: bool,
+    pub recording: bool,
+    pub firmware: Option<String>,
+    pub ip_address: Option<String>,
+    pub network_client_id: Option<String>,
+    pub connected_to: Option<String>,
+    pub connected_to_id: Option<String>,
+    pub poe_power_w: Option<f64>,
+    pub has_smart_detect: bool,
+    pub has_package_camera: bool,
+    pub has_speaker: bool,
+    pub microphone_enabled: bool,
+    pub last_seen: Option<DateTime<Utc>>,
+    pub channels: Vec<CameraChannel>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CalendarEvent {
@@ -583,6 +615,7 @@ pub enum RealtimeEvent {
         available: bool,
         timestamp: DateTime<Utc>,
     },
+    CamerasChanged,
     PlatformRestored {
         timestamp: DateTime<Utc>,
     },

@@ -1,5 +1,6 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
 pub mod unifi;
+pub mod unifi_protect;
 use crate::domain::{CapabilityKind, CapabilityValue};
 use aes::Aes128;
 use ccm::{

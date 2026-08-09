@@ -10,6 +10,7 @@ use argon2::{
 };
 use axum::{
     Json, Router,
+    body::Body,
     extract::{
         Path, Query, Request, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -52,6 +53,8 @@ struct AppState {
     context: Arc<RwLock<HouseholdContext>>,
     history: Arc<RwLock<VecDeque<HistoryPoint>>>,
     device_events: Arc<RwLock<VecDeque<DeviceTimelineEvent>>>,
+    cameras: Arc<RwLock<Vec<CameraDevice>>>,
+    poe_loads: Arc<RwLock<Vec<PoeEnergyLoad>>>,
     tx: broadcast::Sender<RealtimeEvent>,
     automation_tx: mpsc::UnboundedSender<StateTransition>,
     adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
@@ -62,6 +65,7 @@ struct AppState {
     bluetooth_status: Arc<RwLock<String>>,
     mqtt_status: Arc<RwLock<String>>,
     unifi_status: Arc<RwLock<String>>,
+    protect_status: Arc<RwLock<String>>,
     network: Arc<RwLock<NetworkOverview>>,
     mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
     mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
@@ -100,6 +104,16 @@ struct StoredDeviceTimelineEvent {
     value: Option<serde_json::Value>,
     source: String,
     created_at: chrono::DateTime<Utc>,
+}
+
+#[derive(Clone)]
+struct PoeEnergyLoad {
+    id: Uuid,
+    address: String,
+    name: String,
+    power_w: f64,
+    room_id: Uuid,
+    room_name: String,
 }
 #[derive(Deserialize)]
 struct HistoryQuery {
@@ -315,6 +329,8 @@ async fn main() -> anyhow::Result<()> {
         context: Arc::new(RwLock::new(initial_context)),
         history: Arc::new(RwLock::new(VecDeque::with_capacity(10000))),
         device_events: Arc::new(RwLock::new(VecDeque::with_capacity(1000))),
+        cameras: Arc::new(RwLock::new(Vec::new())),
+        poe_loads: Arc::new(RwLock::new(Vec::new())),
         tx,
         automation_tx,
         adapter_tx,
@@ -325,6 +341,7 @@ async fn main() -> anyhow::Result<()> {
         bluetooth_status: Arc::new(RwLock::new("disabled".into())),
         mqtt_status: Arc::new(RwLock::new("disabled".into())),
         unifi_status: Arc::new(RwLock::new("disabled".into())),
+        protect_status: Arc::new(RwLock::new("disabled".into())),
         network: Arc::new(RwLock::new(NetworkOverview {
             generated_at: Utc::now(),
             status: "starting".into(),
@@ -356,6 +373,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/home", get(home))
         .route("/api/energy", get(energy))
         .route("/api/network", get(network))
+        .route("/api/cameras", get(cameras))
+        .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
         .route("/api/areas", get(areas).post(create_area))
         .route("/api/areas/{id}", put(update_area).delete(delete_area))
         .route("/api/rooms", get(rooms))
@@ -990,8 +1009,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let bluetooth = s.bluetooth_status.read().await.clone();
     let mqtt = s.mqtt_status.read().await.clone();
     let unifi = s.unifi_status.read().await.clone();
+    let protect = s.protect_status.read().await.clone();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"unifi":unifi,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"unifi":unifi,"protect":protect,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -1067,7 +1087,12 @@ fn energy_in_kwh(capability: &Capability, value: f64) -> f64 {
     }
 }
 
+#[cfg(test)]
 fn build_energy_overview(home: &Home) -> EnergyOverview {
+    build_energy_overview_with_poe(home, &[])
+}
+
+fn build_energy_overview_with_poe(home: &Home, poe_loads: &[PoeEnergyLoad]) -> EnergyOverview {
     let mut sources = Vec::new();
     let mut devices = Vec::new();
     let mut room_totals = HashMap::<Uuid, (String, f64, f64, bool)>::new();
@@ -1145,6 +1170,29 @@ fn build_energy_overview(home: &Home) -> EnergyOverview {
         }
     }
 
+    let claimed_addresses = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter_map(|device| device.metadata.address.as_deref())
+        .collect::<HashSet<_>>();
+    for load in poe_loads
+        .iter()
+        .filter(|load| !claimed_addresses.contains(load.address.as_str()))
+    {
+        devices.push(EnergyBreakdown {
+            id: load.id,
+            name: load.name.clone(),
+            power_w: load.power_w.max(0.0),
+            energy_today_kwh: None,
+            share_percent: 0.0,
+        });
+        let entry = room_totals
+            .entry(load.room_id)
+            .or_insert_with(|| (load.room_name.clone(), 0.0, 0.0, false));
+        entry.1 += load.power_w.max(0.0);
+    }
+
     let home_consumption_w = devices.iter().map(|device| device.power_w).sum::<f64>();
     let denominator = home_consumption_w.max(1.0);
     for device in &mut devices {
@@ -1189,10 +1237,59 @@ fn build_energy_overview(home: &Home) -> EnergyOverview {
 }
 
 async fn energy(State(s): State<AppState>) -> Json<EnergyOverview> {
-    Json(build_energy_overview(&*s.home.read().await))
+    Json(build_energy_overview_with_poe(
+        &*s.home.read().await,
+        &s.poe_loads.read().await,
+    ))
 }
 async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
     Json(s.network.read().await.clone())
+}
+async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
+    Json(s.cameras.read().await.clone())
+}
+
+#[derive(Deserialize)]
+struct CameraSnapshotQuery {
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+async fn camera_snapshot(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<CameraSnapshotQuery>,
+) -> Result<Response, StatusCode> {
+    if !s.cameras.read().await.iter().any(|camera| camera.id == id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let width = query.width.unwrap_or(1280).clamp(320, 2688);
+    let height = query.height.unwrap_or(720).clamp(180, 1512);
+    let config = s.config.load().unifi.clone();
+    let (client, base) = authenticated_unifi_client(&config).await.map_err(|error| {
+        tracing::warn!(%error, "Protect snapshot authentication failed");
+        StatusCode::BAD_GATEWAY
+    })?;
+    let mut request = client.get(format!(
+        "{base}/proxy/protect/api/cameras/{id}/snapshot?width={width}&height={height}"
+    ));
+    if !config.api_key.trim().is_empty() {
+        request = request.header("X-API-Key", config.api_key.trim());
+    }
+    let response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/jpeg")
+        .header(header::CACHE_CONTROL, "no-store, max-age=0")
+        .body(Body::from(bytes))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 async fn areas(State(s): State<AppState>) -> Json<Vec<Area>> {
     Json(s.home.read().await.areas.clone())
@@ -3700,6 +3797,7 @@ async fn unifi_adapter(s: AppState) {
         let config = s.config.load().unifi.clone();
         if !config.enabled {
             *s.unifi_status.write().await = "disabled".into();
+            *s.protect_status.write().await = "disabled".into();
             s.network.write().await.status = "disabled".into();
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             continue;
@@ -3707,27 +3805,30 @@ async fn unifi_adapter(s: AppState) {
         match fetch_unifi_snapshot(&config).await {
             Ok(snapshot) => {
                 *s.unifi_status.write().await = "connected".into();
-                *s.network.write().await = snapshot.network;
-                for reading in snapshot.readings {
-                    ingest_observations(
-                        &s,
-                        &reading.address(),
-                        &reading.name,
-                        "unifi",
-                        None,
-                        vec![integrations::ObservedCapability {
-                            kind: CapabilityKind::Power,
-                            value: CapabilityValue::Number(reading.power_w),
-                            unit: Some("W".into()),
-                            writable: false,
-                            options: vec![],
-                        }],
-                    )
-                    .await;
+                *s.protect_status.write().await = snapshot.protect_status;
+                let network = snapshot.network;
+                let poe_loads = {
+                    let home = s.home.read().await;
+                    build_poe_energy_loads(&home, &network, &snapshot.readings)
+                };
+                *s.network.write().await = network;
+                *s.poe_loads.write().await = poe_loads;
+                s.discoveries
+                    .write()
+                    .await
+                    .retain(|device| device.protocol != "unifi");
+                for reading in &snapshot.readings {
+                    update_claimed_unifi_power(&s, reading).await;
+                }
+                let cameras_changed = *s.cameras.read().await != snapshot.cameras;
+                *s.cameras.write().await = snapshot.cameras;
+                if cameras_changed {
+                    let _ = s.tx.send(RealtimeEvent::CamerasChanged);
                 }
             }
             Err(error) => {
                 *s.unifi_status.write().await = "error".into();
+                *s.protect_status.write().await = "unavailable".into();
                 let mut network = s.network.write().await;
                 network.status = "error".into();
                 network.generated_at = Utc::now();
@@ -3741,18 +3842,91 @@ async fn unifi_adapter(s: AppState) {
 struct UnifiSnapshot {
     readings: Vec<integrations::unifi::PoeReading>,
     network: NetworkOverview,
+    cameras: Vec<CameraDevice>,
+    protect_status: String,
 }
 
 async fn fetch_unifi_snapshot(config: &config::UnifiConfig) -> anyhow::Result<UnifiSnapshot> {
     // UniFi's supported Integration API does not currently publish per-port
     // wattage. These local controller paths are deliberately isolated here so
     // a controller update cannot leak protocol changes into Haven's domain.
+    let (client, base) = authenticated_unifi_client(config).await?;
+
+    let device_payload = fetch_unifi_payload(&client, &base, config, "device").await?;
+    let client_payload = fetch_unifi_payload(&client, &base, config, "sta").await?;
+    let readings = integrations::unifi::parse_poe_readings(&device_payload)?;
+    let network_data = integrations::unifi::parse_network_data(&device_payload, &client_payload)?;
+    let total_poe_power_w = network_data
+        .devices
+        .iter()
+        .map(|device| device.poe_power_w)
+        .sum();
+    let download_bps = network_data
+        .clients
+        .iter()
+        .map(|client| client.download_bps)
+        .sum();
+    let upload_bps = network_data
+        .clients
+        .iter()
+        .map(|client| client.upload_bps)
+        .sum();
+    let network = NetworkOverview {
+        generated_at: Utc::now(),
+        status: "connected".into(),
+        devices: network_data.devices,
+        clients: network_data.clients,
+        total_poe_power_w,
+        download_bps,
+        upload_bps,
+    };
+    let (cameras, protect_status) = if config.protect_enabled {
+        let mut request = client
+            .get(format!("{base}/proxy/protect/api/bootstrap"))
+            .header(reqwest::header::ACCEPT, "application/json");
+        if !config.api_key.trim().is_empty() {
+            request = request.header("X-API-Key", config.api_key.trim());
+        }
+        match request.send().await {
+            Ok(response) if response.status().is_success() => {
+                let payload = response.bytes().await?;
+                match integrations::unifi_protect::parse_cameras(&payload, &network) {
+                    Ok(cameras) => (cameras, "connected".into()),
+                    Err(error) => {
+                        tracing::warn!(%error, "UniFi Protect camera parsing failed");
+                        (vec![], "error".into())
+                    }
+                }
+            }
+            Ok(response) => {
+                tracing::warn!(status = %response.status(), "UniFi Protect is unavailable");
+                (vec![], "unavailable".into())
+            }
+            Err(error) => {
+                tracing::warn!(%error, "UniFi Protect polling failed");
+                (vec![], "unavailable".into())
+            }
+        }
+    } else {
+        (vec![], "disabled".into())
+    };
+    Ok(UnifiSnapshot {
+        readings,
+        network,
+        cameras,
+        protect_status,
+    })
+}
+
+async fn authenticated_unifi_client(
+    config: &config::UnifiConfig,
+) -> anyhow::Result<(reqwest::Client, String)> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
         .cookie_store(true)
         .danger_accept_invalid_certs(!config.verify_tls)
         .build()?;
-    let base = config.base_url.trim_end_matches('/');
+    let base = config.base_url.trim_end_matches('/').to_owned();
 
     if !config.username.trim().is_empty() {
         let credentials = serde_json::json!({
@@ -3775,37 +3949,90 @@ async fn fetch_unifi_snapshot(config: &config::UnifiConfig) -> anyhow::Result<Un
         }
     }
 
-    let device_payload = fetch_unifi_payload(&client, base, config, "device").await?;
-    let client_payload = fetch_unifi_payload(&client, base, config, "sta").await?;
-    let readings = integrations::unifi::parse_poe_readings(&device_payload)?;
-    let network_data = integrations::unifi::parse_network_data(&device_payload, &client_payload)?;
-    let total_poe_power_w = network_data
-        .devices
+    Ok((client, base))
+}
+
+async fn update_claimed_unifi_power(state: &AppState, reading: &integrations::unifi::PoeReading) {
+    let address = reading.address();
+    let target = state
+        .home
+        .read()
+        .await
+        .rooms
         .iter()
-        .map(|device| device.poe_power_w)
-        .sum();
-    let download_bps = network_data
-        .clients
+        .flat_map(|room| &room.devices)
+        .find(|device| device.metadata.address.as_deref() == Some(address.as_str()))
+        .and_then(|device| {
+            device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Power)
+                .map(|capability| (device.id, capability.id))
+        });
+    if let Some((device_id, capability_id)) = target {
+        let _ = apply_event(
+            state,
+            device_id,
+            capability_id,
+            CapabilityValue::Number(reading.power_w),
+            "unifi",
+        )
+        .await;
+    }
+}
+
+fn build_poe_energy_loads(
+    home: &Home,
+    network: &NetworkOverview,
+    readings: &[integrations::unifi::PoeReading],
+) -> Vec<PoeEnergyLoad> {
+    let room = home
+        .rooms
         .iter()
-        .map(|client| client.download_bps)
-        .sum();
-    let upload_bps = network_data
-        .clients
+        .find(|room| room.name.eq_ignore_ascii_case("lounge"))
+        .or_else(|| {
+            home.rooms
+                .iter()
+                .find(|room| !room.name.eq_ignore_ascii_case("outside"))
+        });
+    let Some(room) = room else {
+        return vec![];
+    };
+    readings
         .iter()
-        .map(|client| client.upload_bps)
-        .sum();
-    Ok(UnifiSnapshot {
-        readings,
-        network: NetworkOverview {
-            generated_at: Utc::now(),
-            status: "connected".into(),
-            devices: network_data.devices,
-            clients: network_data.clients,
-            total_poe_power_w,
-            download_bps,
-            upload_bps,
-        },
-    })
+        .filter(|reading| reading.power_w > 0.05)
+        .map(|reading| {
+            let name = network
+                .devices
+                .iter()
+                .find(|device| normalize_unifi_identity(&device.id) == reading.switch_id)
+                .and_then(|device| {
+                    device
+                        .ports
+                        .iter()
+                        .find(|port| port.index == reading.port_index)
+                })
+                .and_then(|port| port.client_name.clone())
+                .unwrap_or_else(|| reading.name.clone());
+            let address = reading.address();
+            PoeEnergyLoad {
+                id: Uuid::new_v5(&Uuid::NAMESPACE_URL, address.as_bytes()),
+                address,
+                name,
+                power_w: reading.power_w,
+                room_id: room.id,
+                room_name: room.name.clone(),
+            }
+        })
+        .collect()
+}
+
+fn normalize_unifi_identity(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 async fn fetch_unifi_payload(
@@ -4946,6 +5173,33 @@ mod tests {
     }
 
     #[test]
+    fn unclaimed_poe_ports_feed_energy_without_becoming_devices() {
+        let home = seed::seed().0;
+        let room = home.rooms[0].clone();
+        let load = PoeEnergyLoad {
+            id: Uuid::new_v4(),
+            address: "unifi-poe:switch:1".into(),
+            name: "Balcony camera".into(),
+            power_w: 4.2,
+            room_id: room.id,
+            room_name: room.name.clone(),
+        };
+        let overview = build_energy_overview_with_poe(&home, &[load]);
+        assert!(
+            overview
+                .devices
+                .iter()
+                .any(|device| device.name == "Balcony camera" && device.power_w == 4.2)
+        );
+        assert!(
+            overview
+                .rooms
+                .iter()
+                .any(|energy_room| energy_room.id == room.id && energy_room.power_w >= 4.2)
+        );
+    }
+
+    #[test]
     fn simulator_preserves_power_reported_by_physical_integrations() {
         let mut home = seed::seed().0;
         seed::ensure_energy_devices(&mut home);
@@ -4995,9 +5249,22 @@ mod tests {
                 "is_wired":true
             }]}))
         }
+        async fn protect(headers: HeaderMap) -> Json<serde_json::Value> {
+            assert_eq!(
+                headers
+                    .get("x-api-key")
+                    .and_then(|value| value.to_str().ok()),
+                Some("test-key")
+            );
+            Json(serde_json::json!({"cameras":[{
+                "id":"camera-1","name":"Office Camera","marketName":"G5 Flex",
+                "isConnected":true,"channels":[{"id":0,"name":"High","width":2688,"height":1512,"fps":30}]
+            }]}))
+        }
         let app = Router::new()
             .route("/proxy/network/api/s/default/stat/device", get(devices))
-            .route("/proxy/network/api/s/default/stat/sta", get(clients));
+            .route("/proxy/network/api/s/default/stat/sta", get(clients))
+            .route("/proxy/protect/api/bootstrap", get(protect));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("test listener");
@@ -5018,5 +5285,7 @@ mod tests {
         assert_eq!(snapshot.readings[0].power_w, 7.25);
         assert_eq!(snapshot.network.devices.len(), 1);
         assert_eq!(snapshot.network.clients[0].name, "Office Mac");
+        assert_eq!(snapshot.cameras[0].name, "Office Camera");
+        assert_eq!(snapshot.protect_status, "connected");
     }
 }

@@ -1,0 +1,181 @@
+use crate::domain::{CameraChannel, CameraDevice, NetworkOverview};
+use anyhow::{Context, Result};
+use chrono::{DateTime, Utc};
+use serde_json::Value;
+
+pub fn parse_cameras(payload: &[u8], network: &NetworkOverview) -> Result<Vec<CameraDevice>> {
+    let document: Value =
+        serde_json::from_slice(payload).context("invalid UniFi Protect response")?;
+    let values = document
+        .get("cameras")
+        .and_then(Value::as_array)
+        .context("UniFi Protect response did not contain cameras")?;
+    let mut cameras = values
+        .iter()
+        .filter_map(|camera| parse_camera(camera, network))
+        .collect::<Vec<_>>();
+    cameras.sort_by(|left, right| left.name.cmp(&right.name));
+    Ok(cameras)
+}
+
+fn parse_camera(camera: &Value, network: &NetworkOverview) -> Option<CameraDevice> {
+    let id = camera.get("id")?.as_str()?.to_owned();
+    let name = string(camera, "name")
+        .or_else(|| string(camera, "marketName"))
+        .unwrap_or_else(|| "UniFi camera".into());
+    let model = string(camera, "marketName")
+        .or_else(|| string(camera, "type"))
+        .unwrap_or_else(|| "UniFi Protect camera".into());
+    let mac = string(camera, "mac").map(|value| normalize_address(&value));
+    let ip_address = string(camera, "host");
+    let network_client = network.clients.iter().find(|client| {
+        mac.as_deref()
+            .is_some_and(|mac| normalize_address(&client.id) == mac)
+            || ip_address
+                .as_deref()
+                .is_some_and(|ip| client.ip_address.as_deref() == Some(ip))
+    });
+    let poe_power_w = network_client.and_then(|client| {
+        let infrastructure = network
+            .devices
+            .iter()
+            .find(|device| Some(device.id.as_str()) == client.connected_to_id.as_deref())?;
+        infrastructure
+            .ports
+            .iter()
+            .find(|port| port.client_name.as_deref() == Some(client.name.as_str()))
+            .and_then(|port| port.poe_power_w)
+    });
+    let channels = camera
+        .get("channels")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|channel| {
+            Some(CameraChannel {
+                id: u8::try_from(channel.get("id")?.as_u64()?).ok()?,
+                name: channel.get("name")?.as_str()?.to_owned(),
+                width: u32::try_from(channel.get("width")?.as_u64()?).ok()?,
+                height: u32::try_from(channel.get("height")?.as_u64()?).ok()?,
+                fps: u16::try_from(channel.get("fps")?.as_u64()?).ok()?,
+            })
+        })
+        .collect();
+    Some(CameraDevice {
+        id,
+        name,
+        model,
+        online: camera
+            .get("isConnected")
+            .and_then(Value::as_bool)
+            .unwrap_or_else(|| string(camera, "state").as_deref() == Some("CONNECTED")),
+        recording: camera
+            .get("isRecording")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        firmware: string(camera, "firmwareVersion"),
+        ip_address,
+        network_client_id: network_client.map(|client| client.id.clone()),
+        connected_to: network_client.and_then(|client| client.connected_to.clone()),
+        connected_to_id: network_client.and_then(|client| client.connected_to_id.clone()),
+        poe_power_w,
+        has_smart_detect: camera
+            .pointer("/featureFlags/hasSmartDetect")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        has_package_camera: camera
+            .pointer("/featureFlags/hasPackageCamera")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        has_speaker: camera
+            .get("hasSpeaker")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        microphone_enabled: camera
+            .get("isMicEnabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        last_seen: camera
+            .get("lastSeen")
+            .and_then(Value::as_i64)
+            .and_then(DateTime::<Utc>::from_timestamp_millis),
+        channels,
+    })
+}
+
+fn string(value: &Value, key: &str) -> Option<String> {
+    value.get(key)?.as_str().map(str::to_owned)
+}
+
+fn normalize_address(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| character.is_ascii_hexdigit())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{NetworkClient, NetworkInfrastructure, NetworkPort};
+
+    #[test]
+    fn parses_and_reconciles_protect_camera_with_network_identity_and_poe() {
+        let network = NetworkOverview {
+            generated_at: Utc::now(),
+            status: "connected".into(),
+            devices: vec![NetworkInfrastructure {
+                id: "switch".into(),
+                name: "Lounge switch".into(),
+                model: "USW".into(),
+                kind: "switch".into(),
+                ip_address: None,
+                online: true,
+                firmware: None,
+                uptime_seconds: None,
+                client_count: 1,
+                poe_power_w: 4.2,
+                download_bps: 0.0,
+                upload_bps: 0.0,
+                ports: vec![NetworkPort {
+                    index: 1,
+                    name: "Camera".into(),
+                    up: true,
+                    speed_mbps: Some(100),
+                    poe_power_w: Some(4.2),
+                    poe_enabled: true,
+                    client_name: Some("Balcony camera".into()),
+                }],
+            }],
+            clients: vec![NetworkClient {
+                id: "AA:BB:CC:DD:EE:FF".into(),
+                name: "Balcony camera".into(),
+                vendor: Some("Ubiquiti".into()),
+                ip_address: Some("10.0.0.10".into()),
+                connection: "wired".into(),
+                network: Some("Default".into()),
+                connected_to: Some("Lounge switch".into()),
+                connected_to_id: Some("switch".into()),
+                signal_dbm: None,
+                uptime_seconds: Some(60),
+                download_bps: 0.0,
+                upload_bps: 0.0,
+            }],
+            total_poe_power_w: 4.2,
+            download_bps: 0.0,
+            upload_bps: 0.0,
+        };
+        let payload = br#"{"cameras":[{"id":"camera","name":"Balcony camera","marketName":"G5 Flex","mac":"AABBCCDDEEFF","host":"10.0.0.10","isConnected":true,"isRecording":true,"isMicEnabled":true,"featureFlags":{"hasSmartDetect":true},"channels":[{"id":0,"name":"High","width":2688,"height":1512,"fps":30}]}]}"#;
+        let cameras = parse_cameras(payload, &network).expect("valid Protect payload");
+        assert_eq!(cameras.len(), 1);
+        assert_eq!(
+            cameras[0].network_client_id.as_deref(),
+            Some("AA:BB:CC:DD:EE:FF")
+        );
+        assert_eq!(cameras[0].connected_to.as_deref(), Some("Lounge switch"));
+        assert_eq!(cameras[0].poe_power_w, Some(4.2));
+        assert!(cameras[0].has_smart_detect);
+        assert_eq!(cameras[0].channels[0].width, 2688);
+    }
+}

@@ -103,6 +103,7 @@ pub struct MqttConfig {
 #[serde(default)]
 pub struct UnifiConfig {
     pub enabled: bool,
+    pub protect_enabled: bool,
     pub base_url: String,
     pub site: String,
     pub api_key: String,
@@ -262,6 +263,7 @@ impl Default for UnifiConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            protect_enabled: true,
             base_url: "https://192.168.1.1".into(),
             site: "default".into(),
             api_key: String::new(),
