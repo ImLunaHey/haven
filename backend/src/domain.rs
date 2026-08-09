@@ -777,6 +777,9 @@ pub struct BluetoothIntegrationSettings {
 pub struct MatterIntegrationSettings {
     pub enabled: bool,
     pub production_attestation: bool,
+    pub allow_test_roots: bool,
+    pub paa_roots: String,
+    pub cd_roots: String,
     pub paa_roots_configured: bool,
     pub cd_roots_configured: bool,
     pub thread_credentials_configured: bool,

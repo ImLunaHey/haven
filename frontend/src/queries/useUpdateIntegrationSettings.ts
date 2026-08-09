@@ -1,0 +1,20 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "../api";
+import type { UpdateIntegrationSettingsInput } from "../types";
+import { queryKeys } from "./queryKeys";
+
+export function useUpdateIntegrationSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateIntegrationSettingsInput) =>
+      api.updateIntegrationSettings(input),
+    onSuccess: (settings) => {
+      client.setQueryData(queryKeys.integrationSettings, settings);
+      void client.invalidateQueries({ queryKey: queryKeys.integrationControllers });
+      void client.invalidateQueries({ queryKey: queryKeys.health });
+      void client.invalidateQueries({ queryKey: queryKeys.matterCommissioning });
+      void client.invalidateQueries({ queryKey: queryKeys.zigbeeCommissioning });
+      void client.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
+    },
+  });
+}

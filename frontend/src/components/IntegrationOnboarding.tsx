@@ -1,0 +1,101 @@
+import { Bluetooth, Check, ChevronRight, Cpu, LoaderCircle, RadioTower, Unplug, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
+import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
+import BluetoothIntegrationForm from "./BluetoothIntegrationForm";
+import MatterIntegrationForm from "./MatterIntegrationForm";
+import ZigbeeIntegrationForm from "./ZigbeeIntegrationForm";
+
+type IntegrationId = "bluetooth" | "zigbee" | "matter";
+
+const integrations = [
+  { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
+  { id: "zigbee" as const, name: "Zigbee", summary: "Direct coordinator, sensors, lights and energy", icon: RadioTower },
+  { id: "matter" as const, name: "Matter", summary: "Apple Home multi-admin, Thread and Wi-Fi", icon: Cpu },
+];
+
+export default function IntegrationOnboarding() {
+  const settingsQuery = useIntegrationSettingsQuery();
+  const controllers = useIntegrationControllersQuery();
+  const [selected, setSelected] = useState<IntegrationId | null>(null);
+  const settings = settingsQuery.data;
+
+  useEffect(() => {
+    if (!selected) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [selected]);
+
+  if (settingsQuery.isPending) {
+    return <section className="panel settings-section flex min-h-36 items-center justify-center gap-2 text-xs text-[var(--text-muted)]"><LoaderCircle className="size-4 animate-spin" />Preparing device setup…</section>;
+  }
+  if (settingsQuery.isError || !settings) {
+    return <section className="panel settings-section"><p role="alert" className="m-0 text-xs text-[var(--danger)]">Device setup is temporarily unavailable.</p></section>;
+  }
+
+  const enabledCount = integrations.filter(({ id }) => settings[id].enabled).length;
+  const selectedIntegration = integrations.find(({ id }) => id === selected);
+  const SelectedIcon = selectedIntegration?.icon ?? Unplug;
+  const close = () => setSelected(null);
+
+  return (
+    <section className="panel settings-section col-span-full overflow-hidden p-0!" aria-labelledby="integration-onboarding-title">
+      <div className="flex items-start gap-4 border-b border-[var(--separator)] p-5 max-sm:p-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Unplug className="size-4.5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="integration-onboarding-title" className="m-0 text-sm font-semibold">Connect real devices</h2>
+          <p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">Enable a native controller here, then pair and assign devices to rooms. Changes are validated, saved, and applied without restarting Haven.</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[9px] text-[var(--text-muted)]">{enabledCount} of {integrations.length} enabled</span>
+      </div>
+
+      <div className="grid grid-cols-3 divide-x divide-[var(--separator)] max-md:grid-cols-1 max-md:divide-x-0 max-md:divide-y">
+        {integrations.map(({ id, name, summary, icon: Icon }) => {
+          const configured = settings[id].enabled;
+          const controller = controllers.data?.find((item) => item.id === id);
+          const operational = controller?.status === "ready" || controller?.status === "connected";
+          return (
+            <button
+              aria-label={`Configure ${name}`}
+              className="group flex min-w-0 items-center gap-3 border-0 bg-transparent p-5 text-left text-[var(--text)] transition hover:bg-[var(--surface-muted)] focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--accent)] max-sm:p-4"
+              disabled={!settings.config_writable}
+              key={id}
+              onClick={() => setSelected(id)}
+              type="button"
+            >
+              <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${configured ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface-muted)] text-[var(--text-muted)]"}`}><Icon className="size-4.5" /></span>
+              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="text-xs">{name}</b>{configured && <span className={`inline-flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wide ${operational ? "text-[var(--success)]" : "text-[var(--text-muted)]"}`}><Check className="size-2.5" />{operational ? "Ready" : controller?.status.replaceAll("_", " ") ?? "Enabled"}</span>}</span><small className="mt-1 block text-[9px] leading-relaxed text-[var(--text-muted)]">{summary}</small></span>
+              <ChevronRight className="size-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
+            </button>
+          );
+        })}
+      </div>
+
+      {!settings.config_writable && <p role="alert" className="m-0 border-t border-[var(--separator)] px-5 py-3 text-[10px] text-[var(--warning)]">Create a haven.toml file and restart once before configuring integrations from this screen.</p>}
+
+      {selected && selectedIntegration && (
+        <div className="fixed inset-0 z-50 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
+          <button aria-label="Close integration setup" className="absolute inset-0 border-0 bg-black/50 backdrop-blur-[3px]" onClick={close} type="button" />
+          <section aria-labelledby="integration-setup-title" aria-modal="true" className="relative z-1 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:max-h-[94vh] max-sm:rounded-b-none" role="dialog">
+            <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-xl">
+              <span className="grid size-9 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><SelectedIcon className="size-4" /></span>
+              <div className="min-w-0 flex-1"><h2 id="integration-setup-title" className="m-0 text-sm font-semibold">Set up {selectedIntegration.name}</h2><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Stored locally and hot-reloaded after validation</p></div>
+              <button aria-label="Close" className="grid size-9 place-items-center rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={close} type="button"><X className="size-4" /></button>
+            </header>
+            {selected === "bluetooth" && <BluetoothIntegrationForm settings={settings.bluetooth} onCancel={close} onSaved={close} />}
+            {selected === "zigbee" && <ZigbeeIntegrationForm settings={settings.zigbee} onCancel={close} onSaved={close} />}
+            {selected === "matter" && <MatterIntegrationForm settings={settings.matter} onCancel={close} onSaved={close} />}
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}

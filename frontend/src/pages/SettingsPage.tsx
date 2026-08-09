@@ -10,23 +10,26 @@ import type { Room } from "../types";
 import { useAuthStatusQuery } from "../queries/useAuthStatusQuery";
 import { useLogout } from "../queries/useLogout";
 import BackupControls from "../components/BackupControls";
-import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
+import IntegrationOnboarding from "../components/IntegrationOnboarding";
 import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
 import MatterCommissioningPanel from "../components/MatterCommissioningPanel";
+import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
   const { data: health } = useHealthQuery();
   const { data: auth } = useAuthStatusQuery();
   const logout = useLogout();
+  const integrations = useIntegrationSettingsQuery();
   const uptime = health
     ? `${Math.floor(health.uptime_seconds / 60)} minutes`
     : "Checking…";
   return (
     <Page title="Settings" sub="Haven is designed to stay quietly dependable">
       <div className="settings-grid">
+        <IntegrationOnboarding />
         <section className="panel settings-section">
           <SectionTitle title="Access" />
           <SettingRow
@@ -94,9 +97,8 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
               good={status === "connected"}
             />
           ))}
-          <IntegrationControllerReadiness />
-          <ZigbeeCommissioningPanel />
-          <MatterCommissioningPanel />
+          {integrations.data?.zigbee.enabled && <ZigbeeCommissioningPanel />}
+          {integrations.data?.matter.enabled && <MatterCommissioningPanel />}
           <NativeDiscovery rooms={rooms} />
         </section>
         <section className="panel settings-section">

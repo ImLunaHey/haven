@@ -55,6 +55,8 @@ export type { MediaControlAction } from "../../shared/generated/MediaControlActi
 export type { MediaAutomationPresetInput } from "../../shared/generated/MediaAutomationPresetInput";
 export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutomationReadiness";
 export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
+export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
+export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
 export type { ZigbeeCommissioningStatus } from "../../shared/generated/ZigbeeCommissioningStatus";
 export type { ZigbeeControllerState } from "../../shared/generated/ZigbeeControllerState";
 export type { StartZigbeeCommissioningInput } from "../../shared/generated/StartZigbeeCommissioningInput";

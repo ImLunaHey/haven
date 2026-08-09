@@ -39,6 +39,8 @@ import type {
   MediaAutomationPresetInput,
   MediaAutomationReadiness,
   IntegrationControllerStatus,
+  IntegrationSettings,
+  UpdateIntegrationSettingsInput,
   ZigbeeCommissioningStatus,
   StartZigbeeCommissioningInput,
   CreateZigbeeNetworkInput,
@@ -55,7 +57,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "content-type": "application/json", ...init?.headers },
   });
-  if (!r.ok) throw new Error(`Request failed (${r.status})`);
+  if (!r.ok) {
+    const detail = await r.text();
+    throw new Error(detail || `Request failed (${r.status})`);
+  }
   return r.json() as Promise<T>;
 }
 async function requestStatus(path: string, init?: RequestInit): Promise<void> {
@@ -131,6 +136,12 @@ export const api = {
       body: JSON.stringify(input),
     }),
   integrationControllers: () => request<IntegrationControllerStatus[]>("/api/integrations/controllers"),
+  integrationSettings: () => request<IntegrationSettings>("/api/integrations/settings"),
+  updateIntegrationSettings: (input: UpdateIntegrationSettingsInput) =>
+    request<IntegrationSettings>("/api/integrations/settings", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
   commissionMatterDevice: (input: MatterCommissionInput) =>

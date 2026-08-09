@@ -26,7 +26,7 @@ cd frontend && npm run dev -- --host 0.0.0.0
 
 Open `http://localhost:5173`. Vite proxies `/api` and realtime WebSockets to the backend, so the same frontend address works over LAN and Tailscale. Both processes bind to `0.0.0.0`.
 
-Runtime settings live in `haven.toml`. The local file is ignored because it may contain database or MQTT credentials; `haven.example.toml` documents every setting. Pass a different path with `cargo run -- --config /path/to/haven.toml`.
+Runtime settings live in `haven.toml`. The local file is ignored because it may contain database or MQTT credentials; `haven.example.toml` documents every setting. Pass a different path with `cargo run -- --config /path/to/haven.toml`. Once Haven has started from a config file, Settings can safely enable and configure native Bluetooth, Zigbee and Matter controllers: owner-only changes are validated against the complete configuration, written atomically and hot-reloaded without returning network credentials to the browser.
 
 Authentication is deliberately disabled by default for the frictionless local development loop. Before sharing Haven on a LAN or tailnet, generate an Argon2id password hash with `cd backend && cargo run -- --hash-password`, add an `[[auth.users]]` entry, and set `auth.enabled = true`. Passwords are never stored in plaintext. Sessions use HttpOnly, same-site cookies; owners can change everything, members can operate the home without deleting configuration, and viewers are read-only. User and role changes hot-reload from `haven.toml` and apply to the next request. Login failures are rate-limited using the hot-reloadable `auth.max_attempts` and `auth.lockout_seconds` settings.
 

@@ -11,6 +11,7 @@ export const queryKeys = {
   mediaLibrary: ["media-library"] as const,
   mediaAutomationReadiness: ["media-automation-readiness"] as const,
   integrationControllers: ["integration-controllers"] as const,
+  integrationSettings: ["integration-settings"] as const,
   matterCommissioning: ["matter-commissioning"] as const,
   zigbeeCommissioning: ["zigbee-commissioning"] as const,
   zigbeeBackup: ["zigbee-backup"] as const,

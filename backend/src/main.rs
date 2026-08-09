@@ -2028,6 +2028,9 @@ fn integration_settings_snapshot(config: &Config, config_writable: bool) -> Inte
             production_attestation: !config.matter.allow_test_roots
                 && !config.matter.paa_roots.trim().is_empty()
                 && !config.matter.cd_roots.trim().is_empty(),
+            allow_test_roots: config.matter.allow_test_roots,
+            paa_roots: config.matter.paa_roots.clone(),
+            cd_roots: config.matter.cd_roots.clone(),
             paa_roots_configured: !config.matter.paa_roots.trim().is_empty(),
             cd_roots_configured: !config.matter.cd_roots.trim().is_empty(),
             thread_credentials_configured: !config.matter.thread_dataset_hex.trim().is_empty(),

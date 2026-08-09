@@ -67,7 +67,6 @@ import CameraEventModal from "../components/CameraEventModal";
 import MediaActivityCard from "../components/MediaActivityCard";
 import MediaSessionCard from "../components/MediaSessionCard";
 import MediaAutomationSetup from "../components/MediaAutomationSetup";
-import IntegrationControllerReadiness from "../components/IntegrationControllerReadiness";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
@@ -106,6 +105,8 @@ vi.mock("../api", () => ({
     mediaAutomationReadiness: vi.fn(),
     createMediaAutomationPreset: vi.fn(),
     integrationControllers: vi.fn(),
+    integrationSettings: vi.fn(),
+    updateIntegrationSettings: vi.fn(),
     zigbeeCommissioning: vi.fn(),
     startZigbeeCommissioning: vi.fn(),
     stopZigbeeCommissioning: vi.fn(),
@@ -516,6 +517,12 @@ beforeEach(() => {
     { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Enable after a fabric is available." },
     { id: "bluetooth", name: "Bluetooth / BTHome", enabled: true, status: "connected", detail: "Direct local advertisements." },
   ]);
+  vi.mocked(api.integrationSettings).mockResolvedValue({
+    config_writable: true,
+    bluetooth: { enabled: true, adapter: "auto", active_scan: false, encrypted_device_count: 0, gatt_device_count: 0 },
+    zigbee: { enabled: false, transport: "tcp://zigbee.local:6638", channel: 15 },
+    matter: { enabled: false, production_attestation: false, allow_test_roots: false, paa_roots: "", cd_roots: "", paa_roots_configured: false, cd_roots_configured: false, thread_credentials_configured: false, wifi_credentials_configured: false },
+  });
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,
     state: "ready",
@@ -1484,13 +1491,6 @@ describe("page components", () => {
       device_name: "Apple TV",
       camera_id: protectCamera.id,
     }));
-  });
-  it("explains local controller readiness without duplicating Zigbee setup", async () => {
-    wrap(<IntegrationControllerReadiness />);
-    expect(await screen.findByText("Matter controller")).toBeInTheDocument();
-    expect(screen.queryByText("Native Zigbee")).not.toBeInTheDocument();
-    expect(screen.queryByText("transport pending", { exact: false })).not.toBeInTheDocument();
-    expect(screen.getByText("Direct local advertisements.")).toBeInTheDocument();
   });
   it("opens native Zigbee pairing through the backend coordinator", async () => {
     wrap(<ZigbeeCommissioningPanel />);

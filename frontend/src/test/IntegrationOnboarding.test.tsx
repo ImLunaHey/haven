@@ -1,0 +1,113 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api";
+import BluetoothIntegrationForm from "../components/BluetoothIntegrationForm";
+import IntegrationOnboarding from "../components/IntegrationOnboarding";
+import MatterIntegrationForm from "../components/MatterIntegrationForm";
+import ZigbeeIntegrationForm from "../components/ZigbeeIntegrationForm";
+import type { IntegrationSettings } from "../types";
+
+vi.mock("../api", () => ({
+  api: {
+    integrationControllers: vi.fn(),
+    integrationSettings: vi.fn(),
+    updateIntegrationSettings: vi.fn(),
+  },
+}));
+
+const settings: IntegrationSettings = {
+  config_writable: true,
+  bluetooth: {
+    enabled: false,
+    adapter: "auto",
+    active_scan: false,
+    encrypted_device_count: 1,
+    gatt_device_count: 0,
+  },
+  zigbee: {
+    enabled: false,
+    transport: "tcp://10.0.0.20:6638",
+    channel: 15,
+  },
+  matter: {
+    enabled: false,
+    production_attestation: false,
+    allow_test_roots: false,
+    paa_roots: "",
+    cd_roots: "",
+    paa_roots_configured: false,
+    cd_roots_configured: false,
+    thread_credentials_configured: false,
+    wifi_credentials_configured: false,
+  },
+};
+
+function renderWithQuery(node: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+}
+
+describe("native integration onboarding", () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    vi.mocked(api.integrationSettings).mockReset().mockResolvedValue(settings);
+    vi.mocked(api.updateIntegrationSettings).mockReset().mockImplementation(async () => settings);
+    vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
+      { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Disabled" },
+    ]);
+  });
+
+  it("opens a protocol setup sheet from the real-device overview", async () => {
+    renderWithQuery(<IntegrationOnboarding />);
+    expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
+    expect(screen.getByText("0 of 3 enabled")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
+    expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
+    expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
+  });
+
+  it("enables Bluetooth and active discovery through the config mutation", async () => {
+    const onSaved = vi.fn();
+    renderWithQuery(<BluetoothIntegrationForm settings={settings.bluetooth} onCancel={vi.fn()} onSaved={onSaved} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Bluetooth and BTHome/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Active GATT discovery/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Bluetooth setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "bluetooth", enabled: true, adapter: "auto", active_scan: true }));
+    expect(onSaved).toHaveBeenCalledOnce();
+  });
+
+  it("saves a direct Zigbee coordinator and selected channel", async () => {
+    renderWithQuery(<ZigbeeIntegrationForm settings={settings.zigbee} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Native Zigbee controller/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Zigbee channel"), "20");
+    await userEvent.click(screen.getByRole("button", { name: "Save Zigbee setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "zigbee", enabled: true, transport: "tcp://10.0.0.20:6638", channel: 20 }));
+  });
+
+  it("requires production roots and saves Matter without returning network secrets", async () => {
+    renderWithQuery(<MatterIntegrationForm settings={settings.matter} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Native Matter controller/ }));
+    expect(screen.getByRole("button", { name: "Save Matter setup" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("PAA roots directory"), "data/matter/paa-roots");
+    await userEvent.type(screen.getByLabelText("CD signing roots directory"), "data/matter/cd-roots");
+    await userEvent.click(screen.getByRole("button", { name: "Save Matter setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "matter",
+      enabled: true,
+      allow_test_roots: false,
+      paa_roots: "data/matter/paa-roots",
+      cd_roots: "data/matter/cd-roots",
+      thread_dataset_hex: null,
+      wifi_ssid: null,
+      wifi_password: null,
+    }));
+  });
+});
