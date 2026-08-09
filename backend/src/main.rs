@@ -297,8 +297,8 @@ async fn main() -> anyhow::Result<()> {
         },
         None => None,
     };
-    let seeded = seed::seed();
-    let mut snapshot = if let Some(database) = &pool {
+    let seeded = seed::initial();
+    let snapshot = if let Some(database) = &pool {
         storage::load(database)
             .await?
             .unwrap_or(storage::PlatformSnapshot {
@@ -329,16 +329,13 @@ async fn main() -> anyhow::Result<()> {
             pending_automations: VecDeque::new(),
         }
     };
-    if config.simulation.enabled {
-        seed::ensure_energy_devices(&mut snapshot.home);
-    }
     let initial_activity = if snapshot.activity.is_empty() {
         VecDeque::from([ActivityEntry {
             id: Uuid::new_v4(),
             kind: "system".into(),
             title: "Haven is looking after your home".into(),
-            reason: "Simulation and automation monitoring are active.".into(),
-            outcome: "Monitoring climate, presence, and energy".into(),
+            reason: "Automation monitoring is active.".into(),
+            outcome: "Monitoring your connected and virtual devices".into(),
             created_at: Utc::now(),
         }])
     } else {
@@ -415,7 +412,7 @@ async fn main() -> anyhow::Result<()> {
         automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
         pending_automations: Arc::new(RwLock::new(snapshot.pending_automations)),
     };
-    tokio::spawn(simulator(state.clone()));
+    tokio::spawn(virtual_device_engine(state.clone()));
     tokio::spawn(automation_engine(state.clone(), automation_rx));
     if let Some(path) = config_path {
         tokio::spawn(config_watcher(state.clone(), path));
@@ -466,6 +463,15 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/devices/{id}/details", get(device_detail))
         .route("/api/devices/{id}", put(update_device))
         .route("/api/devices/{id}/capabilities/{capability}", post(command))
+        .route(
+            "/api/virtual-devices/templates",
+            get(virtual_device_templates),
+        )
+        .route("/api/virtual-devices", post(create_virtual_device))
+        .route(
+            "/api/virtual-devices/{id}",
+            axum::routing::delete(delete_virtual_device),
+        )
         .route("/api/history", get(history))
         .route("/api/scenes", get(scenes).post(create_scene))
         .route("/api/scenes/{id}", put(update_scene).delete(delete_scene))
@@ -1156,7 +1162,7 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let protect = s.protect_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"simulation":if config.simulation.enabled{"connected"}else{"disabled"},"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -1393,7 +1399,72 @@ async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
     Json(s.network.read().await.clone())
 }
 async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
-    Json(s.cameras.read().await.clone())
+    let mut cameras = s.cameras.read().await.clone();
+    let home = s.home.read().await;
+    cameras.extend(virtual_cameras(&home));
+    Json(cameras)
+}
+
+fn virtual_cameras(home: &Home) -> Vec<CameraDevice> {
+    home.rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter(|device| {
+            device_is_virtual(device)
+                && device
+                    .capabilities
+                    .iter()
+                    .any(|capability| capability.kind == CapabilityKind::CameraStream)
+        })
+        .map(|device| {
+            let recording_mode = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Enumeration)
+                .and_then(|capability| match &capability.value {
+                    CapabilityValue::Text(value) => Some(value.as_str()),
+                    _ => None,
+                });
+            CameraDevice {
+                id: device.id.to_string(),
+                name: device.name.clone(),
+                model: device
+                    .metadata
+                    .model
+                    .clone()
+                    .unwrap_or_else(|| "Virtual camera".into()),
+                online: device.available,
+                recording: recording_mode != Some("never"),
+                recording_mode: match recording_mode {
+                    Some("always") => CameraRecordingMode::Always,
+                    Some("never") => CameraRecordingMode::Never,
+                    _ => CameraRecordingMode::Detections,
+                },
+                motion_detection: device.capabilities.iter().any(|capability| {
+                    capability.kind == CapabilityKind::Motion
+                        && capability.value.boolean() == Some(true)
+                }),
+                firmware: Some("virtual-1".into()),
+                ip_address: None,
+                network_client_id: None,
+                connected_to: Some("Haven virtual device engine".into()),
+                connected_to_id: None,
+                poe_power_w: None,
+                has_smart_detect: true,
+                has_package_camera: false,
+                has_speaker: true,
+                microphone_enabled: true,
+                last_seen: device.metadata.last_seen,
+                channels: vec![CameraChannel {
+                    id: 0,
+                    name: "High".into(),
+                    width: 1280,
+                    height: 720,
+                    fps: 15,
+                }],
+            }
+        })
+        .collect()
 }
 
 async fn update_camera_recording(
@@ -1401,6 +1472,53 @@ async fn update_camera_recording(
     Path(id): Path<String>,
     Json(input): Json<CameraRecordingInput>,
 ) -> Result<StatusCode, StatusCode> {
+    if let Ok(device_id) = Uuid::parse_str(&id) {
+        let capabilities = {
+            let home = s.home.read().await;
+            home.rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .find(|device| device.id == device_id && device_is_virtual(device))
+                .filter(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::CameraStream)
+                })
+                .map(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .filter_map(|capability| match capability.kind {
+                            CapabilityKind::Enumeration => Some((
+                                capability.id,
+                                CapabilityValue::Text(
+                                    match input.mode {
+                                        CameraRecordingMode::Never => "never",
+                                        CameraRecordingMode::Detections => "detections",
+                                        CameraRecordingMode::Always => "always",
+                                    }
+                                    .into(),
+                                ),
+                            )),
+                            CapabilityKind::Motion => Some((
+                                capability.id,
+                                CapabilityValue::Boolean(input.motion_detection),
+                            )),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                })
+        };
+        if let Some(capabilities) = capabilities {
+            for (capability_id, value) in capabilities {
+                apply_event(&s, device_id, capability_id, value, "virtual").await?;
+            }
+            persist_platform_now(&s).await;
+            let _ = s.tx.send(RealtimeEvent::CamerasChanged);
+            return Ok(StatusCode::NO_CONTENT);
+        }
+    }
     if !safe_jellyfin_id(&id) || !s.cameras.read().await.iter().any(|camera| camera.id == id) {
         return Err(StatusCode::NOT_FOUND);
     }
@@ -1968,6 +2086,41 @@ async fn camera_snapshot(
     Path(id): Path<String>,
     Query(query): Query<CameraSnapshotQuery>,
 ) -> Result<Response, StatusCode> {
+    if let Ok(device_id) = Uuid::parse_str(&id) {
+        let name = s
+            .home
+            .read()
+            .await
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| {
+                device.id == device_id
+                    && device_is_virtual(device)
+                    && device
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::CameraStream)
+            })
+            .map(|device| device.name.clone());
+        if let Some(name) = name {
+            let width = query.width.unwrap_or(1280).clamp(320, 2688);
+            let height = query.height.unwrap_or(720).clamp(180, 1512);
+            let safe_name = name
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="#111318"/><circle cx="50%" cy="45%" r="54" fill="none" stroke="#6d7480" stroke-width="5"/><circle cx="50%" cy="45%" r="19" fill="#6d7480"/><text x="50%" y="62%" fill="#f4f5f7" font-family="system-ui,sans-serif" font-size="30" text-anchor="middle">{safe_name}</text><text x="50%" y="69%" fill="#8f98a6" font-family="system-ui,sans-serif" font-size="20" text-anchor="middle">Virtual live preview</text></svg>"##
+            );
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "image/svg+xml")
+                .header(header::CACHE_CONTROL, "no-store")
+                .body(Body::from(svg))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    }
     if !s.cameras.read().await.iter().any(|camera| camera.id == id) {
         return Err(StatusCode::NOT_FOUND);
     }
@@ -2497,6 +2650,119 @@ async fn update_device(
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     target.devices.push(device.clone());
     Ok(Json(device))
+}
+
+async fn virtual_device_templates() -> Json<Vec<VirtualDeviceTemplateInfo>> {
+    Json(seed::virtual_device_templates())
+}
+
+async fn create_virtual_device(
+    State(s): State<AppState>,
+    Json(input): Json<CreateVirtualDeviceInput>,
+) -> Result<(StatusCode, Json<Device>), StatusCode> {
+    if input
+        .name
+        .as_ref()
+        .is_some_and(|name| name.trim().is_empty() || name.trim().chars().count() > 80)
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let mut home = s.home.write().await;
+    if !home.rooms.iter().any(|room| room.id == input.room_id) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let room_names = home.rooms.iter().map(|room| room.name.clone()).collect();
+    let device = seed::virtual_device(input.template, input.room_id, room_names, input.name);
+    home.rooms
+        .iter_mut()
+        .find(|room| room.id == input.room_id)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?
+        .devices
+        .push(device.clone());
+    drop(home);
+    persist_platform_now(&s).await;
+    let _ = s.tx.send(RealtimeEvent::DeviceAdded {
+        device: device.clone(),
+    });
+    if device
+        .capabilities
+        .iter()
+        .any(|capability| capability.kind == CapabilityKind::CameraStream)
+    {
+        let _ = s.tx.send(RealtimeEvent::CamerasChanged);
+    }
+    record_activity(
+        &s,
+        "device",
+        format!("{} added", device.name),
+        "A virtual test device was added.".into(),
+        "It is using the same state and automation pipeline as physical hardware.".into(),
+    )
+    .await;
+    Ok((StatusCode::CREATED, Json(device)))
+}
+
+async fn delete_virtual_device(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, StatusCode> {
+    let mut home = s.home.write().await;
+    let (room_index, device_index) = home
+        .rooms
+        .iter()
+        .enumerate()
+        .find_map(|(room_index, room)| {
+            room.devices
+                .iter()
+                .position(|device| device.id == id)
+                .map(|device_index| (room_index, device_index))
+        })
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if home.rooms[room_index].devices[device_index]
+        .metadata
+        .integration
+        .as_deref()
+        != Some("virtual")
+    {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let device = home.rooms[room_index].devices.remove(device_index);
+    drop(home);
+    let ids = std::iter::once(device.id.to_string())
+        .chain(
+            device
+                .capabilities
+                .iter()
+                .map(|capability| capability.id.to_string()),
+        )
+        .collect::<Vec<_>>();
+    s.scenes
+        .write()
+        .await
+        .iter_mut()
+        .for_each(|scene| scene.actions.retain(|action| action.device_id != id));
+    s.automations.write().await.retain(|automation| {
+        serde_json::to_string(automation)
+            .is_ok_and(|document| !ids.iter().any(|id| document.contains(id)))
+    });
+    persist_platform_now(&s).await;
+    let _ = s.tx.send(RealtimeEvent::DeviceRemoved { device_id: id });
+    if device
+        .capabilities
+        .iter()
+        .any(|capability| capability.kind == CapabilityKind::CameraStream)
+    {
+        let _ = s.tx.send(RealtimeEvent::CamerasChanged);
+    }
+    record_activity(
+        &s,
+        "device",
+        format!("{} removed", device.name),
+        "A virtual test device was removed.".into(),
+        "Related scene actions and automations were cleaned up.".into(),
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
 }
 async fn command(
     State(s): State<AppState>,
@@ -4512,11 +4778,50 @@ async fn create_notification(s: &AppState, message: String) {
         items.pop_back();
     }
     items.push_front(item);
+    drop(items);
     let _ = s.tx.send(RealtimeEvent::AlertCreated {
         id,
-        message,
+        message: message.clone(),
         timestamp,
     });
+    let state = s.clone();
+    tokio::spawn(async move {
+        deliver_external_notification(&state, &message).await;
+    });
+}
+
+#[derive(Serialize)]
+struct BrrrNotification<'a> {
+    title: &'a str,
+    message: &'a str,
+    thread_id: &'static str,
+    sound: &'a str,
+}
+
+async fn deliver_external_notification(s: &AppState, message: &str) {
+    let config = s.config.load().notifications.brrr.clone();
+    if !config.enabled {
+        return;
+    }
+    let response = reqwest::Client::new()
+        .post("https://api.brrr.now/v1/send")
+        .bearer_auth(&config.webhook_key)
+        .json(&BrrrNotification {
+            title: &config.title,
+            message,
+            thread_id: "haven-home",
+            sound: &config.sound,
+        })
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await;
+    match response {
+        Ok(response) if response.status().is_success() => {
+            tracing::debug!("brrr notification delivered")
+        }
+        Ok(response) => tracing::warn!(status = %response.status(), "brrr rejected notification"),
+        Err(error) => tracing::warn!(%error, "brrr notification delivery failed"),
+    }
 }
 async fn record_activity(s: &AppState, kind: &str, title: String, reason: String, outcome: String) {
     let mut activity = s.activity.write().await;
@@ -6232,14 +6537,11 @@ fn is_device_stale(
     now - last_seen > Duration::seconds(timeout_seconds)
 }
 
-async fn simulator(s: AppState) {
+async fn virtual_device_engine(s: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(4));
     let mut n = 0f64;
     loop {
         tick.tick().await;
-        if !s.config.load().simulation.enabled {
-            continue;
-        }
         n += 1.0;
         let targets: Vec<(Uuid, Uuid, f64)> = {
             let h = s.home.read().await;
@@ -6262,7 +6564,7 @@ async fn simulator(s: AppState) {
                 .flat_map(|r| {
                     r.devices
                         .iter()
-                        .filter(|device| device_uses_simulator(device))
+                        .filter(|device| device_is_virtual(device))
                         .flat_map(move |d| {
                             d.capabilities.iter().filter_map(move |c| {
                                 if matches!(c.kind, CapabilityKind::Temperature) {
@@ -6320,7 +6622,7 @@ async fn simulator(s: AppState) {
                 d,
                 c,
                 CapabilityValue::Number((v * 100.0).round() / 100.0),
-                "simulation",
+                "virtual",
             )
             .await;
         }
@@ -6345,7 +6647,7 @@ async fn simulator(s: AppState) {
                     device_id,
                     capability_id,
                     CapabilityValue::Text("press".into()),
-                    "simulation",
+                    "virtual",
                 )
                 .await;
             }
@@ -6353,16 +6655,12 @@ async fn simulator(s: AppState) {
     }
 }
 
-fn device_uses_simulator(device: &Device) -> bool {
-    device
-        .metadata
-        .integration
-        .as_deref()
-        .is_none_or(|integration| integration == "simulation")
+fn device_is_virtual(device: &Device) -> bool {
+    device.metadata.integration.as_deref() == Some("virtual")
 }
 
 fn load_power_for_simulation_balance(device: &Device, n: f64) -> f64 {
-    if device_uses_simulator(device) {
+    if device_is_virtual(device) {
         simulated_load_power(device, n)
     } else {
         capability_number(device, CapabilityKind::Power)
@@ -8080,7 +8378,7 @@ mod tests {
     }
 
     #[test]
-    fn simulator_preserves_power_reported_by_physical_integrations() {
+    fn virtual_engine_preserves_power_reported_by_physical_integrations() {
         let mut home = seed::seed().0;
         seed::ensure_energy_devices(&mut home);
         let device = home
@@ -8097,7 +8395,7 @@ mod tests {
             .expect("load power capability");
         power.value = CapabilityValue::Number(13.4);
 
-        assert!(!device_uses_simulator(device));
+        assert!(!device_is_virtual(device));
         assert_eq!(load_power_for_simulation_balance(device, 12.0), 13.4);
     }
 

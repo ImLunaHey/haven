@@ -336,6 +336,39 @@ pub struct Device {
     pub metadata: DeviceMetadata,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum VirtualDeviceTemplate {
+    Light,
+    ClimateSensor,
+    PresenceSensor,
+    SmartPlug,
+    Fan,
+    Lock,
+    ContactSensor,
+    Camera,
+    RobotVacuum,
+    RobotMower,
+    EnergyMeter,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct VirtualDeviceTemplateInfo {
+    pub id: VirtualDeviceTemplate,
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CreateVirtualDeviceInput {
+    pub template: VirtualDeviceTemplate,
+    pub room_id: Uuid,
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
@@ -792,6 +825,9 @@ pub enum RealtimeEvent {
     },
     DeviceAdded {
         device: Device,
+    },
+    DeviceRemoved {
+        device_id: Uuid,
     },
     HomeStructureChanged,
     CalendarChanged,

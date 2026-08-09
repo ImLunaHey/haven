@@ -14,7 +14,7 @@ pub struct Config {
     pub auth: AuthConfig,
     pub database: DatabaseConfig,
     pub logging: LoggingConfig,
-    pub simulation: SimulationConfig,
+    pub notifications: NotificationConfig,
     pub household: HouseholdConfig,
     pub mqtt: MqttConfig,
     pub unifi: UnifiConfig,
@@ -75,10 +75,30 @@ pub struct LoggingConfig {
     pub filter: String,
 }
 
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct NotificationConfig {
+    pub brrr: BrrrConfig,
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct SimulationConfig {
+pub struct BrrrConfig {
     pub enabled: bool,
+    pub webhook_key: String,
+    pub title: String,
+    pub sound: String,
+}
+
+impl Default for BrrrConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            webhook_key: String::new(),
+            title: "Haven".into(),
+            sound: "default".into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -248,12 +268,6 @@ impl Default for LoggingConfig {
         Self {
             filter: "backend=info,tower_http=info".into(),
         }
-    }
-}
-
-impl Default for SimulationConfig {
-    fn default() -> Self {
-        Self { enabled: true }
     }
 }
 
@@ -427,6 +441,14 @@ impl Config {
                 path.display()
             );
         }
+        if self.notifications.brrr.enabled {
+            anyhow::ensure!(
+                self.notifications.brrr.webhook_key.starts_with("br_")
+                    && self.notifications.brrr.webhook_key.len() >= 16,
+                "{}: enabled brrr notifications require a webhook key from the brrr app",
+                path.display()
+            );
+        }
         anyhow::ensure!(
             self.household.away_grace_seconds >= 5,
             "{}: household.away_grace_seconds must be at least 5",
@@ -538,7 +560,7 @@ mod tests {
         assert_eq!(config.household.away_grace_seconds, 60);
         assert_eq!(config.household.network_presence_grace_seconds, 300);
         assert_eq!(config.server.bind, "0.0.0.0:8080");
-        assert!(config.simulation.enabled);
+        assert!(!config.notifications.brrr.enabled);
     }
 
     #[test]

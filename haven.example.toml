@@ -23,8 +23,14 @@ url = "postgres://haven:haven@localhost:5432/haven"
 [logging]
 filter = "backend=info,tower_http=info"
 
-[simulation]
-enabled = true
+[notifications.brrr]
+# Optional native Apple push delivery. Copy only the webhook key from the brrr app;
+# Haven sends it in an Authorization header so it does not leak into URL logs.
+# Changes hot-reload without restarting Haven.
+enabled = false
+webhook_key = ""
+title = "Haven"
+sound = "default"
 
 [household]
 # Time without any room or trusted-person presence before Haven enters Away mode.
