@@ -10,7 +10,6 @@ const classes: Record<SupportLevel, string> = {
   partial: "border-warning/25 bg-warning-soft text-warning-strong",
   protocol: "border-info/25 bg-info-soft text-info-strong",
   unsupported: "border-line bg-surface-raised text-muted",
-  "not-applicable": "border-line bg-surface text-subtle",
 };
 
 export const SupportBadge = ({ level }: SupportBadgeProps) => (

@@ -5,7 +5,6 @@ export const supportLevelOrder: SupportLevel[] = [
   "partial",
   "protocol",
   "unsupported",
-  "not-applicable",
 ];
 
 export const supportLevelLabels: Record<SupportLevel, string> = {
@@ -13,7 +12,6 @@ export const supportLevelLabels: Record<SupportLevel, string> = {
   partial: "Partial",
   protocol: "Protocol path",
   unsupported: "Not supported",
-  "not-applicable": "Not applicable",
 };
 
 export const supportLevelDescriptions: Record<SupportLevel, string> = {
@@ -22,5 +20,4 @@ export const supportLevelDescriptions: Record<SupportLevel, string> = {
   protocol:
     "The device may work through a standard transport such as MQTT, BTHome, Zigbee or Z-Wave; the named vendor integration is not implemented.",
   unsupported: "No verified Haven implementation exists today.",
-  "not-applicable": "This is specific to Home Assistant's packaging or architecture and has no Haven equivalent.",
 };

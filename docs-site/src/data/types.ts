@@ -2,8 +2,7 @@ export type SupportLevel =
   | "supported"
   | "partial"
   | "protocol"
-  | "unsupported"
-  | "not-applicable";
+  | "unsupported";
 
 export interface HomeAssistantIntegration {
   domain: string;
