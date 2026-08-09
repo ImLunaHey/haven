@@ -82,6 +82,16 @@ impl ZigbeeService {
         self.status.read().await.clone()
     }
 
+    pub async fn integration_status(&self) -> String {
+        match self.status.read().await.state {
+            ZigbeeControllerState::Disabled => "disabled",
+            ZigbeeControllerState::Connecting => "connecting",
+            ZigbeeControllerState::Ready | ZigbeeControllerState::Commissioning => "connected",
+            ZigbeeControllerState::Error => "error",
+        }
+        .into()
+    }
+
     pub async fn start_commissioning(
         &self,
         duration_seconds: u64,
@@ -917,6 +927,17 @@ mod tests {
             service.start_commissioning(120).await,
             Err(StartCommissioningError::ControllerUnavailable)
         ));
+    }
+
+    #[tokio::test]
+    async fn integration_health_tracks_the_live_controller() {
+        let (realtime, _) = broadcast::channel(4);
+        let service = ZigbeeService::new(&ZigbeeConfig::default(), realtime);
+        assert_eq!(service.integration_status().await, "disabled");
+        service.mark_ready().await;
+        assert_eq!(service.integration_status().await, "connected");
+        service.mark_error("radio disconnected").await;
+        assert_eq!(service.integration_status().await, "error");
     }
 
     #[tokio::test]

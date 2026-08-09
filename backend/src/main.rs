@@ -1191,8 +1191,9 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let unifi = s.unifi_status.read().await.clone();
     let protect = s.protect_status.read().await.clone();
     let jellyfin = s.jellyfin_status.read().await.clone();
+    let zigbee = s.zigbee.integration_status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":if config.zigbee.enabled{"configured"}else{"disabled"},"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"jellyfin":jellyfin,"zigbee":zigbee,"matter":if config.matter.enabled{"configured"}else{"disabled"},"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 async fn config_watcher(state: AppState, path: std::path::PathBuf) {
@@ -2688,6 +2689,7 @@ async fn device_integration_status(state: &AppState, device: &Device) -> Option<
     {
         "bluetooth" | "bthome" => Some(state.bluetooth_status.read().await.clone()),
         "mqtt" | "zigbee2mqtt" => Some(state.mqtt_status.read().await.clone()),
+        "zigbee" => Some(state.zigbee.integration_status().await),
         "unifi" => Some(state.unifi_status.read().await.clone()),
         _ => None,
     }
