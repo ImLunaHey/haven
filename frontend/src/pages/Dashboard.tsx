@@ -71,30 +71,30 @@ export default function Dashboard({
   ).length;
   return (
     <>
-      <header>
+      <header className="mb-5 flex items-center justify-between">
         <div>
-          <p className="eyebrow">
+          <p className="mb-2 text-[9px] font-bold uppercase tracking-[.8px] text-[var(--text-muted)]">
             {new Intl.DateTimeFormat(locale, {
               weekday: "long",
               day: "numeric",
               month: "long",
             }).format(now).toLocaleUpperCase(locale)}
           </p>
-          <h1>
+          <h1 className="mb-1 text-[26px] font-semibold tracking-[-.65px]">
             {t(`home.${greeting}`)} <span>{greeting === "evening" ? "🌙" : "☀️"}</span>
           </h1>
-          <p>{t("home.subtitle")}</p>
+          <p className="m-0 text-xs text-[var(--text-muted)]">{t("home.subtitle")}</p>
         </div>
         <button
-          className="round"
+          className="relative grid size-9 shrink-0 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface)] text-[var(--text-muted)] shadow-sm"
           onClick={onNotifications}
           aria-label="Open notifications"
         >
           <Bell size={19} />
-          <i />
+          <i className="absolute right-1 top-1 size-2 rounded-full border-2 border-[var(--surface)] bg-rose-500" />
         </button>
       </header>
-      <section className="metrics">
+      <section className="mb-5 grid grid-cols-4 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm max-[1000px]:grid-cols-2">
         <Metric
           icon={<Thermometer />}
           label={t("home.inside")}
@@ -114,12 +114,12 @@ export default function Dashboard({
       </section>
       <HouseholdContextCard context={context} loading={contextLoading} />
       <SectionTitle title={t("home.activity")} action={t("nav.automations")} actionTo="/automations" />
-      <section className="panel autonomy-panel">
-        <div className="autonomy-status">
-          <span><Check /></span>
-          <div>
-            <b>{t("home.normal")}</b>
-            <small>
+      <section className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm">
+        <div className="flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--success)_8%,var(--surface))] px-4 py-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-emerald-500/10 text-emerald-600"><Check className="size-4" /></span>
+          <div className="flex min-w-0 flex-col">
+            <b className="text-xs">{t("home.normal")}</b>
+            <small className="mt-0.5 text-[10px] text-[var(--text-muted)]">
               {t("home.watching", { count: enabledAutomations })}
             </small>
           </div>
@@ -131,21 +131,21 @@ export default function Dashboard({
         action="View all"
         actionTo="/scenes"
       />
-      <div className="scenes">
+      <div className="grid grid-cols-4 gap-2 max-[1000px]:grid-cols-2">
         {data.scenes.map((s, i) => (
-          <button key={s.id} disabled={activateScene.isPending} onClick={() => activateScene.mutate(s.id)}>
-            <span className={`scene-icon s${i}`}>
-              <Film />
+          <button className="grid min-h-14.5 grid-cols-[32px_1fr] items-center gap-x-2 gap-y-0.5 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-3 text-left shadow-sm transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-50" key={s.id} disabled={activateScene.isPending} onClick={() => activateScene.mutate(s.id)}>
+            <span className={`row-span-2 grid size-8 place-items-center rounded-md ${i === 0 ? "bg-amber-500/10 text-amber-500" : i === 1 ? "bg-violet-500/10 text-violet-500" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
+              <Film className="size-4" />
             </span>
-            <b>{s.name}</b>
-            <small>
+            <b className="text-[11px]">{s.name}</b>
+            <small className="text-[8px] text-[var(--text-muted)]">
               {s.actions.length ? `${s.actions.length} devices` : "Ready"}
             </small>
           </button>
         ))}
       </div>
       <SectionTitle title={t("home.roomContext")} action={t("home.allRooms")} actionTo="/rooms" />
-      <div className="room-grid">
+      <div className="grid grid-cols-5 gap-2 max-[1000px]:grid-cols-3 max-[450px]:grid-cols-2">
         {data.home.rooms
           .filter((r) => r.name !== "Outside")
           .map((r, i) => (
@@ -153,7 +153,7 @@ export default function Dashboard({
           ))}
       </div>
       <SectionTitle title={t("home.atGlance")} />
-      <div className="glance">
+      <div className="grid grid-cols-4 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm max-[1000px]:grid-cols-2">
         <Metric
           icon={<Lightbulb />}
           label="Lights"

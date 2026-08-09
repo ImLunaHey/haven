@@ -71,11 +71,11 @@ export default function Shell() {
     await markReadMutation.mutateAsync(item);
   };
   if (auth.isPending) {
-    return <div className="loading app-loading"><span /><span /><span /></div>;
+    return <div className="loading fixed inset-0 grid place-items-center" aria-label="Loading Haven"><span /><span /><span /></div>;
   }
   if (auth.isError) {
     return (
-      <div className="empty auth-unavailable">
+      <div className="empty mx-auto grid min-h-screen max-w-sm place-content-center px-5 text-center">
         <Radio />
         <h2>Haven is unavailable</h2>
         <p>The local service could not be reached.</p>
@@ -96,51 +96,58 @@ export default function Shell() {
     .slice(0, 2)
     .toUpperCase() || "H";
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <span>
+    <div className="grid min-h-screen max-w-full grid-cols-[216px_minmax(0,1fr)] overflow-x-clip max-[720px]:block">
+      <aside className="fixed inset-y-0 left-0 z-10 flex w-[216px] flex-col border-r border-[var(--separator)] bg-[var(--sidebar)] px-3 pb-3.5 max-[720px]:hidden">
+        <div className="-mx-3 mb-2.5 flex min-h-17 items-center gap-2.5 border-b border-[var(--separator)] px-4.5 text-sm font-bold">
+          <span className="grid size-7.5 place-items-center rounded-[7px] bg-[var(--accent)] text-white">
             <HomeIcon size={18} />
           </span>
-          <div className="brand-copy">
-            <b>Haven</b>
-            <small>Home control</small>
+          <div className="flex min-w-0 flex-col leading-tight">
+            <b className="text-[13px]">Haven</b>
+            <small className="mt-0.5 text-[8px] font-semibold uppercase tracking-[.65px] text-[var(--text-muted)]">Home control</small>
           </div>
         </div>
-        <nav aria-label="Desktop navigation">
+        <nav className="grid gap-0.5" aria-label="Desktop navigation">
           {nav.map(([Icon, label, to]) => (
             <NavLink
               key={label}
               to={to}
               end={to === "/"}
+              className={({ isActive }) =>
+                `flex min-h-9.5 items-center !gap-2.5 !rounded-md !px-2.5 !py-2 !text-xs font-medium no-underline transition-colors ${
+                  isActive
+                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                }`
+              }
             >
-              <Icon size={18} />
+              <Icon className="size-4" />
               <span>{t(`nav.${label}`)}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="profile">
-          <div>{initials}</div>
-          <span>
-            <b>{currentUser?.name ?? data?.home.name ?? "Haven"}</b>
-            <small>{currentUser ? `Home ${currentUser.role}` : "Local home"}</small>
+        <div className="mt-auto flex items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-2">
+          <div className="grid size-7.5 shrink-0 place-items-center rounded-md bg-[#20242a] text-[10px] text-white">{initials}</div>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <b className="truncate text-[11px]">{currentUser?.name ?? data?.home.name ?? "Haven"}</b>
+            <small className="truncate text-[9px] capitalize text-[var(--text-muted)]">{currentUser ? `Home ${currentUser.role}` : "Local home"}</small>
           </span>
-          <ChevronRight size={16} />
+          <ChevronRight className="size-4 text-[var(--text-muted)]" />
         </div>
       </aside>
-      <main>
-        <div className="mobile-head">
-          <span className="mobile-brand">
-            <HomeIcon />
+      <main className="col-start-2 w-full max-w-[1600px] px-[clamp(24px,3.2vw,48px)] pb-14 pt-7.5 max-[720px]:px-2.5 max-[720px]:pb-[calc(74px+env(safe-area-inset-bottom))] max-[720px]:pt-0">
+        <div className="sticky top-0 z-20 -mx-2.5 mb-2.5 hidden h-12 items-center justify-between border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--canvas)_90%,transparent)] px-3.5 backdrop-blur-lg max-[720px]:flex">
+          <span className="grid size-6 place-items-center rounded-md bg-[var(--accent)] text-white">
+            <HomeIcon className="size-3.5" />
           </span>
-          <b>{mobileTitle}</b>
-          <span className={connected ? "live" : "offline"} />
+          <b className="text-xs font-semibold">{mobileTitle}</b>
+          <span className={`size-2 rounded-full ${connected ? "bg-emerald-500" : "bg-amber-500"}`} />
         </div>
         {notice && (
-          <div className="toast">
-            <Bell />
-            <span>
-              <b>Haven</b>
+          <div className="fixed right-6 top-5 z-30 flex w-[min(350px,calc(100vw-32px))] items-center gap-3 rounded-lg border border-[#34383f] bg-[#1a1c20f2] px-4 py-3 text-white shadow-xl backdrop-blur-xl max-[720px]:right-4">
+            <Bell className="size-5 text-[#69a0ff]" />
+            <span className="flex flex-col text-xs">
+              <b className="mb-0.5 text-[10px] text-[#a9b9d1]">Haven</b>
               {notice}
             </span>
           </div>
@@ -203,14 +210,21 @@ export default function Shell() {
             <span />
           </div>
         )}
-        <nav className="mobile-tabs" aria-label="Primary navigation">
+        <nav className="fixed inset-x-0 bottom-0 z-30 hidden grid-cols-6 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:grid" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
               ["home", "rooms", "automations", "energy", "network", "settings"].includes(label),
             )
             .map(([Icon, label, to]) => (
-            <NavLink key={label} to={to} end={to === "/"}>
-              <Icon />
+            <NavLink
+              key={label}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) =>
+                `flex !min-h-11 min-w-0 flex-col items-center justify-center !gap-0.5 !rounded-md !px-0.5 !py-1 !text-[8px] no-underline ${isActive ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-muted)]"}`
+              }
+            >
+              <Icon className="size-4.5" />
               <span>{t(`nav.${label}`)}</span>
             </NavLink>
           ))}
@@ -219,50 +233,48 @@ export default function Shell() {
       {notificationOpen && (
         <>
           <button
-            className="drawer-scrim"
+            className="fixed inset-0 z-[39] border-0 bg-[#10182736] backdrop-blur-[2px]"
             aria-label="Close notifications"
             onClick={() => setNotificationOpen(false)}
           />
-          <aside className="notification-drawer">
-            <div className="drawer-head">
+          <aside className="fixed inset-y-0 right-0 z-40 w-[min(420px,100vw)] border-l border-[var(--separator)] bg-[var(--canvas)] p-6 shadow-[-12px_0_32px_#1118271a]">
+            <div className="flex items-center justify-between px-0.5 pb-5 pt-1">
               <div>
-                <h2>Notifications</h2>
-                <p>Recent moments from your home</p>
+                <h2 className="m-0 text-2xl">Notifications</h2>
+                <p className="mb-0 mt-1 text-xs text-[var(--text-muted)]">Recent moments from your home</p>
               </div>
-              <button onClick={() => setNotificationOpen(false)}>
-                <X />
+              <button className="grid size-9 place-items-center rounded-md border-0 bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={() => setNotificationOpen(false)}>
+                <X className="size-4.5" />
               </button>
             </div>
-            <div className="notification-list">
+            <div className="grid gap-2">
               {notifications.length ? (
                 notifications.map((item) => (
                   <button
                     key={item.id}
-                    className={
-                      item.read ? "notification-item read" : "notification-item"
-                    }
+                    className={`relative flex w-full items-center gap-3 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-3.5 text-left ${item.read ? "opacity-65" : ""}`}
                     onClick={() => markRead(item)}
                   >
-                    <span>
-                      <Bell />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]">
+                      <Bell className="size-4" />
                     </span>
-                    <div>
-                      <b>{item.message}</b>
-                      <small>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <b className="text-xs">{item.message}</b>
+                      <small className="mt-1 text-[10px] text-[var(--text-muted)]">
                         {new Date(item.created_at).toLocaleString([], {
                           dateStyle: "medium",
                           timeStyle: "short",
                         })}
                       </small>
                     </div>
-                    {!item.read && <i />}
+                    {!item.read && <i className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" />}
                   </button>
                 ))
               ) : (
-                <div className="drawer-empty">
-                  <Check />
+                <div className="grid place-items-center px-5 py-20 text-center text-[var(--text-muted)]">
+                  <Check className="mb-3 size-9 text-emerald-500" />
                   <b>All quiet</b>
-                  <p>There are no notifications yet.</p>
+                  <p className="mt-2 text-xs">There are no notifications yet.</p>
                 </div>
               )}
             </div>
