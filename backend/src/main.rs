@@ -326,12 +326,13 @@ async fn main() -> anyhow::Result<()> {
     } else {
         snapshot.activity
     };
+    let initial_away_period = quiet_period_label(config.household.away_grace_seconds);
     let initial_context = snapshot.context.unwrap_or(HouseholdContext {
         mode: HouseholdMode::Home,
         occupied_rooms: vec![],
         people: vec![],
         evidence: "Presence sensors are warming up.".into(),
-        next_action: "Haven will switch to Away after 15 quiet minutes.".into(),
+        next_action: format!("Haven will switch to Away after {initial_away_period} of quiet."),
         since: Utc::now(),
         manual_until: None,
     });
@@ -4173,11 +4174,11 @@ async fn transition_mode(
 ) {
     let previous = s.context.read().await.mode.clone();
     if previous == mode && manual_until.is_none() {
-        let next_action = automatic_context_next_action(&mode);
+        let next_action = automatic_context_next_action(&mode, &s.config.load().household);
         update_context_observation(s, occupied_rooms, people, evidence, next_action).await;
         return;
     }
-    let next_action = automatic_context_next_action(&mode);
+    let next_action = automatic_context_next_action(&mode, &s.config.load().household);
     let context = HouseholdContext {
         mode: mode.clone(),
         occupied_rooms,
@@ -4201,14 +4202,19 @@ async fn transition_mode(
     evaluate_household_mode_transition(s, &previous, &mode).await;
 }
 
-fn automatic_context_next_action(mode: &HouseholdMode) -> String {
+fn automatic_context_next_action(
+    mode: &HouseholdMode,
+    household: &config::HouseholdConfig,
+) -> String {
     match mode {
-        HouseholdMode::Home => "Haven will adapt as presence moves between rooms.",
-        HouseholdMode::Away => "Haven is watching for unexpected activity and your return.",
-        HouseholdMode::Night => "Quiet-hour routines remain active until 06:00 UTC.",
-        HouseholdMode::Holiday => "Holiday mode remains active until its override expires.",
+        HouseholdMode::Home => "Haven will adapt as presence moves between rooms.".into(),
+        HouseholdMode::Away => "Haven is watching for unexpected activity and your return.".into(),
+        HouseholdMode::Night => format!(
+            "Quiet-hour routines remain active until {:02}:00 UTC.",
+            household.quiet_hours_end
+        ),
+        HouseholdMode::Holiday => "Holiday mode remains active until its override expires.".into(),
     }
-    .to_string()
 }
 
 async fn update_context_observation(
@@ -6197,6 +6203,24 @@ mod tests {
         assert_eq!(
             household_presence_evidence(&["Lounge".into()], &[]),
             "Presence is active in Lounge."
+        );
+    }
+
+    #[test]
+    fn context_timing_copy_comes_from_household_config() {
+        let household = config::HouseholdConfig {
+            away_grace_seconds: 1_200,
+            quiet_hours_end: 7,
+            ..config::HouseholdConfig::default()
+        };
+
+        assert_eq!(
+            quiet_period_label(household.away_grace_seconds),
+            "20 minutes"
+        );
+        assert_eq!(
+            automatic_context_next_action(&HouseholdMode::Night, &household),
+            "Quiet-hour routines remain active until 07:00 UTC."
         );
     }
 
