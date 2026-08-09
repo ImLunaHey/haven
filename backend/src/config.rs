@@ -226,6 +226,66 @@ pub struct BluetoothConfig {
     pub adapter: String,
     pub active_scan: bool,
     pub keys: HashMap<String, String>,
+    pub gatt_devices: Vec<BluetoothGattDeviceConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct BluetoothGattDeviceConfig {
+    pub address: String,
+    pub name: String,
+    pub poll_seconds: u64,
+    pub characteristics: Vec<BluetoothGattCharacteristicConfig>,
+}
+
+impl Default for BluetoothGattDeviceConfig {
+    fn default() -> Self {
+        Self {
+            address: String::new(),
+            name: "Bluetooth device".into(),
+            poll_seconds: 30,
+            characteristics: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct BluetoothGattCharacteristicConfig {
+    pub uuid: String,
+    pub kind: crate::domain::CapabilityKind,
+    pub format: BluetoothGattValueFormat,
+    pub scale: f64,
+    pub offset: f64,
+    pub unit: String,
+    pub writable: bool,
+}
+
+impl Default for BluetoothGattCharacteristicConfig {
+    fn default() -> Self {
+        Self {
+            uuid: String::new(),
+            kind: crate::domain::CapabilityKind::Count,
+            format: BluetoothGattValueFormat::Uint8,
+            scale: 1.0,
+            offset: 0.0,
+            unit: String::new(),
+            writable: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BluetoothGattValueFormat {
+    Boolean,
+    Uint8,
+    Uint16Le,
+    Int16Le,
+    Uint32Le,
+    Int32Le,
+    Float32Le,
+    Utf8,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -249,6 +309,7 @@ impl Default for BluetoothConfig {
             adapter: "auto".into(),
             active_scan: false,
             keys: HashMap::new(),
+            gatt_devices: Vec::new(),
         }
     }
 }
@@ -607,6 +668,28 @@ impl Config {
                 hex::decode(key).is_ok_and(|bytes| bytes.len() == 16),
                 "bluetooth key for {address} must contain exactly 32 hexadecimal characters"
             );
+        }
+        let mut gatt_addresses = std::collections::HashSet::new();
+        for device in &self.bluetooth.gatt_devices {
+            anyhow::ensure!(
+                !device.address.trim().is_empty()
+                    && !device.name.trim().is_empty()
+                    && (5..=3_600).contains(&device.poll_seconds),
+                "Bluetooth GATT devices require address, name, and a poll interval between 5 and 3600 seconds"
+            );
+            anyhow::ensure!(
+                gatt_addresses.insert(device.address.to_ascii_lowercase()),
+                "Bluetooth GATT device addresses must be unique"
+            );
+            for characteristic in &device.characteristics {
+                anyhow::ensure!(
+                    uuid::Uuid::parse_str(&characteristic.uuid).is_ok()
+                        && characteristic.scale.is_finite()
+                        && characteristic.offset.is_finite()
+                        && characteristic.unit.len() <= 24,
+                    "Bluetooth GATT characteristics require a UUID, finite codec values, and a short unit"
+                );
+            }
         }
         Ok(())
     }

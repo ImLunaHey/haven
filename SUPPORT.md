@@ -54,7 +54,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery and hot-reloaded configuration |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
-| Active BLE devices | ❌ | ✅ | GATT connection pool and per-device codecs pending |
+| Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
 | MQTT | 🟡 | ✅ | Live Mosquitto round trip verifies hot-reloaded broker sessions, Home Assistant discovery/config, base-topic expansion, explicit availability, state ingestion and commands for typed sensor/binary classes, buttons and compound devices. Vacuum activity/actions/fan speed/segment jobs and lawn-mower activity/per-action topics have contract tests; arbitrary Jinja templates and live cleaner hardware verification remain |
 | UniFi Network PoE | ✅ | ✅ | Verified against the local console: active PoE ports feed device/room energy as internal loads, reconcile client names, and never appear as fake devices. The isolated `poe_power` response is undocumented and therefore version-sensitive |

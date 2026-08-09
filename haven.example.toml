@@ -119,6 +119,24 @@ enabled = false
 adapter = "auto"
 active_scan = false
 
+# Active GATT devices are explicit: Haven will never connect to every nearby
+# Bluetooth peripheral. With no characteristic list, standard Environmental
+# Sensing and Battery Service values are discovered automatically.
+# [[bluetooth.gatt_devices]]
+# address = "AA:BB:CC:DD:EE:FF"
+# name = "Bedroom air sensor"
+# poll_seconds = 30
+#
+# Proprietary characteristics can be described without adding a protocol to UI.
+# [[bluetooth.gatt_devices.characteristics]]
+# uuid = "00002a6e-0000-1000-8000-00805f9b34fb"
+# kind = "temperature"
+# format = "int16_le"
+# scale = 0.01
+# offset = 0.0
+# unit = "°C"
+# writable = false
+
 [adapters]
 # Enables the protocol-neutral driver/proxy ingestion API. Generate a long random token.
 enabled = false

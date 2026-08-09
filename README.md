@@ -4,7 +4,7 @@ Haven is a local-first smart-home platform that models the physical home rather 
 
 See [SUPPORT.md](SUPPORT.md) for the maintained Haven versus Home Assistant compatibility matrix. It deliberately distinguishes a modelled capability from a working hardware transport.
 
-External drivers and remote scanners use the documented bidirectional [adapter API](docs/ADAPTER_API.md).
+External drivers and remote scanners use the documented bidirectional [adapter API](docs/ADAPTER_API.md). Native Bluetooth supports passive BTHome plus explicit active GATT sessions; standard environmental and battery characteristics work automatically, while proprietary read/write characteristics use hot-reloaded typed codecs from `haven.toml`.
 
 For a portable real-device setup, see the
 [apartment hardware test kit](docs/APARTMENT_TEST_KIT.md). It separates the
