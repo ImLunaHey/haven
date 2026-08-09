@@ -2,6 +2,7 @@
 import type { BluetoothIntegrationSettings } from "./BluetoothIntegrationSettings";
 import type { HomeKitIntegrationSettings } from "./HomeKitIntegrationSettings";
 import type { MatterIntegrationSettings } from "./MatterIntegrationSettings";
+import type { ZWaveIntegrationSettings } from "./ZWaveIntegrationSettings";
 import type { ZigbeeIntegrationSettings } from "./ZigbeeIntegrationSettings";
 
-export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, };
+export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, };

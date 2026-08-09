@@ -15,6 +15,8 @@ export const queryKeys = {
   integrationSettings: ["integration-settings"] as const,
   matterCommissioning: ["matter-commissioning"] as const,
   homeKitController: ["homekit-controller"] as const,
+  zWaveController: ["zwave-controller"] as const,
+  zWaveBackup: ["zwave-backup"] as const,
   zigbeeCommissioning: ["zigbee-commissioning"] as const,
   zigbeeBackup: ["zigbee-backup"] as const,
   zigbeeOtaRoot: ["zigbee-ota"] as const,

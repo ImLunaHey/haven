@@ -14,6 +14,7 @@ export function useUpdateIntegrationSettings() {
       void client.invalidateQueries({ queryKey: queryKeys.health });
       void client.invalidateQueries({ queryKey: queryKeys.matterCommissioning });
       void client.invalidateQueries({ queryKey: queryKeys.zigbeeCommissioning });
+      void client.invalidateQueries({ queryKey: queryKeys.zWaveController });
       void client.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
     },
   });

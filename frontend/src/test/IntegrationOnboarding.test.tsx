@@ -9,6 +9,7 @@ import IntegrationOnboarding from "../components/IntegrationOnboarding";
 import MatterIntegrationForm from "../components/MatterIntegrationForm";
 import HomeKitIntegrationForm from "../components/HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "../components/ZigbeeIntegrationForm";
+import ZWaveIntegrationForm from "../components/ZWaveIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -45,6 +46,7 @@ const settings: IntegrationSettings = {
     wifi_credentials_configured: false,
   },
   homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
+  zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -65,13 +67,14 @@ describe("native integration onboarding", () => {
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "homekit", name: "HomeKit Controller", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "zwave", name: "Z-Wave controller", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 4 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 5 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -82,6 +85,14 @@ describe("native integration onboarding", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /Native HomeKit Controller/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save HomeKit setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "homekit", enabled: true, pairing_storage: "data/homekit/controller.json" }));
+  });
+
+  it("enables the supervised Z-Wave radio without exposing security keys", async () => {
+    renderWithQuery(<ZWaveIntegrationForm settings={settings.zwave} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Direct Z-Wave controller/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Z-Wave setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "zwave", enabled: true, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache" }));
+    expect(screen.queryByDisplayValue(/^[a-f0-9]{32}$/)).not.toBeInTheDocument();
   });
 
   it("enables Bluetooth and active discovery through the config mutation", async () => {

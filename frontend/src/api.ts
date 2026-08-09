@@ -58,6 +58,11 @@ import type {
   MatterCommissionInput,
   HomeKitControllerStatus,
   HomeKitPairInput,
+  ZWaveControllerStatus,
+  ZWaveOperationInput,
+  ZWaveBackupStatus,
+  ZWaveNetworkBackup,
+  RestoreZWaveNetworkInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -171,6 +176,30 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  zWaveController: () => request<ZWaveControllerStatus>("/api/integrations/zwave"),
+  operateZWave: (input: ZWaveOperationInput) =>
+    request<ZWaveControllerStatus>("/api/integrations/zwave", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  zWaveBackupStatus: () => request<ZWaveBackupStatus>("/api/integrations/zwave/backup"),
+  createZWaveBackup: () =>
+    request<ZWaveBackupStatus>("/api/integrations/zwave/backup", { method: "POST" }),
+  exportZWaveBackup: async () => {
+    const backup = await request<ZWaveNetworkBackup>("/api/integrations/zwave/backup/export");
+    return new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  },
+  restoreZWaveBackup: async (file: File) => {
+    const backup = JSON.parse(await file.text()) as ZWaveNetworkBackup;
+    const input: RestoreZWaveNetworkInput = {
+      confirmation: "RESTORE Z-WAVE NETWORK",
+      backup,
+    };
+    return request<ZWaveControllerStatus>("/api/integrations/zwave/backup", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  },
   zigbeeCommissioning: () =>
     request<ZigbeeCommissioningStatus>("/api/integrations/zigbee/commissioning"),
   startZigbeeCommissioning: (input: StartZigbeeCommissioningInput) =>

@@ -1,4 +1,4 @@
-import { Bluetooth, Check, ChevronRight, Cpu, HousePlug, LoaderCircle, RadioTower, Unplug, X } from "lucide-react";
+import { Bluetooth, Check, ChevronRight, Cpu, HousePlug, LoaderCircle, Radio, RadioTower, Unplug, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -6,14 +6,16 @@ import BluetoothIntegrationForm from "./BluetoothIntegrationForm";
 import MatterIntegrationForm from "./MatterIntegrationForm";
 import HomeKitIntegrationForm from "./HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "./ZigbeeIntegrationForm";
+import ZWaveIntegrationForm from "./ZWaveIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
   { id: "zigbee" as const, name: "Zigbee", summary: "Direct coordinator, sensors, lights and energy", icon: RadioTower },
   { id: "matter" as const, name: "Matter", summary: "Apple Home multi-admin, Thread and Wi-Fi", icon: Cpu },
   { id: "homekit" as const, name: "HomeKit", summary: "Direct local HAP accessories over IP and Bluetooth", icon: HousePlug },
+  { id: "zwave" as const, name: "Z-Wave", summary: "Direct USB radio with S2, SmartStart and Long Range", icon: Radio },
 ];
 
 export default function IntegrationOnboarding() {
@@ -96,6 +98,7 @@ export default function IntegrationOnboarding() {
             {selected === "zigbee" && <ZigbeeIntegrationForm settings={settings.zigbee} onCancel={close} onSaved={close} />}
             {selected === "matter" && <MatterIntegrationForm settings={settings.matter} onCancel={close} onSaved={close} />}
             {selected === "homekit" && <HomeKitIntegrationForm settings={settings.homekit} onCancel={close} onSaved={close} />}
+            {selected === "zwave" && <ZWaveIntegrationForm settings={settings.zwave} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

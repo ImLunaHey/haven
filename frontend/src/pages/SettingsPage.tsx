@@ -17,6 +17,7 @@ import NotificationDeliverySettings from "../components/NotificationDeliverySett
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
 import MatterCommissioningPanel from "../components/MatterCommissioningPanel";
 import HomeKitCommissioningPanel from "../components/HomeKitCommissioningPanel";
+import ZWaveCommissioningPanel from "../components/ZWaveCommissioningPanel";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
@@ -101,6 +102,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           {integrations.data?.zigbee.enabled && <ZigbeeCommissioningPanel />}
           {integrations.data?.matter.enabled && <MatterCommissioningPanel />}
           {integrations.data?.homekit.enabled && <HomeKitCommissioningPanel />}
+          {integrations.data?.zwave.enabled && <ZWaveCommissioningPanel />}
           <NativeDiscovery rooms={rooms} />
         </section>
         <section className="panel settings-section">
