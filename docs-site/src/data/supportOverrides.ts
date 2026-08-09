@@ -254,6 +254,86 @@ export const supportOverrides = {
     summary: "API-key and device-ID routes deliver titled Join pushes.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  sonarr: {
+    level: "supported",
+    summary: "Direct v3 API polling publishes connectivity, version and branch through Haven's state pipeline.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  radarr: {
+    level: "supported",
+    summary: "Direct v3 API polling publishes connectivity, version and branch through Haven's state pipeline.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  lidarr: {
+    level: "supported",
+    summary: "Direct v3 API polling publishes connectivity, version and branch through Haven's state pipeline.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  sabnzbd: {
+    level: "supported",
+    summary: "Direct API polling publishes queue status, item count and download rate.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  tautulli: {
+    level: "supported",
+    summary: "Direct API polling publishes active stream count and total bandwidth.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  octoprint: {
+    level: "supported",
+    summary: "Direct authenticated API polling publishes server and API versions.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  immich: {
+    level: "supported",
+    summary: "Direct authenticated API polling publishes Immich server version and connectivity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  nextcloud: {
+    level: "supported",
+    summary: "Direct local status polling publishes version, connectivity and maintenance state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  proxmoxve: {
+    level: "supported",
+    summary: "Direct API-token polling publishes Proxmox VE version and release state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  portainer: {
+    level: "supported",
+    summary: "Direct local API polling publishes instance connectivity and version with optional API-key auth.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  glances: {
+    level: "supported",
+    summary: "Direct v4 API polling publishes host identity, uptime, CPU and memory use.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  pi_hole: {
+    level: "supported",
+    summary: "Direct API polling publishes filtering status, DNS query count and blocked percentage.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  adguard: {
+    level: "supported",
+    summary: "Direct authenticated API polling publishes DNS request and blocked-query totals.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  github: {
+    level: "supported",
+    summary: "Direct repository API polling publishes identity, open issues and last update.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  gitlab_ci: {
+    level: "supported",
+    summary: "Direct project API polling publishes identity, open issues and last activity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  uptime_kuma: {
+    level: "supported",
+    summary: "Direct Prometheus polling publishes monitor totals and problem state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   jellyfin: {
     level: "supported",
     summary:

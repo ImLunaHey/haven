@@ -114,6 +114,22 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Mastodon | ✅ | ✅ | Instance URL and access-token routes publish notification statuses through the Mastodon API |
 | Prowl | ✅ | ✅ | API-key routes deliver titled Prowl notifications |
 | Joaoapps Join | ✅ | ✅ | API-key and device-ID routes deliver titled Join pushes |
+| Sonarr | ✅ | ✅ | Direct v3 API polling publishes connectivity, version and branch through the device/state pipeline |
+| Radarr | ✅ | ✅ | Direct v3 API polling publishes connectivity, version and branch through the device/state pipeline |
+| Lidarr | ✅ | ✅ | Direct v3 API polling publishes connectivity, version and branch through the device/state pipeline |
+| SABnzbd | ✅ | ✅ | Direct API polling publishes queue status, item count and download rate |
+| Tautulli | ✅ | ✅ | Direct API polling publishes active stream count and total bandwidth |
+| OctoPrint | ✅ | ✅ | Direct API polling publishes server and API versions with authenticated health |
+| Immich | ✅ | ✅ | Direct API polling publishes server version and authenticated connectivity |
+| Nextcloud | ✅ | ✅ | Direct local status polling publishes version, connectivity and maintenance state |
+| Proxmox VE | ✅ | ✅ | Direct API-token polling publishes platform version and release state |
+| Portainer | ✅ | ✅ | Direct local API polling publishes instance connectivity and version with optional API-key auth |
+| Glances | ✅ | ✅ | Direct v4 API polling publishes host identity, uptime, CPU and memory use |
+| Pi-hole | ✅ | ✅ | Direct API polling publishes filtering status, DNS query count and blocked percentage |
+| AdGuard Home | ✅ | ✅ | Direct authenticated API polling publishes DNS request and blocked-query totals |
+| GitHub | ✅ | ✅ | Direct repository API polling publishes identity, open issues and last update with optional token auth |
+| GitLab CI | ✅ | ✅ | Direct project API polling publishes identity, open issues and last activity with optional token auth |
+| Uptime Kuma | ✅ | ✅ | Direct Prometheus polling publishes monitor totals and problem state |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

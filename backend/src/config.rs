@@ -28,6 +28,7 @@ pub struct Config {
     pub nut: NutConfig,
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
+    pub services: ServiceMonitorConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -36,6 +37,71 @@ pub struct Config {
     pub adapters: AdapterConfig,
     pub devices: DeviceConfig,
     pub schedules: Vec<ScheduleConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct ServiceMonitorConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub targets: Vec<ServiceTargetConfig>,
+}
+
+impl Default for ServiceMonitorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 60,
+            targets: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ServiceTargetConfig {
+    pub id: String,
+    pub name: String,
+    pub kind: ServiceKind,
+    pub base_url: String,
+    pub token: String,
+    pub username: String,
+    pub password: String,
+}
+
+impl Default for ServiceTargetConfig {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            kind: ServiceKind::Nextcloud,
+            base_url: String::new(),
+            token: String::new(),
+            username: String::new(),
+            password: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceKind {
+    Sonarr,
+    Radarr,
+    Lidarr,
+    Sabnzbd,
+    Tautulli,
+    Octoprint,
+    Immich,
+    Nextcloud,
+    Proxmoxve,
+    Portainer,
+    Glances,
+    PiHole,
+    Adguard,
+    Github,
+    GitlabCi,
+    UptimeKuma,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1016,6 +1082,68 @@ impl Config {
             }
         }
         anyhow::ensure!(
+            (10..=86_400).contains(&self.services.poll_seconds),
+            "{}: services.poll_seconds must be between 10 and 86400",
+            path.display()
+        );
+        let mut service_ids = std::collections::HashSet::new();
+        for target in &self.services.targets {
+            let url = reqwest::Url::parse(&target.base_url).ok();
+            anyhow::ensure!(
+                !target.id.is_empty()
+                    && target.id.len() <= 64
+                    && target
+                        .id
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric()
+                            || "_-".contains(character))
+                    && service_ids.insert(target.id.to_ascii_lowercase())
+                    && !target.name.trim().is_empty()
+                    && target.name.len() <= 100
+                    && target.base_url.len() <= 2_048
+                    && target.token.len() <= 2_048
+                    && target.username.len() <= 256
+                    && target.password.len() <= 2_048
+                    && url.is_some_and(|url| {
+                        matches!(url.scheme(), "http" | "https")
+                            && url.username().is_empty()
+                            && url.password().is_none()
+                    }),
+                "{}: service targets require unique safe IDs, names and credential-free HTTP(S) URLs",
+                path.display()
+            );
+            if self.services.enabled {
+                let has_token = !target.token.trim().is_empty();
+                let has_credentials =
+                    !target.username.trim().is_empty() && !target.password.trim().is_empty();
+                let authenticated = match target.kind {
+                    ServiceKind::Sonarr
+                    | ServiceKind::Radarr
+                    | ServiceKind::Lidarr
+                    | ServiceKind::Sabnzbd
+                    | ServiceKind::Tautulli
+                    | ServiceKind::Octoprint
+                    | ServiceKind::Immich
+                    | ServiceKind::Proxmoxve => has_token,
+                    ServiceKind::Adguard => has_credentials,
+                    ServiceKind::Nextcloud
+                    | ServiceKind::Portainer
+                    | ServiceKind::Glances
+                    | ServiceKind::PiHole
+                    | ServiceKind::Github
+                    | ServiceKind::GitlabCi
+                    | ServiceKind::UptimeKuma => true,
+                };
+                anyhow::ensure!(
+                    authenticated,
+                    "{}: enabled {:?} service '{}' is missing required credentials",
+                    path.display(),
+                    target.kind,
+                    target.id
+                );
+            }
+        }
+        anyhow::ensure!(
             (3..=20).contains(&self.auth.max_attempts),
             "{}: auth.max_attempts must be between 3 and 20",
             path.display()
@@ -1852,6 +1980,44 @@ token = "account-sid""#,
         )
         .expect("valid TOML shape");
         assert!(incomplete.validate(Path::new("test.toml")).is_err());
+    }
+
+    #[test]
+    fn native_service_targets_are_hot_reloadable_and_validated() {
+        let configured: Config = toml::from_str(
+            r#"[services]
+enabled = true
+poll_seconds = 30
+
+[[services.targets]]
+id = "sonarr"
+name = "Sonarr"
+kind = "sonarr"
+base_url = "http://10.0.0.20:8989"
+token = "api-key"
+
+[[services.targets]]
+id = "nextcloud"
+name = "Nextcloud"
+kind = "nextcloud"
+base_url = "https://cloud.example.test""#,
+        )
+        .expect("valid service config");
+        assert_eq!(configured.services.targets.len(), 2);
+        assert!(configured.validate(Path::new("test.toml")).is_ok());
+
+        let missing_token: Config = toml::from_str(
+            r#"[services]
+enabled = true
+
+[[services.targets]]
+id = "sonarr"
+name = "Sonarr"
+kind = "sonarr"
+base_url = "http://10.0.0.20:8989""#,
+        )
+        .expect("valid TOML shape");
+        assert!(missing_token.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]

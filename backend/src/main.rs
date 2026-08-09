@@ -98,6 +98,7 @@ struct AppState {
     wake_on_lan_status: Arc<RwLock<String>>,
     system_monitor_status: Arc<RwLock<String>>,
     local_sensors_status: Arc<RwLock<String>>,
+    service_monitor_status: Arc<RwLock<String>>,
     weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
     media: Arc<RwLock<MediaOverview>>,
     media_library: Arc<RwLock<Vec<MediaItem>>>,
@@ -453,6 +454,7 @@ async fn main() -> anyhow::Result<()> {
         wake_on_lan_status: Arc::new(RwLock::new("disabled".into())),
         system_monitor_status: Arc::new(RwLock::new("disabled".into())),
         local_sensors_status: Arc::new(RwLock::new("disabled".into())),
+        service_monitor_status: Arc::new(RwLock::new("disabled".into())),
         weather_forecast: Arc::new(RwLock::new(None)),
         media: Arc::new(RwLock::new(MediaOverview {
             status: "disabled".into(),
@@ -544,6 +546,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(wake_on_lan_adapter(state.clone()));
     tokio::spawn(system_monitor_adapter(state.clone()));
     tokio::spawn(local_sensors_adapter(state.clone()));
+    tokio::spawn(service_monitor_adapter(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
     tokio::spawn(resume_pending_automations(state.clone()));
     let protected = Router::new()
@@ -1394,12 +1397,13 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
     let wake_on_lan = s.wake_on_lan_status.read().await.clone();
     let system_monitor = s.system_monitor_status.read().await.clone();
     let local_sensors = s.local_sensors_status.read().await.clone();
+    let services = s.service_monitor_status.read().await.clone();
     let zigbee = s.zigbee.integration_status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"moon":moon,"uptime":local_sensor_health(config.local_sensors.enabled && config.local_sensors.uptime, &local_sensors),"local_ip":local_sensor_health(config.local_sensors.enabled && config.local_sensors.local_ip, &local_sensors),"cpuspeed":local_sensor_health(config.local_sensors.enabled && config.local_sensors.cpu_speed, &local_sensors),"season":local_sensor_health(config.local_sensors.enabled && config.local_sensors.season, &local_sensors),"version":local_sensor_health(config.local_sensors.enabled && config.local_sensors.version, &local_sensors),"worldclock":local_sensor_health(config.local_sensors.enabled && !config.local_sensors.worldclocks.is_empty(), &local_sensors),"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
+        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"moon":moon,"uptime":local_sensor_health(config.local_sensors.enabled && config.local_sensors.uptime, &local_sensors),"local_ip":local_sensor_health(config.local_sensors.enabled && config.local_sensors.local_ip, &local_sensors),"cpuspeed":local_sensor_health(config.local_sensors.enabled && config.local_sensors.cpu_speed, &local_sensors),"season":local_sensor_health(config.local_sensors.enabled && config.local_sensors.season, &local_sensors),"version":local_sensor_health(config.local_sensors.enabled && config.local_sensors.version, &local_sensors),"worldclock":local_sensor_health(config.local_sensors.enabled && !config.local_sensors.worldclocks.is_empty(), &local_sensors),"services":services,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
     )
 }
 
@@ -9013,6 +9017,99 @@ async fn local_sensors_adapter(state: AppState) {
                 }
                 *state.local_sensors_status.write().await = if failures == 0 {
                     "connected"
+                } else {
+                    "degraded"
+                }
+                .into();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+async fn service_monitor_adapter(state: AppState) {
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+    {
+        Ok(client) => client,
+        Err(error) => {
+            tracing::error!(%error, "could not create service monitor HTTP client");
+            *state.service_monitor_status.write().await = "error".into();
+            return;
+        }
+    };
+    let mut previous = None;
+    let mut last_poll: Option<Instant> = None;
+    loop {
+        let config = state.config.load().services.clone();
+        let changed = previous.as_ref() != Some(&config);
+        previous = Some(config.clone());
+        if changed || !config.enabled {
+            let addresses = config
+                .targets
+                .iter()
+                .map(|target| {
+                    format!(
+                        "service:{}:{}",
+                        integrations::service_monitor::domain(target.kind),
+                        target.id
+                    )
+                })
+                .collect::<HashSet<_>>();
+            state.discoveries.write().await.retain(|device| {
+                !device.address.starts_with("service:") || addresses.contains(&device.address)
+            });
+        }
+        if !config.enabled || config.targets.is_empty() {
+            *state.service_monitor_status.write().await = "disabled".into();
+        } else {
+            let due = changed
+                || last_poll.is_none_or(|last| {
+                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
+                });
+            if due {
+                last_poll = Some(Instant::now());
+                let polls = config.targets.iter().map(|target| {
+                    let client = client.clone();
+                    async move {
+                        (
+                            target,
+                            integrations::service_monitor::poll(&client, target).await,
+                        )
+                    }
+                });
+                let mut failures = 0_usize;
+                for (target, result) in futures::future::join_all(polls).await {
+                    match result {
+                        Ok(sample) => {
+                            ingest_observations_with_metadata(
+                                &state,
+                                &format!("service:{}:{}", sample.protocol, target.id),
+                                &target.name,
+                                sample.protocol,
+                                None,
+                                Some(sample.manufacturer.into()),
+                                Some(sample.model.into()),
+                                sample.observations,
+                            )
+                            .await;
+                        }
+                        Err(error) => {
+                            failures += 1;
+                            tracing::warn!(
+                                service_id = %target.id,
+                                domain = integrations::service_monitor::domain(target.kind),
+                                %error,
+                                "service poll failed"
+                            );
+                        }
+                    }
+                }
+                *state.service_monitor_status.write().await = if failures == 0 {
+                    "connected"
+                } else if failures == config.targets.len() {
+                    "error"
                 } else {
                     "degraded"
                 }

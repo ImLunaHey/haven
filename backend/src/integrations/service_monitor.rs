@@ -1,0 +1,636 @@
+use anyhow::{Context, Result, bail};
+use reqwest::{Client, RequestBuilder, Url};
+use serde_json::Value;
+
+use crate::{
+    config::{ServiceKind, ServiceTargetConfig},
+    domain::{CapabilityKind, CapabilityValue},
+    integrations::ObservedCapability,
+};
+
+const MAX_RESPONSE_BYTES: usize = 1_048_576;
+
+#[derive(Debug, Clone)]
+pub struct ServiceSample {
+    pub protocol: &'static str,
+    pub manufacturer: &'static str,
+    pub model: &'static str,
+    pub observations: Vec<ObservedCapability>,
+}
+
+pub async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<ServiceSample> {
+    let (request, format) = request(client, target)?;
+    let response = request
+        .send()
+        .await
+        .with_context(|| format!("{} request failed", domain(target.kind)))?
+        .error_for_status()
+        .with_context(|| format!("{} returned an error response", domain(target.kind)))?;
+    let bytes = response.bytes().await.context("could not read response")?;
+    if bytes.len() > MAX_RESPONSE_BYTES {
+        bail!("service response exceeded {MAX_RESPONSE_BYTES} bytes");
+    }
+    let observations = match format {
+        ResponseFormat::Json => {
+            let value: Value = serde_json::from_slice(&bytes).context("invalid JSON response")?;
+            parse_json(target.kind, &value)
+        }
+        ResponseFormat::Text => parse_metrics(&String::from_utf8_lossy(&bytes)),
+    };
+    Ok(ServiceSample {
+        protocol: domain(target.kind),
+        manufacturer: manufacturer(target.kind),
+        model: model(target.kind),
+        observations,
+    })
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ResponseFormat {
+    Json,
+    Text,
+}
+
+fn request(
+    client: &Client,
+    target: &ServiceTargetConfig,
+) -> Result<(RequestBuilder, ResponseFormat)> {
+    use ServiceKind::*;
+    let mut url = endpoint(target, path(target.kind))?;
+    let mut request = client.get(url.clone());
+    let format = match target.kind {
+        Sonarr | Radarr | Lidarr => {
+            request = request.header("X-Api-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Sabnzbd => {
+            url.query_pairs_mut()
+                .append_pair("mode", "queue")
+                .append_pair("output", "json")
+                .append_pair("apikey", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Tautulli => {
+            url.query_pairs_mut()
+                .append_pair("cmd", "get_activity")
+                .append_pair("apikey", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Octoprint => {
+            request = request.header("X-Api-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Immich => {
+            request = request.header("x-api-key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Nextcloud | Glances => {
+            if !target.username.trim().is_empty() {
+                request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
+            }
+            ResponseFormat::Json
+        }
+        Proxmoxve => {
+            request = request.header("Authorization", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Portainer => {
+            if !target.token.trim().is_empty() {
+                request = request.header("X-API-Key", target.token.trim());
+            }
+            ResponseFormat::Json
+        }
+        PiHole => {
+            if !target.token.trim().is_empty() {
+                url.query_pairs_mut()
+                    .append_pair("auth", target.token.trim());
+                request = client.get(url);
+            }
+            ResponseFormat::Json
+        }
+        Adguard => {
+            request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
+            ResponseFormat::Json
+        }
+        Github => {
+            request = request.header("User-Agent", "Haven-home-automation");
+            if !target.token.trim().is_empty() {
+                request = request.bearer_auth(target.token.trim());
+            }
+            ResponseFormat::Json
+        }
+        GitlabCi => {
+            if !target.token.trim().is_empty() {
+                request = request.header("PRIVATE-TOKEN", target.token.trim());
+            }
+            ResponseFormat::Json
+        }
+        UptimeKuma => {
+            if !target.token.trim().is_empty() {
+                url.query_pairs_mut()
+                    .append_pair("api_key", target.token.trim());
+                request = client.get(url);
+            }
+            ResponseFormat::Text
+        }
+    };
+    Ok((request, format))
+}
+
+fn path(kind: ServiceKind) -> &'static str {
+    use ServiceKind::*;
+    match kind {
+        Sonarr | Radarr | Lidarr => "api/v3/system/status",
+        Sabnzbd => "api",
+        Tautulli => "api/v2",
+        Octoprint => "api/version",
+        Immich => "api/server/version",
+        Nextcloud => "status.php",
+        Proxmoxve => "api2/json/version",
+        Portainer => "api/status",
+        Glances => "api/4/all",
+        PiHole => "admin/api.php",
+        Adguard => "control/stats",
+        Github | GitlabCi => "",
+        UptimeKuma => "metrics",
+    }
+}
+
+fn endpoint(target: &ServiceTargetConfig, suffix: &str) -> Result<Url> {
+    let mut url = Url::parse(target.base_url.trim()).context("invalid service URL")?;
+    if suffix.is_empty() {
+        return Ok(url);
+    }
+    let mut path = url
+        .path_segments_mut()
+        .map_err(|()| anyhow::anyhow!("service URL cannot be a base URL"))?;
+    path.pop_if_empty();
+    for segment in suffix.split('/') {
+        path.push(segment);
+    }
+    drop(path);
+    Ok(url)
+}
+
+fn required_token(target: &ServiceTargetConfig) -> Result<&str> {
+    if target.token.trim().is_empty() {
+        bail!("missing API token");
+    }
+    Ok(target.token.trim())
+}
+
+fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
+    use ServiceKind::*;
+    let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
+    match kind {
+        Sonarr | Radarr | Lidarr => {
+            push_text(&mut result, value, &["/version"], CapabilityKind::Text);
+            push_text(
+                &mut result,
+                value,
+                &["/branch"],
+                CapabilityKind::Enumeration,
+            );
+        }
+        Sabnzbd => {
+            push_text(
+                &mut result,
+                value,
+                &["/queue/status"],
+                CapabilityKind::Enumeration,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/queue/noofslots"],
+                CapabilityKind::Count,
+                None,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/queue/kbpersec"],
+                CapabilityKind::DataRate,
+                Some("kB/s"),
+            );
+        }
+        Tautulli => {
+            push_number(
+                &mut result,
+                value,
+                &["/response/data/stream_count"],
+                CapabilityKind::Count,
+                None,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/response/data/total_bandwidth"],
+                CapabilityKind::DataRate,
+                Some("kb/s"),
+            );
+        }
+        Octoprint => {
+            push_text(&mut result, value, &["/server"], CapabilityKind::Text);
+            push_text(
+                &mut result,
+                value,
+                &["/api"],
+                CapabilityKind::SettingsRevision,
+            );
+        }
+        Immich => {
+            let version = ["major", "minor", "patch"]
+                .iter()
+                .filter_map(|key| value.get(key)?.as_u64())
+                .map(|part| part.to_string())
+                .collect::<Vec<_>>();
+            if version.len() == 3 {
+                result.push(text(CapabilityKind::Text, version.join(".")));
+            }
+        }
+        Nextcloud => {
+            push_text(
+                &mut result,
+                value,
+                &["/versionstring"],
+                CapabilityKind::Text,
+            );
+            if let Some(maintenance) = value.pointer("/maintenance").and_then(Value::as_bool) {
+                result.push(boolean(CapabilityKind::Problem, maintenance));
+            }
+        }
+        Proxmoxve => {
+            push_text(&mut result, value, &["/data/version"], CapabilityKind::Text);
+            push_text(
+                &mut result,
+                value,
+                &["/data/release"],
+                CapabilityKind::SettingsRevision,
+            );
+        }
+        Portainer => {
+            push_text(&mut result, value, &["/Version"], CapabilityKind::Text);
+            push_number(
+                &mut result,
+                value,
+                &["/InstanceID"],
+                CapabilityKind::Count,
+                None,
+            );
+        }
+        Glances => {
+            push_text(
+                &mut result,
+                value,
+                &["/system/hr_name", "/system/os_name"],
+                CapabilityKind::Text,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/uptime/seconds"],
+                CapabilityKind::Uptime,
+                Some("s"),
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/cpu/total"],
+                CapabilityKind::CpuUsage,
+                Some("%"),
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/mem/percent"],
+                CapabilityKind::MemoryUsage,
+                Some("%"),
+            );
+        }
+        PiHole => {
+            push_text(
+                &mut result,
+                value,
+                &["/status"],
+                CapabilityKind::Enumeration,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/dns_queries_today"],
+                CapabilityKind::Count,
+                None,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/ads_percentage_today"],
+                CapabilityKind::LoadPercentage,
+                Some("%"),
+            );
+        }
+        Adguard => {
+            push_number(
+                &mut result,
+                value,
+                &["/num_dns_queries"],
+                CapabilityKind::Count,
+                None,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/num_blocked_filtering"],
+                CapabilityKind::LoadAverage,
+                None,
+            );
+        }
+        Github | GitlabCi => {
+            push_text(
+                &mut result,
+                value,
+                &["/name", "/path_with_namespace"],
+                CapabilityKind::Text,
+            );
+            push_number(
+                &mut result,
+                value,
+                &["/open_issues_count", "/open_issues"],
+                CapabilityKind::Count,
+                None,
+            );
+            push_text(
+                &mut result,
+                value,
+                &["/updated_at", "/last_activity_at"],
+                CapabilityKind::Timestamp,
+            );
+        }
+        UptimeKuma => {}
+    }
+    result
+}
+
+fn parse_metrics(body: &str) -> Vec<ObservedCapability> {
+    let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
+    let mut up = 0_f64;
+    let mut down = 0_f64;
+    for line in body.lines().filter(|line| !line.starts_with('#')) {
+        let Some((metric, raw_value)) = line.rsplit_once(' ') else {
+            continue;
+        };
+        let Ok(value) = raw_value.trim().parse::<f64>() else {
+            continue;
+        };
+        if metric.starts_with("monitor_status") {
+            if value > 0.0 {
+                up += 1.0;
+            } else {
+                down += 1.0;
+            }
+        }
+    }
+    result.push(number(CapabilityKind::Count, up, None));
+    result.push(boolean(CapabilityKind::Problem, down > 0.0));
+    result
+}
+
+fn push_text(
+    output: &mut Vec<ObservedCapability>,
+    value: &Value,
+    pointers: &[&str],
+    kind: CapabilityKind,
+) {
+    if let Some(text_value) = pointers
+        .iter()
+        .find_map(|pointer| value.pointer(pointer))
+        .and_then(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| value.as_u64().map(|value| value.to_string()))
+        })
+    {
+        output.push(text(kind, text_value));
+    }
+}
+
+fn push_number(
+    output: &mut Vec<ObservedCapability>,
+    value: &Value,
+    pointers: &[&str],
+    kind: CapabilityKind,
+    unit: Option<&str>,
+) {
+    if let Some(number_value) = pointers
+        .iter()
+        .find_map(|pointer| value.pointer(pointer))
+        .and_then(json_number)
+    {
+        output.push(number(kind, number_value, unit));
+    }
+}
+
+fn json_number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str()?.replace(',', "").parse().ok())
+        .filter(|value| value.is_finite())
+}
+
+fn boolean(kind: CapabilityKind, value: bool) -> ObservedCapability {
+    ObservedCapability {
+        kind,
+        value: CapabilityValue::Boolean(value),
+        unit: None,
+        writable: false,
+        options: Vec::new(),
+    }
+}
+
+fn number(kind: CapabilityKind, value: f64, unit: Option<&str>) -> ObservedCapability {
+    ObservedCapability {
+        kind,
+        value: CapabilityValue::Number(value),
+        unit: unit.map(str::to_owned),
+        writable: false,
+        options: Vec::new(),
+    }
+}
+
+fn text(kind: CapabilityKind, value: String) -> ObservedCapability {
+    ObservedCapability {
+        kind,
+        value: CapabilityValue::Text(value),
+        unit: None,
+        writable: false,
+        options: Vec::new(),
+    }
+}
+
+pub fn domain(kind: ServiceKind) -> &'static str {
+    use ServiceKind::*;
+    match kind {
+        Sonarr => "sonarr",
+        Radarr => "radarr",
+        Lidarr => "lidarr",
+        Sabnzbd => "sabnzbd",
+        Tautulli => "tautulli",
+        Octoprint => "octoprint",
+        Immich => "immich",
+        Nextcloud => "nextcloud",
+        Proxmoxve => "proxmoxve",
+        Portainer => "portainer",
+        Glances => "glances",
+        PiHole => "pi_hole",
+        Adguard => "adguard",
+        Github => "github",
+        GitlabCi => "gitlab_ci",
+        UptimeKuma => "uptime_kuma",
+    }
+}
+
+fn manufacturer(kind: ServiceKind) -> &'static str {
+    use ServiceKind::*;
+    match kind {
+        Sonarr | Radarr | Lidarr => "Servarr",
+        Sabnzbd => "SABnzbd",
+        Tautulli => "Tautulli",
+        Octoprint => "OctoPrint",
+        Immich => "Immich",
+        Nextcloud => "Nextcloud",
+        Proxmoxve => "Proxmox",
+        Portainer => "Portainer",
+        Glances => "Glances",
+        PiHole => "Pi-hole",
+        Adguard => "AdGuard",
+        Github => "GitHub",
+        GitlabCi => "GitLab",
+        UptimeKuma => "Uptime Kuma",
+    }
+}
+
+fn model(kind: ServiceKind) -> &'static str {
+    use ServiceKind::*;
+    match kind {
+        Sonarr => "TV library manager",
+        Radarr => "Movie library manager",
+        Lidarr => "Music library manager",
+        Sabnzbd => "Usenet downloader",
+        Tautulli => "Media analytics",
+        Octoprint => "3D printer controller",
+        Immich => "Photo server",
+        Nextcloud => "Personal cloud",
+        Proxmoxve => "Virtualization platform",
+        Portainer => "Container manager",
+        Glances => "System monitor",
+        PiHole | Adguard => "DNS filtering",
+        Github | GitlabCi => "Source repository",
+        UptimeKuma => "Service monitor",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn target(kind: ServiceKind) -> ServiceTargetConfig {
+        ServiceTargetConfig {
+            id: "service".into(),
+            name: "Service".into(),
+            kind,
+            base_url: "https://service.example.test/root".into(),
+            token: "token".into(),
+            username: "haven".into(),
+            password: "secret".into(),
+        }
+    }
+
+    #[test]
+    fn every_service_builds_an_authenticated_bounded_request() {
+        let client = Client::new();
+        for kind in [
+            ServiceKind::Sonarr,
+            ServiceKind::Radarr,
+            ServiceKind::Lidarr,
+            ServiceKind::Sabnzbd,
+            ServiceKind::Tautulli,
+            ServiceKind::Octoprint,
+            ServiceKind::Immich,
+            ServiceKind::Nextcloud,
+            ServiceKind::Proxmoxve,
+            ServiceKind::Portainer,
+            ServiceKind::Glances,
+            ServiceKind::PiHole,
+            ServiceKind::Adguard,
+            ServiceKind::Github,
+            ServiceKind::GitlabCi,
+            ServiceKind::UptimeKuma,
+        ] {
+            let (request, _) = request(&client, &target(kind)).unwrap();
+            let request = request.build().unwrap();
+            assert!(request.url().has_host(), "{} URL", domain(kind));
+            assert!(
+                request.url().as_str().len() < 2_500,
+                "{} URL bound",
+                domain(kind)
+            );
+        }
+    }
+
+    #[test]
+    fn parses_representative_service_payloads() {
+        let servarr = parse_json(
+            ServiceKind::Sonarr,
+            &serde_json::json!({"version":"4.0.1","branch":"main"}),
+        );
+        assert_eq!(servarr.len(), 3);
+        let pihole = parse_json(
+            ServiceKind::PiHole,
+            &serde_json::json!({"status":"enabled","dns_queries_today":120,"ads_percentage_today":35.0}),
+        );
+        assert_eq!(pihole.len(), 4);
+        let metrics = parse_metrics(
+            "monitor_status{monitor_name=\"Haven\"} 1\nmonitor_status{monitor_name=\"NAS\"} 0\n",
+        );
+        assert_eq!(metrics.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn poll_executes_and_parses_a_real_http_exchange() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = vec![0_u8; 2_048];
+            let length = stream.read(&mut request).await.unwrap();
+            let request = String::from_utf8_lossy(&request[..length]);
+            assert!(request.starts_with("GET /api/v3/system/status HTTP/1.1"));
+            assert!(request.to_ascii_lowercase().contains("x-api-key: token"));
+            let body = r#"{"version":"4.0.1","branch":"main"}"#;
+            stream
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+        });
+
+        let mut target = target(ServiceKind::Sonarr);
+        target.base_url = format!("http://{address}");
+        let sample = poll(&Client::new(), &target).await.unwrap();
+        assert_eq!(sample.protocol, "sonarr");
+        assert_eq!(sample.observations.len(), 3);
+        server.await.unwrap();
+    }
+}

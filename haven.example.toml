@@ -23,6 +23,31 @@ url = "postgres://haven:haven@localhost:5432/haven"
 [logging]
 filter = "backend=info,tower_http=info"
 
+# Native product API monitors. Every target is polled directly by Haven and
+# appears as a protocol-neutral device with live health and service metrics.
+# This section hot-reloads; credentials remain in this local file only.
+[services]
+enabled = false
+poll_seconds = 60
+
+# [[services.targets]]
+# id = "sonarr"
+# name = "Sonarr"
+# kind = "sonarr"
+# base_url = "http://10.0.0.20:8989"
+# token = "SONARR_API_KEY"
+
+# [[services.targets]]
+# id = "immich"
+# name = "Photo library"
+# kind = "immich"
+# base_url = "http://10.0.0.20:2283"
+# token = "IMMICH_API_KEY"
+
+# Other kinds: radarr, lidarr, sabnzbd, tautulli, octoprint, nextcloud,
+# proxmoxve, portainer, glances, pi_hole, adguard, github, gitlab_ci and
+# uptime_kuma. GitHub/GitLab targets use the complete repository API URL.
+
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;
 # Haven sends it in an Authorization header so it does not leak into URL logs.
