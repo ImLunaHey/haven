@@ -1,6 +1,6 @@
 use crate::domain::{
     CameraChannel, CameraDetectionKind, CameraDevice, CameraEvent, CameraEventKind,
-    CameraRecordingMode, NetworkOverview,
+    CameraRecordingMode, NetworkOverview, ProtectManagementAccess,
 };
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
@@ -33,6 +33,48 @@ pub fn parse_events(payload: &[u8], cameras: &[CameraDevice]) -> Result<Vec<Came
         .collect::<Vec<_>>();
     events.sort_by_key(|event| event.started_at);
     Ok(events)
+}
+
+pub fn parse_management_access(payload: &[u8]) -> Result<ProtectManagementAccess> {
+    let document: Value =
+        serde_json::from_slice(payload).context("invalid UniFi Protect response")?;
+    let Some(auth_user_id) = document.get("authUserId").and_then(Value::as_str) else {
+        return Ok(ProtectManagementAccess::Unknown);
+    };
+    let Some(user) = document
+        .get("users")
+        .and_then(Value::as_array)
+        .and_then(|users| {
+            users
+                .iter()
+                .find(|user| string(user, "id").as_deref() == Some(auth_user_id))
+        })
+    else {
+        return Ok(ProtectManagementAccess::Unknown);
+    };
+    if user.get("isOwner").and_then(Value::as_bool) == Some(true)
+        || user.get("isAdmin").and_then(Value::as_bool) == Some(true)
+    {
+        return Ok(ProtectManagementAccess::Allowed);
+    }
+    let Some(permissions) = user.get("allPermissions").and_then(Value::as_array) else {
+        return Ok(ProtectManagementAccess::Unknown);
+    };
+    let can_write_camera = permissions
+        .iter()
+        .filter_map(Value::as_str)
+        .any(|permission| {
+            let mut parts = permission.split(':');
+            parts.next() == Some("camera")
+                && parts
+                    .next()
+                    .is_some_and(|actions| actions.split(',').any(|action| action == "write"))
+        });
+    Ok(if can_write_camera {
+        ProtectManagementAccess::Allowed
+    } else {
+        ProtectManagementAccess::Denied
+    })
 }
 
 fn parse_event(event: &Value, cameras: &[CameraDevice]) -> Option<CameraEvent> {
@@ -325,5 +367,19 @@ mod tests {
         );
         assert!(events[0].has_thumbnail);
         assert!(events[0].has_clip);
+    }
+
+    #[test]
+    fn reads_camera_management_permission_for_the_authenticated_protect_user() {
+        let denied = br#"{"authUserId":"user","users":[{"id":"user","allPermissions":["camera:read,readmedia,readlive:*"]}]}"#;
+        assert_eq!(
+            parse_management_access(denied).expect("valid bootstrap"),
+            ProtectManagementAccess::Denied
+        );
+        let allowed = br#"{"authUserId":"user","users":[{"id":"user","allPermissions":["camera:read,write:*"]}]}"#;
+        assert_eq!(
+            parse_management_access(allowed).expect("valid bootstrap"),
+            ProtectManagementAccess::Allowed
+        );
     }
 }

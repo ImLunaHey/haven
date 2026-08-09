@@ -8092,6 +8092,7 @@ async fn unifi_adapter(s: AppState) {
             Ok(snapshot) => {
                 *s.unifi_status.write().await = "connected".into();
                 *s.protect_status.write().await = snapshot.protect_status;
+                *s.protect_management_access.write().await = snapshot.protect_management_access;
                 let network = snapshot.network;
                 let poe_loads = {
                     let home = s.home.read().await;
@@ -8277,6 +8278,7 @@ struct UnifiSnapshot {
     cameras: Vec<CameraDevice>,
     camera_events: Vec<CameraEvent>,
     protect_status: String,
+    protect_management_access: ProtectManagementAccess,
 }
 
 async fn reconcile_camera_events(state: &AppState, mut incoming: Vec<CameraEvent>) {
@@ -8409,7 +8411,7 @@ async fn fetch_unifi_snapshot_with_client(
         download_bps,
         upload_bps,
     };
-    let (cameras, protect_status) = if config.protect_enabled {
+    let (cameras, protect_status, protect_management_access) = if config.protect_enabled {
         let mut request = client
             .get(format!("{base}/proxy/protect/api/bootstrap"))
             .header(reqwest::header::ACCEPT, "application/json");
@@ -8419,25 +8421,35 @@ async fn fetch_unifi_snapshot_with_client(
         match request.send().await {
             Ok(response) if response.status().is_success() => {
                 let payload = response.bytes().await?;
+                let access = integrations::unifi_protect::parse_management_access(&payload)
+                    .unwrap_or(ProtectManagementAccess::Unknown);
                 match integrations::unifi_protect::parse_cameras(&payload, &network) {
-                    Ok(cameras) => (cameras, "connected".into()),
+                    Ok(cameras) => (cameras, "connected".into(), access),
                     Err(error) => {
                         tracing::warn!(%error, "UniFi Protect camera parsing failed");
-                        (vec![], "error".into())
+                        (vec![], "error".into(), ProtectManagementAccess::Unknown)
                     }
                 }
             }
             Ok(response) => {
                 tracing::warn!(status = %response.status(), "UniFi Protect is unavailable");
-                (vec![], "unavailable".into())
+                (
+                    vec![],
+                    "unavailable".into(),
+                    ProtectManagementAccess::Unknown,
+                )
             }
             Err(error) => {
                 tracing::warn!(%error, "UniFi Protect polling failed");
-                (vec![], "unavailable".into())
+                (
+                    vec![],
+                    "unavailable".into(),
+                    ProtectManagementAccess::Unknown,
+                )
             }
         }
     } else {
-        (vec![], "disabled".into())
+        (vec![], "disabled".into(), ProtectManagementAccess::Unknown)
     };
     let camera_events = if protect_status == "connected" {
         let end = Utc::now() + Duration::minutes(1);
@@ -8481,6 +8493,7 @@ async fn fetch_unifi_snapshot_with_client(
         cameras,
         camera_events,
         protect_status,
+        protect_management_access,
     })
 }
 
