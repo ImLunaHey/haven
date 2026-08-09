@@ -210,7 +210,7 @@ export default function Shell() {
             <span />
           </div>
         )}
-        <nav className="fixed inset-x-0 bottom-0 z-30 hidden grid-cols-6 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:grid" aria-label="Primary navigation">
+        <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-6 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
               ["home", "rooms", "automations", "energy", "network", "settings"].includes(label),
