@@ -5,6 +5,7 @@ mod automation_api;
 mod automation_catalog;
 mod automation_conditions;
 mod automation_runtime;
+mod automation_trigger_policy;
 mod availability_runtime;
 mod bluetooth_runtime;
 mod camera_api;
@@ -60,6 +61,7 @@ use automation_runtime::{
     create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
     store_internal_notification,
 };
+use automation_trigger_policy::{AutomationTriggerMemory, policy_trigger_candidate};
 use availability_runtime::availability_monitor;
 use axum::{
     Json,
@@ -225,13 +227,6 @@ struct StateTransition {
     capability_id: Uuid,
     previous: CapabilityValue,
     current: CapabilityValue,
-}
-
-#[derive(Clone, Default)]
-struct AutomationTriggerMemory {
-    initialized: bool,
-    armed: bool,
-    pending_token: Option<Uuid>,
 }
 
 struct AutomationRunCompletion {
@@ -1682,95 +1677,6 @@ async fn evaluate_transition(
     }
 }
 
-fn policy_trigger_candidate(
-    automation: &Automation,
-    capability_id: Uuid,
-    previous: &CapabilityValue,
-    current: &CapabilityValue,
-    memory: &mut AutomationTriggerMemory,
-) -> Option<Uuid> {
-    if !automation.enabled {
-        return None;
-    }
-    let candidate = match &automation.trigger {
-        AutomationTrigger::NumericAbove {
-            capability_id: expected,
-            value: threshold,
-        } if *expected == capability_id => {
-            let (Some(previous), Some(current)) = (previous.number(), current.number()) else {
-                return None;
-            };
-            if !memory.initialized {
-                memory.initialized = true;
-                memory.armed = previous <= *threshold;
-            }
-            if current <= *threshold - automation.policy.hysteresis {
-                memory.armed = true;
-            }
-            if current <= *threshold {
-                memory.pending_token = None;
-            }
-            current > *threshold && memory.armed
-        }
-        AutomationTrigger::NumericBelow {
-            capability_id: expected,
-            value: threshold,
-        } if *expected == capability_id => {
-            let (Some(previous), Some(current)) = (previous.number(), current.number()) else {
-                return None;
-            };
-            if !memory.initialized {
-                memory.initialized = true;
-                memory.armed = previous >= *threshold;
-            }
-            if current >= *threshold + automation.policy.hysteresis {
-                memory.armed = true;
-            }
-            if current >= *threshold {
-                memory.pending_token = None;
-            }
-            current < *threshold && memory.armed
-        }
-        AutomationTrigger::BooleanBecameTrue {
-            capability_id: expected,
-        } if *expected == capability_id => {
-            if current.boolean() == Some(false) {
-                memory.armed = true;
-                memory.pending_token = None;
-            }
-            previous.boolean() == Some(false)
-                && current.boolean() == Some(true)
-                && (!memory.initialized || memory.armed)
-        }
-        AutomationTrigger::BooleanBecameFalse {
-            capability_id: expected,
-        } if *expected == capability_id => {
-            if current.boolean() == Some(true) {
-                memory.armed = true;
-                memory.pending_token = None;
-            }
-            previous.boolean() == Some(true)
-                && current.boolean() == Some(false)
-                && (!memory.initialized || memory.armed)
-        }
-        _ => trigger_matches(
-            &automation.trigger,
-            automation.enabled,
-            capability_id,
-            previous,
-            current,
-        ),
-    };
-    memory.initialized = true;
-    if !candidate {
-        return None;
-    }
-    memory.armed = false;
-    let token = Uuid::new_v4();
-    memory.pending_token = (automation.policy.for_seconds > 0).then_some(token);
-    Some(token)
-}
-
 async fn confirm_and_dispatch_transition(
     s: &AppState,
     automation: Automation,
@@ -2052,62 +1958,6 @@ async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver
     }
 }
 
-fn trigger_matches(
-    trigger: &AutomationTrigger,
-    enabled: bool,
-    capability_id: Uuid,
-    previous: &CapabilityValue,
-    value: &CapabilityValue,
-) -> bool {
-    if !enabled {
-        return false;
-    }
-    match trigger {
-        AutomationTrigger::CapabilityChanged { capability_id: id } => {
-            *id == capability_id && previous != value
-        }
-        AutomationTrigger::NumericAbove {
-            capability_id: id,
-            value: threshold,
-        } => {
-            *id == capability_id
-                && previous.number().is_some_and(|number| number <= *threshold)
-                && value.number().is_some_and(|number| number > *threshold)
-        }
-        AutomationTrigger::NumericBelow {
-            capability_id: id,
-            value: threshold,
-        } => {
-            *id == capability_id
-                && previous.number().is_some_and(|number| number >= *threshold)
-                && value.number().is_some_and(|number| number < *threshold)
-        }
-        AutomationTrigger::BooleanBecameTrue { capability_id: id } => {
-            *id == capability_id
-                && previous.boolean() == Some(false)
-                && value.boolean() == Some(true)
-        }
-        AutomationTrigger::BooleanBecameFalse { capability_id: id } => {
-            *id == capability_id
-                && previous.boolean() == Some(true)
-                && value.boolean() == Some(false)
-        }
-        AutomationTrigger::EventReceived {
-            capability_id: id,
-            value: expected,
-        } => {
-            *id == capability_id
-                && expected
-                    .as_ref()
-                    .is_none_or(|expected| value == &CapabilityValue::Text(expected.clone()))
-        }
-        AutomationTrigger::Time { .. } | AutomationTrigger::Manual => false,
-        AutomationTrigger::HouseholdModeChanged { .. } => false,
-        AutomationTrigger::CameraEvent { .. } => false,
-        AutomationTrigger::MediaPlayback { .. } => false,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2131,140 +1981,6 @@ mod tests {
             policy: AutomationPolicy::default(),
             last_run: None,
         }
-    }
-
-    #[test]
-    fn hysteresis_requires_a_real_reset_before_threshold_retriggers() {
-        let mut automation = automation(true);
-        automation.policy.hysteresis = 2.0;
-        automation.policy.for_seconds = 30;
-        let capability_id = match automation.trigger {
-            AutomationTrigger::NumericAbove { capability_id, .. } => capability_id,
-            _ => panic!("numeric trigger"),
-        };
-        let mut memory = AutomationTriggerMemory::default();
-
-        assert!(
-            policy_trigger_candidate(
-                &automation,
-                capability_id,
-                &CapabilityValue::Number(69.0),
-                &CapabilityValue::Number(71.0),
-                &mut memory,
-            )
-            .is_some()
-        );
-        assert!(
-            policy_trigger_candidate(
-                &automation,
-                capability_id,
-                &CapabilityValue::Number(71.0),
-                &CapabilityValue::Number(69.0),
-                &mut memory,
-            )
-            .is_none()
-        );
-        assert!(
-            policy_trigger_candidate(
-                &automation,
-                capability_id,
-                &CapabilityValue::Number(69.0),
-                &CapabilityValue::Number(71.0),
-                &mut memory,
-            )
-            .is_none()
-        );
-        assert!(
-            policy_trigger_candidate(
-                &automation,
-                capability_id,
-                &CapabilityValue::Number(71.0),
-                &CapabilityValue::Number(67.0),
-                &mut memory,
-            )
-            .is_none()
-        );
-        assert!(
-            policy_trigger_candidate(
-                &automation,
-                capability_id,
-                &CapabilityValue::Number(67.0),
-                &CapabilityValue::Number(71.0),
-                &mut memory,
-            )
-            .is_some()
-        );
-    }
-
-    #[test]
-    fn humidity_threshold_triggers_fan() {
-        let a = automation(true);
-        assert!(trigger_matches(
-            &a.trigger,
-            a.enabled,
-            a.id,
-            &CapabilityValue::Number(69.0),
-            &CapabilityValue::Number(71.0)
-        ));
-        assert!(!trigger_matches(
-            &a.trigger,
-            a.enabled,
-            a.id,
-            &CapabilityValue::Number(71.0),
-            &CapabilityValue::Number(72.0)
-        ));
-    }
-    #[test]
-    fn disabled_automation_does_not_run() {
-        let a = automation(false);
-        assert!(!trigger_matches(
-            &a.trigger,
-            a.enabled,
-            a.id,
-            &CapabilityValue::Number(60.0),
-            &CapabilityValue::Number(80.0)
-        ));
-    }
-    #[test]
-    fn boolean_edges_only_fire_on_the_requested_transition() {
-        let id = Uuid::new_v4();
-        let trigger = AutomationTrigger::BooleanBecameTrue { capability_id: id };
-        assert!(trigger_matches(
-            &trigger,
-            true,
-            id,
-            &CapabilityValue::Boolean(false),
-            &CapabilityValue::Boolean(true)
-        ));
-        assert!(!trigger_matches(
-            &trigger,
-            true,
-            id,
-            &CapabilityValue::Boolean(true),
-            &CapabilityValue::Boolean(true)
-        ));
-    }
-    #[test]
-    fn repeated_device_events_trigger_every_time() {
-        let id = Uuid::new_v4();
-        let trigger = AutomationTrigger::EventReceived {
-            capability_id: id,
-            value: Some("double_press".into()),
-        };
-        assert!(trigger_matches(
-            &trigger,
-            true,
-            id,
-            &CapabilityValue::Text("double_press".into()),
-            &CapabilityValue::Text("double_press".into())
-        ));
-        assert!(!trigger_matches(
-            &trigger,
-            true,
-            id,
-            &CapabilityValue::Text("double_press".into()),
-            &CapabilityValue::Text("long_press".into())
-        ));
     }
 
     #[test]
@@ -2383,18 +2099,6 @@ mod tests {
             &HouseholdMode::Away
         ));
     }
-    #[test]
-    fn conditions_prevent_unrelated_execution() {
-        let a = automation(true);
-        assert!(!trigger_matches(
-            &a.trigger,
-            a.enabled,
-            Uuid::new_v4(),
-            &CapabilityValue::Number(60.0),
-            &CapabilityValue::Number(80.0)
-        ));
-    }
-
     #[test]
     fn multiple_conditions_must_all_match() {
         let home = seed::seed().0;
