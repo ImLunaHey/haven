@@ -1,4 +1,7 @@
-use std::{collections::HashSet, sync::OnceLock};
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::OnceLock,
+};
 
 #[cfg(test)]
 use anyhow::Context;
@@ -22,6 +25,12 @@ pub struct IntegrationRecipe {
     #[serde(default)]
     pub body: Option<serde_json::Value>,
     #[serde(default)]
+    pub query: BTreeMap<String, String>,
+    #[serde(default)]
+    pub headers: BTreeMap<String, String>,
+    #[serde(default)]
+    pub response: ResponseKind,
+    #[serde(default)]
     pub fields: Vec<FieldRecipe>,
     #[serde(default)]
     pub auto_map: bool,
@@ -33,6 +42,15 @@ pub enum HttpMethod {
     #[default]
     Get,
     Post,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ResponseKind {
+    #[default]
+    Json,
+    Xml,
+    Text,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -103,6 +121,12 @@ struct RecipeFamily {
     #[serde(default)]
     body: Option<serde_json::Value>,
     #[serde(default)]
+    query: BTreeMap<String, String>,
+    #[serde(default)]
+    headers: BTreeMap<String, String>,
+    #[serde(default)]
+    response: ResponseKind,
+    #[serde(default)]
     fields: Vec<FieldRecipe>,
     #[serde(default = "default_true")]
     auto_map: bool,
@@ -140,6 +164,9 @@ pub fn all() -> &'static [IntegrationRecipe] {
                             method: family.method,
                             auth: family.auth.clone(),
                             body: family.body.clone(),
+                            query: family.query.clone(),
+                            headers: family.headers.clone(),
+                            response: family.response,
                             fields: family.fields.clone(),
                             auto_map: family.auto_map,
                         }),

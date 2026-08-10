@@ -1,11 +1,11 @@
 use anyhow::{Context, Result, bail};
 use reqwest::{Client, RequestBuilder, Url};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::{
     config::RecipeTargetConfig,
     domain::CapabilityValue,
-    integration_recipes::{self, AuthRecipe, FieldRecipe, FieldValue, HttpMethod},
+    integration_recipes::{self, AuthRecipe, FieldRecipe, FieldValue, HttpMethod, ResponseKind},
     integrations::ObservedCapability,
 };
 
@@ -44,7 +44,7 @@ pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<Recipe
     if bytes.len() > MAX_RESPONSE_BYTES {
         bail!("integration response exceeded {MAX_RESPONSE_BYTES} bytes");
     }
-    let payload: Value = serde_json::from_slice(&bytes).context("invalid JSON response")?;
+    let payload = parse_response(recipe.response, &bytes)?;
     let mut observations = vec![ObservedCapability {
         kind: crate::domain::CapabilityKind::Connectivity,
         value: CapabilityValue::Boolean(true),
@@ -78,6 +78,9 @@ fn request(
     if let AuthRecipe::Query { name } = &recipe.auth {
         url.query_pairs_mut().append_pair(name, target.token.trim());
     }
+    for (name, value) in &recipe.query {
+        url.query_pairs_mut().append_pair(name, value);
+    }
     let mut request = match recipe.method {
         HttpMethod::Get => client.get(url),
         HttpMethod::Post => client.post(url),
@@ -102,7 +105,69 @@ fn request(
     if let Some(body) = &recipe.body {
         request = request.json(body);
     }
+    for (name, value) in &recipe.headers {
+        request = request.header(name, value);
+    }
     Ok(request.header("User-Agent", "Haven/0.1 home-automation"))
+}
+
+fn parse_response(kind: ResponseKind, bytes: &[u8]) -> Result<Value> {
+    match kind {
+        ResponseKind::Json => serde_json::from_slice(bytes).context("invalid JSON response"),
+        ResponseKind::Xml => parse_xml(bytes),
+        ResponseKind::Text => Ok(parse_text(&String::from_utf8_lossy(bytes))),
+    }
+}
+
+fn parse_xml(bytes: &[u8]) -> Result<Value> {
+    use quick_xml::{Reader, events::Event};
+
+    let mut reader = Reader::from_reader(bytes);
+    reader.config_mut().trim_text(true);
+    let mut current = None::<String>;
+    let mut values = Map::new();
+    loop {
+        match reader.read_event().context("invalid XML response")? {
+            Event::Start(tag) => {
+                current = Some(String::from_utf8_lossy(tag.name().as_ref()).into_owned());
+            }
+            Event::Text(text) => {
+                if let Some(name) = &current {
+                    values.insert(
+                        name.clone(),
+                        Value::String(text.decode().context("invalid XML text")?.into_owned()),
+                    );
+                }
+            }
+            Event::End(_) => current = None,
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(Value::Object(values))
+}
+
+fn parse_text(text: &str) -> Value {
+    let mut values = Map::new();
+    for line in text.lines().take(256) {
+        let Some((key, value)) = line.split_once('=').or_else(|| line.split_once(':')) else {
+            continue;
+        };
+        let key = key.trim();
+        if !key.is_empty() && key.len() <= 100 {
+            values.insert(
+                key.to_owned(),
+                Value::String(value.trim().chars().take(256).collect()),
+            );
+        }
+    }
+    if values.is_empty() {
+        values.insert(
+            "text".into(),
+            Value::String(text.trim().chars().take(256).collect()),
+        );
+    }
+    Value::Object(values)
 }
 
 fn endpoint(base_url: &str, suffix: &str) -> Result<Url> {
@@ -345,6 +410,18 @@ mod tests {
                 .value,
             CapabilityValue::Number(48.0)
         );
+    }
+
+    #[test]
+    fn parses_bounded_xml_and_text_payloads() {
+        let xml = parse_response(
+            ResponseKind::Xml,
+            br#"<status><temperature>21.5</temperature><humidity>48</humidity></status>"#,
+        )
+        .unwrap();
+        assert_eq!(xml.pointer("/temperature").unwrap(), "21.5");
+        let text = parse_response(ResponseKind::Text, b"power=42\nstate: online").unwrap();
+        assert_eq!(text.pointer("/power").unwrap(), "42");
     }
 
     #[tokio::test]

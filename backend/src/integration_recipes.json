@@ -7,7 +7,10 @@
     "model": "Torrent downloader",
     "path": "transmission/rpc",
     "method": "post",
-    "auth": { "type": "basic" },
+      "auth": { "type": "basic" },
+      "query": {},
+      "headers": {},
+      "response": "json",
     "body": { "method": "session-stats", "arguments": {} },
     "auto_map": false,
     "fields": [
