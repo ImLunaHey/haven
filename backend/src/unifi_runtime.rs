@@ -7,9 +7,9 @@ use crate::{
         ProtectManagementAccess, RealtimeEvent,
     },
     energy::PoeEnergyLoad,
-    fetch_shared_unifi_snapshot,
     integrations::unifi::PoeReading,
     record_activity,
+    unifi_snapshot::{UnifiSnapshot, fetch_shared_snapshot},
 };
 use chrono::{DateTime, Utc};
 use std::collections::VecDeque;
@@ -23,7 +23,7 @@ pub(crate) async fn unifi_adapter(state: AppState) {
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             continue;
         }
-        match fetch_shared_unifi_snapshot(&state, &config).await {
+        match fetch_shared_snapshot(&state, &config).await {
             Ok(snapshot) => apply_snapshot(&state, snapshot).await,
             Err(error) => mark_unifi_error(&state, error).await,
         }
@@ -38,7 +38,7 @@ async fn disable_unifi(state: &AppState) {
     state.network.write().await.status = "disabled".into();
 }
 
-async fn apply_snapshot(state: &AppState, snapshot: crate::UnifiSnapshot) {
+async fn apply_snapshot(state: &AppState, snapshot: UnifiSnapshot) {
     *state.unifi_status.write().await = "connected".into();
     *state.protect_status.write().await = snapshot.protect_status;
     *state.protect_management_access.write().await = snapshot.protect_management_access;
