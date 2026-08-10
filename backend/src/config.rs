@@ -1,14 +1,14 @@
-use crate::domain::UserRole;
 use anyhow::{Context, Result};
-use argon2::PasswordHash;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
 };
 
+mod authentication;
 mod household;
 mod notifications;
+pub use authentication::*;
 pub use household::*;
 pub use notifications::*;
 
@@ -238,36 +238,6 @@ pub enum ServiceKind {
     Iotawatt,
     Emoncms,
     Youless,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct AuthConfig {
-    pub enabled: bool,
-    pub session_hours: i64,
-    pub max_attempts: usize,
-    pub lockout_seconds: i64,
-    pub users: Vec<AuthUserConfig>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-pub struct AuthUserConfig {
-    pub username: String,
-    pub name: String,
-    pub password_hash: String,
-    pub role: UserRole,
-}
-
-impl Default for AuthConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            session_hours: 24,
-            max_attempts: 5,
-            lockout_seconds: 300,
-            users: Vec::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1006,11 +976,7 @@ impl Config {
     }
 
     fn validate(&self, path: &Path) -> Result<()> {
-        anyhow::ensure!(
-            (1..=24 * 30).contains(&self.auth.session_hours),
-            "{}: auth.session_hours must be between 1 and 720",
-            path.display()
-        );
+        authentication::validate(&self.auth, path)?;
         notifications::validate(&self.notifications, path)?;
         anyhow::ensure!(
             (10..=86_400).contains(&self.services.poll_seconds),
@@ -1235,42 +1201,6 @@ impl Config {
                         &target.password
                     )),
                 "{}: recipe targets require a known domain, unique safe ID, name, valid delivery configuration and the recipe's credentials",
-                path.display()
-            );
-        }
-        anyhow::ensure!(
-            (3..=20).contains(&self.auth.max_attempts),
-            "{}: auth.max_attempts must be between 3 and 20",
-            path.display()
-        );
-        anyhow::ensure!(
-            (30..=86_400).contains(&self.auth.lockout_seconds),
-            "{}: auth.lockout_seconds must be between 30 and 86400",
-            path.display()
-        );
-        let mut usernames = std::collections::HashSet::new();
-        for user in &self.auth.users {
-            anyhow::ensure!(
-                !user.username.trim().is_empty() && !user.name.trim().is_empty(),
-                "{}: auth users require a username and name",
-                path.display()
-            );
-            anyhow::ensure!(
-                usernames.insert(user.username.to_lowercase()),
-                "{}: auth usernames must be unique",
-                path.display()
-            );
-            PasswordHash::new(&user.password_hash).map_err(|error| {
-                anyhow::anyhow!("invalid password hash for {}: {error}", user.username)
-            })?;
-        }
-        if self.auth.enabled {
-            anyhow::ensure!(
-                self.auth
-                    .users
-                    .iter()
-                    .any(|user| user.role == UserRole::Owner),
-                "{}: enabled authentication requires at least one owner",
                 path.display()
             );
         }
@@ -2002,30 +1932,5 @@ mod tests {
             )
             .expect("valid config");
         assert!(configured.validate(Path::new("test.toml")).is_ok());
-    }
-
-    #[test]
-    fn enabled_auth_requires_a_valid_owner() {
-        let without_owner: Config = toml::from_str(
-            r#"[auth]
-    enabled = true
-    session_hours = 24"#,
-        )
-        .expect("valid syntax");
-        assert!(without_owner.validate(Path::new("test.toml")).is_err());
-
-        let with_owner: Config = toml::from_str(
-                r#"[auth]
-    enabled = true
-    session_hours = 24
-
-    [[auth.users]]
-    username = "luna"
-    name = "Luna"
-    password_hash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$Z1yP8xlQ120iJzIN2A7V6bu9a3E8NeJHx0VjUdHYN8M"
-    role = "owner""#,
-            )
-            .expect("valid auth config");
-        assert!(with_owner.validate(Path::new("test.toml")).is_ok());
     }
 }

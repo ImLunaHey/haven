@@ -1,0 +1,111 @@
+use crate::domain::UserRole;
+use anyhow::Result;
+use argon2::PasswordHash;
+use serde::{Deserialize, Serialize};
+use std::{collections::HashSet, path::Path};
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct AuthConfig {
+    pub enabled: bool,
+    pub session_hours: i64,
+    pub max_attempts: usize,
+    pub lockout_seconds: i64,
+    pub users: Vec<AuthUserConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct AuthUserConfig {
+    pub username: String,
+    pub name: String,
+    pub password_hash: String,
+    pub role: UserRole,
+}
+
+impl Default for AuthConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            session_hours: 24,
+            max_attempts: 5,
+            lockout_seconds: 300,
+            users: Vec::new(),
+        }
+    }
+}
+
+pub(super) fn validate(config: &AuthConfig, path: &Path) -> Result<()> {
+    anyhow::ensure!(
+        (1..=24 * 30).contains(&config.session_hours),
+        "{}: auth.session_hours must be between 1 and 720",
+        path.display()
+    );
+    anyhow::ensure!(
+        (3..=20).contains(&config.max_attempts),
+        "{}: auth.max_attempts must be between 3 and 20",
+        path.display()
+    );
+    anyhow::ensure!(
+        (30..=86_400).contains(&config.lockout_seconds),
+        "{}: auth.lockout_seconds must be between 30 and 86400",
+        path.display()
+    );
+    validate_users(config, path)?;
+    anyhow::ensure!(
+        !config.enabled || config.users.iter().any(|user| user.role == UserRole::Owner),
+        "{}: enabled authentication requires at least one owner",
+        path.display()
+    );
+    Ok(())
+}
+
+fn validate_users(config: &AuthConfig, path: &Path) -> Result<()> {
+    let mut usernames = HashSet::new();
+    for user in &config.users {
+        anyhow::ensure!(
+            !user.username.trim().is_empty() && !user.name.trim().is_empty(),
+            "{}: auth users require a username and name",
+            path.display()
+        );
+        anyhow::ensure!(
+            usernames.insert(user.username.to_lowercase()),
+            "{}: auth usernames must be unique",
+            path.display()
+        );
+        PasswordHash::new(&user.password_hash).map_err(|error| {
+            anyhow::anyhow!("invalid password hash for {}: {error}", user.username)
+        })?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+
+    #[test]
+    fn enabled_auth_requires_a_valid_owner() {
+        let without_owner: Config = toml::from_str(
+            r#"[auth]
+enabled = true
+session_hours = 24"#,
+        )
+        .expect("valid syntax");
+        assert!(without_owner.validate(Path::new("test.toml")).is_err());
+
+        let with_owner: Config = toml::from_str(
+            r#"[auth]
+enabled = true
+session_hours = 24
+
+[[auth.users]]
+username = "luna"
+name = "Luna"
+password_hash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$Z1yP8xlQ120iJzIN2A7V6bu9a3E8NeJHx0VjUdHYN8M"
+role = "owner""#,
+        )
+        .expect("valid auth config");
+        assert!(with_owner.validate(Path::new("test.toml")).is_ok());
+    }
+}
