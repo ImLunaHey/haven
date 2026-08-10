@@ -20,6 +20,7 @@ mod helpers;
 mod history;
 mod homekit;
 mod household_api;
+mod household_presence;
 mod household_runtime;
 mod integration_discovery_api;
 mod integration_ingest;
@@ -91,7 +92,8 @@ use energy::{PoeEnergyLoad, build_energy_overview_with_poe};
 use futures::{SinkExt, StreamExt, future::BoxFuture};
 use helper_runtime::helper_clock_engine;
 use history::HistoryPoint;
-use household_runtime::{context_engine, quiet_period_label};
+use household_presence::quiet_period_label;
+use household_runtime::context_engine;
 use integration_ingest::{
     homekit_observation_engine, ingest_observations, ingest_observations_with_metadata,
     matter_observation_engine, zigbee_observation_engine, zwave_observation_engine,
