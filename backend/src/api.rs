@@ -13,6 +13,9 @@ use crate::{
         device, device_certification, device_certifications, device_detail, devices,
         run_device_certification,
     },
+    device_mutation_api::{
+        create_virtual_device, delete_virtual_device, update_device, virtual_device_templates,
+    },
     media_api::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
