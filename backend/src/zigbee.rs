@@ -7,9 +7,8 @@ use std::{
 };
 
 use apis_saltans_coordinator::{
-    Attributes, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
-    Event as CoordinatorEvent, Joining, Level, Network as CoordinatorNetworkEvent, OnOff, Ota,
-    OtaImage,
+    Attributes, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
+    Event as CoordinatorEvent, Joining, Network as CoordinatorNetworkEvent, Ota, OtaImage,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -48,6 +47,7 @@ use attributes::{
     decode_with_quirk as decode_attribute_report_with_quirk,
     seed_capability as seed_capability_for_cluster,
 };
+mod commands;
 mod ota;
 use ota::{
     idle_status as idle_ota_status, parse_image as parse_ota_image,
@@ -1087,84 +1087,7 @@ async fn execute_device_command(
         .get(address)
         .cloned()
         .ok_or_else(|| "the Zigbee device has not announced since Haven started".to_owned())?;
-    let source = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(core::Endpoint::new(1))
-        .ok_or_else(|| "invalid coordinator endpoint".to_owned())?;
-    match kind {
-        CapabilityKind::Switch | CapabilityKind::Fan => {
-            let endpoint = target
-                .endpoints
-                .get(&0x0006)
-                .copied()
-                .ok_or_else(|| "the device does not expose an On/Off cluster".to_owned())?;
-            let destination =
-                core::destination::Device::new(target.address.short_id(), endpoint).into();
-            match value.boolean() {
-                Some(true) => coordinator.on(destination, source).await,
-                Some(false) => coordinator.off(destination, source).await,
-                None => return Err("On/Off commands require a boolean value".into()),
-            }
-            .map_err(|error| error.to_string())
-        }
-        CapabilityKind::Brightness => {
-            let endpoint = target
-                .endpoints
-                .get(&0x0008)
-                .copied()
-                .ok_or_else(|| "the device does not expose a Level cluster".to_owned())?;
-            let percent = value
-                .number()
-                .filter(|value| (0.0..=100.0).contains(value))
-                .ok_or_else(|| "brightness must be between 0 and 100 percent".to_owned())?;
-            let level = (percent * 2.54).round() as u8;
-            let transition = core::units::Deciseconds::try_from(3_u16)
-                .map_err(|_| "invalid transition duration".to_owned())?;
-            let destination =
-                core::destination::Device::new(target.address.short_id(), endpoint).into();
-            coordinator
-                .move_to_level_with_on_off(
-                    destination,
-                    source,
-                    level,
-                    transition,
-                    apis_saltans_zcl::Options::default(),
-                )
-                .await
-                .map_err(|error| error.to_string())
-        }
-        CapabilityKind::ColorTemperature => {
-            let endpoint =
-                target.endpoints.get(&0x0300).copied().ok_or_else(|| {
-                    "the device does not expose a Color Control cluster".to_owned()
-                })?;
-            let mireds = color_temperature_mireds(&value)?;
-            let transition = core::units::Deciseconds::try_from(3_u16)
-                .map_err(|_| "invalid transition duration".to_owned())?;
-            let destination =
-                core::destination::Device::new(target.address.short_id(), endpoint).into();
-            coordinator
-                .move_to_color_temperature(
-                    destination,
-                    source,
-                    mireds,
-                    transition,
-                    apis_saltans_zcl::Options::default(),
-                )
-                .await
-                .map_err(|error| error.to_string())
-        }
-        _ => Err(
-            "this Zigbee capability is read-only or does not have a native command codec".into(),
-        ),
-    }
-}
-
-fn color_temperature_mireds(value: &CapabilityValue) -> Result<core::units::Mireds, String> {
-    let value = value
-        .number()
-        .filter(|value| (153.0..=500.0).contains(value))
-        .ok_or_else(|| "color temperature must be between 153 and 500 mired".to_owned())?;
-    core::units::Mireds::try_from(value.round() as u16)
-        .map_err(|_| "invalid color temperature".to_owned())
+    commands::execute(coordinator, &target, kind, value).await
 }
 
 fn coordinator_endpoints() -> Box<[ezsp::Endpoint]> {
@@ -1229,16 +1152,6 @@ impl Drop for TaskSet {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn validates_native_color_temperature_commands() {
-        assert_eq!(
-            color_temperature_mireds(&CapabilityValue::Number(250.0)).map(u16::from),
-            Ok(250)
-        );
-        assert!(color_temperature_mireds(&CapabilityValue::Number(152.0)).is_err());
-        assert!(color_temperature_mireds(&CapabilityValue::Boolean(true)).is_err());
-    }
 
     #[tokio::test]
     async fn rejects_commissioning_without_a_ready_controller() {
