@@ -13,6 +13,7 @@ use crate::{
         device, device_certification, device_certifications, device_detail, devices,
         run_device_certification,
     },
+    device_command::command,
     device_mutation_api::{
         create_virtual_device, delete_virtual_device, update_device, virtual_device_templates,
     },
