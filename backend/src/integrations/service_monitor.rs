@@ -95,6 +95,9 @@ fn request(
     if let Some(request) = request_builders::build_travel_request(client, target)? {
         return Ok(request);
     }
+    if let Some(request) = request_builders::build_energy_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
@@ -379,27 +382,10 @@ fn request(
             unreachable!("travel services are handled before the main request match")
         }
         EnphaseEnvoy | GrowattServer | Powerwall | Wallbox | VictronGx | Homevolt
-        | KostalPlenticore | Apsystems => {
-            request = request.bearer_auth(required_token(target)?);
-            ResponseFormat::Json
+        | KostalPlenticore | Apsystems | Solaredge | Emoncms | Solax | Pvoutput | Fronius | Sma
+        | TeslaWallConnector | Iotawatt | Youless => {
+            unreachable!("energy services are handled before the main request match")
         }
-        Solaredge | Emoncms => {
-            url.query_pairs_mut()
-                .append_pair("api_key", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Solax => {
-            request = request.header("tokenId", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Pvoutput => {
-            request = request
-                .header("X-Pvoutput-Apikey", required_token(target)?)
-                .header("X-Pvoutput-SystemId", target.username.trim());
-            ResponseFormat::Json
-        }
-        Fronius | Sma | TeslaWallConnector | Iotawatt | Youless => ResponseFormat::Json,
     };
     Ok((request, format))
 }
