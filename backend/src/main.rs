@@ -29,6 +29,7 @@ mod mqtt_runtime;
 mod notification_runtime;
 mod scene_api;
 mod scene_engine;
+mod schedule_runtime;
 mod seed;
 mod state;
 mod storage;
@@ -74,7 +75,7 @@ use btleplug::{
     },
     platform::Manager,
 };
-use chrono::{DateTime, Datelike, Duration, NaiveTime, Timelike, Utc};
+use chrono::{DateTime, Duration, NaiveTime, Utc};
 use config::Config;
 use device_command::{command, dispatch_capability_command};
 use device_insights::{
@@ -97,6 +98,7 @@ use scene_engine::{
     activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
     valid_restore_key,
 };
+use schedule_runtime::schedule_engine;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use state::{capability_display_name, reconcile_device_observations};
@@ -710,130 +712,6 @@ pub(crate) async fn record_activity(
     activity.push_front(entry.clone());
     drop(activity);
     let _ = s.tx.send(RealtimeEvent::ActivityCreated { entry });
-}
-async fn schedule_engine(s: AppState) {
-    let mut fired = HashSet::<(String, chrono::NaiveDate)>::new();
-    let mut tick = tokio::time::interval(std::time::Duration::from_secs(15));
-    loop {
-        tick.tick().await;
-        let now = Utc::now();
-        let today = now.date_naive();
-        let weekday = now.weekday().to_string().to_lowercase();
-        let weekday = &weekday[..3];
-        let schedules = s.config.load().schedules.clone();
-        for schedule in schedules.into_iter().filter(|schedule| schedule.enabled) {
-            let Ok(time) = NaiveTime::parse_from_str(&schedule.time, "%H:%M") else {
-                continue;
-            };
-            if time.hour() != now.hour()
-                || time.minute() != now.minute()
-                || (!schedule.days.is_empty()
-                    && !schedule
-                        .days
-                        .iter()
-                        .any(|day| day.eq_ignore_ascii_case(weekday)))
-            {
-                continue;
-            }
-            let key = (schedule.id.clone(), today);
-            if fired.contains(&key) {
-                continue;
-            }
-            if let Some(pool) = &s.pool {
-                match sqlx::query(
-                    "INSERT INTO scheduled_runs (schedule_id,local_date) VALUES ($1,$2) ON CONFLICT DO NOTHING",
-                )
-                .bind(&schedule.id)
-                .bind(today)
-                .execute(pool)
-                .await
-                {
-                    Ok(result) if result.rows_affected() == 0 => {
-                        fired.insert(key);
-                        continue;
-                    }
-                    Err(error) => {
-                        tracing::warn!(%error, schedule = %schedule.id, "could not reserve scheduled run");
-                        continue;
-                    }
-                    Ok(_) => {}
-                }
-            }
-            let scene = s
-                .scenes
-                .read()
-                .await
-                .iter()
-                .find(|scene| scene.name.eq_ignore_ascii_case(&schedule.scene))
-                .map(|scene| scene.id);
-            if let Some(scene_id) = scene {
-                let reason = format!(
-                    "The {} schedule reached {} UTC.",
-                    schedule.name, schedule.time
-                );
-                if execute_scene(&s, scene_id, &reason).await.is_ok() {
-                    fired.insert(key);
-                }
-            } else {
-                tracing::warn!(
-                    schedule = %schedule.id,
-                    scene = %schedule.scene,
-                    "scheduled scene was not found"
-                );
-            }
-        }
-        let automations = s.automations.read().await.clone();
-        for automation in automations
-            .into_iter()
-            .filter(|automation| automation.enabled)
-        {
-            let AutomationTrigger::Time { time, days } = &automation.trigger else {
-                continue;
-            };
-            let Ok(time) = NaiveTime::parse_from_str(time, "%H:%M") else {
-                continue;
-            };
-            if time.hour() != now.hour()
-                || time.minute() != now.minute()
-                || (!days.is_empty() && !days.iter().any(|day| day.eq_ignore_ascii_case(weekday)))
-            {
-                continue;
-            }
-            let schedule_id = format!("automation:{}", automation.id);
-            let key = (schedule_id.clone(), today);
-            if fired.contains(&key) {
-                continue;
-            }
-            if let Some(pool) = &s.pool {
-                match sqlx::query(
-                    "INSERT INTO scheduled_runs (schedule_id,local_date) VALUES ($1,$2) ON CONFLICT DO NOTHING",
-                )
-                .bind(&schedule_id)
-                .bind(today)
-                .execute(pool)
-                .await
-                {
-                    Ok(result) if result.rows_affected() == 0 => {
-                        fired.insert(key);
-                        continue;
-                    }
-                    Err(error) => {
-                        tracing::warn!(%error, automation = %automation.id, "could not reserve automation run");
-                        continue;
-                    }
-                    Ok(_) => {}
-                }
-            }
-            if conditions_match(&s, &automation.conditions).await {
-                let state = s.clone();
-                let reason = format!("Its scheduled time reached {time} UTC.");
-                tokio::spawn(async move {
-                    dispatch_automation(&state, &automation, "time", &reason).await;
-                });
-            }
-            fired.insert(key);
-        }
-    }
 }
 async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))
@@ -3291,7 +3169,7 @@ async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver
     }
 }
 
-async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> bool {
+pub(crate) async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> bool {
     let home = s.home.read().await;
     let mode = s.context.read().await.mode.clone();
     let now = Utc::now();
