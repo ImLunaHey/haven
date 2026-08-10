@@ -5,6 +5,10 @@ use crate::{
         protect_diagnostics, update_camera_recording,
     },
     controller_api::*,
+    device_api::{
+        device, device_certification, device_certifications, device_detail, devices,
+        run_device_certification,
+    },
     media_api::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
