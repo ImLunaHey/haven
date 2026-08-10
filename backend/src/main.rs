@@ -43,6 +43,7 @@ mod network_probe_runtime;
 mod notification_runtime;
 mod nut_runtime;
 mod rest_runtime;
+mod runtime_tasks;
 mod scene_api;
 mod scene_engine;
 mod schedule_runtime;
@@ -69,12 +70,9 @@ use auth_api::platform_snapshot;
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
-use automation_runtime::{
-    persist_platform_now, resume_pending_automations, store_internal_notification,
-};
-use automation_transition_runtime::{StateTransition, automation_engine};
+use automation_runtime::{persist_platform_now, store_internal_notification};
+use automation_transition_runtime::StateTransition;
 use automation_trigger_policy::AutomationTriggerMemory;
-use availability_runtime::availability_monitor;
 use axum::{
     Json,
     body::{Body, to_bytes},
@@ -87,8 +85,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bluetooth_runtime::{
-    bluetooth_gatt_command_key, bluetooth_gatt_supervisor, bluetooth_scanner,
-    encode_bluetooth_gatt_value, record_discovery,
+    bluetooth_gatt_command_key, encode_bluetooth_gatt_value, record_discovery,
 };
 use btleplug::{
     api::{
@@ -107,33 +104,20 @@ use device_insights::{
 use domain::*;
 use energy::{PoeEnergyLoad, build_energy_overview_with_poe};
 use futures::{SinkExt, StreamExt, future::BoxFuture};
-use generic_camera_runtime::generic_camera_adapter;
-use helper_runtime::helper_clock_engine;
 use history::HistoryPoint;
 use household_presence::quiet_period_label;
-use household_runtime::context_engine;
-use integration_ingest::{
-    homekit_observation_engine, ingest_observations, ingest_observations_with_metadata,
-    matter_observation_engine, zigbee_observation_engine, zwave_observation_engine,
-};
-use jellyfin_runtime::jellyfin_adapter;
-use local_sensors_runtime::local_sensors_adapter;
+use integration_ingest::{ingest_observations, ingest_observations_with_metadata};
 use media_api::media_session_command;
-use mqtt_runtime::mqtt_adapter;
-use network_probe_runtime::{ping_adapter, wake_on_lan_adapter};
-use nut_runtime::nut_adapter;
-use rest_runtime::rest_adapter;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
+use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
 use scene_engine::{
     activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
     valid_restore_key,
 };
-use schedule_runtime::schedule_engine;
 use serde::{Deserialize, Serialize};
-use service_monitor_runtime::service_monitor_adapter;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use state::{capability_display_name, reconcile_device_observations};
-use state_engine::{ControllerCommand, controller_command_engine};
+use state_engine::ControllerCommand;
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
     path::PathBuf,
@@ -144,13 +128,9 @@ use std::{
     time::Instant,
 };
 use structure_api::valid_structure_name;
-use system_monitor_runtime::system_monitor_adapter;
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use unifi_client::UnifiSession;
-use unifi_runtime::unifi_adapter;
 use uuid::Uuid;
-use virtual_runtime::virtual_device_engine;
-use weather_runtime::{moon_adapter, open_meteo_adapter};
 
 #[derive(Clone)]
 struct AppState {
@@ -544,64 +524,19 @@ async fn main() -> anyhow::Result<()> {
         homekit,
         zwave,
     };
-    tokio::spawn(virtual_device_engine(state.clone()));
-    tokio::spawn(helper_clock_engine(state.clone()));
-    tokio::spawn(automation_engine(state.clone(), automation_rx));
-    tokio::spawn(controller_command_engine(state.clone(), controller_rx));
-    if let Some(path) = config_path {
-        tokio::spawn(config_watcher(state.clone(), path));
-    }
-    tokio::spawn(checkpoint_platform(state.clone()));
-    tokio::spawn(context_engine(state.clone()));
-    tokio::spawn(schedule_engine(state.clone()));
-    tokio::spawn(bluetooth_scanner(state.clone()));
-    tokio::spawn(bluetooth_gatt_supervisor(state.clone()));
-    tokio::spawn(zigbee::supervise(
-        state.zigbee.clone(),
-        state.config.clone(),
-        state.discoveries.clone(),
-        zigbee_observation_tx,
-    ));
-    tokio::spawn(matter::supervise(
-        state.matter.clone(),
-        state.config.clone(),
-    ));
-    tokio::spawn(homekit::supervise(
-        state.homekit.clone(),
-        state.config.clone(),
-    ));
-    tokio::spawn(zwave::supervise(state.zwave.clone(), state.config.clone()));
-    tokio::spawn(zigbee_observation_engine(
+    spawn_runtime_tasks(
         state.clone(),
-        zigbee_observation_rx,
-    ));
-    tokio::spawn(matter_observation_engine(
-        state.clone(),
-        matter_observation_rx,
-    ));
-    tokio::spawn(homekit_observation_engine(
-        state.clone(),
-        homekit_observation_rx,
-    ));
-    tokio::spawn(zwave_observation_engine(
-        state.clone(),
-        zwave_observation_rx,
-    ));
-    tokio::spawn(mqtt_adapter(state.clone()));
-    tokio::spawn(unifi_adapter(state.clone()));
-    tokio::spawn(generic_camera_adapter(state.clone()));
-    tokio::spawn(rest_adapter(state.clone()));
-    tokio::spawn(nut_adapter(state.clone()));
-    tokio::spawn(moon_adapter(state.clone()));
-    tokio::spawn(jellyfin_adapter(state.clone()));
-    tokio::spawn(open_meteo_adapter(state.clone()));
-    tokio::spawn(ping_adapter(state.clone()));
-    tokio::spawn(wake_on_lan_adapter(state.clone()));
-    tokio::spawn(system_monitor_adapter(state.clone()));
-    tokio::spawn(local_sensors_adapter(state.clone()));
-    tokio::spawn(service_monitor_adapter(state.clone()));
-    tokio::spawn(availability_monitor(state.clone()));
-    tokio::spawn(resume_pending_automations(state.clone()));
+        config_path,
+        RuntimeReceivers {
+            automation: automation_rx,
+            controller: controller_rx,
+            zigbee_sender: zigbee_observation_tx,
+            zigbee: zigbee_observation_rx,
+            matter: matter_observation_rx,
+            homekit: homekit_observation_rx,
+            zwave: zwave_observation_rx,
+        },
+    );
     let app = api::router(state.clone());
     let bind = state.config.load().server.bind.clone();
     let listener = tokio::net::TcpListener::bind(&bind).await?;

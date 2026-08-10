@@ -1,0 +1,130 @@
+use crate::{
+    AppState,
+    automation_runtime::resume_pending_automations,
+    automation_transition_runtime::{StateTransition, automation_engine},
+    availability_runtime::availability_monitor,
+    bluetooth_runtime::{bluetooth_gatt_supervisor, bluetooth_scanner},
+    checkpoint_platform, config_watcher,
+    generic_camera_runtime::generic_camera_adapter,
+    helper_runtime::helper_clock_engine,
+    homekit::{self, HomeKitObservationBatch},
+    household_runtime::context_engine,
+    integration_ingest::{
+        homekit_observation_engine, matter_observation_engine, zigbee_observation_engine,
+        zwave_observation_engine,
+    },
+    jellyfin_runtime::jellyfin_adapter,
+    local_sensors_runtime::local_sensors_adapter,
+    matter::{self, MatterObservationBatch},
+    mqtt_runtime::mqtt_adapter,
+    network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
+    nut_runtime::nut_adapter,
+    rest_runtime::rest_adapter,
+    schedule_runtime::schedule_engine,
+    service_monitor_runtime::service_monitor_adapter,
+    state_engine::{ControllerCommand, controller_command_engine},
+    system_monitor_runtime::system_monitor_adapter,
+    unifi_runtime::unifi_adapter,
+    virtual_runtime::virtual_device_engine,
+    weather_runtime::{moon_adapter, open_meteo_adapter},
+    zigbee::{self, ObservationBatch},
+    zwave::{self, ZWaveObservationBatch},
+};
+use std::path::PathBuf;
+use tokio::sync::mpsc;
+
+pub(crate) struct RuntimeReceivers {
+    pub(crate) automation: mpsc::UnboundedReceiver<StateTransition>,
+    pub(crate) controller: mpsc::UnboundedReceiver<ControllerCommand>,
+    pub(crate) zigbee_sender: mpsc::UnboundedSender<ObservationBatch>,
+    pub(crate) zigbee: mpsc::UnboundedReceiver<ObservationBatch>,
+    pub(crate) matter: mpsc::UnboundedReceiver<MatterObservationBatch>,
+    pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
+    pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
+}
+
+pub(crate) fn spawn_runtime_tasks(
+    state: AppState,
+    config_path: Option<PathBuf>,
+    receivers: RuntimeReceivers,
+) {
+    let RuntimeReceivers {
+        automation,
+        controller,
+        zigbee_sender,
+        zigbee,
+        matter,
+        homekit,
+        zwave,
+    } = receivers;
+    spawn_core_tasks(&state, config_path, automation, controller);
+    spawn_protocol_tasks(&state, zigbee_sender, zigbee, matter, homekit, zwave);
+    spawn_integration_tasks(&state);
+}
+
+fn spawn_core_tasks(
+    state: &AppState,
+    config_path: Option<PathBuf>,
+    automation: mpsc::UnboundedReceiver<StateTransition>,
+    controller: mpsc::UnboundedReceiver<ControllerCommand>,
+) {
+    tokio::spawn(virtual_device_engine(state.clone()));
+    tokio::spawn(helper_clock_engine(state.clone()));
+    tokio::spawn(automation_engine(state.clone(), automation));
+    tokio::spawn(controller_command_engine(state.clone(), controller));
+    if let Some(path) = config_path {
+        tokio::spawn(config_watcher(state.clone(), path));
+    }
+    tokio::spawn(checkpoint_platform(state.clone()));
+    tokio::spawn(context_engine(state.clone()));
+    tokio::spawn(schedule_engine(state.clone()));
+    tokio::spawn(availability_monitor(state.clone()));
+    tokio::spawn(resume_pending_automations(state.clone()));
+}
+
+fn spawn_protocol_tasks(
+    state: &AppState,
+    zigbee_sender: mpsc::UnboundedSender<ObservationBatch>,
+    zigbee: mpsc::UnboundedReceiver<ObservationBatch>,
+    matter: mpsc::UnboundedReceiver<MatterObservationBatch>,
+    homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
+    zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
+) {
+    tokio::spawn(bluetooth_scanner(state.clone()));
+    tokio::spawn(bluetooth_gatt_supervisor(state.clone()));
+    tokio::spawn(zigbee::supervise(
+        state.zigbee.clone(),
+        state.config.clone(),
+        state.discoveries.clone(),
+        zigbee_sender,
+    ));
+    tokio::spawn(matter::supervise(
+        state.matter.clone(),
+        state.config.clone(),
+    ));
+    tokio::spawn(homekit::supervise(
+        state.homekit.clone(),
+        state.config.clone(),
+    ));
+    tokio::spawn(zwave::supervise(state.zwave.clone(), state.config.clone()));
+    tokio::spawn(zigbee_observation_engine(state.clone(), zigbee));
+    tokio::spawn(matter_observation_engine(state.clone(), matter));
+    tokio::spawn(homekit_observation_engine(state.clone(), homekit));
+    tokio::spawn(zwave_observation_engine(state.clone(), zwave));
+}
+
+fn spawn_integration_tasks(state: &AppState) {
+    tokio::spawn(mqtt_adapter(state.clone()));
+    tokio::spawn(unifi_adapter(state.clone()));
+    tokio::spawn(generic_camera_adapter(state.clone()));
+    tokio::spawn(rest_adapter(state.clone()));
+    tokio::spawn(nut_adapter(state.clone()));
+    tokio::spawn(moon_adapter(state.clone()));
+    tokio::spawn(jellyfin_adapter(state.clone()));
+    tokio::spawn(open_meteo_adapter(state.clone()));
+    tokio::spawn(ping_adapter(state.clone()));
+    tokio::spawn(wake_on_lan_adapter(state.clone()));
+    tokio::spawn(system_monitor_adapter(state.clone()));
+    tokio::spawn(local_sensors_adapter(state.clone()));
+    tokio::spawn(service_monitor_adapter(state.clone()));
+}
