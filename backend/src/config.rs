@@ -16,6 +16,7 @@ mod ping;
 mod rest;
 mod services;
 mod system_monitor;
+mod unifi;
 mod wake_on_lan;
 mod weather;
 mod zigbee;
@@ -34,6 +35,7 @@ pub use ping::*;
 pub use rest::*;
 pub use services::*;
 pub use system_monitor::*;
+pub use unifi::*;
 pub use wake_on_lan::*;
 pub use weather::*;
 pub use zigbee::*;
@@ -98,20 +100,6 @@ pub struct MqttConfig {
     pub password: String,
     pub zigbee2mqtt_topic: String,
     pub discovery_topic: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct UnifiConfig {
-    pub enabled: bool,
-    pub protect_enabled: bool,
-    pub base_url: String,
-    pub site: String,
-    pub api_key: String,
-    pub username: String,
-    pub password: String,
-    pub poll_seconds: u64,
-    pub verify_tls: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -197,22 +185,6 @@ impl Default for MqttConfig {
     }
 }
 
-impl Default for UnifiConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            protect_enabled: true,
-            base_url: "https://192.168.1.1".into(),
-            site: "default".into(),
-            api_key: String::new(),
-            username: String::new(),
-            password: String::new(),
-            poll_seconds: 30,
-            verify_tls: true,
-        }
-    }
-}
-
 impl Default for JellyfinConfig {
     fn default() -> Self {
         Self {
@@ -276,30 +248,7 @@ impl Config {
                 path.display()
             );
         }
-        if self.unifi.enabled {
-            anyhow::ensure!(
-                self.unifi.base_url.starts_with("https://")
-                    || self.unifi.base_url.starts_with("http://"),
-                "{}: unifi.base_url must be an http or https URL",
-                path.display()
-            );
-            anyhow::ensure!(
-                !self.unifi.site.trim().is_empty(),
-                "{}: unifi.site cannot be empty",
-                path.display()
-            );
-            anyhow::ensure!(
-                !self.unifi.api_key.trim().is_empty()
-                    || (!self.unifi.username.trim().is_empty() && !self.unifi.password.is_empty()),
-                "{}: enabled UniFi requires an API key or username and password",
-                path.display()
-            );
-            anyhow::ensure!(
-                (5..=3_600).contains(&self.unifi.poll_seconds),
-                "{}: unifi.poll_seconds must be between 5 and 3600",
-                path.display()
-            );
-        }
+        unifi::validate(&self.unifi, path)?;
         if self.jellyfin.enabled {
             anyhow::ensure!(
                 self.jellyfin.base_url.starts_with("https://")
@@ -382,17 +331,5 @@ mod tests {
         std::fs::remove_file(&path).expect("remove test configuration");
 
         assert_eq!(loaded, config);
-    }
-
-    #[test]
-    fn unifi_configuration_requires_credentials_when_enabled() {
-        let missing: Config =
-            toml::from_str("[unifi]\nenabled = true").expect("valid config shape");
-        assert!(missing.validate(Path::new("test.toml")).is_err());
-        let configured: Config = toml::from_str(
-                "[unifi]\nenabled = true\nbase_url = 'https://unifi.local'\napi_key = 'secret'\npoll_seconds = 15",
-            )
-            .expect("valid config");
-        assert!(configured.validate(Path::new("test.toml")).is_ok());
     }
 }
