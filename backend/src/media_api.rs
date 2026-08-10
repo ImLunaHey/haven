@@ -265,10 +265,15 @@ pub(crate) fn safe_jellyfin_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
+#[derive(Deserialize)]
+pub(crate) struct MediaImageQuery {
+    width: Option<u32>,
+}
+
 pub(crate) async fn media_item_image(
     State(s): State<AppState>,
     Path(id): Path<String>,
-    Query(query): Query<CameraSnapshotQuery>,
+    Query(query): Query<MediaImageQuery>,
 ) -> Result<Response, StatusCode> {
     let session_item = s
         .media

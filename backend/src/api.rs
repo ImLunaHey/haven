@@ -1,8 +1,8 @@
 use crate::{
     auth_api::{auth_status, authorize_request, export_backup, login, logout, restore_backup},
     camera_api::{
-        camera_event_clip, camera_event_thumbnail, camera_events, cameras, protect_diagnostics,
-        update_camera_recording,
+        camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, cameras,
+        protect_diagnostics, update_camera_recording,
     },
     controller_api::*,
     media_api::{

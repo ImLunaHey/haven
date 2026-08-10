@@ -353,3 +353,132 @@ async fn proxy_protect_media(
         .body(Body::from_stream(response.bytes_stream()))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
+
+#[derive(Deserialize)]
+pub(crate) struct CameraSnapshotQuery {
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+pub(crate) async fn camera_snapshot(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<CameraSnapshotQuery>,
+) -> Result<Response, StatusCode> {
+    if let Some(target) = s
+        .config
+        .load()
+        .generic_camera
+        .cameras
+        .iter()
+        .find(|target| integrations::generic_camera::camera_id(&target.id) == id)
+        .cloned()
+    {
+        if !s.config.load().generic_camera.enabled {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        let response = integrations::generic_camera::request_snapshot(&target)
+            .await
+            .map_err(|error| {
+                tracing::warn!(camera = %target.id, %error, "generic camera snapshot failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .cloned()
+            .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, content_type)
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from_stream(response.bytes_stream()))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if let Ok(device_id) = Uuid::parse_str(&id) {
+        let name = s
+            .home
+            .read()
+            .await
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| {
+                device.id == device_id
+                    && device_is_virtual(device)
+                    && device
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::CameraStream)
+            })
+            .map(|device| device.name.clone());
+        if let Some(name) = name {
+            let width = query.width.unwrap_or(1280).clamp(320, 2688);
+            let height = query.height.unwrap_or(720).clamp(180, 1512);
+            let safe_name = name
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="#111318"/><circle cx="50%" cy="45%" r="54" fill="none" stroke="#6d7480" stroke-width="5"/><circle cx="50%" cy="45%" r="19" fill="#6d7480"/><text x="50%" y="62%" fill="#f4f5f7" font-family="system-ui,sans-serif" font-size="30" text-anchor="middle">{safe_name}</text><text x="50%" y="69%" fill="#8f98a6" font-family="system-ui,sans-serif" font-size="20" text-anchor="middle">Virtual live preview</text></svg>"##
+            );
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "image/svg+xml")
+                .header(header::CACHE_CONTROL, "no-store")
+                .body(Body::from(svg))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    }
+    if !s.cameras.read().await.iter().any(|camera| camera.id == id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let width = query.width.unwrap_or(1280).clamp(320, 2688);
+    let height = query.height.unwrap_or(720).clamp(180, 1512);
+    let config = s.config.load().unifi.clone();
+    let (client, base) = shared_authenticated_unifi_client(&s, &config)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Protect snapshot authentication failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+    let response = request_camera_snapshot(&client, &base, &config, &id, width, height)
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            *s.unifi_session.lock().await = None;
+        }
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/jpeg")
+        .header(header::CACHE_CONTROL, "no-store, max-age=0")
+        .body(Body::from(bytes))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn request_camera_snapshot(
+    client: &reqwest::Client,
+    base: &str,
+    config: &config::UnifiConfig,
+    id: &str,
+    width: u32,
+    height: u32,
+) -> Result<reqwest::Response, reqwest::Error> {
+    let mut request = client.get(format!(
+        "{base}/proxy/protect/api/cameras/{id}/snapshot?width={width}&height={height}"
+    ));
+    if !config.api_key.trim().is_empty() {
+        request = request.header("X-API-Key", config.api_key.trim());
+    }
+    request.send().await
+}
