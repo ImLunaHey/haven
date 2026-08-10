@@ -3,6 +3,7 @@ mod api;
 mod auth_api;
 mod automation_api;
 mod automation_catalog;
+mod automation_conditions;
 mod automation_runtime;
 mod availability_runtime;
 mod bluetooth_runtime;
@@ -51,6 +52,7 @@ use argon2::{
 use auth_api::platform_snapshot;
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
+use automation_conditions::conditions_match;
 use automation_runtime::{
     create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
     store_internal_notification,
@@ -123,7 +125,6 @@ use std::{
     time::Instant,
 };
 use structure_api::valid_structure_name;
-use sunrise::{Coordinates, SolarDay, SolarEvent};
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use unifi_runtime::unifi_adapter;
 use uuid::Uuid;
@@ -2427,135 +2428,6 @@ async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver
     }
 }
 
-pub(crate) async fn conditions_match(s: &AppState, conditions: &[AutomationCondition]) -> bool {
-    let home = s.home.read().await;
-    let mode = s.context.read().await.mode.clone();
-    let now = Utc::now();
-    let household = s.config.load().household.clone();
-    conditions.iter().all(|condition| match condition {
-        AutomationCondition::Comparison {
-            capability_id,
-            operator,
-            value,
-        } => {
-            let current = home
-                .rooms
-                .iter()
-                .flat_map(|room| &room.devices)
-                .flat_map(|device| &device.capabilities)
-                .find(|capability| capability.id == *capability_id)
-                .map(|capability| &capability.value);
-            match (current, operator, value) {
-                (
-                    Some(CapabilityValue::Number(left)),
-                    ComparisonOperator::GreaterThan,
-                    CapabilityValue::Number(right),
-                ) => left > right,
-                (
-                    Some(CapabilityValue::Number(left)),
-                    ComparisonOperator::LessThan,
-                    CapabilityValue::Number(right),
-                ) => left < right,
-                (Some(left), ComparisonOperator::Equal, right) => left == right,
-                (Some(left), ComparisonOperator::NotEqual, right) => left != right,
-                _ => false,
-            }
-        }
-        AutomationCondition::CapabilityComparison {
-            left_capability_id,
-            operator,
-            right_capability_id,
-            margin,
-        } => {
-            let value = |id| {
-                home.rooms
-                    .iter()
-                    .flat_map(|room| &room.devices)
-                    .flat_map(|device| &device.capabilities)
-                    .find(|capability| capability.id == id)
-                    .and_then(|capability| capability.value.number())
-            };
-            value(*left_capability_id)
-                .zip(value(*right_capability_id))
-                .is_some_and(|(left, right)| {
-                    capability_comparison_matches(left, operator, right, *margin)
-                })
-        }
-        AutomationCondition::RoomOccupancy { room_id, occupied } => home
-            .rooms
-            .iter()
-            .find(|room| room.id == *room_id)
-            .is_some_and(|room| {
-                room.devices
-                    .iter()
-                    .flat_map(|device| &device.capabilities)
-                    .filter(|capability| {
-                        matches!(
-                            capability.kind,
-                            CapabilityKind::Occupancy | CapabilityKind::Presence
-                        )
-                    })
-                    .any(|capability| capability.value.boolean().unwrap_or(false) == *occupied)
-            }),
-        AutomationCondition::TimeRange { start, end } => {
-            let range = NaiveTime::parse_from_str(start, "%H:%M")
-                .and_then(|start| NaiveTime::parse_from_str(end, "%H:%M").map(|end| (start, end)));
-            range.is_ok_and(|(start, end)| {
-                if start <= end {
-                    now.time() >= start && now.time() <= end
-                } else {
-                    now.time() >= start || now.time() <= end
-                }
-            })
-        }
-        AutomationCondition::HouseholdMode { mode: expected } => *expected == mode,
-        AutomationCondition::SunBelowHorizon { offset_minutes } => {
-            sun_below_horizon(&household, now, *offset_minutes)
-        }
-    })
-}
-
-fn sun_below_horizon(
-    household: &config::HouseholdConfig,
-    now: chrono::DateTime<Utc>,
-    offset_minutes: i32,
-) -> bool {
-    let (Some(latitude), Some(longitude)) = (household.latitude, household.longitude) else {
-        return false;
-    };
-    let Some(coordinates) = Coordinates::new(latitude, longitude) else {
-        return false;
-    };
-    let solar_day = SolarDay::new(coordinates, now.date_naive());
-    let offset = Duration::minutes(i64::from(offset_minutes));
-    let Some(sunrise) = solar_day.event_time(SolarEvent::Sunrise) else {
-        return false;
-    };
-    let Some(sunset) = solar_day.event_time(SolarEvent::Sunset) else {
-        return false;
-    };
-    let sunrise = sunrise + offset;
-    let sunset = sunset + offset;
-    now < sunrise || now >= sunset
-}
-
-fn capability_comparison_matches(
-    left: f64,
-    operator: &ComparisonOperator,
-    right: f64,
-    margin: f64,
-) -> bool {
-    if !left.is_finite() || !right.is_finite() || !margin.is_finite() || margin < 0.0 {
-        return false;
-    }
-    match operator {
-        ComparisonOperator::GreaterThan => left > right + margin,
-        ComparisonOperator::LessThan => left < right - margin,
-        ComparisonOperator::Equal => (left - right).abs() <= margin,
-        ComparisonOperator::NotEqual => (left - right).abs() > margin,
-    }
-}
-
 fn trigger_matches(
     trigger: &AutomationTrigger,
     enabled: bool,
@@ -2615,7 +2487,6 @@ fn trigger_matches(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     fn automation(enabled: bool) -> Automation {
         let id = Uuid::new_v4();
         Automation {
@@ -2858,66 +2729,6 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn solar_condition_tracks_real_sunset_instead_of_a_fixed_hour() {
-        let household = config::HouseholdConfig {
-            latitude: Some(51.5074),
-            longitude: Some(-0.1278),
-            ..Default::default()
-        };
-        let midday = Utc
-            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
-            .single()
-            .expect("valid midday");
-        let night = Utc
-            .with_ymd_and_hms(2026, 8, 9, 22, 0, 0)
-            .single()
-            .expect("valid night");
-        assert!(!sun_below_horizon(&household, midday, 0));
-        assert!(sun_below_horizon(&household, night, 0));
-    }
-    #[test]
-    fn capability_comparisons_apply_a_minimum_margin() {
-        assert!(capability_comparison_matches(
-            19.5,
-            &ComparisonOperator::LessThan,
-            22.0,
-            2.0
-        ));
-        assert!(!capability_comparison_matches(
-            20.5,
-            &ComparisonOperator::LessThan,
-            22.0,
-            2.0
-        ));
-        assert!(capability_comparison_matches(
-            24.5,
-            &ComparisonOperator::GreaterThan,
-            22.0,
-            2.0
-        ));
-    }
-    #[test]
-    fn capability_comparison_equality_uses_margin_as_tolerance() {
-        assert!(capability_comparison_matches(
-            21.8,
-            &ComparisonOperator::Equal,
-            22.0,
-            0.25
-        ));
-        assert!(capability_comparison_matches(
-            21.5,
-            &ComparisonOperator::NotEqual,
-            22.0,
-            0.25
-        ));
-        assert!(!capability_comparison_matches(
-            21.5,
-            &ComparisonOperator::LessThan,
-            22.0,
-            f64::NAN
-        ));
-    }
     #[test]
     fn household_mode_triggers_only_fire_on_the_requested_transition() {
         let trigger = AutomationTrigger::HouseholdModeChanged {
