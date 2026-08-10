@@ -1695,6 +1695,413 @@
           "name": "Folder Watcher"
         }
       ]
+    },
+    {
+      "model": "Local device API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "fortios",
+          "name": "FortiOS"
+        },
+        {
+          "domain": "foscam",
+          "name": "Foscam"
+        },
+        {
+          "domain": "freebox",
+          "name": "Freebox"
+        },
+        {
+          "domain": "fritz",
+          "name": "FRITZ!Box Tools"
+        },
+        {
+          "domain": "fritzbox",
+          "name": "FRITZ!SmartHome"
+        },
+        {
+          "domain": "fritzbox_callmonitor",
+          "name": "FRITZ!Box Call Monitor"
+        },
+        {
+          "domain": "frontier_silicon",
+          "name": "Frontier Silicon"
+        },
+        {
+          "domain": "fully_kiosk",
+          "name": "Fully Kiosk Browser"
+        },
+        {
+          "domain": "futurenow",
+          "name": "P5 FutureNow"
+        },
+        {
+          "domain": "gardena_bluetooth",
+          "name": "Gardena Bluetooth"
+        },
+        {
+          "domain": "gatus",
+          "name": "Gatus"
+        },
+        {
+          "domain": "gc100",
+          "name": "Global Caché GC-100"
+        },
+        {
+          "domain": "geniushub",
+          "name": "Genius Hub"
+        },
+        {
+          "domain": "goalzero",
+          "name": "Goal Zero Yeti"
+        },
+        {
+          "domain": "gogogate2",
+          "name": "Gogogate2 and ismartgate"
+        },
+        {
+          "domain": "goodwe",
+          "name": "GoodWe Inverter"
+        },
+        {
+          "domain": "google_wifi",
+          "name": "Google Wifi"
+        },
+        {
+          "domain": "gpsd",
+          "name": "GPSD"
+        },
+        {
+          "domain": "gree",
+          "name": "Gree Climate"
+        },
+        {
+          "domain": "gtfs",
+          "name": "General Transit Feed Specification (GTFS)"
+        },
+        {
+          "domain": "guardian",
+          "name": "Elexa Guardian"
+        },
+        {
+          "domain": "guntamatic",
+          "name": "Guntamatic"
+        },
+        {
+          "domain": "harman_kardon_avr",
+          "name": "Harman Kardon AVR"
+        },
+        {
+          "domain": "harman_luxury",
+          "name": "Harman Luxury Audio"
+        },
+        {
+          "domain": "hddtemp",
+          "name": "hddtemp"
+        },
+        {
+          "domain": "hdfury",
+          "name": "HDFury"
+        },
+        {
+          "domain": "heatmiser",
+          "name": "Heatmiser"
+        },
+        {
+          "domain": "helty",
+          "name": "Helty Flow"
+        },
+        {
+          "domain": "hikvisioncam",
+          "name": "Hikvision"
+        },
+        {
+          "domain": "hisense_aehw4a1",
+          "name": "Hisense AEH-W4A1"
+        },
+        {
+          "domain": "hitron_coda",
+          "name": "Rogers Hitron CODA"
+        },
+        {
+          "domain": "horizon",
+          "name": "Unitymedia Horizon HD Recorder"
+        },
+        {
+          "domain": "hp_ilo",
+          "name": "HP Integrated Lights-Out (ILO)"
+        },
+        {
+          "domain": "hr_energy_qube",
+          "name": "Qube heat pump"
+        },
+        {
+          "domain": "huawei_lte",
+          "name": "Huawei LTE"
+        },
+        {
+          "domain": "hunterdouglas_powerview",
+          "name": "Hunter Douglas PowerView"
+        },
+        {
+          "domain": "husqvarna_automower_ble",
+          "name": "Husqvarna Automower BLE"
+        },
+        {
+          "domain": "ialarm",
+          "name": "Antifurto365 iAlarm"
+        },
+        {
+          "domain": "iammeter",
+          "name": "IamMeter"
+        },
+        {
+          "domain": "iglo",
+          "name": "iGlo"
+        },
+        {
+          "domain": "imeon_inverter",
+          "name": "Imeon Inverter"
+        },
+        {
+          "domain": "improv_ble",
+          "name": "Improv via BLE"
+        },
+        {
+          "domain": "incomfort",
+          "name": "Intergas gateway"
+        },
+        {
+          "domain": "indevolt",
+          "name": "Indevolt"
+        },
+        {
+          "domain": "intellifire",
+          "name": "IntelliFire"
+        },
+        {
+          "domain": "iperf3",
+          "name": "Iperf3"
+        },
+        {
+          "domain": "ipp",
+          "name": "Internet Printing Protocol (IPP)"
+        },
+        {
+          "domain": "iron_os",
+          "name": "IronOS"
+        },
+        {
+          "domain": "iskra",
+          "name": "iskra"
+        },
+        {
+          "domain": "itunes",
+          "name": "Apple iTunes"
+        },
+        {
+          "domain": "izone",
+          "name": "iZone"
+        },
+        {
+          "domain": "jvc_projector",
+          "name": "JVC Projector"
+        },
+        {
+          "domain": "kankun",
+          "name": "Kankun"
+        },
+        {
+          "domain": "karakeep",
+          "name": "Karakeep"
+        },
+        {
+          "domain": "keba",
+          "name": "Keba Charging Station"
+        },
+        {
+          "domain": "keenetic_ndms2",
+          "name": "Keenetic NDMS2 Router"
+        },
+        {
+          "domain": "kef",
+          "name": "KEF"
+        },
+        {
+          "domain": "kiosker",
+          "name": "Kiosker"
+        },
+        {
+          "domain": "kulersky",
+          "name": "Kuler Sky"
+        },
+        {
+          "domain": "kwb",
+          "name": "KWB Easyfire"
+        },
+        {
+          "domain": "lacrosse",
+          "name": "LaCrosse"
+        },
+        {
+          "domain": "lametric",
+          "name": "LaMetric"
+        },
+        {
+          "domain": "landisgyr_heat_meter",
+          "name": "Landis+Gyr Heat Meter"
+        },
+        {
+          "domain": "lcn",
+          "name": "LCN"
+        },
+        {
+          "domain": "led_ble",
+          "name": "LED BLE"
+        },
+        {
+          "domain": "lektrico",
+          "name": "Lektrico Charging Station"
+        },
+        {
+          "domain": "lg_netcast",
+          "name": "LG Netcast"
+        },
+        {
+          "domain": "lg_soundbar",
+          "name": "LG Soundbars"
+        },
+        {
+          "domain": "lg_tv_rs232",
+          "name": "LG TV via Serial"
+        },
+        {
+          "domain": "libre_hardware_monitor",
+          "name": "Libre Hardware Monitor"
+        },
+        {
+          "domain": "lifx",
+          "name": "LIFX"
+        },
+        {
+          "domain": "linkplay",
+          "name": "LinkPlay"
+        },
+        {
+          "domain": "linksys_smart",
+          "name": "Linksys Smart Wi-Fi"
+        },
+        {
+          "domain": "linux_battery",
+          "name": "Linux Battery"
+        },
+        {
+          "domain": "livisi",
+          "name": "LIVISI Smart Home"
+        },
+        {
+          "domain": "llama_cpp",
+          "name": "llama.cpp"
+        },
+        {
+          "domain": "local_file",
+          "name": "Local File"
+        },
+        {
+          "domain": "luci",
+          "name": "OpenWrt (luci)"
+        },
+        {
+          "domain": "lunatone",
+          "name": "Lunatone"
+        },
+        {
+          "domain": "lupusec",
+          "name": "Lupus Electronics LUPUSEC"
+        },
+        {
+          "domain": "lutron",
+          "name": "Lutron"
+        },
+        {
+          "domain": "lw12wifi",
+          "name": "LAGUTE LW-12"
+        },
+        {
+          "domain": "maxcube",
+          "name": "eQ-3 MAX!"
+        },
+        {
+          "domain": "mcp",
+          "name": "Model Context Protocol"
+        },
+        {
+          "domain": "medcom_ble",
+          "name": "Medcom Bluetooth"
+        },
+        {
+          "domain": "mediaroom",
+          "name": "Mediaroom"
+        },
+        {
+          "domain": "melnor",
+          "name": "Melnor Bluetooth"
+        },
+        {
+          "domain": "mfi",
+          "name": "Ubiquiti mFi mPort"
+        },
+        {
+          "domain": "midea",
+          "name": "Midea"
+        },
+        {
+          "domain": "mikrotik",
+          "name": "Mikrotik"
+        },
+        {
+          "domain": "mill",
+          "name": "Mill"
+        },
+        {
+          "domain": "minecraft_server",
+          "name": "Minecraft Server"
+        },
+        {
+          "domain": "mitsubishi_comfort",
+          "name": "Mitsubishi Comfort"
+        },
+        {
+          "domain": "mochad",
+          "name": "Mochad"
+        },
+        {
+          "domain": "modbus",
+          "name": "Modbus"
+        },
+        {
+          "domain": "modem_callerid",
+          "name": "Phone Modem"
+        },
+        {
+          "domain": "modern_forms",
+          "name": "Modern Forms"
+        },
+        {
+          "domain": "monoprice",
+          "name": "Monoprice 6-Zone Amplifier"
+        },
+        {
+          "domain": "mpd",
+          "name": "Music Player Daemon (MPD)"
+        },
+        {
+          "domain": "mqtt_eventstream",
+          "name": "MQTT Eventstream"
+        }
+      ]
     }
   ]
 }
