@@ -11,12 +11,14 @@ mod household;
 mod matter;
 mod notifications;
 mod zigbee;
+mod zwave;
 pub use authentication::*;
 pub use homekit::*;
 pub use household::*;
 pub use matter::*;
 pub use notifications::*;
 pub use zigbee::*;
+pub use zwave::*;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
@@ -656,42 +658,6 @@ pub struct AdapterConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
-pub struct ZWaveConfig {
-    pub enabled: bool,
-    pub serial_port: String,
-    pub node_command: String,
-    pub driver_script: String,
-    pub cache_dir: String,
-    pub network_backup: String,
-    pub s2_access_control_key: String,
-    pub s2_authenticated_key: String,
-    pub s2_unauthenticated_key: String,
-    pub s0_legacy_key: String,
-    pub s2_lr_access_control_key: String,
-    pub s2_lr_authenticated_key: String,
-}
-
-impl Default for ZWaveConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            serial_port: "/dev/ttyACM0".into(),
-            node_command: "node".into(),
-            driver_script: "../zwave-driver/driver.mjs".into(),
-            cache_dir: "data/zwave/cache".into(),
-            network_backup: "data/zwave/controller.nvm".into(),
-            s2_access_control_key: String::new(),
-            s2_authenticated_key: String::new(),
-            s2_unauthenticated_key: String::new(),
-            s0_legacy_key: String::new(),
-            s2_lr_access_control_key: String::new(),
-            s2_lr_authenticated_key: String::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
 pub struct BluetoothConfig {
     pub enabled: bool,
     pub adapter: String,
@@ -1188,43 +1154,7 @@ impl Config {
         zigbee::validate(&self.zigbee, path)?;
         matter::validate(&self.matter, path)?;
         homekit::validate(&self.homekit, path)?;
-        anyhow::ensure!(
-            !self.zwave.serial_port.trim().is_empty()
-                && !self.zwave.node_command.trim().is_empty()
-                && !self.zwave.driver_script.trim().is_empty()
-                && !self.zwave.cache_dir.trim().is_empty()
-                && !self.zwave.network_backup.trim().is_empty(),
-            "{}: Z-Wave requires a serial port, driver command, driver script, cache directory, and backup path",
-            path.display()
-        );
-        if self.zwave.enabled {
-            let mut zwave_keys = std::collections::HashSet::new();
-            for (label, key) in [
-                ("S2 Access Control", &self.zwave.s2_access_control_key),
-                ("S2 Authenticated", &self.zwave.s2_authenticated_key),
-                ("S2 Unauthenticated", &self.zwave.s2_unauthenticated_key),
-                ("S0 Legacy", &self.zwave.s0_legacy_key),
-                (
-                    "Long Range S2 Access Control",
-                    &self.zwave.s2_lr_access_control_key,
-                ),
-                (
-                    "Long Range S2 Authenticated",
-                    &self.zwave.s2_lr_authenticated_key,
-                ),
-            ] {
-                anyhow::ensure!(
-                    hex::decode(key).is_ok_and(|bytes| bytes.len() == 16),
-                    "{}: Z-Wave {label} key must contain exactly 32 hexadecimal characters",
-                    path.display()
-                );
-                anyhow::ensure!(
-                    zwave_keys.insert(key.to_ascii_lowercase()),
-                    "{}: every Z-Wave security class must use a distinct key",
-                    path.display()
-                );
-            }
-        }
+        zwave::validate(&self.zwave, path)?;
         anyhow::ensure!(
             self.devices.availability_timeout_seconds >= 10,
             "{}: devices.availability_timeout_seconds must be at least 10",
@@ -1537,20 +1467,6 @@ mod tests {
         std::fs::remove_file(&path).expect("remove test configuration");
 
         assert_eq!(loaded, config);
-    }
-
-    #[test]
-    fn enabled_zwave_requires_every_security_key() {
-        let mut config = Config::default();
-        config.zwave.enabled = true;
-        assert!(config.validate(Path::new("test.toml")).is_err());
-        config.zwave.s2_access_control_key = "00112233445566778899aabbccddeeff".into();
-        config.zwave.s2_authenticated_key = "10112233445566778899aabbccddeeff".into();
-        config.zwave.s2_unauthenticated_key = "20112233445566778899aabbccddeeff".into();
-        config.zwave.s0_legacy_key = "30112233445566778899aabbccddeeff".into();
-        config.zwave.s2_lr_access_control_key = "40112233445566778899aabbccddeeff".into();
-        config.zwave.s2_lr_authenticated_key = "50112233445566778899aabbccddeeff".into();
-        assert!(config.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]
