@@ -138,128 +138,16 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
     if let Some(observations) = json_parsers::parse_media(kind, value) {
         return observations;
     }
+    if let Some(observations) = json_parsers::parse_infrastructure(kind, value) {
+        return observations;
+    }
     let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
     match kind {
         Sonarr | Radarr | Lidarr | Sabnzbd | Tautulli | Octoprint | Immich => {
             unreachable!("media JSON is handled before the main parser match")
         }
-        Nextcloud => {
-            push_text(
-                &mut result,
-                value,
-                &["/versionstring"],
-                CapabilityKind::Text,
-            );
-            if let Some(maintenance) = value.pointer("/maintenance").and_then(Value::as_bool) {
-                result.push(boolean(CapabilityKind::Problem, maintenance));
-            }
-        }
-        Proxmoxve => {
-            push_text(&mut result, value, &["/data/version"], CapabilityKind::Text);
-            push_text(
-                &mut result,
-                value,
-                &["/data/release"],
-                CapabilityKind::SettingsRevision,
-            );
-        }
-        Portainer => {
-            push_text(&mut result, value, &["/Version"], CapabilityKind::Text);
-            push_number(
-                &mut result,
-                value,
-                &["/InstanceID"],
-                CapabilityKind::Count,
-                None,
-            );
-        }
-        Glances => {
-            push_text(
-                &mut result,
-                value,
-                &["/system/hr_name", "/system/os_name"],
-                CapabilityKind::Text,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/uptime/seconds"],
-                CapabilityKind::Uptime,
-                Some("s"),
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/cpu/total"],
-                CapabilityKind::CpuUsage,
-                Some("%"),
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/mem/percent"],
-                CapabilityKind::MemoryUsage,
-                Some("%"),
-            );
-        }
-        PiHole => {
-            push_text(
-                &mut result,
-                value,
-                &["/status"],
-                CapabilityKind::Enumeration,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/dns_queries_today"],
-                CapabilityKind::Count,
-                None,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/ads_percentage_today"],
-                CapabilityKind::LoadPercentage,
-                Some("%"),
-            );
-        }
-        Adguard => {
-            push_number(
-                &mut result,
-                value,
-                &["/num_dns_queries"],
-                CapabilityKind::Count,
-                None,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/num_blocked_filtering"],
-                CapabilityKind::LoadAverage,
-                None,
-            );
-        }
-        Github | GitlabCi => {
-            push_text(
-                &mut result,
-                value,
-                &["/name", "/path_with_namespace"],
-                CapabilityKind::Text,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/open_issues_count", "/open_issues"],
-                CapabilityKind::Count,
-                None,
-            );
-            push_text(
-                &mut result,
-                value,
-                &["/updated_at", "/last_activity_at"],
-                CapabilityKind::Timestamp,
-            );
+        Nextcloud | Proxmoxve | Portainer | Glances | PiHole | Adguard | Github | GitlabCi => {
+            unreachable!("infrastructure JSON is handled before the main parser match")
         }
         UptimeKuma => {}
         Emby | Seerr | Ombi | PaperlessNgx | Volumio | Owntone | Plex => {
