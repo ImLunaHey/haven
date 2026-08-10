@@ -299,4 +299,31 @@ mod tests {
         let overview = build_energy_overview(&home);
         assert_eq!(overview.grid_import_w, 1_500.0);
     }
+
+    #[test]
+    fn unclaimed_poe_ports_feed_energy_without_becoming_devices() {
+        let home = seed::seed().0;
+        let room = home.rooms[0].clone();
+        let load = PoeEnergyLoad {
+            id: Uuid::new_v4(),
+            address: "unifi-poe:switch:1".into(),
+            name: "Balcony camera".into(),
+            power_w: 4.2,
+            room_id: room.id,
+            room_name: room.name.clone(),
+        };
+        let overview = build_energy_overview_with_poe(&home, &[load]);
+        assert!(
+            overview
+                .devices
+                .iter()
+                .any(|device| device.name == "Balcony camera" && device.power_w == 4.2)
+        );
+        assert!(
+            overview
+                .rooms
+                .iter()
+                .any(|energy_room| energy_room.id == room.id && energy_room.power_w >= 4.2)
+        );
+    }
 }

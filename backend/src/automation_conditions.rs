@@ -145,6 +145,7 @@ fn capability_comparison_matches(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::seed;
     use chrono::TimeZone;
 
     #[test]
@@ -208,5 +209,46 @@ mod tests {
             22.0,
             f64::NAN
         ));
+    }
+
+    #[test]
+    fn multiple_conditions_must_all_match() {
+        let home = seed::seed().0;
+        let capabilities = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|device| &device.capabilities)
+            .filter_map(|capability| {
+                capability
+                    .value
+                    .number()
+                    .map(|value| (capability.id, value))
+            })
+            .take(2)
+            .collect::<Vec<_>>();
+        let matches = |thresholds: &[(uuid::Uuid, f64)]| {
+            thresholds.iter().all(|(capability_id, right)| {
+                let current = home
+                    .rooms
+                    .iter()
+                    .flat_map(|room| &room.devices)
+                    .flat_map(|device| &device.capabilities)
+                    .find(|capability| capability.id == *capability_id)
+                    .map(|capability| &capability.value);
+                direct_comparison_matches(
+                    current,
+                    &ComparisonOperator::GreaterThan,
+                    &CapabilityValue::Number(*right),
+                )
+            })
+        };
+        let mut thresholds = capabilities
+            .iter()
+            .map(|(id, value)| (*id, value - 1.0))
+            .collect::<Vec<_>>();
+        assert!(matches(&thresholds));
+        thresholds[1].1 = f64::MAX;
+        assert!(!matches(&thresholds));
     }
 }
