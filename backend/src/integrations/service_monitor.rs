@@ -12,6 +12,7 @@ mod capabilities;
 mod json_fallbacks;
 mod metadata;
 mod qbittorrent;
+mod request_builders;
 mod text_responses;
 mod urls;
 use capabilities::{boolean, first_object_number, number, push_number, push_text, text};
@@ -75,8 +76,8 @@ pub async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<Servi
     })
 }
 
-#[derive(Debug, Clone, Copy)]
-enum ResponseFormat {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ResponseFormat {
     Json,
     Text,
     PlexXml,
@@ -88,6 +89,9 @@ fn request(
     target: &ServiceTargetConfig,
 ) -> Result<(RequestBuilder, ResponseFormat)> {
     use ServiceKind::*;
+    if let Some(request) = request_builders::build_personal_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
@@ -347,35 +351,10 @@ fn request(
             ResponseFormat::Json
         }
         Homewizard | Airgradient | Luftdaten | AirvisualPro => ResponseFormat::Json,
-        Dropbox => {
-            request = client
-                .post(url)
-                .bearer_auth(required_token(target)?)
-                .json(&serde_json::json!({}));
-            ResponseFormat::Json
-        }
-        Notion => {
-            request = client
-                .post(url)
-                .bearer_auth(required_token(target)?)
-                .header("Notion-Version", "2022-06-28")
-                .json(&serde_json::json!({}));
-            ResponseFormat::Json
-        }
-        Nextdns => {
-            request = request.header("X-Api-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Duckdns => {
-            url.query_pairs_mut()
-                .append_pair("token", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::PlainText
-        }
         Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks | Todoist
-        | Mealie | Tractive | GoogleMail | Fitbit | Withings | Dexcom | Monzo | Starlingbank => {
-            request = request.bearer_auth(required_token(target)?);
-            ResponseFormat::Json
+        | Mealie | Tractive | GoogleMail | Fitbit | Withings | Dexcom | Monzo | Starlingbank
+        | Dropbox | Notion | Nextdns | Duckdns => {
+            unreachable!("personal services are handled before the main request match")
         }
         GoogleTravelTime => {
             url.query_pairs_mut()
