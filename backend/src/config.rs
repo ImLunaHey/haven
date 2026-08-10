@@ -12,6 +12,7 @@ mod household;
 mod matter;
 mod notifications;
 mod ping;
+mod system_monitor;
 mod wake_on_lan;
 mod weather;
 mod zigbee;
@@ -23,6 +24,7 @@ pub use household::*;
 pub use matter::*;
 pub use notifications::*;
 pub use ping::*;
+pub use system_monitor::*;
 pub use wake_on_lan::*;
 pub use weather::*;
 pub use zigbee::*;
@@ -310,15 +312,6 @@ pub struct JellyfinConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
-pub struct SystemMonitorConfig {
-    pub enabled: bool,
-    pub poll_seconds: u64,
-    pub name: String,
-    pub disk_path: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
 pub struct GenericCameraConfig {
     pub enabled: bool,
     pub poll_seconds: u64,
@@ -554,17 +547,6 @@ impl Default for MoonConfig {
         Self {
             enabled: false,
             poll_seconds: 3_600,
-        }
-    }
-}
-
-impl Default for SystemMonitorConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            poll_seconds: 30,
-            name: "Haven host".into(),
-            disk_path: "/".into(),
         }
     }
 }
@@ -1002,14 +984,7 @@ impl Config {
         weather::validate(&self.weather, path)?;
         ping::validate(&self.ping, path)?;
         wake_on_lan::validate(&self.wake_on_lan, path)?;
-        anyhow::ensure!(
-            (5..=3_600).contains(&self.system_monitor.poll_seconds)
-                && !self.system_monitor.name.trim().is_empty()
-                && self.system_monitor.name.len() <= 100
-                && !self.system_monitor.disk_path.trim().is_empty(),
-            "{}: system_monitor requires a name, disk path, and poll interval between 5 and 3600 seconds",
-            path.display()
-        );
+        system_monitor::validate(&self.system_monitor, path)?;
         anyhow::ensure!(
             (5..=3_600).contains(&self.generic_camera.poll_seconds),
             "{}: generic_camera poll_seconds must be between 5 and 3600",
@@ -1224,18 +1199,6 @@ mod tests {
         std::fs::remove_file(&path).expect("remove test configuration");
 
         assert_eq!(loaded, config);
-    }
-
-    #[test]
-    fn system_monitor_is_validated() {
-        let valid: Config = toml::from_str(
-            r#"[system_monitor]
-    enabled = true
-    name = "Haven host"
-    disk_path = "/""#,
-        )
-        .expect("valid integration config");
-        assert!(valid.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]
