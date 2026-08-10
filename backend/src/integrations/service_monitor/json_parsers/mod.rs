@@ -1,7 +1,9 @@
 mod energy;
 mod environment;
+mod personal;
 mod weather;
 
 pub(super) use energy::parse_energy;
 pub(super) use environment::parse_environment;
+pub(super) use personal::parse_personal;
 pub(super) use weather::parse_weather;
