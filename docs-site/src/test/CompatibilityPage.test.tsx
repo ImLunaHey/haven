@@ -22,6 +22,10 @@ describe("CompatibilityPage", () => {
     render(<CompatibilityPage />);
     await userEvent.click(screen.getByRole("button", { name: "Supported" }));
     expect(screen.getByText(`Showing ${supported} of ${total} integrations`)).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: "Search integrations" }),
+      "Backup",
+    );
     expect(screen.getAllByText("Backup").length).toBeGreaterThan(0);
   });
 });

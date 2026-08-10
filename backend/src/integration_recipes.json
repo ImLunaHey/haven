@@ -1288,6 +1288,413 @@
           "name": "Zinvolt"
         }
       ]
+    },
+    {
+      "model": "Local device API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "actiontec",
+          "name": "Actiontec"
+        },
+        {
+          "domain": "adax",
+          "name": "Adax"
+        },
+        {
+          "domain": "advantage_air",
+          "name": "Advantage Air"
+        },
+        {
+          "domain": "aidot",
+          "name": "AiDot"
+        },
+        {
+          "domain": "airobot",
+          "name": "Airobot"
+        },
+        {
+          "domain": "airos",
+          "name": "Ubiquiti airOS"
+        },
+        {
+          "domain": "airq",
+          "name": "air-Q"
+        },
+        {
+          "domain": "airthings_ble",
+          "name": "Airthings BLE"
+        },
+        {
+          "domain": "airtouch4",
+          "name": "AirTouch 4"
+        },
+        {
+          "domain": "airzone",
+          "name": "Airzone"
+        },
+        {
+          "domain": "altruist",
+          "name": "Altruist"
+        },
+        {
+          "domain": "amcrest",
+          "name": "Amcrest"
+        },
+        {
+          "domain": "android_ip_webcam",
+          "name": "Android IP Webcam"
+        },
+        {
+          "domain": "androidtv",
+          "name": "Android Debug Bridge"
+        },
+        {
+          "domain": "anel_pwrctrl",
+          "name": "Anel NET-PwrCtrl"
+        },
+        {
+          "domain": "apcupsd",
+          "name": "APC UPS Daemon"
+        },
+        {
+          "domain": "aquostv",
+          "name": "Sharp Aquos TV"
+        },
+        {
+          "domain": "arcam_fmj",
+          "name": "Arcam FMJ Receivers"
+        },
+        {
+          "domain": "arest",
+          "name": "aREST"
+        },
+        {
+          "domain": "arris_tg2492lg",
+          "name": "Arris TG2492LG"
+        },
+        {
+          "domain": "aruba",
+          "name": "Aruba"
+        },
+        {
+          "domain": "asuswrt",
+          "name": "ASUSWRT"
+        },
+        {
+          "domain": "atag",
+          "name": "Atag"
+        },
+        {
+          "domain": "aurora_abb_powerone",
+          "name": "Aurora ABB PowerOne Solar PV"
+        },
+        {
+          "domain": "avea",
+          "name": "Elgato Avea"
+        },
+        {
+          "domain": "bbox",
+          "name": "Bbox"
+        },
+        {
+          "domain": "blackbird",
+          "name": "Monoprice Blackbird Matrix Switch"
+        },
+        {
+          "domain": "blebox",
+          "name": "BleBox devices"
+        },
+        {
+          "domain": "bluesound",
+          "name": "Bluesound"
+        },
+        {
+          "domain": "braviatv",
+          "name": "Sony Bravia TV"
+        },
+        {
+          "domain": "broadlink",
+          "name": "Broadlink"
+        },
+        {
+          "domain": "brother",
+          "name": "Brother Printer"
+        },
+        {
+          "domain": "bryant_evolution",
+          "name": "Bryant Evolution"
+        },
+        {
+          "domain": "bsblan",
+          "name": "BSB-LAN"
+        },
+        {
+          "domain": "bt_home_hub_5",
+          "name": "BT Home Hub 5"
+        },
+        {
+          "domain": "bt_smarthub",
+          "name": "BT Smart Hub"
+        },
+        {
+          "domain": "casper_glow",
+          "name": "Casper Glow"
+        },
+        {
+          "domain": "cast",
+          "name": "Google Cast"
+        },
+        {
+          "domain": "ccm15",
+          "name": "Midea ccm15 AC Controller"
+        },
+        {
+          "domain": "channels",
+          "name": "Channels"
+        },
+        {
+          "domain": "cisco_ios",
+          "name": "Cisco IOS"
+        },
+        {
+          "domain": "cisco_mobility_express",
+          "name": "Cisco Mobility Express"
+        },
+        {
+          "domain": "cmus",
+          "name": "cmus"
+        },
+        {
+          "domain": "comelit",
+          "name": "Comelit SimpleHome"
+        },
+        {
+          "domain": "command_line",
+          "name": "Command Line"
+        },
+        {
+          "domain": "concord232",
+          "name": "Concord232"
+        },
+        {
+          "domain": "control4",
+          "name": "Control4"
+        },
+        {
+          "domain": "coolmaster",
+          "name": "CoolMasterNet"
+        },
+        {
+          "domain": "cppm_tracker",
+          "name": "Aruba ClearPass"
+        },
+        {
+          "domain": "daikin",
+          "name": "Daikin AC"
+        },
+        {
+          "domain": "danfoss_air",
+          "name": "Danfoss Air"
+        },
+        {
+          "domain": "ddwrt",
+          "name": "DD-WRT"
+        },
+        {
+          "domain": "deako",
+          "name": "Deako"
+        },
+        {
+          "domain": "deluge",
+          "name": "Deluge"
+        },
+        {
+          "domain": "denon",
+          "name": "Denon Network Receivers"
+        },
+        {
+          "domain": "devialet",
+          "name": "Devialet"
+        },
+        {
+          "domain": "devolo_home_network",
+          "name": "devolo Home Network"
+        },
+        {
+          "domain": "digital_ocean",
+          "name": "Digital Ocean"
+        },
+        {
+          "domain": "directv",
+          "name": "DirecTV"
+        },
+        {
+          "domain": "dlink",
+          "name": "D-Link Wi-Fi Smart Plugs"
+        },
+        {
+          "domain": "dlna_dms",
+          "name": "DLNA Digital Media Server"
+        },
+        {
+          "domain": "doods",
+          "name": "DOODS - Dedicated Open Object Detection Service"
+        },
+        {
+          "domain": "dormakaba_dkey",
+          "name": "Dormakaba dKey"
+        },
+        {
+          "domain": "dremel_3d_printer",
+          "name": "Dremel 3D Printer"
+        },
+        {
+          "domain": "duco",
+          "name": "Duco"
+        },
+        {
+          "domain": "dunehd",
+          "name": "Dune HD"
+        },
+        {
+          "domain": "ebusd",
+          "name": "ebusd"
+        },
+        {
+          "domain": "ecoal_boiler",
+          "name": "eSterownik eCoal.pl Boiler"
+        },
+        {
+          "domain": "ecoforest",
+          "name": "Ecoforest"
+        },
+        {
+          "domain": "edimax",
+          "name": "Edimax"
+        },
+        {
+          "domain": "egardia",
+          "name": "Egardia"
+        },
+        {
+          "domain": "egauge",
+          "name": "eGauge"
+        },
+        {
+          "domain": "eheimdigital",
+          "name": "EHEIM Digital"
+        },
+        {
+          "domain": "elgato",
+          "name": "Elgato Light"
+        },
+        {
+          "domain": "elv",
+          "name": "ELV PCA"
+        },
+        {
+          "domain": "emoncms_history",
+          "name": "Emoncms History"
+        },
+        {
+          "domain": "emonitor",
+          "name": "SiteSage Emonitor"
+        },
+        {
+          "domain": "energenie_power_sockets",
+          "name": "Energenie Power Sockets"
+        },
+        {
+          "domain": "energieleser",
+          "name": "energieleser"
+        },
+        {
+          "domain": "enigma2",
+          "name": "Enigma2 (OpenWebif)"
+        },
+        {
+          "domain": "envertech_evt800",
+          "name": "ENVERTECH EVT800"
+        },
+        {
+          "domain": "ephember",
+          "name": "EPH Controls"
+        },
+        {
+          "domain": "epson",
+          "name": "Epson"
+        },
+        {
+          "domain": "eq3btsmart",
+          "name": "eQ-3 Bluetooth Smart Thermostats"
+        },
+        {
+          "domain": "eufy",
+          "name": "EufyHome"
+        },
+        {
+          "domain": "eurotronic_cometblue",
+          "name": "Eurotronic Comet Blue"
+        },
+        {
+          "domain": "everlights",
+          "name": "EverLights"
+        },
+        {
+          "domain": "evil_genius_labs",
+          "name": "Evil Genius Labs"
+        },
+        {
+          "domain": "fail2ban",
+          "name": "Fail2Ban"
+        },
+        {
+          "domain": "familyhub",
+          "name": "Samsung Family Hub"
+        },
+        {
+          "domain": "file",
+          "name": "File"
+        },
+        {
+          "domain": "filesize",
+          "name": "File Size"
+        },
+        {
+          "domain": "fing",
+          "name": "Fing"
+        },
+        {
+          "domain": "firefly_iii",
+          "name": "Firefly III"
+        },
+        {
+          "domain": "fivem",
+          "name": "FiveM"
+        },
+        {
+          "domain": "fjaraskupan",
+          "name": "Fjäråskupan"
+        },
+        {
+          "domain": "flexit",
+          "name": "Flexit"
+        },
+        {
+          "domain": "flexit_bacnet",
+          "name": "Flexit Nordic (BACnet)"
+        },
+        {
+          "domain": "folder",
+          "name": "Folder"
+        },
+        {
+          "domain": "folder_watcher",
+          "name": "Folder Watcher"
+        }
+      ]
     }
   ]
 }
