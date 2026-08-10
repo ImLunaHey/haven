@@ -24,6 +24,7 @@ mod device_mutation_api;
 mod domain;
 mod energy;
 mod generic_camera_runtime;
+mod health_api;
 mod helper_runtime;
 mod helpers;
 mod history;
@@ -547,35 +548,6 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
-    let config = s.config.load();
-    let bluetooth = s.bluetooth_status.read().await.clone();
-    let mqtt = s.mqtt_status.read().await.clone();
-    let unifi = s.unifi_status.read().await.clone();
-    let protect = s.protect_status.read().await.clone();
-    let generic_camera = s.generic_camera_status.read().await.clone();
-    let rest = s.rest_status.read().await.clone();
-    let nut = s.nut_status.read().await.clone();
-    let moon = s.moon_status.read().await.clone();
-    let jellyfin = s.jellyfin_status.read().await.clone();
-    let weather = s.weather_status.read().await.clone();
-    let ping = s.ping_status.read().await.clone();
-    let wake_on_lan = s.wake_on_lan_status.read().await.clone();
-    let system_monitor = s.system_monitor_status.read().await.clone();
-    let local_sensors = s.local_sensors_status.read().await.clone();
-    let services = s.service_monitor_status.read().await.clone();
-    let zigbee = s.zigbee.integration_status().await;
-    let matter = s.matter.status().await;
-    let homekit = s.homekit.status().await;
-    let zwave = s.zwave.status().await;
-    Json(
-        serde_json::json!({"status":"ok","database":if s.pool.is_some(){"connected"}else{"degraded"},"uptime_seconds":s.started.elapsed().as_secs(),"integrations":{"mqtt":mqtt,"unifi":unifi,"protect":protect,"generic_camera":generic_camera,"rest":rest,"nut":nut,"moon":moon,"uptime":local_sensor_health(config.local_sensors.enabled && config.local_sensors.uptime, &local_sensors),"local_ip":local_sensor_health(config.local_sensors.enabled && config.local_sensors.local_ip, &local_sensors),"cpuspeed":local_sensor_health(config.local_sensors.enabled && config.local_sensors.cpu_speed, &local_sensors),"season":local_sensor_health(config.local_sensors.enabled && config.local_sensors.season, &local_sensors),"version":local_sensor_health(config.local_sensors.enabled && config.local_sensors.version, &local_sensors),"worldclock":local_sensor_health(config.local_sensors.enabled && !config.local_sensors.worldclocks.is_empty(), &local_sensors),"services":services,"jellyfin":jellyfin,"open_meteo":weather,"ping":ping,"wake_on_lan":wake_on_lan,"system_monitor":system_monitor,"zigbee":zigbee,"matter":serde_json::to_value(matter.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"homekit":serde_json::to_value(homekit.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"zwave":serde_json::to_value(zwave.state).ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "error".into()),"bluetooth":bluetooth,"brrr":if config.notifications.brrr.enabled{"configured"}else{"disabled"}}}),
-    )
-}
-
-fn local_sensor_health(enabled: bool, status: &str) -> &str {
-    if enabled { status } else { "disabled" }
-}
 async fn home(State(s): State<AppState>) -> Json<Home> {
     Json(s.home.read().await.clone())
 }

@@ -3,7 +3,7 @@ use crate::{
     adapter_api::{adapter_commands, adapter_event, recipe_webhook},
     api_routes,
     auth_api::{auth_status, authorize_request, login, logout},
-    health,
+    health_api::health,
 };
 use axum::{
     Router, middleware,

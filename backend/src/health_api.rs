@@ -1,0 +1,71 @@
+use crate::AppState;
+use axum::{Json, extract::State};
+use serde::Serialize;
+
+pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let (local_config, brrr_enabled) = {
+        let config = state.config.load();
+        (
+            config.local_sensors.clone(),
+            config.notifications.brrr.enabled,
+        )
+    };
+    let local_status = state.local_sensors_status.read().await.clone();
+    let matter = state.matter.status().await;
+    let homekit = state.homekit.status().await;
+    let zwave = state.zwave.status().await;
+    Json(serde_json::json!({
+        "status": "ok",
+        "database": if state.pool.is_some() { "connected" } else { "degraded" },
+        "uptime_seconds": state.started.elapsed().as_secs(),
+        "integrations": {
+            "mqtt": state.mqtt_status.read().await.clone(),
+            "unifi": state.unifi_status.read().await.clone(),
+            "protect": state.protect_status.read().await.clone(),
+            "generic_camera": state.generic_camera_status.read().await.clone(),
+            "rest": state.rest_status.read().await.clone(),
+            "nut": state.nut_status.read().await.clone(),
+            "moon": state.moon_status.read().await.clone(),
+            "uptime": local_status_for(local_config.enabled && local_config.uptime, &local_status),
+            "local_ip": local_status_for(local_config.enabled && local_config.local_ip, &local_status),
+            "cpuspeed": local_status_for(local_config.enabled && local_config.cpu_speed, &local_status),
+            "season": local_status_for(local_config.enabled && local_config.season, &local_status),
+            "version": local_status_for(local_config.enabled && local_config.version, &local_status),
+            "worldclock": local_status_for(local_config.enabled && !local_config.worldclocks.is_empty(), &local_status),
+            "services": state.service_monitor_status.read().await.clone(),
+            "jellyfin": state.jellyfin_status.read().await.clone(),
+            "open_meteo": state.weather_status.read().await.clone(),
+            "ping": state.ping_status.read().await.clone(),
+            "wake_on_lan": state.wake_on_lan_status.read().await.clone(),
+            "system_monitor": state.system_monitor_status.read().await.clone(),
+            "zigbee": state.zigbee.integration_status().await,
+            "matter": serialized_state(matter.state),
+            "homekit": serialized_state(homekit.state),
+            "zwave": serialized_state(zwave.state),
+            "bluetooth": state.bluetooth_status.read().await.clone(),
+            "brrr": if brrr_enabled { "configured" } else { "disabled" },
+        }
+    }))
+}
+
+fn local_status_for(enabled: bool, status: &str) -> &str {
+    if enabled { status } else { "disabled" }
+}
+
+fn serialized_state<T: Serialize>(state: T) -> String {
+    serde_json::to_value(state)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "error".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_local_sensor_reports_disabled_instead_of_shared_runtime_status() {
+        assert_eq!(local_status_for(false, "connected"), "disabled");
+        assert_eq!(local_status_for(true, "connected"), "connected");
+    }
+}
