@@ -465,6 +465,7 @@ async fn process_message(service: &ZWaveService, message: Value) {
                     manufacturer: None,
                     model: None,
                     observations: vec![ObservedCapability {
+                        name: None,
                         kind: CapabilityKind::Connectivity,
                         value: CapabilityValue::Boolean(available),
                         unit: None,
@@ -611,6 +612,7 @@ fn map_value(raw: &RawValue) -> Option<ObservedCapability> {
         .map(|states| states.values().cloned().collect())
         .unwrap_or_default();
     Some(ObservedCapability {
+        name: None,
         kind,
         value,
         unit: raw.metadata.unit.clone(),

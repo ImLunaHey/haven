@@ -73,6 +73,7 @@ fn percentage(kind: CapabilityKind, value: f64) -> ObservedCapability {
 
 fn number(kind: CapabilityKind, value: f64, unit: &str) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Number(value),
         unit: Some(unit.into()),

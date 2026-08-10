@@ -1522,6 +1522,7 @@ fn first_object_number(value: Option<&Value>) -> Option<f64> {
 
 fn boolean(kind: CapabilityKind, value: bool) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Boolean(value),
         unit: None,
@@ -1532,6 +1533,7 @@ fn boolean(kind: CapabilityKind, value: bool) -> ObservedCapability {
 
 fn number(kind: CapabilityKind, value: f64, unit: Option<&str>) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Number(value),
         unit: unit.map(str::to_owned),
@@ -1542,6 +1544,7 @@ fn number(kind: CapabilityKind, value: f64, unit: Option<&str>) -> ObservedCapab
 
 fn text(kind: CapabilityKind, value: String) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Text(value),
         unit: None,

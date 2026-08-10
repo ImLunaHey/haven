@@ -68,6 +68,7 @@ fn number(
 ) -> Option<ObservedCapability> {
     let value = variables.get(key)?.parse::<f64>().ok()?;
     value.is_finite().then_some(ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Number(value),
         unit: Some(unit.into()),
@@ -102,6 +103,7 @@ fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> 
     let mut values = Vec::new();
     if !status_text.is_empty() {
         values.push(ObservedCapability {
+            name: None,
             kind: CapabilityKind::Enumeration,
             value: CapabilityValue::Text(status_text),
             unit: None,
@@ -111,6 +113,7 @@ fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> 
     }
     values.extend([
         ObservedCapability {
+            name: None,
             kind: CapabilityKind::Connectivity,
             value: CapabilityValue::Boolean(true),
             unit: None,
@@ -118,6 +121,7 @@ fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> 
             options: vec![],
         },
         ObservedCapability {
+            name: None,
             kind: CapabilityKind::BatteryLow,
             value: CapabilityValue::Boolean(status.contains(&"LB")),
             unit: None,
@@ -125,6 +129,7 @@ fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> 
             options: vec![],
         },
         ObservedCapability {
+            name: None,
             kind: CapabilityKind::BatteryCharging,
             value: CapabilityValue::Boolean(status.contains(&"CHRG")),
             unit: None,
@@ -132,6 +137,7 @@ fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> 
             options: vec![],
         },
         ObservedCapability {
+            name: None,
             kind: CapabilityKind::PowerDetected,
             value: CapabilityValue::Boolean(status.contains(&"OL")),
             unit: None,
@@ -139,6 +145,7 @@ fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> 
             options: vec![],
         },
         ObservedCapability {
+            name: None,
             kind: CapabilityKind::Problem,
             value: CapabilityValue::Boolean(
                 status

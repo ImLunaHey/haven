@@ -292,7 +292,8 @@ request in Rust tests. Stateful authentication remains a dedicated implementatio
 for example, Transmission handles and retries its required session-ID challenge.
 Provider-specific recipes can also declare bounded typed commands. Transmission
 currently exposes tested start-all, pause-all and reannounce-all commands through
-the same backend capability command and activity pipeline; it remains `Partial`
+the current JSON-RPC 2.0 API and the same backend capability command and activity
+pipeline; it remains `Partial`
 until torrent discovery, per-torrent controls, setup and real-daemon verification
 are complete.
 The same catalogue also contains explicit JSON-RPC requests and typed fields for

@@ -351,6 +351,7 @@ impl HomeKitService {
                     };
                     let writable = characteristic.perms.write;
                     observations.push(integrations::ObservedCapability {
+                        name: None,
                         kind: kind.clone(),
                         value,
                         unit,
@@ -457,6 +458,7 @@ fn emit_observation(
         manufacturer: None,
         model: None,
         observations: vec![integrations::ObservedCapability {
+            name: None,
             kind: kind.clone(),
             value,
             unit,

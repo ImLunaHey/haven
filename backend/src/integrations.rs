@@ -58,6 +58,7 @@ pub struct DiscoveredDevice {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ObservedCapability {
+    pub name: Option<String>,
     pub kind: CapabilityKind,
     pub value: CapabilityValue,
     pub unit: Option<String>,
@@ -68,6 +69,8 @@ pub struct ObservedCapability {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AdapterObservation {
+    #[serde(default)]
+    pub name: Option<String>,
     pub kind: CapabilityKind,
     pub value: CapabilityValue,
     #[serde(default)]
@@ -113,9 +116,13 @@ impl AdapterEvent {
             && self.observations.len() <= 128
             && self.observations.iter().all(|observation| {
                 observation
-                    .unit
+                    .name
                     .as_ref()
-                    .is_none_or(|unit| unit.len() <= 24)
+                    .is_none_or(|name| !name.trim().is_empty() && name.len() <= 80)
+                    && observation
+                        .unit
+                        .as_ref()
+                        .is_none_or(|unit| unit.len() <= 24)
                     && observation.options.len() <= 128
                     && observation.options.iter().all(|option| option.len() <= 100)
                     && match &observation.value {
@@ -135,6 +142,7 @@ impl AdapterEvent {
         self.observations
             .into_iter()
             .map(|observation| ObservedCapability {
+                name: observation.name,
                 kind: observation.kind,
                 value: observation.value,
                 unit: observation.unit,
@@ -872,6 +880,7 @@ impl MqttDiscoveryEntity {
         self.options = options.clone();
         self.segment_ids = segments;
         Some(ObservedCapability {
+            name: None,
             kind: CapabilityKind::VacuumAreas,
             value: CapabilityValue::TextList(vec![options[0].clone()]),
             unit: None,
@@ -945,6 +954,7 @@ impl MqttDiscoveryEntity {
             }),
         };
         Some(ObservedCapability {
+            name: None,
             kind: self.kind.clone(),
             value,
             unit: self.unit.clone(),
@@ -1584,6 +1594,7 @@ pub fn zigbee2mqtt_observations(payload: &serde_json::Value) -> Vec<ObservedCapa
                 _ => return None,
             };
             Some(ObservedCapability {
+                name: None,
                 kind,
                 value,
                 unit: unit.map(str::to_owned),
@@ -1785,6 +1796,7 @@ pub fn matter_attribute_observation(
         _ => return None,
     };
     Some(ObservedCapability {
+        name: None,
         writable: matches!(
             kind,
             CapabilityKind::Switch
@@ -2033,6 +2045,7 @@ pub fn decode_bthome_v2(data: &[u8]) -> Vec<ObservedCapability> {
 
 fn boolean_observation(kind: CapabilityKind, value: bool) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Boolean(value),
         unit: None,
@@ -2043,6 +2056,7 @@ fn boolean_observation(kind: CapabilityKind, value: bool) -> ObservedCapability 
 
 fn text_observation(kind: CapabilityKind, value: impl Into<String>) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Text(value.into()),
         unit: None,
@@ -2115,6 +2129,7 @@ pub fn decode_bthome_v2_encrypted(
 
 fn observation(kind: CapabilityKind, value: f64, unit: &str) -> ObservedCapability {
     ObservedCapability {
+        name: None,
         kind,
         value: CapabilityValue::Number(value),
         unit: Some(unit.into()),
@@ -2637,6 +2652,7 @@ mod tests {
             name: "Sensor".into(),
             rssi: None,
             observations: vec![AdapterObservation {
+                name: None,
                 kind: CapabilityKind::Temperature,
                 value: CapabilityValue::Number(f64::NAN),
                 unit: Some("°C".into()),

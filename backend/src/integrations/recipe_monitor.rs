@@ -134,6 +134,7 @@ fn sample_from_payload(
     payload: &Value,
 ) -> Result<RecipeSample> {
     let mut observations = vec![ObservedCapability {
+        name: None,
         kind: crate::domain::CapabilityKind::Connectivity,
         value: CapabilityValue::Boolean(true),
         unit: None,
@@ -150,6 +151,7 @@ fn sample_from_payload(
         append_automatic_observations(&mut observations, payload);
     }
     observations.extend(recipe.commands.iter().map(|command| ObservedCapability {
+        name: Some(command.name.clone()),
         kind: command.capability.clone(),
         value: CapabilityValue::Text("ready".into()),
         unit: None,
@@ -316,6 +318,7 @@ fn extract(field: &FieldRecipe, payload: &Value) -> Option<ObservedCapability> {
         }),
     };
     Some(ObservedCapability {
+        name: field.name.clone(),
         kind: field.capability.clone(),
         value,
         unit: field.unit.clone(),
@@ -375,6 +378,7 @@ fn append_automatic_observations(output: &mut Vec<ObservedCapability>, payload: 
         };
         if let Some(value) = capability_value {
             output.push(ObservedCapability {
+                name: None,
                 kind,
                 value,
                 unit: unit.map(str::to_owned),
@@ -466,6 +470,7 @@ mod tests {
     #[test]
     fn extracts_typed_values_from_fallback_pointers() {
         let field = FieldRecipe {
+            name: None,
             pointers: vec!["/missing".into(), "/value".into()],
             capability: crate::domain::CapabilityKind::Count,
             value: FieldValue::Number,
@@ -587,7 +592,7 @@ mod tests {
                     .to_ascii_lowercase()
                     .contains("x-transmission-session-id: haven-session")
             );
-            let body = r#"{"arguments":{"activeTorrentCount":2,"downloadSpeed":128}}"#;
+            let body = r#"{"jsonrpc":"2.0","result":{"active_torrent_count":2,"download_speed":128,"upload_speed":64},"id":1}"#;
             retry
                 .write_all(
                     format!(
@@ -603,7 +608,15 @@ mod tests {
         let mut target = target();
         target.base_url = format!("http://{address}");
         let sample = poll(&Client::new(), &target).await.unwrap();
-        assert_eq!(sample.observations.len(), 4);
+        assert_eq!(sample.observations.len(), 5);
+        let data_rates = sample
+            .observations
+            .iter()
+            .filter(|observation| observation.kind == crate::domain::CapabilityKind::DataRate)
+            .collect::<Vec<_>>();
+        assert_eq!(data_rates.len(), 2);
+        assert_eq!(data_rates[0].name.as_deref(), Some("Download rate"));
+        assert_eq!(data_rates[1].name.as_deref(), Some("Upload rate"));
         let command = sample
             .observations
             .iter()
@@ -637,8 +650,8 @@ mod tests {
             let length = retry.read(&mut bytes).await.unwrap();
             let request = String::from_utf8_lossy(&bytes[..length]);
             assert!(request.contains("command-session"));
-            assert!(request.contains(r#""method":"torrent-stop""#));
-            let body = r#"{"arguments":{},"result":"success"}"#;
+            assert!(request.contains(r#""method":"torrent_stop""#));
+            let body = r#"{"jsonrpc":"2.0","result":{},"id":3}"#;
             retry
                 .write_all(
                     format!(

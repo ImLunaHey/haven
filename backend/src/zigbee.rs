@@ -1676,6 +1676,7 @@ fn decode_attribute_report_with_quirk(
         let voltage = unsigned_value(data)? / 10.0;
         let percentage = ((voltage - 2.7) / 0.3 * 100.0).clamp(0.0, 100.0);
         return Some(ObservedCapability {
+            name: None,
             kind: CapabilityKind::Battery,
             value: CapabilityValue::Number(percentage.round()),
             unit: Some("%".into()),
@@ -1766,6 +1767,7 @@ fn decode_attribute_report(
         _ => return None,
     };
     Some(ObservedCapability {
+        name: None,
         kind,
         value,
         unit: unit.map(str::to_owned),
@@ -1845,6 +1847,7 @@ fn seed_capability_for_cluster(cluster: u16) -> Option<ObservedCapability> {
     };
     let kind = crate::integrations::zigbee_cluster_capability(cluster, attribute)?;
     Some(ObservedCapability {
+        name: None,
         kind,
         value,
         unit: unit.map(str::to_owned),

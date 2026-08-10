@@ -5761,7 +5761,9 @@ async fn claim_discovered_device(
                     .map(|_| CapabilityStateClass::Measurement);
                 Capability {
                     id: Uuid::new_v4(),
-                    name: capability_display_name(&observation.kind),
+                    name: observation
+                        .name
+                        .unwrap_or_else(|| capability_display_name(&observation.kind)),
                     kind: observation.kind,
                     writable: observation.writable,
                     unit: observation.unit,
@@ -8299,6 +8301,7 @@ fn decode_bluetooth_gatt_value(
         ),
     };
     Some(integrations::ObservedCapability {
+        name: None,
         kind: codec.kind.clone(),
         value,
         unit: (!codec.unit.is_empty()).then(|| codec.unit.clone()),
@@ -8641,6 +8644,7 @@ fn mqtt_default_observation(
 ) -> integrations::ObservedCapability {
     if entity.kind == CapabilityKind::VacuumAreas {
         return integrations::ObservedCapability {
+            name: None,
             kind: CapabilityKind::VacuumAreas,
             value: CapabilityValue::TextList(vec!["whole_home".into()]),
             unit: None,
@@ -8653,6 +8657,7 @@ fn mqtt_default_observation(
         .or_else(|| entity.observation(b"OFF"))
         .or_else(|| entity.observation(b"unknown"))
         .unwrap_or(integrations::ObservedCapability {
+            name: None,
             kind: entity.kind.clone(),
             value: entity
                 .options
@@ -8781,31 +8786,12 @@ async fn ingest_observations_with_metadata(
                 let recovered = !device.available;
                 device.available = true;
                 device.metadata.last_seen = Some(Utc::now());
-                let targets = observations
-                    .iter()
-                    .filter_map(|observation| {
-                        device
-                            .capabilities
-                            .iter_mut()
-                            .find(|capability| capability.kind == observation.kind)
-                            .and_then(|capability| {
-                                capability.writable = observation.writable;
-                                if !observation.options.is_empty() {
-                                    capability.options = observation.options.clone();
-                                }
-                                integrations::convert_observation_unit(
-                                    &observation.value,
-                                    observation.unit.as_deref(),
-                                    capability.unit.as_deref(),
-                                )
-                                .map(|value| (device.id, capability.id, value))
-                            })
-                    })
-                    .collect::<Vec<_>>();
-                (device.id, recovered, targets)
+                let (added_capabilities, targets) =
+                    reconcile_device_observations(device, &observations);
+                (device.id, recovered, added_capabilities, targets)
             })
     };
-    if let Some((device_id, recovered, targets)) = target {
+    if let Some((device_id, recovered, added_capabilities, targets)) = target {
         if recovered {
             let timestamp = Utc::now();
             let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
@@ -8817,6 +8803,9 @@ async fn ingest_observations_with_metadata(
         }
         for (device, capability, value) in targets {
             let _ = apply_event(s, device, capability, value, protocol).await;
+        }
+        if added_capabilities {
+            let _ = s.tx.send(RealtimeEvent::HomeStructureChanged);
         }
     } else {
         record_discovery(
@@ -8834,6 +8823,58 @@ async fn ingest_observations_with_metadata(
         )
         .await;
     }
+}
+
+fn reconcile_device_observations(
+    device: &mut Device,
+    observations: &[integrations::ObservedCapability],
+) -> (bool, Vec<(Uuid, Uuid, CapabilityValue)>) {
+    let mut added_capabilities = false;
+    let targets = observations
+        .iter()
+        .filter_map(|observation| {
+            let position = device.capabilities.iter().position(|capability| {
+                capability.kind == observation.kind
+                    && observation
+                        .name
+                        .as_ref()
+                        .is_none_or(|name| capability.name == *name)
+            });
+            let position = position.unwrap_or_else(|| {
+                added_capabilities = true;
+                device.capabilities.push(Capability {
+                    id: Uuid::new_v4(),
+                    name: observation
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| capability_display_name(&observation.kind)),
+                    kind: observation.kind.clone(),
+                    writable: observation.writable,
+                    unit: observation.unit.clone(),
+                    value: observation.value.clone(),
+                    state_class: observation
+                        .value
+                        .number()
+                        .map(|_| CapabilityStateClass::Measurement),
+                    options: observation.options.clone(),
+                    constraints: None,
+                });
+                device.capabilities.len() - 1
+            });
+            let capability = &mut device.capabilities[position];
+            capability.writable = observation.writable;
+            if !observation.options.is_empty() {
+                capability.options = observation.options.clone();
+            }
+            integrations::convert_observation_unit(
+                &observation.value,
+                observation.unit.as_deref(),
+                capability.unit.as_deref(),
+            )
+            .map(|value| (device.id, capability.id, value))
+        })
+        .collect();
+    (added_capabilities, targets)
 }
 
 async fn open_meteo_adapter(state: AppState) {
@@ -8985,6 +9026,7 @@ async fn wake_on_lan_adapter(state: AppState) {
                 let mut failed = false;
                 for target in &config.targets {
                     let mut observations = vec![integrations::ObservedCapability {
+                        name: None,
                         kind: CapabilityKind::Wake,
                         value: CapabilityValue::Text("ready".into()),
                         unit: None,
@@ -9373,6 +9415,7 @@ async fn generic_camera_adapter(state: AppState) {
                         Some("HTTP camera".into()),
                         vec![
                             integrations::ObservedCapability {
+                                name: None,
                                 kind: CapabilityKind::CameraStream,
                                 value: CapabilityValue::Text(format!("/api/cameras/{id}/snapshot")),
                                 unit: None,
@@ -9380,6 +9423,7 @@ async fn generic_camera_adapter(state: AppState) {
                                 options: vec![],
                             },
                             integrations::ObservedCapability {
+                                name: None,
                                 kind: CapabilityKind::Connectivity,
                                 value: CapabilityValue::Boolean(online),
                                 unit: None,
@@ -9568,6 +9612,7 @@ async fn moon_adapter(state: AppState) {
                     Some("Haven".into()),
                     Some("Local lunar calendar".into()),
                     vec![integrations::ObservedCapability {
+                        name: None,
                         kind: CapabilityKind::Enumeration,
                         value: CapabilityValue::Text(phase.into()),
                         unit: None,
@@ -11173,6 +11218,49 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use chrono::TimeZone;
+
+    #[test]
+    fn named_observations_preserve_multiple_capabilities_of_the_same_kind() {
+        let mut device = Device {
+            id: Uuid::new_v4(),
+            room_id: Uuid::new_v4(),
+            name: "Transmission".into(),
+            available: true,
+            capabilities: Vec::new(),
+            metadata: DeviceMetadata::default(),
+        };
+        let observations = [
+            integrations::ObservedCapability {
+                name: Some("Download rate".into()),
+                kind: CapabilityKind::DataRate,
+                value: CapabilityValue::Number(12_000.0),
+                unit: Some("B/s".into()),
+                writable: false,
+                options: Vec::new(),
+            },
+            integrations::ObservedCapability {
+                name: Some("Upload rate".into()),
+                kind: CapabilityKind::DataRate,
+                value: CapabilityValue::Number(800.0),
+                unit: Some("B/s".into()),
+                writable: false,
+                options: Vec::new(),
+            },
+        ];
+
+        let (added, targets) = reconcile_device_observations(&mut device, &observations);
+        assert!(added);
+        assert_eq!(targets.len(), 2);
+        assert_eq!(device.capabilities.len(), 2);
+        assert_eq!(device.capabilities[0].name, "Download rate");
+        assert_eq!(device.capabilities[1].name, "Upload rate");
+
+        let (added_again, targets_again) =
+            reconcile_device_observations(&mut device, &observations);
+        assert!(!added_again);
+        assert_eq!(targets_again.len(), 2);
+        assert_eq!(device.capabilities.len(), 2);
+    }
 
     fn household_with_tracked_member() -> config::HouseholdConfig {
         config::HouseholdConfig {

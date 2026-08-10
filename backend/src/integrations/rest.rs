@@ -123,6 +123,7 @@ pub async fn poll(
         .iter()
         .map(|capability| {
             Ok(ObservedCapability {
+                name: None,
                 kind: capability.kind.clone(),
                 value: extract_value(&document, capability)?,
                 unit: capability.unit.clone(),

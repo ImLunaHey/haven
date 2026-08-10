@@ -42,6 +42,7 @@ pub struct IntegrationRecipe {
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct CommandRecipe {
+    pub name: String,
     pub capability: CapabilityKind,
     pub options: Vec<String>,
     pub requests: BTreeMap<String, OperationRecipe>,
@@ -110,6 +111,8 @@ impl AuthRecipe {
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct FieldRecipe {
+    #[serde(default)]
+    pub name: Option<String>,
     pub pointers: Vec<String>,
     pub capability: CapabilityKind,
     #[serde(default)]
@@ -237,6 +240,13 @@ pub fn validate_catalogue() -> Result<()> {
             "recipe identity is required"
         );
         for field in &recipe.fields {
+            ensure!(
+                field
+                    .name
+                    .as_ref()
+                    .is_none_or(|name| !name.trim().is_empty() && name.len() <= 80),
+                "recipe field name must be bounded"
+            );
             ensure!(!field.pointers.is_empty(), "recipe field needs pointers");
             for pointer in &field.pointers {
                 ensure!(
@@ -247,6 +257,10 @@ pub fn validate_catalogue() -> Result<()> {
         }
         let mut command_capabilities = Vec::new();
         for command in &recipe.commands {
+            ensure!(
+                !command.name.trim().is_empty() && command.name.len() <= 80,
+                "recipe command name must be bounded"
+            );
             ensure!(
                 !command_capabilities.contains(&command.capability),
                 "recipe command capabilities must be unique"

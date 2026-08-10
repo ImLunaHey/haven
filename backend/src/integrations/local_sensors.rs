@@ -60,6 +60,7 @@ pub async fn sample(
                 manufacturer: "Haven".into(),
                 model: brand,
                 observations: vec![ObservedCapability {
+                    name: None,
                     kind: CapabilityKind::Frequency,
                     value: CapabilityValue::Number(speed),
                     unit: Some("GHz".into()),
@@ -142,6 +143,7 @@ fn text_device(
         manufacturer: identity.0.into(),
         model: identity.1.into(),
         observations: vec![ObservedCapability {
+            name: None,
             kind,
             value: CapabilityValue::Text(value),
             unit: None,

@@ -46,6 +46,7 @@ pub async fn probe(target: &PingTargetConfig, timeout: Duration) -> Result<PingR
 
 pub fn observations(result: &PingResult) -> Vec<ObservedCapability> {
     let mut observations = vec![ObservedCapability {
+        name: None,
         kind: CapabilityKind::Connectivity,
         value: CapabilityValue::Boolean(result.reachable),
         unit: None,
@@ -54,6 +55,7 @@ pub fn observations(result: &PingResult) -> Vec<ObservedCapability> {
     }];
     if let Some(latency) = result.latency_ms {
         observations.push(ObservedCapability {
+            name: None,
             kind: CapabilityKind::Duration,
             value: CapabilityValue::Number(latency),
             unit: Some("ms".into()),

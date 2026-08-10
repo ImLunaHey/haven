@@ -11,21 +11,22 @@
       "query": {},
       "headers": {},
       "response": "json",
-    "body": { "method": "session-stats", "arguments": {} },
+    "body": { "jsonrpc": "2.0", "method": "session_stats", "params": {}, "id": 1 },
     "auto_map": false,
     "fields": [
-      { "pointers": ["/arguments/activeTorrentCount"], "capability": "count" },
-      { "pointers": ["/arguments/downloadSpeed"], "capability": "data_rate", "unit": "B/s" },
-      { "pointers": ["/arguments/uploadSpeed"], "capability": "data_rate", "unit": "B/s" }
+      { "name": "Active torrents", "pointers": ["/result/active_torrent_count"], "capability": "count" },
+      { "name": "Download rate", "pointers": ["/result/download_speed"], "capability": "data_rate", "unit": "B/s" },
+      { "name": "Upload rate", "pointers": ["/result/upload_speed"], "capability": "data_rate", "unit": "B/s" }
     ],
     "commands": [
       {
+        "name": "Torrent controls",
         "capability": "remote_command",
         "options": ["start_all", "pause_all", "reannounce_all"],
         "requests": {
-          "start_all": { "path": "transmission/rpc", "method": "post", "body": { "method": "torrent-start" } },
-          "pause_all": { "path": "transmission/rpc", "method": "post", "body": { "method": "torrent-stop" } },
-          "reannounce_all": { "path": "transmission/rpc", "method": "post", "body": { "method": "torrent-reannounce" } }
+          "start_all": { "path": "transmission/rpc", "method": "post", "body": { "jsonrpc": "2.0", "method": "torrent_start", "params": {}, "id": 2 } },
+          "pause_all": { "path": "transmission/rpc", "method": "post", "body": { "jsonrpc": "2.0", "method": "torrent_stop", "params": {}, "id": 3 } },
+          "reannounce_all": { "path": "transmission/rpc", "method": "post", "body": { "jsonrpc": "2.0", "method": "torrent_reannounce", "params": {}, "id": 4 } }
         }
       }
     ]
