@@ -1,0 +1,651 @@
+import { cleanup, render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, vi } from "vitest";
+import type { ReactNode } from "react";
+import { api } from "../api";
+import type { AppData } from "../appTypes";
+import type { CameraDevice, CameraEvent, Capability, Device, EnergyOverview, MediaItem, MediaOverview, NetworkOverview, Room } from "../types";
+import "../i18n";
+vi.mock("../api", () => ({
+  api: {
+    authStatus: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    exportBackup: vi.fn(),
+    restoreBackup: vi.fn(),
+    health: vi.fn(),
+    home: vi.fn(),
+    deviceDetail: vi.fn(),
+    certifications: vi.fn(),
+    deviceCertification: vi.fn(),
+    runDeviceCertification: vi.fn(),
+    deviceAutomationSuggestions: vi.fn(),
+    installDeviceAutomationSuggestion: vi.fn(),
+    virtualDeviceTemplates: vi.fn(),
+    createVirtualDevice: vi.fn(),
+    deleteVirtualDevice: vi.fn(),
+    energy: vi.fn(),
+    network: vi.fn(),
+    cameras: vi.fn(),
+    protectDiagnostics: vi.fn(),
+    updateCameraRecording: vi.fn(),
+    cameraEvents: vi.fn(),
+    media: vi.fn(),
+    mediaLibrary: vi.fn(),
+    mediaCommand: vi.fn(),
+    mediaAutomationReadiness: vi.fn(),
+    createMediaAutomationPreset: vi.fn(),
+    integrationControllers: vi.fn(),
+    integrationSettings: vi.fn(),
+    updateIntegrationSettings: vi.fn(),
+    zigbeeCommissioning: vi.fn(),
+    startZigbeeCommissioning: vi.fn(),
+    stopZigbeeCommissioning: vi.fn(),
+    createZigbeeNetwork: vi.fn(),
+    zigbeeBackupStatus: vi.fn(),
+    exportZigbeeBackup: vi.fn(),
+    restoreZigbeeNetwork: vi.fn(),
+    zigbeeOtaStatus: vi.fn(),
+    startZigbeeOta: vi.fn(),
+    cancelZigbeeOta: vi.fn(),
+    createArea: vi.fn(),
+    updateArea: vi.fn(),
+    deleteArea: vi.fn(),
+    updateRoom: vi.fn(),
+    calendar: vi.fn(),
+    createCalendarEvent: vi.fn(),
+    updateCalendarEvent: vi.fn(),
+    deleteCalendarEvent: vi.fn(),
+    todos: vi.fn(),
+    createTodo: vi.fn(),
+    updateTodo: vi.fn(),
+    deleteTodo: vi.fn(),
+    conversation: vi.fn(),
+    weather: vi.fn(),
+    scenes: vi.fn(),
+    automations: vi.fn(),
+    automationPacks: vi.fn(),
+    installAutomationPack: vi.fn(),
+    schedules: vi.fn(),
+    discoveredDevices: vi.fn(),
+    claimDiscoveredDevice: vi.fn(),
+    history: vi.fn(),
+    command: vi.fn(),
+    activateScene: vi.fn(),
+    createScene: vi.fn(),
+    updateScene: vi.fn(),
+    deleteScene: vi.fn(),
+    runAutomation: vi.fn(),
+    createAutomation: vi.fn(),
+    updateAutomation: vi.fn(),
+    deleteAutomation: vi.fn(),
+    runs: vi.fn(),
+    notifications: vi.fn(),
+    notificationDeliverySettings: vi.fn(),
+    updateNotificationDeliverySettings: vi.fn(),
+    testNotificationDelivery: vi.fn(),
+    activity: vi.fn(),
+    context: vi.fn(),
+    setMode: vi.fn(),
+    readNotification: vi.fn(),
+  },
+}));
+export const cap = (
+  id: string,
+  kind: Capability["kind"],
+  value: number | boolean | string,
+  unit?: string,
+  writable = false,
+): Capability => ({
+  id,
+  kind,
+  name: kind,
+  writable,
+  unit: unit ?? null,
+  value,
+  state_class: null,
+  options: [],
+});
+export const metadata = {
+  protocol: null,
+  integration: null,
+  address: null,
+  manufacturer: null,
+  model: null,
+  last_seen: null,
+  energy_role: null,
+};
+export const light: Device = {
+  id: "light",
+  room_id: "r1",
+  name: "Floor Lamp",
+  available: true,
+  metadata,
+  capabilities: [
+    cap("switch", "switch", false, undefined, true),
+    cap("bright", "brightness", 0, "%", true),
+  ],
+};
+export const lounge: Room = {
+  id: "r1",
+  area_id: "inside",
+  name: "Lounge",
+  devices: [
+    {
+      id: "temp",
+      room_id: "r1",
+      name: "Temperature",
+      available: true,
+      metadata,
+      capabilities: [cap("temperature", "temperature", 22.1, "°C")],
+    },
+    {
+      id: "humidity",
+      room_id: "r1",
+      name: "Humidity",
+      available: true,
+      metadata,
+      capabilities: [cap("humidity", "humidity", 46, "%")],
+    },
+    light,
+    {
+      id: "doorbell",
+      room_id: "r1",
+      name: "Doorbell",
+      available: true,
+      metadata,
+      capabilities: [cap("doorbell-event", "button_event", "idle")],
+    },
+    {
+      id: "climate",
+      room_id: "r1",
+      name: "Climate",
+      available: true,
+      metadata,
+      capabilities: [cap("target", "target_temperature", 21, "°C", true)],
+    },
+    {
+      id: "energy",
+      room_id: "r1",
+      name: "Energy Monitor",
+      available: true,
+      metadata,
+      capabilities: [
+        cap("power", "power", 1.8, "kW"),
+        cap("energy", "energy", 4.8, "kWh"),
+      ],
+    },
+  ],
+};
+export const outside: Room = {
+  id: "out",
+  area_id: "outside",
+  name: "Outside",
+  devices: [
+    {
+      id: "outside-temp",
+      room_id: "out",
+      name: "Temperature",
+      available: true,
+      metadata,
+      capabilities: [cap("outside-temperature", "temperature", 15, "°C")],
+    },
+  ],
+};
+export const data: AppData = {
+  home: {
+    id: "home",
+    name: "My Home",
+    areas: [
+      { id: "inside", name: "Apartment" },
+      { id: "outside", name: "Exterior" },
+    ],
+    rooms: [lounge, outside],
+  },
+  scenes: [{ id: "scene", name: "Movie Night", icon: "film", actions: [] }],
+  automations: [
+    {
+      id: "automation",
+      name: "Lamp rule",
+      enabled: true,
+      trigger: {
+        type: "numeric_above",
+        capability_id: "temperature",
+        value: 24,
+      },
+      conditions: [],
+      actions: [
+        {
+          type: "set_capability",
+          device_id: "light",
+          capability_id: "switch",
+          value: true,
+        },
+      ],
+      cooldown_seconds: 300,
+      policy: {
+        for_seconds: 0,
+        hysteresis: 0,
+        execution_mode: "single",
+        max_runtime_seconds: 300,
+        retry_attempts: 0,
+        retry_delay_seconds: 5,
+      },
+      last_run: null,
+    },
+  ],
+};
+export const energyOverview: EnergyOverview = {
+  generated_at: new Date().toISOString(),
+  home_consumption_w: 204,
+  solar_generation_w: 1420,
+  grid_import_w: 0,
+  grid_export_w: 806,
+  battery_power_w: -410,
+  battery_charge_percent: 68,
+  energy_today_kwh: 4.82,
+  self_sufficiency_percent: 100,
+  sources: [],
+  devices: [{ id: "rack", name: "Network Rack", power_w: 72, energy_today_kwh: 1.2, share_percent: 35.3 }],
+  rooms: [{ id: "r1", name: "Lounge", power_w: 204, energy_today_kwh: 4.82, share_percent: 100 }],
+};
+export const networkOverview: NetworkOverview = {
+  generated_at: new Date().toISOString(),
+  status: "connected",
+  total_poe_power_w: 15.4,
+  download_bps: 12_000,
+  upload_bps: 4_000,
+  devices: [
+    {
+      id: "gateway",
+      name: "Cloud Gateway",
+      model: "UDM",
+      kind: "gateway",
+      ip_address: "10.0.0.1",
+      online: true,
+      firmware: "5.1.0",
+      uptime_seconds: 90_000,
+      client_count: 4,
+      poe_power_w: 0,
+      download_bps: 8_000,
+      upload_bps: 2_000,
+      ports: [
+        {
+          index: 1,
+          name: "Living room media",
+          up: true,
+          speed_mbps: 1_000,
+          poe_power_w: 7.2,
+          poe_enabled: true,
+          client_name: "Apple TV",
+        },
+        {
+          index: 2,
+          name: "Port 2",
+          up: false,
+          speed_mbps: null,
+          poe_power_w: null,
+          poe_enabled: false,
+          client_name: null,
+        },
+      ],
+    },
+  ],
+  clients: [
+    {
+      id: "client",
+      name: "Apple TV",
+      vendor: "Apple",
+      ip_address: "10.0.0.20",
+      connection: "wired",
+      network: "Default",
+      connected_to: "Cloud Gateway",
+      connected_to_id: "gateway",
+      signal_dbm: null,
+      uptime_seconds: 3_600,
+      download_bps: 4_000,
+      upload_bps: 2_000,
+    },
+  ],
+};
+export const protectCamera: CameraDevice = {
+  id: "protect-camera",
+  name: "Balcony camera",
+  model: "G5 Flex",
+  integration: "unifi_protect",
+  online: true,
+  recording: false,
+  recording_mode: "never",
+  motion_detection: false,
+  firmware: "5.3.95",
+  ip_address: "10.0.0.103",
+  network_client_id: "camera-client",
+  connected_to: "Lounge Switch",
+  connected_to_id: "switch",
+  poe_power_w: 4.2,
+  has_smart_detect: true,
+  has_package_camera: false,
+  has_speaker: false,
+  microphone_enabled: true,
+  last_seen: new Date().toISOString(),
+  channels: [{ id: 0, name: "High", width: 2688, height: 1512, fps: 30 }],
+};
+export const genericCamera: CameraDevice = {
+  ...protectCamera,
+  id: "generic:hallway",
+  name: "Hallway camera",
+  model: "Generic HTTP camera",
+  integration: "generic_camera",
+  recording: false,
+  has_smart_detect: false,
+  connected_to: "Direct local HTTP",
+  poe_power_w: null,
+};
+export const protectEvent: CameraEvent = {
+  id: "protect-event",
+  camera_id: protectCamera.id,
+  camera_name: protectCamera.name,
+  kind: "smart_detection",
+  detections: ["person"],
+  score: 92,
+  started_at: new Date().toISOString(),
+  ended_at: new Date().toISOString(),
+  has_thumbnail: true,
+  has_clip: true,
+  source_type: "smartDetectZone",
+};
+export const mediaOverview: MediaOverview = {
+  status: "connected",
+  server_name: "nova",
+  version: "10.11.6",
+  updated_at: new Date().toISOString(),
+  sessions: [{
+    id: "media-session",
+    user_name: "Luna",
+    device_name: "Apple TV",
+    client: "Jellyfin tvOS",
+    state: "playing",
+    item_id: "movie",
+    title: "Arrival",
+    series_name: null,
+    season_name: null,
+    media_type: "Movie",
+    position_seconds: 300,
+    duration_seconds: 6_000,
+    last_activity: new Date().toISOString(),
+    supports_remote_control: true,
+  }],
+};
+export const mediaLibrary: MediaItem[] = [{
+  id: "movie",
+  name: "Arrival",
+  media_type: "Movie",
+  series_name: null,
+  season_name: null,
+  production_year: 2016,
+  duration_seconds: 6_960,
+  community_rating: 7.9,
+  has_image: true,
+}];
+export const wrap = (ui: ReactNode, path = "/") =>
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.authStatus).mockResolvedValue({
+    enabled: false,
+    authenticated: true,
+    user: null,
+  });
+  vi.mocked(api.login).mockResolvedValue({
+    enabled: true,
+    authenticated: true,
+    user: { username: "luna", name: "Luna Williams", role: "owner" },
+  });
+  vi.mocked(api.logout).mockResolvedValue();
+  vi.mocked(api.exportBackup).mockResolvedValue(new Blob(["{}"], { type: "application/json" }));
+  vi.mocked(api.restoreBackup).mockResolvedValue({
+    restored_at: new Date().toISOString(),
+    rooms: 1,
+    devices: 5,
+    automations: 1,
+    scenes: 1,
+    history_points: 24,
+  });
+  vi.mocked(api.health).mockResolvedValue({
+    status: "ok",
+    database: "connected",
+    uptime_seconds: 60,
+    integrations: { brrr: "disabled" },
+  });
+  vi.mocked(api.home).mockResolvedValue(data.home);
+  vi.mocked(api.deviceDetail).mockResolvedValue({
+    device: light,
+    room_name: lounge.name,
+    diagnostics: [{ code: "healthy", severity: "info", label: "Working normally", detail: "No device issues are currently detected." }],
+    events: [{ id: "event-1", device_id: light.id, event_type: "device_state_changed", capability_id: "switch", capability_name: "Switch", value: false, source: "virtual", timestamp: new Date().toISOString() }],
+    automation_ids: ["automation"],
+    scene_ids: ["scene"],
+  });
+  vi.mocked(api.certifications).mockResolvedValue([]);
+  vi.mocked(api.deviceCertification).mockRejectedValue(new Error("Not checked"));
+  vi.mocked(api.runDeviceCertification).mockRejectedValue(new Error("Not checked"));
+  vi.mocked(api.deviceAutomationSuggestions).mockResolvedValue([
+    {
+      key: "occupancy_lights",
+      title: "Turn lights off automatically",
+      description: "After the room is empty for five minutes, turn off its lights and lamps.",
+      automation_count: 1,
+    },
+  ]);
+  vi.mocked(api.installDeviceAutomationSuggestion).mockResolvedValue([]);
+  vi.mocked(api.virtualDeviceTemplates).mockResolvedValue([
+    { id: "light", name: "Light", description: "Dimmable light" },
+    { id: "robot_vacuum", name: "Robot vacuum", description: "Cleaning controls" },
+  ]);
+  vi.mocked(api.createVirtualDevice).mockResolvedValue(light);
+  vi.mocked(api.deleteVirtualDevice).mockResolvedValue();
+  vi.mocked(api.energy).mockResolvedValue(energyOverview);
+  vi.mocked(api.network).mockResolvedValue(networkOverview);
+  vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
+  vi.mocked(api.protectDiagnostics).mockResolvedValue({ enabled: true, status: "connected", camera_count: 1, online_camera_count: 1, live_view_available: true, event_timeline_available: true, management_access: "allowed", detail: "All local camera access is available." });
+  vi.mocked(api.updateCameraRecording).mockResolvedValue();
+  vi.mocked(api.cameraEvents).mockResolvedValue([protectEvent]);
+  vi.mocked(api.media).mockResolvedValue(mediaOverview);
+  vi.mocked(api.mediaLibrary).mockResolvedValue(mediaLibrary);
+  vi.mocked(api.mediaCommand).mockResolvedValue();
+  vi.mocked(api.mediaAutomationReadiness).mockResolvedValue({ location_configured: true, scenes_available: true, players_available: true, cameras_available: true });
+  vi.mocked(api.createMediaAutomationPreset).mockResolvedValue([]);
+  vi.mocked(api.integrationControllers).mockResolvedValue([
+    { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Enable after connecting a coordinator." },
+    { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Enable after a fabric is available." },
+    { id: "bluetooth", name: "Bluetooth / BTHome", enabled: true, status: "connected", detail: "Direct local advertisements." },
+  ]);
+  vi.mocked(api.integrationSettings).mockResolvedValue({
+    config_writable: true,
+    bluetooth: { enabled: true, adapter: "auto", active_scan: false, encrypted_device_count: 0, gatt_device_count: 0 },
+    zigbee: { enabled: false, transport: "tcp://zigbee.local:6638", channel: 15 },
+    matter: { enabled: false, production_attestation: false, allow_test_roots: false, paa_roots: "", cd_roots: "", paa_roots_configured: false, cd_roots_configured: false, thread_credentials_configured: false, wifi_credentials_configured: false },
+    homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
+    zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
+  });
+  vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
+    enabled: true,
+    state: "ready",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Coordinator connected. Pairing is closed.",
+  });
+  vi.mocked(api.startZigbeeCommissioning).mockResolvedValue({
+    enabled: true,
+    state: "commissioning",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: "pairing-session",
+    permit_join_until: new Date(Date.now() + 180_000).toISOString(),
+    discovered_devices: 0,
+    detail: "Pairing is open.",
+  });
+  vi.mocked(api.stopZigbeeCommissioning).mockResolvedValue({
+    enabled: true,
+    state: "ready",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Coordinator connected. Pairing is closed.",
+  });
+  vi.mocked(api.createZigbeeNetwork).mockResolvedValue({
+    enabled: true,
+    state: "connecting",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Creating a new encrypted Zigbee network…",
+  });
+  vi.mocked(api.zigbeeBackupStatus).mockResolvedValue({
+    available: true,
+    created_at: "2026-08-09T12:00:00Z",
+    network_fingerprint: "A1B2C3D4E5F6",
+  });
+  vi.mocked(api.exportZigbeeBackup).mockResolvedValue(new Blob(["{}"], { type: "application/json" }));
+  vi.mocked(api.restoreZigbeeNetwork).mockResolvedValue({
+    enabled: true,
+    state: "connecting",
+    transport: "tcp://zigbee.local:6638",
+    channel: 15,
+    session_id: null,
+    permit_join_until: null,
+    discovered_devices: 0,
+    detail: "Restoring the encrypted Zigbee network…",
+  });
+  vi.mocked(api.zigbeeOtaStatus).mockResolvedValue({
+    state: "idle",
+    description: null,
+    manufacturer_code: null,
+    image_type: null,
+    file_version: null,
+    bytes_total: null,
+    progress_percent: null,
+    detail: "No firmware update is active.",
+    updated_at: "2026-08-09T12:00:00Z",
+  });
+  vi.mocked(api.startZigbeeOta).mockResolvedValue({
+    state: "offered",
+    description: "Test image",
+    manufacturer_code: 4660,
+    image_type: 1,
+    file_version: 16909060,
+    bytes_total: 1024,
+    progress_percent: null,
+    detail: "The validated image is offered locally.",
+    updated_at: "2026-08-09T12:01:00Z",
+  });
+  vi.mocked(api.cancelZigbeeOta).mockResolvedValue({
+    state: "cancelled",
+    description: "Test image",
+    manufacturer_code: 4660,
+    image_type: 1,
+    file_version: 16909060,
+    bytes_total: 1024,
+    progress_percent: null,
+    detail: "Firmware update cancelled by the owner.",
+    updated_at: "2026-08-09T12:02:00Z",
+  });
+  vi.mocked(api.createArea).mockResolvedValue({ id: "new", name: "Upstairs" });
+  vi.mocked(api.updateArea).mockResolvedValue(data.home.areas[0]);
+  vi.mocked(api.deleteArea).mockResolvedValue();
+  vi.mocked(api.updateRoom).mockResolvedValue(lounge);
+  vi.mocked(api.calendar).mockResolvedValue([]);
+  vi.mocked(api.createCalendarEvent).mockImplementation(async (input) => ({ id: "event", ...input }));
+  vi.mocked(api.updateCalendarEvent).mockImplementation(async (id, input) => ({ id, ...input }));
+  vi.mocked(api.deleteCalendarEvent).mockResolvedValue();
+  vi.mocked(api.todos).mockResolvedValue([]);
+  vi.mocked(api.createTodo).mockImplementation(async (input) => ({ id: "todo", ...input }));
+  vi.mocked(api.updateTodo).mockImplementation(async (id, input) => ({ id, ...input }));
+  vi.mocked(api.deleteTodo).mockResolvedValue();
+  vi.mocked(api.conversation).mockResolvedValue({ speech: "Lounge is 22.1°C.", action: "state_queried" });
+  vi.mocked(api.weather).mockResolvedValue({
+    generated_at: new Date().toISOString(),
+    unit: "°C",
+    points: [{ timestamp: new Date().toISOString(), condition: "partly_cloudy", temperature: 15.2, temperature_low: 12.8, precipitation_probability: 20, wind_speed: 9, wind_bearing: 215 }],
+  });
+  vi.mocked(api.scenes).mockResolvedValue(data.scenes);
+  vi.mocked(api.automations).mockResolvedValue(data.automations);
+  vi.mocked(api.automationPacks).mockResolvedValue([]);
+  vi.mocked(api.installAutomationPack).mockResolvedValue([]);
+  vi.mocked(api.schedules).mockResolvedValue([]);
+  vi.mocked(api.discoveredDevices).mockResolvedValue([]);
+  vi.mocked(api.claimDiscoveredDevice).mockResolvedValue(light);
+  vi.mocked(api.history).mockResolvedValue([
+    {
+      capability_id: "temperature",
+      timestamp: new Date().toISOString(),
+      value: 22.1,
+    },
+  ]);
+  vi.mocked(api.notifications).mockResolvedValue([]);
+  vi.mocked(api.notificationDeliverySettings).mockResolvedValue({ config_writable: true, enabled: true, webhook_configured: true, title: "Haven", sound: "default", interruption_level: "active", quiet_hours_interruption_level: "passive", critical_volume: 1, max_attempts: 3, retry_seconds: 2, expiration_minutes: 15 });
+  vi.mocked(api.updateNotificationDeliverySettings).mockImplementation(async (input) => ({ config_writable: true, enabled: input.enabled, webhook_configured: !input.clear_webhook, title: input.title, sound: input.sound, interruption_level: input.interruption_level, quiet_hours_interruption_level: input.quiet_hours_interruption_level, critical_volume: input.critical_volume, max_attempts: input.max_attempts, retry_seconds: input.retry_seconds, expiration_minutes: input.expiration_minutes }));
+  vi.mocked(api.testNotificationDelivery).mockResolvedValue();
+  vi.mocked(api.activity).mockResolvedValue([
+    {
+      id: "activity",
+      kind: "automation",
+      title: "Bathroom fan ran automatically",
+      reason: "Humidity rose above 70%.",
+      outcome: "Haven turned on the fan.",
+      created_at: new Date().toISOString(),
+    },
+  ]);
+  vi.mocked(api.context).mockResolvedValue({
+    mode: "home",
+    occupied_rooms: ["Lounge"],
+    people: [
+      {
+        id: "luna",
+        name: "Luna",
+        state: "home",
+        source: "Luna's iPhone · Lounge AP",
+      },
+    ],
+    evidence: "Luna at home, with presence active in Lounge.",
+    next_action: "Haven will adapt as presence moves between rooms.",
+    since: new Date().toISOString(),
+    manual_until: null,
+  });
+  vi.mocked(api.runs).mockResolvedValue([]);
+  vi.mocked(api.command).mockResolvedValue({});
+  vi.mocked(api.createAutomation).mockResolvedValue(data.automations[0]);
+  vi.mocked(api.updateAutomation).mockResolvedValue(data.automations[0]);
+  vi.mocked(api.createScene).mockResolvedValue(data.scenes[0]);
+  vi.mocked(api.updateScene).mockResolvedValue(data.scenes[0]);
+  vi.mocked(api.deleteScene).mockResolvedValue();
+  globalThis.fetch = vi
+    .fn()
+    .mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          status: "ok",
+          database: "connected",
+          uptime_seconds: 60,
+          integrations: { brrr: "disabled" },
+        }),
+    }) as typeof fetch;
+});
+afterEach(cleanup);
