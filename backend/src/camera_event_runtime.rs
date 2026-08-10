@@ -1,7 +1,7 @@
 use crate::{
     AppState,
+    camera_automation_runtime::evaluate_camera_event,
     domain::{CameraEvent, RealtimeEvent},
-    evaluate_camera_event,
 };
 use std::{collections::HashMap, sync::atomic::Ordering};
 

@@ -11,6 +11,7 @@ mod automation_trigger_policy;
 mod availability_runtime;
 mod bluetooth_runtime;
 mod camera_api;
+mod camera_automation_runtime;
 mod camera_event_runtime;
 mod config;
 mod controller_api;
@@ -26,6 +27,7 @@ mod helpers;
 mod history;
 mod homekit;
 mod household_api;
+mod household_automation_runtime;
 mod household_presence;
 mod household_runtime;
 mod integration_discovery_api;
@@ -67,10 +69,10 @@ use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
 use automation_runtime::{
-    create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
+    create_notification, persist_platform_now, resume_pending_automations,
     store_internal_notification,
 };
-use automation_transition_runtime::{StateTransition, automation_engine, automation_in_cooldown};
+use automation_transition_runtime::{StateTransition, automation_engine};
 use automation_trigger_policy::AutomationTriggerMemory;
 use availability_runtime::availability_monitor;
 use axum::{
@@ -1032,193 +1034,10 @@ pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimel
     }
 }
 
-pub(crate) async fn evaluate_household_mode_transition(
-    s: &AppState,
-    previous: &HouseholdMode,
-    current: &HouseholdMode,
-) {
-    if previous == current {
-        return;
-    }
-    let automations = s.automations.read().await.clone();
-    for automation in automations.into_iter().filter(|automation| {
-        household_mode_trigger_matches(&automation.trigger, automation.enabled, previous, current)
-    }) {
-        if automation_in_cooldown(&automation, Utc::now())
-            || !conditions_match(s, &automation.conditions).await
-        {
-            continue;
-        }
-        if let Some(stored) = s
-            .automations
-            .write()
-            .await
-            .iter_mut()
-            .find(|stored| stored.id == automation.id)
-        {
-            stored.last_run = Some(Utc::now());
-        }
-        let state = s.clone();
-        let reason = format!("Household mode changed from {previous:?} to {current:?}.");
-        tokio::spawn(async move {
-            dispatch_automation(&state, &automation, "household_mode", &reason).await;
-        });
-    }
-}
-
-pub(crate) async fn evaluate_camera_event(s: &AppState, event: &CameraEvent) {
-    let automations = s.automations.read().await.clone();
-    for automation in automations.into_iter().filter(|automation| {
-        camera_event_trigger_matches(&automation.trigger, automation.enabled, event)
-    }) {
-        if automation_in_cooldown(&automation, Utc::now())
-            || !conditions_match(s, &automation.conditions).await
-        {
-            continue;
-        }
-        if let Some(stored) = s
-            .automations
-            .write()
-            .await
-            .iter_mut()
-            .find(|stored| stored.id == automation.id)
-        {
-            stored.last_run = Some(Utc::now());
-        }
-        let state = s.clone();
-        let camera = event.camera_name.as_deref().unwrap_or("A camera");
-        let reason = if event.detections.is_empty() {
-            format!("{camera} reported a {:?} event.", event.kind)
-        } else {
-            format!(
-                "{camera} detected {}.",
-                event
-                    .detections
-                    .iter()
-                    .map(|detection| format!("{detection:?}").to_lowercase())
-                    .collect::<Vec<_>>()
-                    .join(" and ")
-            )
-        };
-        tokio::spawn(async move {
-            dispatch_automation(&state, &automation, "camera_event", &reason).await;
-        });
-    }
-}
-
-fn camera_event_trigger_matches(
-    trigger: &AutomationTrigger,
-    enabled: bool,
-    event: &CameraEvent,
-) -> bool {
-    enabled
-        && matches!(
-            trigger,
-            AutomationTrigger::CameraEvent {
-                camera_id,
-                kind,
-                detection,
-            } if camera_id
-                .as_deref()
-                .is_none_or(|camera_id| event.camera_id.as_deref() == Some(camera_id))
-                && kind.as_ref().is_none_or(|kind| kind == &event.kind)
-                && detection
-                    .as_ref()
-                    .is_none_or(|detection| event.detections.contains(detection))
-        )
-}
-
-fn household_mode_trigger_matches(
-    trigger: &AutomationTrigger,
-    enabled: bool,
-    previous: &HouseholdMode,
-    current: &HouseholdMode,
-) -> bool {
-    enabled
-        && previous != current
-        && matches!(
-            trigger,
-            AutomationTrigger::HouseholdModeChanged { mode } if mode == current
-        )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn camera_detection_trigger_matches_camera_kind_and_detection() {
-        let event = CameraEvent {
-            id: "event".into(),
-            camera_id: Some("balcony".into()),
-            camera_name: Some("Balcony camera".into()),
-            kind: CameraEventKind::SmartDetection,
-            detections: vec![CameraDetectionKind::Person],
-            score: Some(92.0),
-            started_at: Utc::now(),
-            ended_at: None,
-            has_thumbnail: true,
-            has_clip: false,
-            source_type: "smartDetectZone".into(),
-        };
-        let trigger = AutomationTrigger::CameraEvent {
-            camera_id: Some("balcony".into()),
-            kind: Some(CameraEventKind::SmartDetection),
-            detection: Some(CameraDetectionKind::Person),
-        };
-
-        assert!(camera_event_trigger_matches(&trigger, true, &event));
-        assert!(!camera_event_trigger_matches(&trigger, false, &event));
-        assert!(!camera_event_trigger_matches(
-            &AutomationTrigger::CameraEvent {
-                camera_id: Some("front-door".into()),
-                kind: None,
-                detection: Some(CameraDetectionKind::Person),
-            },
-            true,
-            &event,
-        ));
-        assert!(!camera_event_trigger_matches(
-            &AutomationTrigger::CameraEvent {
-                camera_id: None,
-                kind: None,
-                detection: Some(CameraDetectionKind::Vehicle),
-            },
-            true,
-            &event,
-        ));
-    }
-
-    #[test]
-    fn household_mode_triggers_only_fire_on_the_requested_transition() {
-        let trigger = AutomationTrigger::HouseholdModeChanged {
-            mode: HouseholdMode::Away,
-        };
-        assert!(household_mode_trigger_matches(
-            &trigger,
-            true,
-            &HouseholdMode::Home,
-            &HouseholdMode::Away
-        ));
-        assert!(!household_mode_trigger_matches(
-            &trigger,
-            true,
-            &HouseholdMode::Night,
-            &HouseholdMode::Home
-        ));
-        assert!(!household_mode_trigger_matches(
-            &trigger,
-            false,
-            &HouseholdMode::Home,
-            &HouseholdMode::Away
-        ));
-        assert!(!household_mode_trigger_matches(
-            &trigger,
-            true,
-            &HouseholdMode::Away,
-            &HouseholdMode::Away
-        ));
-    }
     #[test]
     fn multiple_conditions_must_all_match() {
         let home = seed::seed().0;

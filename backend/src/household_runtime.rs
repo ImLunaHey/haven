@@ -8,7 +8,8 @@ use crate::{
         CapabilityKind, CapabilityValue, HouseholdContext, HouseholdMode, PersonPresence,
         PersonPresenceState, RealtimeEvent,
     },
-    evaluate_household_mode_transition, record_activity,
+    household_automation_runtime::evaluate_household_mode_transition,
+    record_activity,
 };
 use chrono::{DateTime, Timelike, Utc};
 use std::collections::HashMap;
