@@ -1,9 +1,11 @@
+mod community;
 mod energy;
 mod environment;
 mod personal;
 mod travel;
 mod weather;
 
+pub(super) use community::build_community_request;
 pub(super) use energy::build_energy_request;
 pub(super) use environment::build_environment_request;
 pub(super) use personal::build_personal_request;

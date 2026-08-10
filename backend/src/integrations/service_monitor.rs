@@ -104,6 +104,9 @@ fn request(
     if let Some(request) = request_builders::build_weather_request(client, target)? {
         return Ok(request);
     }
+    if let Some(request) = request_builders::build_community_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
@@ -241,51 +244,10 @@ fn request(
         | MeteoFrance | Aemet | Airnow | Openuv | Buienradar | Smhi | Ipma | ForecastSolar => {
             unreachable!("weather services are handled before the main request match")
         }
-        Openexchangerates => {
-            url.query_pairs_mut()
-                .append_pair("app_id", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        AlphaVantage | Etherscan | Lastfm => {
-            url.query_pairs_mut()
-                .append_pair("apikey", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        SteamOnline | Youtube => {
-            url.query_pairs_mut()
-                .append_pair("key", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Discogs | Reddit => {
-            request = request
-                .bearer_auth(required_token(target)?)
-                .header("User-Agent", "Haven/0.1 home-automation");
-            ResponseFormat::Json
-        }
-        Twitch => {
-            request = request
-                .bearer_auth(required_token(target)?)
-                .header("Client-Id", target.username.trim());
-            ResponseFormat::Json
-        }
-        Lichess => {
-            if !target.token.trim().is_empty() {
-                request = request.bearer_auth(target.token.trim());
-            }
-            ResponseFormat::Json
-        }
-        Opensky => {
-            if !target.username.trim().is_empty() {
-                request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
-            }
-            ResponseFormat::Json
-        }
-        Bitcoin | Coinbase | Kraken | ChessCom | Iss | UsgsEarthquakesFeed | Gdacs => {
-            request = request.header("User-Agent", "Haven/0.1 home-automation");
-            ResponseFormat::Json
+        Openexchangerates | AlphaVantage | Etherscan | Lastfm | SteamOnline | Youtube | Discogs
+        | Reddit | Twitch | Lichess | Opensky | Bitcoin | Coinbase | Kraken | ChessCom | Iss
+        | UsgsEarthquakesFeed | Gdacs => {
+            unreachable!("community services are handled before the main request match")
         }
         Ecowitt | AmbientStation | Airthings | Awair | Sense | Smappee | Purpleair | Airly
         | Co2signal | Tibber | Flume | Homewizard | Airgradient | Luftdaten | AirvisualPro => {
