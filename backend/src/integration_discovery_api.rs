@@ -1,4 +1,4 @@
-use crate::{state_engine::persist_device_timeline, *};
+use crate::{automation_runs::persist_platform_now, state_engine::persist_device_timeline, *};
 
 pub(crate) async fn discovered_devices(
     State(s): State<AppState>,
@@ -89,6 +89,7 @@ pub(crate) async fn claim_discovered_device(
         .write()
         .await
         .retain(|discovered| discovered.address != input.address);
+    persist_platform_now(&s).await;
     persist_device_timeline(
         &s,
         DeviceTimelineEvent {

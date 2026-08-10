@@ -37,6 +37,9 @@ pub(crate) async fn update_device(
         .find(|room| room.id == input.room_id)
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     target.devices.push(device.clone());
+    drop(home);
+    persist_platform_now(&s).await;
+    let _ = s.tx.send(RealtimeEvent::HomeStructureChanged);
     Ok(Json(device))
 }
 
