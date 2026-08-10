@@ -11,6 +11,7 @@ mod homekit;
 mod household;
 mod matter;
 mod notifications;
+mod weather;
 mod zigbee;
 mod zwave;
 pub use authentication::*;
@@ -19,6 +20,7 @@ pub use homekit::*;
 pub use household::*;
 pub use matter::*;
 pub use notifications::*;
+pub use weather::*;
 pub use zigbee::*;
 pub use zwave::*;
 
@@ -300,24 +302,6 @@ pub struct JellyfinConfig {
     pub base_url: String,
     pub api_key: String,
     pub poll_seconds: u64,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct WeatherConfig {
-    pub enabled: bool,
-    pub provider: String,
-    pub poll_seconds: u64,
-}
-
-impl Default for WeatherConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            provider: "open_meteo".into(),
-            poll_seconds: 900,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1081,12 +1065,7 @@ impl Config {
             "{}: devices.availability_timeout_seconds must be at least 10",
             path.display()
         );
-        anyhow::ensure!(
-            self.weather.provider == "open_meteo"
-                && (300..=86_400).contains(&self.weather.poll_seconds),
-            "{}: weather requires provider open_meteo and a poll interval between 300 and 86400 seconds",
-            path.display()
-        );
+        weather::validate(&self.weather, path)?;
         anyhow::ensure!(
             (5..=3_600).contains(&self.ping.poll_seconds)
                 && (1..=30).contains(&self.ping.timeout_seconds),
