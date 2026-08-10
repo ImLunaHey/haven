@@ -4,11 +4,15 @@ use serde_json::Value;
 
 use crate::{
     config::{ServiceKind, ServiceTargetConfig},
-    domain::{CapabilityKind, CapabilityValue},
+    domain::CapabilityKind,
     integrations::ObservedCapability,
 };
 
+mod capabilities;
 mod metadata;
+use capabilities::{
+    boolean, first_object_number, json_number, number, push_number, push_text, text,
+};
 pub use metadata::domain;
 use metadata::{manufacturer, model};
 
@@ -1475,86 +1479,6 @@ async fn poll_qbittorrent(client: &Client, target: &ServiceTargetConfig) -> Resu
             text(CapabilityKind::Text, version.trim().to_owned()),
         ],
     })
-}
-
-fn push_text(
-    output: &mut Vec<ObservedCapability>,
-    value: &Value,
-    pointers: &[&str],
-    kind: CapabilityKind,
-) {
-    if let Some(text_value) = pointers
-        .iter()
-        .find_map(|pointer| value.pointer(pointer))
-        .and_then(|value| {
-            value
-                .as_str()
-                .map(str::to_owned)
-                .or_else(|| value.as_u64().map(|value| value.to_string()))
-        })
-    {
-        output.push(text(kind, text_value));
-    }
-}
-
-fn push_number(
-    output: &mut Vec<ObservedCapability>,
-    value: &Value,
-    pointers: &[&str],
-    kind: CapabilityKind,
-    unit: Option<&str>,
-) {
-    if let Some(number_value) = pointers
-        .iter()
-        .find_map(|pointer| value.pointer(pointer))
-        .and_then(json_number)
-    {
-        output.push(number(kind, number_value, unit));
-    }
-}
-
-fn json_number(value: &Value) -> Option<f64> {
-    value
-        .as_f64()
-        .or_else(|| value.as_str()?.replace(',', "").parse().ok())
-        .filter(|value| value.is_finite())
-}
-
-fn first_object_number(value: Option<&Value>) -> Option<f64> {
-    value?.as_object()?.values().find_map(json_number)
-}
-
-fn boolean(kind: CapabilityKind, value: bool) -> ObservedCapability {
-    ObservedCapability {
-        name: None,
-        kind,
-        value: CapabilityValue::Boolean(value),
-        unit: None,
-        writable: false,
-        options: Vec::new(),
-    }
-}
-
-fn number(kind: CapabilityKind, value: f64, unit: Option<&str>) -> ObservedCapability {
-    ObservedCapability {
-        name: None,
-        kind,
-        value: CapabilityValue::Number(value),
-        unit: unit.map(str::to_owned),
-        writable: false,
-        options: Vec::new(),
-    }
-}
-
-fn text(kind: CapabilityKind, value: String) -> ObservedCapability {
-    ObservedCapability {
-        name: None,
-        kind,
-        value: CapabilityValue::Text(value),
-        unit: None,
-        writable: false,
-        options: Vec::new(),
-    }
 }
 
 #[cfg(test)]
