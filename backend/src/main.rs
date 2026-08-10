@@ -5,6 +5,7 @@ mod api_models;
 mod api_routes;
 mod app_state;
 mod auth_api;
+mod automation_actions;
 mod automation_api;
 mod automation_catalog;
 mod automation_conditions;
@@ -103,15 +104,11 @@ use device_insights::{
     related_automation_ids, related_scene_ids,
 };
 use domain::*;
-use futures::{StreamExt, future::BoxFuture};
+use futures::StreamExt;
 use integration_ingest::ingest_observations;
-use media_api::media_session_command;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
-use scene_engine::{
-    activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
-    valid_restore_key,
-};
+use scene_engine::{activate_scene, valid_restore_key};
 use state::{capability_display_name, reconcile_device_observations};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
