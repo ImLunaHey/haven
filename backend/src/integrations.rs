@@ -721,4 +721,688 @@ mod bthome;
 pub use bthome::{bthome_object_capability, decode_bthome_v2, decode_bthome_v2_encrypted};
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_protocols_normalise_to_core_capabilities() {
+        assert!(matches!(
+            zigbee_cluster_capability(0x0402, 0),
+            Some(CapabilityKind::Temperature)
+        ));
+        assert!(matches!(
+            zigbee_cluster_capability(0x0300, 0x0007),
+            Some(CapabilityKind::ColorTemperature)
+        ));
+        assert!(matches!(
+            matter_cluster_capability(0x0406, 0),
+            Some(CapabilityKind::Occupancy)
+        ));
+        assert!(matches!(
+            bthome_object_capability(0x12),
+            Some(CapabilityKind::CarbonDioxide)
+        ));
+    }
+
+    #[test]
+    fn matter_attributes_use_human_units_and_writable_capabilities() {
+        let temperature = matter_attribute_observation(0x0402, 0, &matter_codec::Value::Int(2_215))
+            .expect("temperature observation");
+        assert_eq!(temperature.kind, CapabilityKind::Temperature);
+        assert_eq!(temperature.value, CapabilityValue::Number(22.15));
+        assert_eq!(temperature.unit.as_deref(), Some("°C"));
+        assert!(!temperature.writable);
+
+        let level = matter_attribute_observation(0x0008, 0, &matter_codec::Value::Uint(127))
+            .expect("level observation");
+        assert_eq!(level.kind, CapabilityKind::Brightness);
+        assert!(level.writable);
+        assert!(
+            level
+                .value
+                .number()
+                .is_some_and(|value| (value - 50.0).abs() < 0.1)
+        );
+    }
+
+    #[test]
+    fn matter_power_source_is_battery_not_instantaneous_power() {
+        let battery = matter_attribute_observation(0x002F, 0x000C, &matter_codec::Value::Uint(150))
+            .expect("battery observation");
+        assert_eq!(battery.kind, CapabilityKind::Battery);
+        assert_eq!(battery.value, CapabilityValue::Number(75.0));
+    }
+
+    #[test]
+    fn converts_compatible_observation_units() {
+        let fahrenheit =
+            convert_observation_unit(&CapabilityValue::Number(77.0), Some("°F"), Some("°C"))
+                .expect("temperature conversion");
+        assert!(
+            fahrenheit
+                .number()
+                .is_some_and(|value| (value - 25.0).abs() < 1e-9)
+        );
+        assert_eq!(
+            convert_observation_unit(&CapabilityValue::Number(2.4), Some("kW"), Some("W")),
+            Some(CapabilityValue::Number(2400.0))
+        );
+        assert_eq!(
+            convert_observation_unit(&CapabilityValue::Number(101.3), Some("kPa"), Some("hPa")),
+            Some(CapabilityValue::Number(1013.0))
+        );
+    }
+
+    #[test]
+    fn rejects_incompatible_or_non_numeric_unit_conversion() {
+        assert!(
+            convert_observation_unit(&CapabilityValue::Number(2.0), Some("kW"), Some("°C"))
+                .is_none()
+        );
+        assert!(
+            convert_observation_unit(&CapabilityValue::Text("on".into()), Some("W"), Some("kW"))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn parses_home_assistant_mqtt_sensor_discovery_and_json_state() {
+        let entity = mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/sensor/lounge/temperature/config",
+                r#"{"name":"Lounge temperature","unique_id":"lounge_temp","state_topic":"flat/lounge","device_class":"temperature","unit_of_measurement":"°C","value_template":"{{ value_json.temperature }}"}"#.as_bytes(),
+            )
+            .expect("valid discovery config");
+        assert_eq!(entity.address, "mqtt:lounge_temp");
+        assert!(matches!(entity.kind, CapabilityKind::Temperature));
+        let observed = entity
+            .observation(br#"{"temperature":22.4}"#)
+            .expect("numeric observation");
+        assert_eq!(observed.value, CapabilityValue::Number(22.4));
+        assert_eq!(observed.unit.as_deref(), Some("°C"));
+    }
+
+    #[test]
+    fn parses_home_assistant_mqtt_switch_and_encodes_commands() {
+        let entity = mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/switch/floor_lamp/config",
+                br#"{"name":"Floor lamp","uniq_id":"floor_lamp","stat_t":"flat/lamp/state","cmd_t":"flat/lamp/set","pl_on":"1","pl_off":"0"}"#,
+            )
+            .expect("valid switch discovery");
+        let on = entity.observation(b"1").expect("on observation");
+        assert_eq!(on.value, CapabilityValue::Boolean(true));
+        assert!(on.writable);
+        assert_eq!(
+            entity.command_payload(&CapabilityValue::Boolean(false)),
+            Some(b"0".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_light_and_scales_brightness() {
+        let entities = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/light/lounge/main/config",
+                br#"{"name":"Lounge light","unique_id":"lounge_light","state_topic":"flat/light/state","command_topic":"flat/light/set","brightness_state_topic":"flat/light/brightness","brightness_command_topic":"flat/light/brightness/set","brightness_scale":255}"#,
+            );
+
+        assert_eq!(entities.len(), 2);
+        assert!(
+            entities
+                .iter()
+                .all(|entity| entity.address == "mqtt:lounge_light")
+        );
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::Switch))
+        );
+        let brightness = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::Brightness))
+            .expect("brightness entity");
+        let observed = brightness.observation(b"128").expect("brightness state");
+        assert!(
+            observed
+                .value
+                .number()
+                .is_some_and(|value| (value - 50.196).abs() < 0.001)
+        );
+        assert_eq!(
+            brightness.command_payload(&CapabilityValue::Number(75.0)),
+            Some(b"191".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_climate_without_primary_state() {
+        let entities = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/climate/heating/main/config",
+                br#"{"name":"Heating","unique_id":"heating","current_temperature_topic":"heat/current","temperature_state_topic":"heat/target","temperature_command_topic":"heat/target/set","mode_state_topic":"heat/mode","mode_command_topic":"heat/mode/set","modes":["off","heat","auto"]}"#,
+            );
+
+        assert_eq!(entities.len(), 3);
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::Temperature))
+        );
+        let target = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::TargetTemperature))
+            .expect("target temperature entity");
+        assert!(
+            target
+                .observation(b"21.5")
+                .is_some_and(|value| value.writable)
+        );
+        let mode = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::HvacMode))
+            .expect("HVAC mode entity");
+        assert_eq!(mode.options, vec!["off", "heat", "auto"]);
+        assert_eq!(
+            mode.command_payload(&CapabilityValue::Text("heat".into())),
+            Some(b"heat".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_advanced_mqtt_climate_properties() {
+        let entities = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/climate/office/main/config",
+                br#"{"name":"Office HVAC","unique_id":"office_hvac","action_topic":"hvac/action","fan_mode_state_topic":"hvac/fan","fan_mode_command_topic":"hvac/fan/set","fan_modes":["auto","low","high"],"preset_mode_state_topic":"hvac/preset","preset_mode_command_topic":"hvac/preset/set","preset_modes":["eco","comfort"]}"#,
+            );
+
+        assert_eq!(entities.len(), 3);
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::HvacAction))
+        );
+        let fan_mode = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::FanPresetMode))
+            .expect("fan mode");
+        assert_eq!(fan_mode.options, vec!["auto", "low", "high"]);
+        let preset = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::ClimatePreset))
+            .expect("climate preset");
+        assert_eq!(preset.options, vec!["eco", "comfort"]);
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_cover_fan_and_humidifier() {
+        let cover = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/cover/blind/main/config",
+                br#"{"name":"Blind","unique_id":"blind","state_topic":"blind/state","position_topic":"blind/position","set_position_topic":"blind/position/set","tilt_status_topic":"blind/tilt","tilt_command_topic":"blind/tilt/set"}"#,
+            );
+        assert_eq!(cover.len(), 3);
+        assert!(
+            cover
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::CoverPosition))
+        );
+        assert!(
+            cover
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::CoverTilt))
+        );
+
+        let fan = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/fan/bedroom/main/config",
+                br#"{"name":"Bedroom fan","unique_id":"bedroom_fan","state_topic":"fan/state","command_topic":"fan/set","percentage_state_topic":"fan/speed","percentage_command_topic":"fan/speed/set","oscillation_state_topic":"fan/oscillating","oscillation_command_topic":"fan/oscillating/set"}"#,
+            );
+        assert_eq!(fan.len(), 3);
+        let oscillating = fan
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::FanOscillating))
+            .expect("oscillation entity");
+        assert_eq!(
+            oscillating.observation(b"ON").map(|value| value.value),
+            Some(CapabilityValue::Boolean(true))
+        );
+
+        let humidifier = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/humidifier/nursery/main/config",
+                br#"{"name":"Nursery humidifier","unique_id":"nursery_humidifier","state_topic":"humidifier/state","command_topic":"humidifier/set","current_humidity_topic":"humidifier/current","target_humidity_state_topic":"humidifier/target","target_humidity_command_topic":"humidifier/target/set","mode_state_topic":"humidifier/mode","mode_command_topic":"humidifier/mode/set","modes":["auto","sleep"]}"#,
+            );
+        assert_eq!(humidifier.len(), 4);
+        assert!(
+            humidifier
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::TargetHumidity))
+        );
+        assert!(
+            humidifier
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::HumidifierMode))
+        );
+    }
+
+    #[test]
+    fn parses_multi_property_mqtt_water_heater() {
+        let entities = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/water_heater/boiler/main/config",
+                br#"{"name":"Boiler","unique_id":"boiler","current_temperature_topic":"boiler/current","temperature_state_topic":"boiler/target","temperature_command_topic":"boiler/target/set","mode_state_topic":"boiler/mode","mode_command_topic":"boiler/mode/set","modes":["off","eco","heat_pump"]}"#,
+            );
+
+        assert_eq!(entities.len(), 3);
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::Temperature))
+        );
+        assert!(
+            entities
+                .iter()
+                .any(|entity| matches!(entity.kind, CapabilityKind::TargetTemperature))
+        );
+        let mode = entities
+            .iter()
+            .find(|entity| matches!(entity.kind, CapabilityKind::WaterHeaterMode))
+            .expect("water heater mode");
+        assert_eq!(mode.options, vec!["off", "eco", "heat_pump"]);
+    }
+
+    #[test]
+    fn mqtt_lock_uses_home_assistant_default_command_payloads() {
+        let lock = mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/lock/front_door/config",
+                br#"{"name":"Front door","unique_id":"front_door","state_topic":"door/state","command_topic":"door/set"}"#,
+            )
+            .expect("lock entity");
+
+        assert_eq!(
+            lock.command_payload(&CapabilityValue::Boolean(true)),
+            Some(b"LOCK".to_vec())
+        );
+        assert_eq!(
+            lock.command_payload(&CapabilityValue::Boolean(false)),
+            Some(b"UNLOCK".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_command_only_mqtt_button() {
+        let button = mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/button/doorbell/chime/config",
+                br#"{"name":"Test chime","unique_id":"test_chime","command_topic":"doorbell/chime","payload_press":"RING"}"#,
+            )
+            .expect("command-only button");
+
+        assert!(button.state_topic.is_none());
+        assert_eq!(button.command_topic.as_deref(), Some("doorbell/chime"));
+        assert!(matches!(button.kind, CapabilityKind::ButtonEvent));
+        assert_eq!(
+            button.command_payload(&CapabilityValue::Text("press".into())),
+            Some(b"RING".to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_mqtt_vacuum_state_commands_fan_speed_and_segments() {
+        let entities = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/vacuum/cleaner/main/config",
+                br#"{"name":"Cleaner","unique_id":"cleaner","state_topic":"cleaner/state","command_topic":"cleaner/command","supported_features":["start","pause","stop","return_home","locate","clean_spot","fan_speed"],"payload_return_to_base":"dock_now","set_fan_speed_topic":"cleaner/fan","fan_speed_list":["quiet","balanced","max"],"clean_segments_command_topic":"cleaner/segments"}"#,
+            );
+
+        assert_eq!(entities.len(), 4);
+        let state = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumState)
+            .expect("vacuum state");
+        assert_eq!(
+            state
+                .observation(br#"{"state":"cleaning","fan_speed":"balanced"}"#)
+                .map(|observation| observation.value),
+            Some(CapabilityValue::Text("cleaning".into()))
+        );
+        assert!(!state.writable());
+
+        let command = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumCommand)
+            .expect("vacuum command");
+        assert!(command.options.contains(&"pause".into()));
+        assert_eq!(
+            command.command_payload(&CapabilityValue::Text("return_home".into())),
+            Some(b"dock_now".to_vec())
+        );
+
+        let fan = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumFanSpeed)
+            .expect("vacuum fan speed");
+        assert_eq!(fan.command_topic.as_deref(), Some("cleaner/fan"));
+        assert_eq!(
+            fan.observation(br#"{"state":"cleaning","fan_speed":"balanced"}"#)
+                .map(|observation| observation.value),
+            Some(CapabilityValue::Text("balanced".into()))
+        );
+
+        let mut areas = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::VacuumAreas)
+            .expect("clean segments")
+            .clone();
+        let segment_observation = areas
+            .segment_observation(br#"{"state":"docked","segments":{"1":"Kitchen","3":"Lounge"}}"#)
+            .expect("segment names");
+        assert_eq!(
+            segment_observation.options,
+            vec!["Kitchen".to_string(), "Lounge".to_string()]
+        );
+        assert_eq!(
+            areas.command_payload(&CapabilityValue::TextList(vec![
+                "Kitchen".into(),
+                "Lounge".into(),
+            ])),
+            Some(br#"["1","3"]"#.to_vec())
+        );
+    }
+
+    #[test]
+    fn parses_mqtt_lawn_mower_activity_and_per_action_topics() {
+        let entities = mqtt_discovery_entities(
+                "homeassistant",
+                "homeassistant/lawn_mower/mower/main/config",
+                br#"{"name":"Mower","unique_id":"mower","activity_state_topic":"mower/activity","start_mowing_command_topic":"mower/start","pause_command_topic":"mower/pause","dock_command_topic":"mower/dock"}"#,
+            );
+
+        assert_eq!(entities.len(), 2);
+        let state = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::LawnMowerState)
+            .expect("mower state");
+        assert_eq!(
+            state
+                .observation(b"mowing")
+                .map(|observation| observation.value),
+            Some(CapabilityValue::Text("mowing".into()))
+        );
+        let command = entities
+            .iter()
+            .find(|entity| entity.kind == CapabilityKind::LawnMowerCommand)
+            .expect("mower command");
+        assert!(command.writable());
+        assert_eq!(
+            command.command_topic_for(&CapabilityValue::Text("dock".into())),
+            Some("mower/dock")
+        );
+        assert_eq!(
+            command.command_payload(&CapabilityValue::Text("start_mowing".into())),
+            Some(b"start_mowing".to_vec())
+        );
+    }
+
+    #[test]
+    fn expands_mqtt_base_topics_and_decodes_availability() {
+        let entity = mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/switch/pump/config",
+                br#"{"~":"garden/pump","name":"Pump","unique_id":"pump","state_topic":"~/state","command_topic":"~/set","availability_topic":"~/status","payload_available":"ready","payload_not_available":"lost"}"#,
+            )
+            .expect("base-topic discovery");
+
+        assert_eq!(entity.state_topic.as_deref(), Some("garden/pump/state"));
+        assert_eq!(entity.command_topic.as_deref(), Some("garden/pump/set"));
+        assert_eq!(
+            entity.availability_topic.as_deref(),
+            Some("garden/pump/status")
+        );
+        assert_eq!(entity.availability(b"ready"), Some(true));
+        assert_eq!(entity.availability(b"lost"), Some(false));
+        assert_eq!(entity.availability(b"maybe"), None);
+    }
+
+    #[test]
+    fn parses_mqtt_select_options() {
+        let entity = mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/select/aircon_mode/config",
+                br#"{"name":"Aircon mode","unique_id":"aircon_mode","state_topic":"flat/aircon/mode","command_topic":"flat/aircon/mode/set","options":["auto","cool","heat"]}"#,
+            )
+            .expect("valid select discovery");
+        let observed = entity.observation(b"cool").expect("select observation");
+        assert_eq!(observed.value, CapabilityValue::Text("cool".into()));
+        assert_eq!(observed.options, vec!["auto", "cool", "heat"]);
+    }
+
+    #[test]
+    fn rejects_unknown_or_malformed_mqtt_discovery() {
+        assert!(mqtt_discovery_entity("homeassistant", "wrong/sensor/a/config", b"{}").is_none());
+        assert!(
+            mqtt_discovery_entity(
+                "homeassistant",
+                "homeassistant/unknown/a/config",
+                br#"{"state_topic":"a"}"#
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn validates_and_normalises_external_adapter_events() {
+        let event: AdapterEvent = serde_json::from_value(serde_json::json!({
+            "adapter": "modbus-local",
+            "protocol": "modbus",
+            "address": "10.0.0.42:1",
+            "name": "Hot water cylinder",
+            "observations": [{"kind": "temperature", "value": 54.2, "unit": "°C"},
+                {"kind": "switch", "value": false, "writable": true}]
+        }))
+        .expect("typed adapter event");
+        assert!(event.validate());
+        let observations = event.into_observations();
+        assert_eq!(observations.len(), 2);
+        assert_eq!(observations[0].value, CapabilityValue::Number(54.2));
+        assert!(observations[1].writable);
+    }
+
+    #[test]
+    fn rejects_unsafe_external_adapter_events() {
+        let event = AdapterEvent {
+            adapter: "driver".into(),
+            protocol: "custom".into(),
+            address: "device".into(),
+            name: "Sensor".into(),
+            rssi: None,
+            observations: vec![AdapterObservation {
+                name: None,
+                kind: CapabilityKind::Temperature,
+                value: CapabilityValue::Number(f64::NAN),
+                unit: Some("°C".into()),
+                writable: false,
+                options: vec![],
+            }],
+        };
+        assert!(!event.validate());
+    }
+
+    #[test]
+    fn decodes_bthome_temperature_humidity_and_motion() {
+        let decoded = decode_bthome_v2(&[0x40, 0x02, 0xa1, 0x08, 0x03, 0x7c, 0x11, 0x21, 0x01]);
+        assert_eq!(decoded.len(), 3);
+        assert_eq!(decoded[0].value, CapabilityValue::Number(22.09));
+        assert_eq!(decoded[1].value, CapabilityValue::Number(44.76));
+        assert_eq!(decoded[2].value, CapabilityValue::Boolean(true));
+    }
+
+    #[test]
+    fn rejects_encrypted_or_truncated_bthome_data() {
+        assert!(decode_bthome_v2(&[0x41, 0x02, 0]).is_empty());
+        assert!(decode_bthome_v2(&[0x40, 0x02, 0]).is_empty());
+    }
+
+    #[test]
+    fn decodes_current_bthome_numeric_and_binary_table() {
+        let decoded = decode_bthome_v2(&[
+            0x40, 0x04, 0x13, 0x8a, 0x01, 0x0b, 0x02, 0x1b, 0x00, 0x13, 0x33, 0x01, 0x1a, 0x01,
+            0x28, 0x00, 0x2d, 0x01,
+        ]);
+        assert_eq!(decoded.len(), 6);
+        assert!(matches!(decoded[0].kind, CapabilityKind::Pressure));
+        assert_eq!(decoded[1].value, CapabilityValue::Number(69.14));
+        assert!(matches!(
+            decoded[2].kind,
+            CapabilityKind::VolatileOrganicCompounds
+        ));
+        assert!(matches!(decoded[3].kind, CapabilityKind::Door));
+        assert_eq!(decoded[4].value, CapabilityValue::Boolean(true));
+        assert!(matches!(decoded[5].kind, CapabilityKind::Window));
+    }
+
+    #[test]
+    fn decodes_bthome_text_timestamp_and_button_event() {
+        let decoded = decode_bthome_v2(&[
+            0x40, 0x3a, 0x02, 0x50, 0x5d, 0x39, 0x61, 0x64, 0x53, 0x05, b'H', b'e', b'l', b'l',
+            b'o',
+        ]);
+        assert_eq!(decoded.len(), 3);
+        assert_eq!(
+            decoded[0].value,
+            CapabilityValue::Text("double_press".into())
+        );
+        assert!(matches!(decoded[1].kind, CapabilityKind::Timestamp));
+        assert_eq!(decoded[2].value, CapabilityValue::Text("Hello".into()));
+    }
+
+    #[test]
+    fn normalises_bthome_lock_to_true_when_locked() {
+        let decoded = decode_bthome_v2(&[0x40, 0x1f, 0x00, 0x1f, 0x01]);
+        assert_eq!(decoded[0].value, CapabilityValue::Boolean(true));
+        assert_eq!(decoded[1].value, CapabilityValue::Boolean(false));
+    }
+
+    #[test]
+    fn authenticates_official_encrypted_bthome_example() {
+        let data = hex::decode("41e445f3c9962b332211006c7c4519").expect("valid fixture");
+        let mac: [u8; 6] = hex::decode("5448e68f80a5")
+            .expect("valid fixture")
+            .try_into()
+            .expect("six byte mac");
+        let key: [u8; 16] = hex::decode("231d39c1d7cc1ab1aee224cd096db932")
+            .expect("valid fixture")
+            .try_into()
+            .expect("sixteen byte key");
+        let (counter, decoded) =
+            decode_bthome_v2_encrypted(&data, &mac, &key).expect("authenticated payload");
+        assert_eq!(counter, 0x0011_2233);
+        assert_eq!(decoded.len(), 2);
+        assert!(
+            decoded[0]
+                .value
+                .number()
+                .is_some_and(|value| (value - 25.06).abs() < 1e-9)
+        );
+        assert!(
+            decoded[1]
+                .value
+                .number()
+                .is_some_and(|value| (value - 50.55).abs() < 1e-9)
+        );
+
+        let mut tampered = data;
+        tampered[2] ^= 1;
+        assert!(decode_bthome_v2_encrypted(&tampered, &mac, &key).is_none());
+    }
+
+    #[test]
+    fn normalises_zigbee2mqtt_sensor_and_binary_state() {
+        let values = zigbee2mqtt_observations(&serde_json::json!({
+            "temperature": 21.7,
+            "humidity": 48.0,
+            "occupancy": true,
+            "state": "ON",
+            "unknown_vendor_value": 42
+        }));
+        assert_eq!(values.len(), 4);
+        assert!(matches!(
+            values[0].kind,
+            CapabilityKind::Humidity
+                | CapabilityKind::Occupancy
+                | CapabilityKind::Switch
+                | CapabilityKind::Temperature
+        ));
+        assert!(
+            values
+                .iter()
+                .any(|value| value.value == CapabilityValue::Boolean(true))
+        );
+    }
+
+    #[test]
+    fn normalises_zigbee2mqtt_cover_climate_lock_and_events() {
+        let values = zigbee2mqtt_observations(&serde_json::json!({
+            "position": 72,
+            "occupied_heating_setpoint": 20.5,
+            "system_mode": "heat",
+            "lock": "LOCK",
+            "action": "double"
+        }));
+        assert_eq!(values.len(), 5);
+        assert!(
+            values
+                .iter()
+                .any(|value| { value.kind == CapabilityKind::CoverPosition && value.writable })
+        );
+        assert!(
+            values
+                .iter()
+                .any(|value| { value.kind == CapabilityKind::TargetTemperature && value.writable })
+        );
+        assert!(values.iter().any(|value| {
+            value.kind == CapabilityKind::Lock && value.value == CapabilityValue::Boolean(true)
+        }));
+        assert!(
+            values
+                .iter()
+                .any(|value| { value.kind == CapabilityKind::ButtonEvent && !value.writable })
+        );
+    }
+
+    #[test]
+    fn normalises_zigbee2mqtt_fan_humidity_and_valve_controls() {
+        let values = zigbee2mqtt_observations(&serde_json::json!({
+            "percentage": 65,
+            "oscillation": "ON",
+            "direction": "reverse",
+            "target_humidity": 55,
+            "valve_position": 42
+        }));
+
+        assert_eq!(values.len(), 5);
+        assert!(values.iter().all(|value| value.writable));
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::FanPercentage)
+        );
+        assert!(values.iter().any(|value| {
+            value.kind == CapabilityKind::FanOscillating
+                && value.value == CapabilityValue::Boolean(true)
+        }));
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::TargetHumidity)
+        );
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::ValvePosition)
+        );
+    }
+}
