@@ -38,6 +38,8 @@ mod media_api;
 mod mqtt_runtime;
 mod network_probe_runtime;
 mod notification_runtime;
+mod nut_runtime;
+mod rest_runtime;
 mod scene_api;
 mod scene_engine;
 mod schedule_runtime;
@@ -115,6 +117,8 @@ use local_sensors_runtime::local_sensors_adapter;
 use media_api::media_session_command;
 use mqtt_runtime::mqtt_adapter;
 use network_probe_runtime::{ping_adapter, wake_on_lan_adapter};
+use nut_runtime::nut_adapter;
+use rest_runtime::rest_adapter;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use scene_engine::{
     activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
@@ -1023,134 +1027,6 @@ pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimel
         {
             tracing::warn!(%error, "device timeline persistence failed");
         }
-    }
-}
-
-async fn rest_adapter(state: AppState) {
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().rest.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if changed {
-            let addresses = config
-                .resources
-                .iter()
-                .map(|resource| integrations::rest::address(&resource.id))
-                .collect::<HashSet<_>>();
-            state
-                .discoveries
-                .write()
-                .await
-                .retain(|device| device.protocol != "rest" || addresses.contains(&device.address));
-        }
-        if !config.enabled {
-            *state.rest_status.write().await = "disabled".into();
-        } else if config.resources.is_empty() {
-            *state.rest_status.write().await = "unconfigured".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let mut failures = 0;
-                for resource in &config.resources {
-                    match integrations::rest::poll(resource, config.timeout_seconds).await {
-                        Ok(observations) => {
-                            ingest_observations_with_metadata(
-                                &state,
-                                &integrations::rest::address(&resource.id),
-                                &resource.name,
-                                "rest",
-                                None,
-                                Some("REST".into()),
-                                Some("JSON resource".into()),
-                                observations,
-                            )
-                            .await;
-                        }
-                        Err(error) => {
-                            failures += 1;
-                            tracing::warn!(resource = %resource.id, %error, "REST resource poll failed");
-                        }
-                    }
-                }
-                *state.rest_status.write().await = match failures {
-                    0 => "connected",
-                    count if count == config.resources.len() => "error",
-                    _ => "degraded",
-                }
-                .into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-}
-
-async fn nut_adapter(state: AppState) {
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().nut.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if changed {
-            let addresses = config
-                .devices
-                .iter()
-                .map(|device| integrations::nut::address(&device.id))
-                .collect::<HashSet<_>>();
-            state
-                .discoveries
-                .write()
-                .await
-                .retain(|device| device.protocol != "nut" || addresses.contains(&device.address));
-        }
-        if !config.enabled {
-            *state.nut_status.write().await = "disabled".into();
-        } else if config.devices.is_empty() {
-            *state.nut_status.write().await = "unconfigured".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let mut failures = 0;
-                for device in &config.devices {
-                    match integrations::nut::poll(device, config.timeout_seconds).await {
-                        Ok(snapshot) => {
-                            ingest_observations_with_metadata(
-                                &state,
-                                &integrations::nut::address(&device.id),
-                                &device.name,
-                                "nut",
-                                None,
-                                snapshot.manufacturer,
-                                snapshot.model,
-                                snapshot.observations,
-                            )
-                            .await;
-                        }
-                        Err(error) => {
-                            failures += 1;
-                            tracing::warn!(device = %device.id, %error, "NUT UPS poll failed");
-                        }
-                    }
-                }
-                *state.nut_status.write().await = match failures {
-                    0 => "connected",
-                    count if count == config.devices.len() => "error",
-                    _ => "degraded",
-                }
-                .into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
 }
 
