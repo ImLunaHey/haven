@@ -18,6 +18,7 @@ mod checkpoint_runtime;
 mod config;
 mod config_runtime;
 mod controller_api;
+mod core_api;
 mod device_api;
 mod device_command;
 mod device_insights;
@@ -46,6 +47,7 @@ mod mqtt_runtime;
 mod network_probe_runtime;
 mod notification_runtime;
 mod nut_runtime;
+mod realtime_api;
 mod rest_runtime;
 mod runtime_tasks;
 mod scene_api;
@@ -80,11 +82,8 @@ use automation_trigger_policy::AutomationTriggerMemory;
 use axum::{
     Json,
     body::{Body, to_bytes},
-    extract::{
-        Path, Query, Request, State,
-        ws::{Message, WebSocket, WebSocketUpgrade},
-    },
-    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
+    extract::{Path, Query, Request, State},
+    http::{HeaderValue, Method, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -106,11 +105,11 @@ use device_insights::{
     related_automation_ids, related_scene_ids,
 };
 use domain::*;
-use energy::{PoeEnergyLoad, build_energy_overview_with_poe};
-use futures::{SinkExt, StreamExt, future::BoxFuture};
+use energy::PoeEnergyLoad;
+use futures::{StreamExt, future::BoxFuture};
 use history::HistoryPoint;
 use household_presence::quiet_period_label;
-use integration_ingest::{ingest_observations, ingest_observations_with_metadata};
+use integration_ingest::ingest_observations;
 use media_api::media_session_command;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
@@ -547,28 +546,4 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(%bind,"Haven backend ready");
     axum::serve(listener, app).await?;
     Ok(())
-}
-
-async fn home(State(s): State<AppState>) -> Json<Home> {
-    Json(s.home.read().await.clone())
-}
-
-async fn energy(State(s): State<AppState>) -> Json<EnergyOverview> {
-    Json(build_energy_overview_with_poe(
-        &*s.home.read().await,
-        &s.poe_loads.read().await,
-    ))
-}
-async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
-    Json(s.network.read().await.clone())
-}
-
-async fn realtime(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| socket_task(socket, s.tx.subscribe()))
-}
-async fn socket_task(socket: WebSocket, mut rx: broadcast::Receiver<RealtimeEvent>) {
-    let (mut out, mut input) = socket.split();
-    loop {
-        tokio::select! {Ok(event)=rx.recv()=>if let Ok(text)=serde_json::to_string(&event)&&out.send(Message::Text(text.into())).await.is_err(){break},msg=input.next()=>if msg.is_none(){break}}
-    }
 }

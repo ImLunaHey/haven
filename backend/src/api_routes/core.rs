@@ -1,7 +1,9 @@
 use crate::{
     AppState,
     auth_api::{export_backup, restore_backup},
-    energy, history, home, network, realtime,
+    core_api::{energy, home, network},
+    history,
+    realtime_api::realtime,
 };
 use axum::{Router, routing::get};
 
