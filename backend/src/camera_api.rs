@@ -1,0 +1,354 @@
+use crate::*;
+
+pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
+    let mut cameras = s.cameras.read().await.clone();
+    cameras.extend(s.generic_cameras.read().await.clone());
+    let home = s.home.read().await;
+    cameras.extend(virtual_cameras(&home));
+    Json(cameras)
+}
+
+pub(crate) async fn protect_diagnostics(State(state): State<AppState>) -> Json<ProtectDiagnostics> {
+    let config = state.config.load().unifi.clone();
+    let cameras = state.cameras.read().await;
+    let status = state.protect_status.read().await.clone();
+    let management_access = state.protect_management_access.read().await.clone();
+    let online_camera_count = cameras.iter().filter(|camera| camera.online).count();
+    let detail = match (&status[..], &management_access) {
+        ("disabled", _) => "UniFi Protect is disabled in the local configuration.",
+        ("connected", ProtectManagementAccess::Denied) => {
+            "Live view and events work, but the dedicated UniFi account needs Protect camera-management permission before Haven can change recording settings."
+        }
+        ("connected", ProtectManagementAccess::Allowed) => {
+            "Live view, events and camera-management controls are available locally."
+        }
+        ("connected", ProtectManagementAccess::Unknown) => {
+            "Live view and events are available. Management permission will be verified on the first camera setting change."
+        }
+        _ => "Haven cannot currently reach the local UniFi Protect service.",
+    };
+    Json(ProtectDiagnostics {
+        enabled: config.enabled && config.protect_enabled,
+        status: status.clone(),
+        camera_count: cameras.len(),
+        online_camera_count,
+        live_view_available: status == "connected" && online_camera_count > 0,
+        event_timeline_available: status == "connected"
+            && state.protect_events_initialized.load(Ordering::Acquire),
+        management_access,
+        detail: detail.into(),
+    })
+}
+
+fn virtual_cameras(home: &Home) -> Vec<CameraDevice> {
+    home.rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter(|device| {
+            device_is_virtual(device)
+                && device
+                    .capabilities
+                    .iter()
+                    .any(|capability| capability.kind == CapabilityKind::CameraStream)
+        })
+        .map(|device| {
+            let recording_mode = device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == CapabilityKind::Enumeration)
+                .and_then(|capability| match &capability.value {
+                    CapabilityValue::Text(value) => Some(value.as_str()),
+                    _ => None,
+                });
+            CameraDevice {
+                id: device.id.to_string(),
+                name: device.name.clone(),
+                model: device
+                    .metadata
+                    .model
+                    .clone()
+                    .unwrap_or_else(|| "Virtual camera".into()),
+                integration: "virtual".into(),
+                online: device.available,
+                recording: recording_mode != Some("never"),
+                recording_mode: match recording_mode {
+                    Some("always") => CameraRecordingMode::Always,
+                    Some("never") => CameraRecordingMode::Never,
+                    _ => CameraRecordingMode::Detections,
+                },
+                motion_detection: device.capabilities.iter().any(|capability| {
+                    capability.kind == CapabilityKind::Motion
+                        && capability.value.boolean() == Some(true)
+                }),
+                firmware: Some("virtual-1".into()),
+                ip_address: None,
+                network_client_id: None,
+                connected_to: Some("Haven virtual device engine".into()),
+                connected_to_id: None,
+                poe_power_w: None,
+                has_smart_detect: true,
+                has_package_camera: false,
+                has_speaker: true,
+                microphone_enabled: true,
+                last_seen: device.metadata.last_seen,
+                channels: vec![CameraChannel {
+                    id: 0,
+                    name: "High".into(),
+                    width: 1280,
+                    height: 720,
+                    fps: 15,
+                }],
+            }
+        })
+        .collect()
+}
+
+pub(crate) async fn update_camera_recording(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(input): Json<CameraRecordingInput>,
+) -> Result<StatusCode, StatusCode> {
+    if id.starts_with("generic:") {
+        return if s
+            .generic_cameras
+            .read()
+            .await
+            .iter()
+            .any(|camera| camera.id == id)
+        {
+            Err(StatusCode::METHOD_NOT_ALLOWED)
+        } else {
+            Err(StatusCode::NOT_FOUND)
+        };
+    }
+    if let Ok(device_id) = Uuid::parse_str(&id) {
+        let capabilities = {
+            let home = s.home.read().await;
+            home.rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .find(|device| device.id == device_id && device_is_virtual(device))
+                .filter(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::CameraStream)
+                })
+                .map(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .filter_map(|capability| match capability.kind {
+                            CapabilityKind::Enumeration => Some((
+                                capability.id,
+                                CapabilityValue::Text(
+                                    match input.mode {
+                                        CameraRecordingMode::Never => "never",
+                                        CameraRecordingMode::Detections => "detections",
+                                        CameraRecordingMode::Always => "always",
+                                    }
+                                    .into(),
+                                ),
+                            )),
+                            CapabilityKind::Motion => Some((
+                                capability.id,
+                                CapabilityValue::Boolean(input.motion_detection),
+                            )),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                })
+        };
+        if let Some(capabilities) = capabilities {
+            for (capability_id, value) in capabilities {
+                apply_event(&s, device_id, capability_id, value, "virtual").await?;
+            }
+            persist_platform_now(&s).await;
+            let _ = s.tx.send(RealtimeEvent::CamerasChanged);
+            return Ok(StatusCode::NO_CONTENT);
+        }
+    }
+    if !safe_jellyfin_id(&id) || !s.cameras.read().await.iter().any(|camera| camera.id == id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let config = s.config.load().unifi.clone();
+    if !config.enabled || !config.protect_enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let (client, base) = shared_authenticated_unifi_client(&s, &config)
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let mode = match input.mode {
+        CameraRecordingMode::Never => "never",
+        CameraRecordingMode::Detections => "detections",
+        CameraRecordingMode::Always => "always",
+    };
+    let response = client
+        .patch(format!("{base}/proxy/protect/api/cameras/{id}"))
+        .json(&serde_json::json!({
+            "recordingSettings": {
+                "mode": mode,
+                "enableMotionDetection": input.motion_detection
+            }
+        }))
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            *s.unifi_session.lock().await = None;
+            *s.protect_management_access.write().await = ProtectManagementAccess::Denied;
+            return Err(StatusCode::FORBIDDEN);
+        }
+        tracing::warn!(status = %response.status(), camera_id = %id, "Protect rejected camera recording settings");
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    *s.protect_management_access.write().await = ProtectManagementAccess::Allowed;
+    if let Some(camera) = s
+        .cameras
+        .write()
+        .await
+        .iter_mut()
+        .find(|camera| camera.id == id)
+    {
+        camera.recording_mode = input.mode;
+        camera.motion_detection = input.motion_detection;
+    }
+    let _ = s.tx.send(RealtimeEvent::CamerasChanged);
+    record_activity(
+        &s,
+        "camera",
+        "Camera recording settings changed".into(),
+        "An owner updated a local Protect camera.".into(),
+        format!("Recording mode is now {mode}."),
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct CameraEventsQuery {
+    camera_id: Option<String>,
+    limit: Option<usize>,
+}
+
+pub(crate) async fn camera_events(
+    State(s): State<AppState>,
+    Query(query): Query<CameraEventsQuery>,
+) -> Json<Vec<CameraEvent>> {
+    let limit = query.limit.unwrap_or(100).clamp(1, 500);
+    Json(
+        s.camera_events
+            .read()
+            .await
+            .iter()
+            .rev()
+            .filter(|event| {
+                query
+                    .camera_id
+                    .as_deref()
+                    .is_none_or(|camera_id| event.camera_id.as_deref() == Some(camera_id))
+            })
+            .take(limit)
+            .cloned()
+            .collect(),
+    )
+}
+
+pub(crate) async fn camera_event_thumbnail(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<CameraSnapshotQuery>,
+) -> Result<Response, StatusCode> {
+    let event = s
+        .camera_events
+        .read()
+        .await
+        .iter()
+        .find(|event| event.id == id && event.has_thumbnail)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let width = query.width.unwrap_or(640).clamp(320, 1920);
+    let height = query.height.unwrap_or(360).clamp(180, 1080);
+    proxy_protect_media(
+        &s,
+        format!(
+            "/proxy/protect/api/thumbnails/e-{}?w={width}&h={height}",
+            event.id
+        ),
+        "image/jpeg",
+    )
+    .await
+}
+
+pub(crate) async fn camera_event_clip(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, StatusCode> {
+    let event = s
+        .camera_events
+        .read()
+        .await
+        .iter()
+        .find(|event| event.id == id && event.has_clip)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let camera_id = event.camera_id.ok_or(StatusCode::NOT_FOUND)?;
+    let end = event.ended_at.ok_or(StatusCode::NOT_FOUND)?;
+    proxy_protect_media(
+        &s,
+        format!(
+            "/proxy/protect/api/video/export?camera={camera_id}&start={}&end={}&channel=0",
+            event.started_at.timestamp_millis(),
+            end.timestamp_millis()
+        ),
+        "video/mp4",
+    )
+    .await
+}
+
+async fn proxy_protect_media(
+    state: &AppState,
+    path: String,
+    fallback_content_type: &'static str,
+) -> Result<Response, StatusCode> {
+    let config = state.config.load().unifi.clone();
+    let (client, base) = shared_authenticated_unifi_client(state, &config)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Protect media authentication failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+    let mut request = client.get(format!("{base}{path}"));
+    if !config.api_key.trim().is_empty() {
+        request = request.header("X-API-Key", config.api_key.trim());
+    }
+    let response = request.send().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if !response.status().is_success() {
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            *state.unifi_session.lock().await = None;
+        }
+        return Err(if response.status() == StatusCode::NOT_FOUND {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::BAD_GATEWAY
+        });
+    }
+    let content_type = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .cloned()
+        .unwrap_or_else(|| HeaderValue::from_static(fallback_content_type));
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "private, max-age=30")
+        .body(Body::from_stream(response.bytes_stream()))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
