@@ -13,7 +13,6 @@ use apis_saltans_coordinator::{
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
-use bytes::Bytes;
 use chrono::Utc;
 use ezsp::{
     Builder, Client, InitializationParameters, Startup,
@@ -49,6 +48,8 @@ use ota::{
     idle_status as idle_ota_status, parse_image as parse_ota_image,
     persist_image as persist_ota_image, validate_size as validate_ota_size,
 };
+mod reporting;
+use reporting::{frame as configure_reporting_frame, specs as reporting_specs};
 
 const ACTOR_CAPACITY: usize = 128;
 const MIN_COMMISSIONING_SECONDS: u64 = 30;
@@ -57,19 +58,8 @@ const FORM_NETWORK_CONFIRMATION: &str = "CREATE NEW ZIGBEE NETWORK";
 const RESTORE_NETWORK_CONFIRMATION: &str = "RESTORE ZIGBEE NETWORK";
 const ZIGBEE_ALLIANCE_LINK_KEY: [u8; 16] = *b"ZigBeeAlliance09";
 const HOME_AUTOMATION_PROFILE_ID: u16 = 0x0104;
-const CONFIGURE_REPORTING_COMMAND_ID: u8 = 0x06;
 const COORDINATOR_ENDPOINT: u8 = 1;
 const REPORTING_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct ReportingSpec {
-    cluster: u16,
-    attribute: u16,
-    data_type: u8,
-    minimum_interval: u16,
-    maximum_interval: u16,
-    reportable_change: &'static [u8],
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ZigbeeQuirk {
@@ -1151,168 +1141,6 @@ async fn configure_device_reporting(
     }
 }
 
-fn configure_reporting_frame(spec: ReportingSpec) -> apis_saltans_zcl::UnsequencedFrame<Bytes> {
-    let mut payload = Vec::with_capacity(8 + spec.reportable_change.len());
-    // Direction 0 configures reports emitted by this cluster server.
-    payload.push(0x00);
-    payload.extend_from_slice(&spec.attribute.to_le_bytes());
-    payload.push(spec.data_type);
-    payload.extend_from_slice(&spec.minimum_interval.to_le_bytes());
-    payload.extend_from_slice(&spec.maximum_interval.to_le_bytes());
-    payload.extend_from_slice(spec.reportable_change);
-    apis_saltans_zcl::UnsequencedFrame::new(
-        apis_saltans_zcl::UnsequencedHeader::new(
-            apis_saltans_zcl::Scope::Global,
-            core::Direction::ClientToServer,
-            true,
-            None,
-            CONFIGURE_REPORTING_COMMAND_ID,
-        ),
-        Bytes::from(payload),
-    )
-}
-
-fn reporting_specs(clusters: &BTreeSet<u16>, quirk: Option<ZigbeeQuirk>) -> Vec<ReportingSpec> {
-    const SPECS: &[ReportingSpec] = &[
-        ReportingSpec {
-            cluster: 0x0001,
-            attribute: 0x0021,
-            data_type: 0x20,
-            minimum_interval: 30,
-            maximum_interval: 21_600,
-            reportable_change: &[2],
-        },
-        ReportingSpec {
-            cluster: 0x0006,
-            attribute: 0x0000,
-            data_type: 0x10,
-            minimum_interval: 0,
-            maximum_interval: 300,
-            reportable_change: &[],
-        },
-        ReportingSpec {
-            cluster: 0x0008,
-            attribute: 0x0000,
-            data_type: 0x20,
-            minimum_interval: 1,
-            maximum_interval: 300,
-            reportable_change: &[1],
-        },
-        ReportingSpec {
-            cluster: 0x0300,
-            attribute: 0x0007,
-            data_type: 0x21,
-            minimum_interval: 5,
-            maximum_interval: 300,
-            reportable_change: &[1, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0400,
-            attribute: 0x0000,
-            data_type: 0x21,
-            minimum_interval: 5,
-            maximum_interval: 600,
-            reportable_change: &[1, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0402,
-            attribute: 0x0000,
-            data_type: 0x29,
-            minimum_interval: 30,
-            maximum_interval: 600,
-            reportable_change: &[10, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0403,
-            attribute: 0x0000,
-            data_type: 0x29,
-            minimum_interval: 30,
-            maximum_interval: 600,
-            reportable_change: &[1, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0405,
-            attribute: 0x0000,
-            data_type: 0x21,
-            minimum_interval: 30,
-            maximum_interval: 600,
-            reportable_change: &[100, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0406,
-            attribute: 0x0000,
-            data_type: 0x18,
-            minimum_interval: 0,
-            maximum_interval: 300,
-            reportable_change: &[],
-        },
-        ReportingSpec {
-            cluster: 0x0500,
-            attribute: 0x0002,
-            data_type: 0x19,
-            minimum_interval: 0,
-            maximum_interval: 300,
-            reportable_change: &[],
-        },
-        ReportingSpec {
-            cluster: 0x0702,
-            attribute: 0x0000,
-            data_type: 0x25,
-            minimum_interval: 5,
-            maximum_interval: 300,
-            reportable_change: &[1, 0, 0, 0, 0, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0B04,
-            attribute: 0x0505,
-            data_type: 0x21,
-            minimum_interval: 5,
-            maximum_interval: 300,
-            reportable_change: &[1, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0B04,
-            attribute: 0x0508,
-            data_type: 0x21,
-            minimum_interval: 5,
-            maximum_interval: 300,
-            reportable_change: &[1, 0],
-        },
-        ReportingSpec {
-            cluster: 0x0B04,
-            attribute: 0x050B,
-            data_type: 0x29,
-            minimum_interval: 5,
-            maximum_interval: 300,
-            reportable_change: &[1, 0],
-        },
-    ];
-    let mut specs = SPECS
-        .iter()
-        .copied()
-        .filter(|spec| clusters.contains(&spec.cluster))
-        .collect::<Vec<_>>();
-    for spec in &mut specs {
-        match (quirk, spec.cluster, spec.attribute) {
-            (Some(ZigbeeQuirk::Sonoff), 0x0402, 0x0000) => {
-                spec.minimum_interval = 10;
-                spec.maximum_interval = 300;
-                spec.reportable_change = &[5, 0];
-            }
-            (Some(ZigbeeQuirk::Sonoff), 0x0405, 0x0000) => {
-                spec.minimum_interval = 10;
-                spec.maximum_interval = 300;
-                spec.reportable_change = &[50, 0];
-            }
-            (Some(ZigbeeQuirk::Ikea), 0x0006, 0x0000) => {
-                spec.maximum_interval = 60;
-            }
-            _ => {}
-        }
-    }
-    specs
-}
-
 async fn read_basic_identity(
     coordinator: &Coordinator,
     address: core::FullAddress,
@@ -1799,34 +1627,6 @@ mod tests {
     }
 
     #[test]
-    fn builds_standard_configure_reporting_payloads() {
-        let temperature = reporting_specs(&BTreeSet::from([0x0402]), None)
-            .into_iter()
-            .next()
-            .expect("temperature reporting spec");
-        let frame = configure_reporting_frame(temperature);
-
-        assert_eq!(frame.header().command_id(), CONFIGURE_REPORTING_COMMAND_ID);
-        assert!(frame.header().control().disable_default_response());
-        assert_eq!(
-            frame.payload().as_ref(),
-            &[0x00, 0x00, 0x00, 0x29, 30, 0, 88, 2, 10, 0]
-        );
-    }
-
-    #[test]
-    fn only_configures_attributes_for_discovered_clusters() {
-        let specs = reporting_specs(&BTreeSet::from([0x0006, 0x0B04, 0xFFFF]), None);
-
-        assert_eq!(specs.len(), 4);
-        assert_eq!(
-            specs.iter().filter(|spec| spec.cluster == 0x0B04).count(),
-            3
-        );
-        assert!(specs.iter().all(|spec| spec.cluster != 0xFFFF));
-    }
-
-    #[test]
     fn selects_bounded_manufacturer_quirks() {
         assert_eq!(
             zigbee_quirk(Some("LUMI"), Some("lumi.weather")),
@@ -1863,17 +1663,6 @@ mod tests {
             )
             .is_none()
         );
-    }
-
-    #[test]
-    fn applies_sonoff_reporting_thresholds_without_affecting_standard_devices() {
-        let clusters = BTreeSet::from([0x0402, 0x0405]);
-        let standard = reporting_specs(&clusters, None);
-        let sonoff = reporting_specs(&clusters, Some(ZigbeeQuirk::Sonoff));
-        assert_eq!(standard[0].minimum_interval, 30);
-        assert_eq!(sonoff[0].minimum_interval, 10);
-        assert_eq!(sonoff[0].reportable_change, &[5, 0]);
-        assert_eq!(sonoff[1].reportable_change, &[50, 0]);
     }
 
     #[tokio::test]
