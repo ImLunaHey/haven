@@ -151,7 +151,7 @@ pub(crate) async fn install_automation_pack(
     Ok((StatusCode::CREATED, Json(created)))
 }
 
-pub(crate) fn automation_pack_inputs(
+fn automation_pack_inputs(
     home: &Home,
     scenes: &[Scene],
     id: &str,
@@ -461,10 +461,7 @@ pub(crate) async fn install_device_automation_suggestion(
     Ok((StatusCode::CREATED, Json(created)))
 }
 
-pub(crate) fn automation_suggestions_for_device(
-    home: &Home,
-    device_id: Uuid,
-) -> Vec<AutomationSuggestion> {
+fn automation_suggestions_for_device(home: &Home, device_id: Uuid) -> Vec<AutomationSuggestion> {
     [
         ("humidity_fan", "Control a nearby fan", "Run the room fan when humidity is high, then stop it after the room dries."),
         ("occupancy_lights", "Turn lights off automatically", "After the room is empty for five minutes, turn off its lights and lamps."),
@@ -484,7 +481,7 @@ pub(crate) fn automation_suggestions_for_device(
     .collect()
 }
 
-pub(crate) fn automation_inputs_for_device(
+fn automation_inputs_for_device(
     home: &Home,
     device_id: Uuid,
     key: &str,
@@ -670,5 +667,70 @@ pub(crate) fn automation_from_input(input: AutomationInput) -> Automation {
         cooldown_seconds: input.cooldown_seconds,
         policy: input.policy,
         last_run: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn humidity_sensor_suggests_real_two_way_fan_automation() {
+        let home = seed::seed().0;
+        let humidity_device = home
+            .rooms
+            .iter()
+            .find(|room| room.name == "Bathroom")
+            .and_then(|room| {
+                room.devices.iter().find(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .any(|capability| capability.kind == CapabilityKind::Humidity)
+                })
+            })
+            .expect("bathroom humidity sensor");
+        let suggestions = automation_suggestions_for_device(&home, humidity_device.id);
+        assert!(
+            suggestions
+                .iter()
+                .any(|suggestion| suggestion.key == "humidity_fan")
+        );
+        let automations = automation_inputs_for_device(&home, humidity_device.id, "humidity_fan")
+            .expect("humidity fan rules");
+        assert_eq!(automations.len(), 2);
+        assert!(matches!(
+            automations[0].trigger,
+            AutomationTrigger::NumericAbove { value: 70.0, .. }
+        ));
+        assert!(matches!(
+            automations[1].trigger,
+            AutomationTrigger::NumericBelow { value: 60.0, .. }
+        ));
+    }
+
+    #[test]
+    fn irrelevant_device_does_not_receive_unsafe_automation_suggestions() {
+        let home = seed::seed().0;
+        let device = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .find(|device| device.capabilities.is_empty())
+            .map(|device| device.id)
+            .unwrap_or_else(Uuid::new_v4);
+        assert!(automation_suggestions_for_device(&home, device).is_empty());
+    }
+
+    #[test]
+    fn automation_packs_install_only_when_real_capability_requirements_exist() {
+        let (home, scenes, _) = seed::seed();
+        let bathroom = automation_pack_inputs(&home, &scenes, "bathroom_ventilation")
+            .expect("seed bathroom has humidity and fan capabilities");
+        assert_eq!(bathroom.len(), 2);
+        assert!(automation_pack_inputs(&home, &scenes, "away_shutdown").is_ok());
+        assert!(automation_pack_inputs(&home, &scenes, "outside_air").is_ok());
+        assert!(automation_pack_inputs(&home, &scenes, "leak_response").is_err());
+        assert!(automation_pack_inputs(&home, &scenes, "laundry_finished").is_err());
     }
 }

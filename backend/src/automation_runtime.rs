@@ -274,7 +274,7 @@ async fn execute_automation_run(
     persist_platform_now(s).await;
 }
 
-pub(crate) fn action_with_remaining_deadline(
+fn action_with_remaining_deadline(
     action: &AutomationAction,
     resume_at: Option<chrono::DateTime<Utc>>,
 ) -> AutomationAction {
@@ -673,4 +673,34 @@ pub(crate) async fn store_internal_notification(s: &AppState, message: &str) {
         message: message.into(),
         timestamp,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn durable_delay_resumes_from_its_original_deadline() {
+        let past = Utc::now() - Duration::seconds(5);
+        let completed =
+            action_with_remaining_deadline(&AutomationAction::Delay { seconds: 30 }, Some(past));
+        assert!(matches!(completed, AutomationAction::Delay { seconds: 0 }));
+
+        let waiting = action_with_remaining_deadline(
+            &AutomationAction::WaitUntil {
+                condition: AutomationCondition::HouseholdMode {
+                    mode: HouseholdMode::Away,
+                },
+                timeout_seconds: 60,
+            },
+            Some(Utc::now() + Duration::seconds(10)),
+        );
+        assert!(matches!(
+            waiting,
+            AutomationAction::WaitUntil {
+                timeout_seconds: 9 | 10,
+                ..
+            }
+        ));
+    }
 }

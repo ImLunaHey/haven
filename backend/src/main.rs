@@ -43,12 +43,6 @@ use argon2::{
 use auth_api::platform_snapshot;
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
-#[cfg(test)]
-use automation_catalog::{
-    automation_inputs_for_device, automation_pack_inputs, automation_suggestions_for_device,
-};
-#[cfg(test)]
-use automation_runtime::action_with_remaining_deadline;
 use automation_runtime::{
     create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
     store_internal_notification,
