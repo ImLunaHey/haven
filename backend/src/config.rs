@@ -7,7 +7,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod household;
 mod notifications;
+pub use household::*;
 pub use notifications::*;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
@@ -284,25 +286,6 @@ pub struct DatabaseConfig {
 #[serde(default)]
 pub struct LoggingConfig {
     pub filter: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct HouseholdConfig {
-    pub away_grace_seconds: i64,
-    pub network_presence_grace_seconds: i64,
-    pub quiet_hours_start: u32,
-    pub quiet_hours_end: u32,
-    pub latitude: Option<f64>,
-    pub longitude: Option<f64>,
-    pub members: Vec<HouseholdMemberConfig>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-pub struct HouseholdMemberConfig {
-    pub id: String,
-    pub name: String,
-    pub network_client_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -942,20 +925,6 @@ impl Default for LoggingConfig {
     }
 }
 
-impl Default for HouseholdConfig {
-    fn default() -> Self {
-        Self {
-            away_grace_seconds: 900,
-            network_presence_grace_seconds: 300,
-            quiet_hours_start: 22,
-            quiet_hours_end: 6,
-            latitude: None,
-            longitude: None,
-            members: Vec::new(),
-        }
-    }
-}
-
 impl Default for MqttConfig {
     fn default() -> Self {
         Self {
@@ -1355,56 +1324,7 @@ impl Config {
                 path.display()
             );
         }
-        anyhow::ensure!(
-            self.household.away_grace_seconds >= 5,
-            "{}: household.away_grace_seconds must be at least 5",
-            path.display()
-        );
-        anyhow::ensure!(
-            (30..=86_400).contains(&self.household.network_presence_grace_seconds),
-            "{}: household.network_presence_grace_seconds must be between 30 and 86400",
-            path.display()
-        );
-        let mut member_ids = std::collections::HashSet::new();
-        let mut network_client_ids = std::collections::HashSet::new();
-        for member in &self.household.members {
-            anyhow::ensure!(
-                !member.id.trim().is_empty()
-                    && member
-                        .id
-                        .chars()
-                        .all(|character| character.is_ascii_alphanumeric()
-                            || matches!(character, '-' | '_')),
-                "{}: household member IDs must contain only letters, numbers, hyphens, or underscores",
-                path.display()
-            );
-            anyhow::ensure!(
-                !member.name.trim().is_empty(),
-                "{}: household members require a name",
-                path.display()
-            );
-            anyhow::ensure!(
-                member_ids.insert(member.id.to_ascii_lowercase()),
-                "{}: household member IDs must be unique",
-                path.display()
-            );
-            anyhow::ensure!(
-                !member.network_client_ids.is_empty()
-                    && member
-                        .network_client_ids
-                        .iter()
-                        .all(|id| !id.trim().is_empty()),
-                "{}: household members require at least one network client ID",
-                path.display()
-            );
-            for client_id in &member.network_client_ids {
-                anyhow::ensure!(
-                    network_client_ids.insert(client_id.to_ascii_lowercase()),
-                    "{}: network client IDs can only belong to one household member",
-                    path.display()
-                );
-            }
-        }
+        household::validate(&self.household, path)?;
         anyhow::ensure!(
             (11..=26).contains(&self.zigbee.channel),
             "zigbee.channel must be between 11 and 26"
@@ -1492,25 +1412,6 @@ impl Config {
                     path.display()
                 );
             }
-        }
-        anyhow::ensure!(
-            self.household.quiet_hours_start < 24 && self.household.quiet_hours_end < 24,
-            "{}: quiet hours must be between 0 and 23",
-            path.display()
-        );
-        anyhow::ensure!(
-            self.household.latitude.is_some() == self.household.longitude.is_some(),
-            "{}: household latitude and longitude must be configured together",
-            path.display()
-        );
-        if let (Some(latitude), Some(longitude)) =
-            (self.household.latitude, self.household.longitude)
-        {
-            anyhow::ensure!(
-                (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude),
-                "{}: household coordinates are outside valid bounds",
-                path.display()
-            );
         }
         anyhow::ensure!(
             self.devices.availability_timeout_seconds >= 10,
@@ -1838,47 +1739,6 @@ mod tests {
         config.zwave.s2_lr_access_control_key = "40112233445566778899aabbccddeeff".into();
         config.zwave.s2_lr_authenticated_key = "50112233445566778899aabbccddeeff".into();
         assert!(config.validate(Path::new("test.toml")).is_ok());
-    }
-
-    #[test]
-    fn household_members_are_validated_for_stable_network_identity() {
-        let configured: Config = toml::from_str(
-            r#"[household]
-    network_presence_grace_seconds = 600
-
-    [[household.members]]
-    id = "luna"
-    name = "Luna"
-    network_client_ids = ["client:phone"]"#,
-        )
-        .expect("valid household member config");
-        assert_eq!(configured.household.members[0].name, "Luna");
-        assert!(configured.validate(Path::new("test.toml")).is_ok());
-
-        let duplicate: Config = toml::from_str(
-            r#"[[household.members]]
-    id = "luna"
-    name = "Luna"
-    network_client_ids = ["client:phone"]
-
-    [[household.members]]
-    id = "guest"
-    name = "Guest"
-    network_client_ids = ["CLIENT:PHONE"]"#,
-        )
-        .expect("valid TOML shape");
-        assert!(duplicate.validate(Path::new("test.toml")).is_err());
-    }
-
-    #[test]
-    fn solar_coordinates_must_be_complete_and_bounded() {
-        let incomplete: Config =
-            toml::from_str("[household]\nlatitude = 51.5").expect("valid TOML shape");
-        assert!(incomplete.validate(Path::new("test.toml")).is_err());
-        let complete: Config =
-            toml::from_str("[household]\nlatitude = 51.5074\nlongitude = -0.1278")
-                .expect("valid coordinates");
-        assert!(complete.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]
