@@ -6,8 +6,8 @@ use crate::{config::ServiceTargetConfig, domain::CapabilityKind};
 use super::{
     ServiceSample,
     capabilities::{boolean, text},
-    endpoint,
     metadata::{domain, manufacturer, model},
+    urls::endpoint,
 };
 
 pub(super) async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<ServiceSample> {
