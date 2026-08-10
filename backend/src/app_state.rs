@@ -1,0 +1,233 @@
+use crate::{
+    automation_transition_runtime::StateTransition,
+    automation_trigger_policy::AutomationTriggerMemory, bootstrap::Bootstrap, config, domain::*,
+    energy::PoeEnergyLoad, history::HistoryPoint, homekit, integrations, matter,
+    state_engine::ControllerCommand, storage, zigbee, zwave,
+};
+use arc_swap::ArcSwap;
+use btleplug::{api::Characteristic, platform::Peripheral};
+use chrono::{DateTime, Utc};
+use rumqttc::AsyncClient;
+use sqlx::PgPool;
+use std::{
+    collections::{HashMap, VecDeque},
+    path::PathBuf,
+    sync::{Arc, atomic::AtomicBool},
+    time::Instant,
+};
+use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
+use uuid::Uuid;
+
+pub(crate) struct AppServices {
+    pub(crate) realtime: broadcast::Sender<RealtimeEvent>,
+    pub(crate) automation: mpsc::UnboundedSender<StateTransition>,
+    pub(crate) controller: mpsc::UnboundedSender<ControllerCommand>,
+    pub(crate) adapter: broadcast::Sender<integrations::AdapterCommand>,
+    pub(crate) zigbee: zigbee::ZigbeeService,
+    pub(crate) matter: matter::MatterService,
+    pub(crate) homekit: homekit::HomeKitService,
+    pub(crate) zwave: zwave::ZWaveService,
+}
+
+#[derive(Clone)]
+pub(crate) struct AppState {
+    pub(crate) home: Arc<RwLock<Home>>,
+    pub(crate) scenes: Arc<RwLock<Vec<Scene>>>,
+    pub(crate) automations: Arc<RwLock<Vec<Automation>>>,
+    pub(crate) runs: Arc<RwLock<VecDeque<AutomationRun>>>,
+    pub(crate) notifications: Arc<RwLock<VecDeque<Notification>>>,
+    pub(crate) activity: Arc<RwLock<VecDeque<ActivityEntry>>>,
+    pub(crate) calendar: Arc<RwLock<Vec<CalendarEvent>>>,
+    pub(crate) todos: Arc<RwLock<Vec<TodoItem>>>,
+    pub(crate) context: Arc<RwLock<HouseholdContext>>,
+    pub(crate) history: Arc<RwLock<VecDeque<HistoryPoint>>>,
+    pub(crate) device_events: Arc<RwLock<VecDeque<DeviceTimelineEvent>>>,
+    pub(crate) certifications: Arc<RwLock<VecDeque<DeviceCertification>>>,
+    pub(crate) cameras: Arc<RwLock<Vec<CameraDevice>>>,
+    pub(crate) generic_cameras: Arc<RwLock<Vec<CameraDevice>>>,
+    pub(crate) camera_events: Arc<RwLock<VecDeque<CameraEvent>>>,
+    pub(crate) protect_events_initialized: Arc<AtomicBool>,
+    pub(crate) poe_loads: Arc<RwLock<Vec<PoeEnergyLoad>>>,
+    pub(crate) tx: broadcast::Sender<RealtimeEvent>,
+    pub(crate) automation_tx: mpsc::UnboundedSender<StateTransition>,
+    pub(crate) controller_tx: mpsc::UnboundedSender<ControllerCommand>,
+    pub(crate) adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
+    pub(crate) pool: Option<PgPool>,
+    pub(crate) started: Instant,
+    pub(crate) started_at: DateTime<Utc>,
+    pub(crate) config: Arc<ArcSwap<config::Config>>,
+    pub(crate) config_path: Option<Arc<PathBuf>>,
+    pub(crate) config_write_lock: Arc<Mutex<()>>,
+    pub(crate) discoveries: Arc<RwLock<VecDeque<integrations::DiscoveredDevice>>>,
+    pub(crate) bluetooth_status: Arc<RwLock<String>>,
+    pub(crate) mqtt_status: Arc<RwLock<String>>,
+    pub(crate) unifi_status: Arc<RwLock<String>>,
+    pub(crate) protect_status: Arc<RwLock<String>>,
+    pub(crate) generic_camera_status: Arc<RwLock<String>>,
+    pub(crate) rest_status: Arc<RwLock<String>>,
+    pub(crate) nut_status: Arc<RwLock<String>>,
+    pub(crate) moon_status: Arc<RwLock<String>>,
+    pub(crate) protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
+    pub(crate) jellyfin_status: Arc<RwLock<String>>,
+    pub(crate) weather_status: Arc<RwLock<String>>,
+    pub(crate) ping_status: Arc<RwLock<String>>,
+    pub(crate) wake_on_lan_status: Arc<RwLock<String>>,
+    pub(crate) system_monitor_status: Arc<RwLock<String>>,
+    pub(crate) local_sensors_status: Arc<RwLock<String>>,
+    pub(crate) service_monitor_status: Arc<RwLock<String>>,
+    pub(crate) weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
+    pub(crate) media: Arc<RwLock<MediaOverview>>,
+    pub(crate) media_library: Arc<RwLock<Vec<MediaItem>>>,
+    pub(crate) jellyfin_initialized: Arc<AtomicBool>,
+    pub(crate) scene_restore_points: Arc<RwLock<HashMap<String, Vec<SceneAction>>>>,
+    pub(crate) unifi_session: Arc<Mutex<Option<crate::unifi_client::UnifiSession>>>,
+    pub(crate) network: Arc<RwLock<NetworkOverview>>,
+    pub(crate) mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
+    pub(crate) mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
+    pub(crate) bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
+    pub(crate) bluetooth_gatt_commands: Arc<RwLock<HashMap<String, BluetoothGattCommandTarget>>>,
+    pub(crate) sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
+    pub(crate) login_failures: Arc<RwLock<HashMap<String, VecDeque<DateTime<Utc>>>>>,
+    pub(crate) automation_trigger_memory: Arc<Mutex<HashMap<Uuid, AutomationTriggerMemory>>>,
+    pub(crate) automation_run_tokens: Arc<Mutex<HashMap<Uuid, Uuid>>>,
+    pub(crate) automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
+    pub(crate) pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
+    pub(crate) zigbee: zigbee::ZigbeeService,
+    pub(crate) matter: matter::MatterService,
+    pub(crate) homekit: homekit::HomeKitService,
+    pub(crate) zwave: zwave::ZWaveService,
+}
+
+impl AppState {
+    pub(crate) fn new(bootstrap: Bootstrap, services: AppServices) -> Self {
+        Self {
+            home: Arc::new(RwLock::new(bootstrap.snapshot.home)),
+            scenes: Arc::new(RwLock::new(bootstrap.snapshot.scenes)),
+            automations: Arc::new(RwLock::new(bootstrap.snapshot.automations)),
+            runs: Arc::new(RwLock::new(bootstrap.snapshot.runs)),
+            notifications: Arc::new(RwLock::new(bootstrap.snapshot.notifications)),
+            activity: Arc::new(RwLock::new(bootstrap.initial_activity)),
+            calendar: Arc::new(RwLock::new(bootstrap.snapshot.calendar)),
+            todos: Arc::new(RwLock::new(bootstrap.snapshot.todos)),
+            context: Arc::new(RwLock::new(bootstrap.initial_context)),
+            history: Arc::new(RwLock::new(VecDeque::with_capacity(10_000))),
+            device_events: Arc::new(RwLock::new(VecDeque::with_capacity(1_000))),
+            certifications: Arc::new(RwLock::new(bootstrap.snapshot.certifications)),
+            cameras: Arc::new(RwLock::new(Vec::new())),
+            generic_cameras: Arc::new(RwLock::new(Vec::new())),
+            camera_events: Arc::new(RwLock::new(VecDeque::with_capacity(500))),
+            protect_events_initialized: Arc::new(AtomicBool::new(false)),
+            poe_loads: Arc::new(RwLock::new(Vec::new())),
+            tx: services.realtime,
+            automation_tx: services.automation,
+            controller_tx: services.controller,
+            adapter_tx: services.adapter,
+            pool: bootstrap.pool,
+            started: Instant::now(),
+            started_at: Utc::now(),
+            config: Arc::new(ArcSwap::from_pointee(bootstrap.config)),
+            config_path: bootstrap.config_path.map(Arc::new),
+            config_write_lock: Arc::new(Mutex::new(())),
+            discoveries: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
+            bluetooth_status: status(),
+            mqtt_status: status(),
+            unifi_status: status(),
+            protect_status: status(),
+            generic_camera_status: status(),
+            rest_status: status(),
+            nut_status: status(),
+            moon_status: status(),
+            protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
+            jellyfin_status: status(),
+            weather_status: status(),
+            ping_status: status(),
+            wake_on_lan_status: status(),
+            system_monitor_status: status(),
+            local_sensors_status: status(),
+            service_monitor_status: status(),
+            weather_forecast: Arc::new(RwLock::new(None)),
+            media: Arc::new(RwLock::new(empty_media_overview())),
+            media_library: Arc::new(RwLock::new(Vec::new())),
+            jellyfin_initialized: Arc::new(AtomicBool::new(false)),
+            scene_restore_points: Arc::new(RwLock::new(bootstrap.snapshot.scene_restore_points)),
+            unifi_session: Arc::new(Mutex::new(None)),
+            network: Arc::new(RwLock::new(empty_network_overview())),
+            mqtt_client: Arc::new(RwLock::new(None)),
+            mqtt_discovery: Arc::new(RwLock::new(HashMap::new())),
+            bthome_counters: Arc::new(RwLock::new(HashMap::new())),
+            bluetooth_gatt_commands: Arc::new(RwLock::new(HashMap::new())),
+            sessions: Arc::new(RwLock::new(HashMap::new())),
+            login_failures: Arc::new(RwLock::new(HashMap::new())),
+            automation_trigger_memory: Arc::new(Mutex::new(HashMap::new())),
+            automation_run_tokens: Arc::new(Mutex::new(HashMap::new())),
+            automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
+            pending_automations: Arc::new(RwLock::new(bootstrap.snapshot.pending_automations)),
+            zigbee: services.zigbee,
+            matter: services.matter,
+            homekit: services.homekit,
+            zwave: services.zwave,
+        }
+    }
+}
+
+fn status() -> Arc<RwLock<String>> {
+    Arc::new(RwLock::new("disabled".into()))
+}
+
+fn empty_media_overview() -> MediaOverview {
+    MediaOverview {
+        status: "disabled".into(),
+        server_name: None,
+        version: None,
+        sessions: vec![],
+        updated_at: Utc::now(),
+    }
+}
+
+fn empty_network_overview() -> NetworkOverview {
+    NetworkOverview {
+        generated_at: Utc::now(),
+        status: "starting".into(),
+        devices: vec![],
+        clients: vec![],
+        total_poe_power_w: 0.0,
+        download_bps: 0.0,
+        upload_bps: 0.0,
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct AuthSession {
+    pub(crate) username: String,
+    pub(crate) expires_at: DateTime<Utc>,
+}
+
+#[derive(Clone)]
+pub(crate) struct MqttPublisher {
+    pub(crate) client: AsyncClient,
+    pub(crate) topic_prefix: String,
+}
+
+#[derive(Clone)]
+pub(crate) struct BluetoothGattCommandTarget {
+    pub(crate) peripheral: Peripheral,
+    pub(crate) characteristic: Characteristic,
+    pub(crate) codec: config::BluetoothGattCharacteristicConfig,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_overviews_start_without_stale_external_data() {
+        let media = empty_media_overview();
+        let network = empty_network_overview();
+
+        assert_eq!(media.status, "disabled");
+        assert!(media.sessions.is_empty());
+        assert_eq!(network.status, "starting");
+        assert!(network.devices.is_empty());
+        assert!(network.clients.is_empty());
+    }
+}
