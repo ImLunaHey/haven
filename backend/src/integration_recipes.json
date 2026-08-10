@@ -2102,6 +2102,413 @@
           "name": "MQTT Eventstream"
         }
       ]
+    },
+    {
+      "model": "Local device API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "mutesync",
+          "name": "mutesync"
+        },
+        {
+          "domain": "mystrom",
+          "name": "myStrom"
+        },
+        {
+          "domain": "nad",
+          "name": "NAD"
+        },
+        {
+          "domain": "nam",
+          "name": "Nettigo Air Monitor"
+        },
+        {
+          "domain": "neopool",
+          "name": "NeoPool"
+        },
+        {
+          "domain": "netdata",
+          "name": "Netdata"
+        },
+        {
+          "domain": "netgear",
+          "name": "NETGEAR"
+        },
+        {
+          "domain": "netgear_lte",
+          "name": "NETGEAR LTE"
+        },
+        {
+          "domain": "netio",
+          "name": "Netio"
+        },
+        {
+          "domain": "nibe_heatpump",
+          "name": "Nibe Heat Pump"
+        },
+        {
+          "domain": "nmap_tracker",
+          "name": "Nmap Tracker"
+        },
+        {
+          "domain": "nrgkick",
+          "name": "NRGkick"
+        },
+        {
+          "domain": "nuki",
+          "name": "Nuki Bridge"
+        },
+        {
+          "domain": "obihai",
+          "name": "Obihai"
+        },
+        {
+          "domain": "oem",
+          "name": "OpenEnergyMonitor WiFi Thermostat"
+        },
+        {
+          "domain": "ollama",
+          "name": "Ollama"
+        },
+        {
+          "domain": "onewire",
+          "name": "1-Wire"
+        },
+        {
+          "domain": "opengarage",
+          "name": "OpenGarage"
+        },
+        {
+          "domain": "openhardwaremonitor",
+          "name": "Open Hardware Monitor"
+        },
+        {
+          "domain": "openhome",
+          "name": "Linn / OpenHome"
+        },
+        {
+          "domain": "openrgb",
+          "name": "OpenRGB"
+        },
+        {
+          "domain": "opple",
+          "name": "Opple"
+        },
+        {
+          "domain": "osramlightify",
+          "name": "Osramlightify"
+        },
+        {
+          "domain": "otbr",
+          "name": "Open Thread Border Router"
+        },
+        {
+          "domain": "otp",
+          "name": "One-Time Password (OTP)"
+        },
+        {
+          "domain": "ouman_eh_800",
+          "name": "Ouman EH-800"
+        },
+        {
+          "domain": "overkiz",
+          "name": "Overkiz"
+        },
+        {
+          "domain": "p1_monitor",
+          "name": "P1 Monitor"
+        },
+        {
+          "domain": "palazzetti",
+          "name": "Palazzetti"
+        },
+        {
+          "domain": "panasonic_bluray",
+          "name": "Panasonic Blu-Ray Player"
+        },
+        {
+          "domain": "panasonic_viera",
+          "name": "Panasonic Viera"
+        },
+        {
+          "domain": "peblar",
+          "name": "Peblar"
+        },
+        {
+          "domain": "pencom",
+          "name": "Pencom"
+        },
+        {
+          "domain": "philips_js",
+          "name": "Philips TV"
+        },
+        {
+          "domain": "pioneer",
+          "name": "Pioneer"
+        },
+        {
+          "domain": "pjlink",
+          "name": "PJLink"
+        },
+        {
+          "domain": "plugwise",
+          "name": "Plugwise"
+        },
+        {
+          "domain": "pooldose",
+          "name": "SEKO PoolDose"
+        },
+        {
+          "domain": "powerfox_local",
+          "name": "Powerfox Local"
+        },
+        {
+          "domain": "prana",
+          "name": "Prana"
+        },
+        {
+          "domain": "progettihwsw",
+          "name": "ProgettiHWSW Automation"
+        },
+        {
+          "domain": "proliphix",
+          "name": "Proliphix"
+        },
+        {
+          "domain": "prusalink",
+          "name": "PrusaLink"
+        },
+        {
+          "domain": "ps4",
+          "name": "Sony PlayStation 4"
+        },
+        {
+          "domain": "pterodactyl",
+          "name": "Pterodactyl"
+        },
+        {
+          "domain": "pulseaudio_loopback",
+          "name": "PulseAudio Loopback"
+        },
+        {
+          "domain": "pure_energie",
+          "name": "Pure Energie"
+        },
+        {
+          "domain": "pyload",
+          "name": "pyLoad"
+        },
+        {
+          "domain": "qnap",
+          "name": "QNAP"
+        },
+        {
+          "domain": "qnap_qsw",
+          "name": "QNAP QSW"
+        },
+        {
+          "domain": "quantum_gateway",
+          "name": "Quantum Gateway"
+        },
+        {
+          "domain": "qvr_pro",
+          "name": "QVR Pro"
+        },
+        {
+          "domain": "rabbitair",
+          "name": "Rabbit Air"
+        },
+        {
+          "domain": "radiotherm",
+          "name": "Radio Thermostat"
+        },
+        {
+          "domain": "rainbird",
+          "name": "Rain Bird"
+        },
+        {
+          "domain": "rainforest_eagle",
+          "name": "Rainforest Eagle"
+        },
+        {
+          "domain": "rainforest_raven",
+          "name": "Rainforest RAVEn"
+        },
+        {
+          "domain": "rainmachine",
+          "name": "RainMachine"
+        },
+        {
+          "domain": "recswitch",
+          "name": "Ankuoo REC Switch"
+        },
+        {
+          "domain": "refoss",
+          "name": "Refoss"
+        },
+        {
+          "domain": "renson",
+          "name": "Renson"
+        },
+        {
+          "domain": "repetier",
+          "name": "Repetier-Server"
+        },
+        {
+          "domain": "roborock",
+          "name": "Roborock"
+        },
+        {
+          "domain": "roku",
+          "name": "Roku"
+        },
+        {
+          "domain": "romy",
+          "name": "ROMY Vacuum Cleaner"
+        },
+        {
+          "domain": "route_b_smart_meter",
+          "name": "Smart Meter B Route"
+        },
+        {
+          "domain": "rpi_power",
+          "name": "Raspberry Pi Power Supply Checker"
+        },
+        {
+          "domain": "rtorrent",
+          "name": "rTorrent"
+        },
+        {
+          "domain": "ruckus_unleashed",
+          "name": "Ruckus"
+        },
+        {
+          "domain": "russound_rnet",
+          "name": "Russound RNET"
+        },
+        {
+          "domain": "ruuvi_gateway",
+          "name": "Ruuvi Gateway"
+        },
+        {
+          "domain": "saj",
+          "name": "SAJ Solar Inverter"
+        },
+        {
+          "domain": "saunum",
+          "name": "Saunum"
+        },
+        {
+          "domain": "serial",
+          "name": "Serial"
+        },
+        {
+          "domain": "serial_pm",
+          "name": "Serial Particulate Matter"
+        },
+        {
+          "domain": "seven_segments",
+          "name": "Seven Segments OCR"
+        },
+        {
+          "domain": "sfr_box",
+          "name": "SFR Box"
+        },
+        {
+          "domain": "sftp_storage",
+          "name": "SFTP Storage"
+        },
+        {
+          "domain": "sky_hub",
+          "name": "Sky Hub"
+        },
+        {
+          "domain": "skybeacon",
+          "name": "Skybeacon"
+        },
+        {
+          "domain": "slide_local",
+          "name": "Slide Local"
+        },
+        {
+          "domain": "smarty",
+          "name": "Salda Smarty"
+        },
+        {
+          "domain": "snmp",
+          "name": "SNMP"
+        },
+        {
+          "domain": "solaredge_local",
+          "name": "SolarEdge Local"
+        },
+        {
+          "domain": "solarlog",
+          "name": "Solar-Log"
+        },
+        {
+          "domain": "solarman",
+          "name": "Solarman"
+        },
+        {
+          "domain": "soma",
+          "name": "Soma Connect"
+        },
+        {
+          "domain": "sony_projector",
+          "name": "Sony Projector"
+        },
+        {
+          "domain": "soundtouch",
+          "name": "Bose SoundTouch"
+        },
+        {
+          "domain": "sql",
+          "name": "SQL"
+        },
+        {
+          "domain": "starlink",
+          "name": "Starlink"
+        },
+        {
+          "domain": "steamist",
+          "name": "Steamist"
+        },
+        {
+          "domain": "stiebel_eltron",
+          "name": "STIEBEL ELTRON"
+        },
+        {
+          "domain": "supervisord",
+          "name": "Supervisord"
+        },
+        {
+          "domain": "swisscom",
+          "name": "Swisscom Internet-Box"
+        },
+        {
+          "domain": "switchmate",
+          "name": "Switchmate SimplySmart Home"
+        },
+        {
+          "domain": "syncthru",
+          "name": "Samsung SyncThru Printer"
+        },
+        {
+          "domain": "synology_dsm",
+          "name": "Synology DSM"
+        },
+        {
+          "domain": "synology_srm",
+          "name": "Synology SRM"
+        },
+        {
+          "domain": "tailwind",
+          "name": "Tailwind"
+        }
+      ]
     }
   ]
 }
