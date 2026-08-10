@@ -20,6 +20,11 @@ use crate::{
     device_mutation_api::{
         create_virtual_device, delete_virtual_device, update_device, virtual_device_templates,
     },
+    household_api::{
+        activity, calendar, context, conversation, create_calendar_event, create_todo,
+        delete_calendar_event, delete_todo, notifications, schedules, todos, update_calendar_event,
+        update_todo, weather,
+    },
     media_api::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
