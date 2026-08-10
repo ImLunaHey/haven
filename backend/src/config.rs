@@ -6,6 +6,7 @@ use std::{
 };
 
 mod authentication;
+mod bluetooth;
 mod homekit;
 mod household;
 mod matter;
@@ -13,6 +14,7 @@ mod notifications;
 mod zigbee;
 mod zwave;
 pub use authentication::*;
+pub use bluetooth::*;
 pub use homekit::*;
 pub use household::*;
 pub use matter::*;
@@ -658,75 +660,6 @@ pub struct AdapterConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
-pub struct BluetoothConfig {
-    pub enabled: bool,
-    pub adapter: String,
-    pub active_scan: bool,
-    pub keys: HashMap<String, String>,
-    pub gatt_devices: Vec<BluetoothGattDeviceConfig>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct BluetoothGattDeviceConfig {
-    pub address: String,
-    pub name: String,
-    pub poll_seconds: u64,
-    pub characteristics: Vec<BluetoothGattCharacteristicConfig>,
-}
-
-impl Default for BluetoothGattDeviceConfig {
-    fn default() -> Self {
-        Self {
-            address: String::new(),
-            name: "Bluetooth device".into(),
-            poll_seconds: 30,
-            characteristics: Vec::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct BluetoothGattCharacteristicConfig {
-    pub uuid: String,
-    pub kind: crate::domain::CapabilityKind,
-    pub format: BluetoothGattValueFormat,
-    pub scale: f64,
-    pub offset: f64,
-    pub unit: String,
-    pub writable: bool,
-}
-
-impl Default for BluetoothGattCharacteristicConfig {
-    fn default() -> Self {
-        Self {
-            uuid: String::new(),
-            kind: crate::domain::CapabilityKind::Count,
-            format: BluetoothGattValueFormat::Uint8,
-            scale: 1.0,
-            offset: 0.0,
-            unit: String::new(),
-            writable: false,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum BluetoothGattValueFormat {
-    Boolean,
-    Uint8,
-    Uint16Le,
-    Int16Le,
-    Uint32Le,
-    Int32Le,
-    Float32Le,
-    Utf8,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
 pub struct DeviceConfig {
     pub availability_timeout_seconds: i64,
 }
@@ -735,18 +668,6 @@ impl Default for DeviceConfig {
     fn default() -> Self {
         Self {
             availability_timeout_seconds: 180,
-        }
-    }
-}
-
-impl Default for BluetoothConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            adapter: "auto".into(),
-            active_scan: false,
-            keys: HashMap::new(),
-            gatt_devices: Vec::new(),
         }
     }
 }
@@ -1407,34 +1328,7 @@ impl Config {
             chrono::NaiveTime::parse_from_str(&schedule.time, "%H:%M")
                 .with_context(|| format!("schedule {} has invalid time", schedule.id))?;
         }
-        for (address, key) in &self.bluetooth.keys {
-            anyhow::ensure!(
-                hex::decode(key).is_ok_and(|bytes| bytes.len() == 16),
-                "bluetooth key for {address} must contain exactly 32 hexadecimal characters"
-            );
-        }
-        let mut gatt_addresses = std::collections::HashSet::new();
-        for device in &self.bluetooth.gatt_devices {
-            anyhow::ensure!(
-                !device.address.trim().is_empty()
-                    && !device.name.trim().is_empty()
-                    && (5..=3_600).contains(&device.poll_seconds),
-                "Bluetooth GATT devices require address, name, and a poll interval between 5 and 3600 seconds"
-            );
-            anyhow::ensure!(
-                gatt_addresses.insert(device.address.to_ascii_lowercase()),
-                "Bluetooth GATT device addresses must be unique"
-            );
-            for characteristic in &device.characteristics {
-                anyhow::ensure!(
-                    uuid::Uuid::parse_str(&characteristic.uuid).is_ok()
-                        && characteristic.scale.is_finite()
-                        && characteristic.offset.is_finite()
-                        && characteristic.unit.len() <= 24,
-                    "Bluetooth GATT characteristics require a UUID, finite codec values, and a short unit"
-                );
-            }
-        }
+        bluetooth::validate(&self.bluetooth, path)?;
         Ok(())
     }
 }
@@ -1601,22 +1495,6 @@ mod tests {
         assert!(config.validate(Path::new("test.toml")).is_ok());
         config.moon.poll_seconds = 1;
         assert!(config.validate(Path::new("test.toml")).is_err());
-    }
-
-    #[test]
-    fn bluetooth_keys_are_hot_reloadable_config_values() {
-        let config: Config = toml::from_str(
-                "[bluetooth]\nenabled = true\n[bluetooth.keys]\n\"A5:80:8F:E6:48:54\" = \"231d39c1d7cc1ab1aee224cd096db932\"",
-            )
-            .expect("valid encrypted sensor config");
-        assert_eq!(config.bluetooth.keys.len(), 1);
-        assert!(config.validate(Path::new("test.toml")).is_ok());
-        let mut invalid = config;
-        invalid
-            .bluetooth
-            .keys
-            .insert("sensor".into(), "not-a-key".into());
-        assert!(invalid.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]
