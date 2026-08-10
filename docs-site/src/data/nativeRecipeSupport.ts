@@ -18,11 +18,11 @@ export const nativeRecipeSupport = Object.fromEntries(
   providers.map((provider) => [
     provider.domain,
     {
-      level: "supported",
+      level: "recipe",
       summary:
         provider.delivery === "webhook"
-          ? "An authenticated hot-reloaded webhook ingests bounded provider events through Haven's typed state, history, automation and realtime pipeline."
-          : "A hot-reloaded native API recipe handles provider identity, authentication, bounded polling and protocol-neutral typed sensor extraction.",
+          ? "Recipe-ready: a configurable authenticated webhook can ingest bounded events through Haven's typed pipeline. Provider-specific setup, schemas, commands and verification are not implemented yet."
+          : "Recipe-ready: Haven can poll a configured HTTP resource and extract typed state. Provider-specific discovery, authentication flows, endpoint schemas, commands and verification are not implemented yet.",
       evidence: "SUPPORT.md#native-api-recipe-catalogue",
     },
   ]),

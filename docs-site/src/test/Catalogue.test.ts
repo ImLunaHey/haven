@@ -21,9 +21,12 @@ describe("integration catalogue", () => {
     }
   });
 
-  it("keeps native, partial and protocol claims distinct", () => {
+  it("keeps native, partial, recipe and protocol claims distinct", () => {
     expect(integrationCatalogue.find(({ domain }) => domain === "jellyfin")?.level).toBe("supported");
     expect(integrationCatalogue.find(({ domain }) => domain === "zwave_js")?.level).toBe("partial");
+    expect(integrationCatalogue.find(({ domain }) => domain === "transmission")?.level).toBe(
+      "recipe",
+    );
     expect(integrationCatalogue.find(({ domain }) => domain === "leviton_z_wave")?.level).toBe(
       "protocol",
     );
@@ -32,16 +35,21 @@ describe("integration catalogue", () => {
     );
   });
 
-  it("derives native recipe claims from the backend catalogue", () => {
+  it("never promotes generic recipe coverage to supported", () => {
     const recipeCount =
       recipeCatalogue.recipes.length +
       recipeCatalogue.families.reduce((count, family) => count + family.providers.length, 0);
-    const supportedCount = Object.values(supportOverrides).filter(
-      ({ level }) => level === "supported",
-    ).length;
+    const recipeDomains = [
+      ...recipeCatalogue.recipes.map(({ domain }) => domain),
+      ...recipeCatalogue.families.flatMap((family) =>
+        family.providers.map(({ domain }) => domain),
+      ),
+    ];
     expect(recipeCount).toBeGreaterThanOrEqual(100);
-    expect(supportedCount).toBe(200 + recipeCount);
-    expect(supportedCount).toBeGreaterThanOrEqual(1_000);
+    for (const domain of recipeDomains) {
+      const override = Object.entries(supportOverrides).find(([candidate]) => candidate === domain)?.[1];
+      expect(override?.level, domain).toBe("recipe");
+    }
     const internalDomains = new Set([
       "analytics",
       "analytics_insights",
@@ -63,12 +71,6 @@ describe("integration catalogue", () => {
       "system_health",
       "websocket_api",
     ]);
-    const recipeDomains = [
-      ...recipeCatalogue.recipes.map(({ domain }) => domain),
-      ...recipeCatalogue.families.flatMap((family) =>
-        family.providers.map(({ domain }) => domain),
-      ),
-    ];
     expect(recipeDomains.filter((domain) => internalDomains.has(domain))).toEqual([]);
   });
 });

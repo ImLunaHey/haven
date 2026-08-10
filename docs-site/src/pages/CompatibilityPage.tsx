@@ -27,14 +27,14 @@ export const CompatibilityPage = () => {
   return (
     <div>
       <PageHeader
-        description="Every named Home Assistant integration is listed. Haven support is an explicit, manually reviewed claim; a shared protocol or matching capability is labelled separately from a native integration."
+        description="Every named Home Assistant integration is listed. Supported means provider-specific behavior is implemented and verified. Generic recipes and shared protocol paths are labelled separately."
         eyebrow="Compatibility"
         title="Know what works before you buy hardware."
       />
       <SupportSummary integrations={integrationCatalogue} />
       <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-strong">How to read this catalogue</h2>
-        <div className="mt-4 grid gap-4 text-xs leading-5 text-muted sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-4 text-xs leading-5 text-muted sm:grid-cols-2 xl:grid-cols-5">
           {Object.entries(supportLevelDescriptions).map(([key, description]) => (
             <div key={key}>
               <p className="font-semibold text-strong">{supportLevelLabels[key as SupportLevel]}</p>

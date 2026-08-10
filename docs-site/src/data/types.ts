@@ -1,6 +1,7 @@
 export type SupportLevel =
   | "supported"
   | "partial"
+  | "recipe"
   | "protocol"
   | "unsupported";
 

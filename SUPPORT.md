@@ -266,13 +266,21 @@ Native Zigbee exposes live reconnect/report/command diagnostics and includes a 2
 
 ### Native API recipe catalogue
 
-Haven compiles provider recipes from `backend/src/integration_recipes.json`. Each
-recipe owns provider identity, HTTP method/path, authentication shape, bounded
-response handling and typed capability extraction. Targets and credentials remain
-in the hot-reloaded local config. The compatibility site reads the same JSON
-catalogue, so implementation and support claims cannot drift into two lists.
+Haven compiles HTTP adapter recipes from `backend/src/integration_recipes.json`.
+Most catalogue entries are **recipe-ready, not fully supported integrations**. A
+generic recipe provides a hot-reloaded connection to the normal typed event
+pipeline, but a provider name alone does not implement that provider's discovery,
+OAuth or login flow, exact endpoints and schemas, commands, realtime subscription,
+vendor behavior, or hardware verification. The compatibility site therefore shows
+these entries as `Recipe-ready`, never `Supported`.
 
-The recipe engine rejects duplicate/invalid domains, bounds responses to 1 MiB,
+An entry may move from `Recipe-ready` to `Partial` or `Supported` only when its
+provider-specific transport and schema are implemented, its advertised commands
+work through the event pipeline, and focused contract tests exist. `Supported`
+additionally requires end-to-end verification at the boundary described by the
+entry. Generic auto-mapping can never satisfy that promotion rule by itself.
+
+The shared recipe engine rejects duplicate/invalid domains, bounds responses to 1 MiB,
 caps automatic fields, deduplicates capability kinds and exercises every compiled
 request in Rust tests. Stateful authentication remains a dedicated implementation;
 for example, Transmission handles and retries its required session-ID challenge.

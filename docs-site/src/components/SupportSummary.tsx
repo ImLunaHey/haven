@@ -8,11 +8,11 @@ interface SupportSummaryProps {
 export const SupportSummary = ({ integrations }: SupportSummaryProps) => {
   const counts = integrations.reduce<Record<SupportLevel, number>>(
     (result, integration) => ({ ...result, [integration.level]: result[integration.level] + 1 }),
-    { supported: 0, partial: 0, protocol: 0, unsupported: 0 },
+    { supported: 0, partial: 0, recipe: 0, protocol: 0, unsupported: 0 },
   );
 
   return (
-    <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+    <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3 xl:grid-cols-5">
       {supportLevelOrder.map((level) => (
         <div className="bg-surface px-4 py-4 sm:px-5" key={level}>
           <dt className="text-xs text-muted">{supportLevelLabels[level]}</dt>
