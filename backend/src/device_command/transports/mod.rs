@@ -1,0 +1,24 @@
+use crate::*;
+
+use super::CapabilityCommandTarget;
+
+mod adapter;
+mod local_network;
+mod mqtt;
+mod native;
+mod recipe;
+
+pub(super) async fn dispatch(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<bool, StatusCode> {
+    if native::dispatch(state, target, value).await?
+        || local_network::dispatch(state, target, value).await?
+        || recipe::dispatch(state, target, value).await?
+        || mqtt::dispatch(state, target, value).await?
+    {
+        return Ok(true);
+    }
+    adapter::dispatch(state, target, value).await
+}

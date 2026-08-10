@@ -1,0 +1,111 @@
+use crate::*;
+
+use super::CapabilityCommandTarget;
+
+pub(super) async fn dispatch(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<bool, StatusCode> {
+    match target.protocol.as_deref() {
+        Some("bluetooth_gatt") => write_bluetooth(state, target, value).await?,
+        Some("wake_on_lan") if target.capability.kind == CapabilityKind::Wake => {
+            wake(state, target, value).await?
+        }
+        Some("rest") => command_rest(state, target, value).await?,
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+async fn write_bluetooth(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let key = bluetooth_gatt_command_key(address, &target.capability.kind);
+    let write_target = state
+        .bluetooth_gatt_commands
+        .read()
+        .await
+        .get(&key)
+        .cloned()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let bytes = encode_bluetooth_gatt_value(value, &write_target.codec)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let write_type = if write_target
+        .characteristic
+        .properties
+        .contains(CharPropFlags::WRITE)
+    {
+        WriteType::WithResponse
+    } else {
+        WriteType::WithoutResponse
+    };
+    write_target
+        .peripheral
+        .write(&write_target.characteristic, &bytes, write_type)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Bluetooth GATT command failed");
+            StatusCode::BAD_GATEWAY
+        })
+}
+
+async fn wake(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    if value != &CapabilityValue::Text("press".into()) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().wake_on_lan.clone();
+    let wake_target = config
+        .targets
+        .iter()
+        .find(|candidate| integrations::wake_on_lan::device_address(&candidate.mac) == address)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    integrations::wake_on_lan::wake(wake_target)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Wake-on-LAN command failed");
+            StatusCode::BAD_GATEWAY
+        })
+}
+
+async fn command_rest(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let rest = state.config.load().rest.clone();
+    let resource = rest
+        .resources
+        .iter()
+        .find(|resource| integrations::rest::address(&resource.id) == address)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    integrations::rest::command(
+        resource,
+        &target.capability.kind,
+        value,
+        rest.timeout_seconds,
+    )
+    .await
+    .map_err(|error| {
+        tracing::warn!(%error, "REST capability command failed");
+        StatusCode::BAD_GATEWAY
+    })
+}
