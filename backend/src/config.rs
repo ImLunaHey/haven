@@ -1,9 +1,6 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 mod authentication;
 mod bluetooth;
@@ -13,6 +10,7 @@ mod household;
 mod matter;
 mod notifications;
 mod ping;
+mod rest;
 mod system_monitor;
 mod wake_on_lan;
 mod weather;
@@ -26,6 +24,7 @@ pub use household::*;
 pub use matter::*;
 pub use notifications::*;
 pub use ping::*;
+pub use rest::*;
 pub use system_monitor::*;
 pub use wake_on_lan::*;
 pub use weather::*;
@@ -310,88 +309,6 @@ pub struct JellyfinConfig {
     pub base_url: String,
     pub api_key: String,
     pub poll_seconds: u64,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct RestConfig {
-    pub enabled: bool,
-    pub poll_seconds: u64,
-    pub timeout_seconds: u64,
-    pub resources: Vec<RestResourceConfig>,
-}
-
-impl Default for RestConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            poll_seconds: 30,
-            timeout_seconds: 10,
-            resources: Vec::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct RestResourceConfig {
-    pub id: String,
-    pub name: String,
-    pub url: String,
-    pub username: String,
-    pub password: String,
-    pub bearer_token: String,
-    pub headers: HashMap<String, String>,
-    pub verify_tls: bool,
-    pub capabilities: Vec<RestCapabilityConfig>,
-}
-
-impl Default for RestResourceConfig {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            name: String::new(),
-            url: String::new(),
-            username: String::new(),
-            password: String::new(),
-            bearer_token: String::new(),
-            headers: HashMap::new(),
-            verify_tls: true,
-            capabilities: Vec::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-pub struct RestCapabilityConfig {
-    pub kind: crate::domain::CapabilityKind,
-    pub json_pointer: String,
-    pub value_type: RestValueType,
-    #[serde(default)]
-    pub unit: Option<String>,
-    #[serde(default)]
-    pub options: Vec<String>,
-    #[serde(default)]
-    pub command: Option<RestCommandConfig>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum RestValueType {
-    Number,
-    Boolean,
-    Text,
-    TextList,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-pub struct RestCommandConfig {
-    pub url: String,
-    pub method: String,
-    #[serde(default)]
-    pub value_field: Option<String>,
-    #[serde(default)]
-    pub headers: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -936,77 +853,7 @@ impl Config {
         wake_on_lan::validate(&self.wake_on_lan, path)?;
         system_monitor::validate(&self.system_monitor, path)?;
         generic_camera::validate(&self.generic_camera, path)?;
-        anyhow::ensure!(
-            (5..=3_600).contains(&self.rest.poll_seconds)
-                && (1..=60).contains(&self.rest.timeout_seconds),
-            "{}: rest poll_seconds must be 5..3600 and timeout_seconds must be 1..60",
-            path.display()
-        );
-        let mut resource_ids = std::collections::HashSet::new();
-        for resource in &self.rest.resources {
-            let id_valid = !resource.id.is_empty()
-                && resource.id.len() <= 80
-                && resource.id.chars().all(|character| {
-                    character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
-                });
-            let headers_valid = resource.headers.len() <= 32
-                && resource.headers.iter().all(|(name, value)| {
-                    name.len() <= 100
-                        && value.len() <= 4096
-                        && reqwest::header::HeaderName::from_bytes(name.as_bytes()).is_ok()
-                        && reqwest::header::HeaderValue::from_str(value).is_ok()
-                });
-            anyhow::ensure!(
-                id_valid
-                    && resource_ids.insert(resource.id.to_ascii_lowercase())
-                    && !resource.name.trim().is_empty()
-                    && resource.name.len() <= 100
-                    && reqwest::Url::parse(&resource.url)
-                        .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
-                    && resource.username.is_empty() == resource.password.is_empty()
-                    && (resource.bearer_token.is_empty() || resource.username.is_empty())
-                    && headers_valid
-                    && !resource.capabilities.is_empty()
-                    && resource.capabilities.len() <= 128,
-                "{}: REST resources require a unique safe id, name, HTTP(S) URL, one authentication method, safe headers and capabilities",
-                path.display()
-            );
-            let mut kinds = std::collections::HashSet::new();
-            for capability in &resource.capabilities {
-                let kind = serde_json::to_string(&capability.kind)
-                    .context("could not validate REST capability kind")?;
-                let command_valid = capability.command.as_ref().is_none_or(|command| {
-                    matches!(
-                        command.method.to_ascii_uppercase().as_str(),
-                        "POST" | "PUT" | "PATCH"
-                    ) && reqwest::Url::parse(&command.url)
-                        .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
-                        && command
-                            .value_field
-                            .as_ref()
-                            .is_none_or(|field| !field.trim().is_empty() && field.len() <= 100)
-                        && command.headers.len() <= 32
-                        && command.headers.iter().all(|(name, value)| {
-                            name.len() <= 100
-                                && value.len() <= 4096
-                                && reqwest::header::HeaderName::from_bytes(name.as_bytes()).is_ok()
-                                && reqwest::header::HeaderValue::from_str(value).is_ok()
-                        })
-                });
-                anyhow::ensure!(
-                    kinds.insert(kind)
-                        && capability.json_pointer.len() <= 512
-                        && (capability.json_pointer.is_empty()
-                            || capability.json_pointer.starts_with('/'))
-                        && capability.unit.as_ref().is_none_or(|unit| unit.len() <= 24)
-                        && capability.options.len() <= 128
-                        && capability.options.iter().all(|option| option.len() <= 100)
-                        && command_valid,
-                    "{}: REST capabilities require unique kinds, a JSON Pointer, bounded units/options and a safe optional command",
-                    path.display()
-                );
-            }
-        }
+        rest::validate(&self.rest, path)?;
         anyhow::ensure!(
             (5..=3_600).contains(&self.nut.poll_seconds)
                 && (1..=30).contains(&self.nut.timeout_seconds),
@@ -1115,50 +962,6 @@ mod tests {
         std::fs::remove_file(&path).expect("remove test configuration");
 
         assert_eq!(loaded, config);
-    }
-
-    #[test]
-    fn rest_resources_require_typed_pointers_and_safe_commands() {
-        let valid: Config = toml::from_str(
-            r#"[rest]
-    enabled = true
-
-    [[rest.resources]]
-    id = "air-monitor"
-    name = "Air monitor"
-    url = "http://10.0.0.40/state"
-
-    [[rest.resources.capabilities]]
-    kind = "temperature"
-    json_pointer = "/climate/temperature"
-    value_type = "number"
-    unit = "°C"
-
-    [rest.resources.capabilities.command]
-    url = "http://10.0.0.40/target"
-    method = "PUT"
-    value_field = "value""#,
-        )
-        .expect("valid REST config");
-        assert!(valid.validate(Path::new("test.toml")).is_ok());
-
-        let unsafe_method: Config = toml::from_str(
-            r#"[[rest.resources]]
-    id = "air-monitor"
-    name = "Air monitor"
-    url = "http://10.0.0.40/state"
-
-    [[rest.resources.capabilities]]
-    kind = "temperature"
-    json_pointer = "not-a-pointer"
-    value_type = "number"
-
-    [rest.resources.capabilities.command]
-    url = "http://10.0.0.40/target"
-    method = "DELETE""#,
-        )
-        .expect("valid TOML shape");
-        assert!(unsafe_method.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]
