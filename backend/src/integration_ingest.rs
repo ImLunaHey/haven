@@ -37,20 +37,27 @@ pub(crate) async fn zigbee_observation_engine(
 
 pub(crate) async fn matter_observation_engine(
     state: AppState,
-    mut receiver: mpsc::UnboundedReceiver<matter::MatterObservationBatch>,
+    mut receiver: mpsc::UnboundedReceiver<matter::MatterRuntimeEvent>,
 ) {
-    while let Some(batch) = receiver.recv().await {
-        ingest_observations_with_metadata(
-            &state,
-            &batch.address,
-            &batch.name,
-            "matter",
-            None,
-            batch.manufacturer,
-            batch.model,
-            batch.observations,
-        )
-        .await;
+    while let Some(event) = receiver.recv().await {
+        match event {
+            matter::MatterRuntimeEvent::Observations(batch) => {
+                ingest_observations_with_metadata(
+                    &state,
+                    &batch.address,
+                    &batch.name,
+                    "matter",
+                    None,
+                    batch.manufacturer,
+                    batch.model,
+                    batch.observations,
+                )
+                .await;
+            }
+            matter::MatterRuntimeEvent::Availability { address, available } => {
+                ingest_availability(&state, &address, available, "matter").await;
+            }
+        }
     }
 }
 
@@ -162,7 +169,12 @@ pub(crate) async fn ingest_observations_with_metadata(
     }
 }
 
-async fn ingest_availability(state: &AppState, address: &str, available: bool, source: &str) {
+pub(crate) async fn ingest_availability(
+    state: &AppState,
+    address: &str,
+    available: bool,
+    source: &str,
+) {
     let timestamp = Utc::now();
     let transition = {
         let mut home = state.home.write().await;

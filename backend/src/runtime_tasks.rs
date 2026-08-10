@@ -16,7 +16,7 @@ use crate::{
     },
     jellyfin_runtime::jellyfin_adapter,
     local_sensors_runtime::local_sensors_adapter,
-    matter::{self, MatterObservationBatch},
+    matter::{self, MatterRuntimeEvent},
     mqtt_runtime::mqtt_adapter,
     network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
     nut_runtime::nut_adapter,
@@ -39,7 +39,7 @@ pub(crate) struct RuntimeReceivers {
     pub(crate) controller: mpsc::UnboundedReceiver<ControllerCommand>,
     pub(crate) zigbee_sender: mpsc::UnboundedSender<ZigbeeRuntimeEvent>,
     pub(crate) zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
-    pub(crate) matter: mpsc::UnboundedReceiver<MatterObservationBatch>,
+    pub(crate) matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
     pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
 }
@@ -87,7 +87,7 @@ fn spawn_protocol_tasks(
     state: &AppState,
     zigbee_sender: mpsc::UnboundedSender<ZigbeeRuntimeEvent>,
     zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
-    matter: mpsc::UnboundedReceiver<MatterObservationBatch>,
+    matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
     zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
 ) {

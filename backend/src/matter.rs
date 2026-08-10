@@ -10,11 +10,10 @@ use arc_swap::ArcSwap;
 use matter_codec::Tag;
 use matter_controller::{
     AttestationTrust, AttributePath, CommandPath, FabricConfig, FileStore, ImStatus,
-    MatterController, MatterTime, NetworkCredentials, ReadPath, SubscriptionEvent, ThreadDataset,
-    Value, WiFiCredentials,
+    MatterController, MatterTime, NetworkCredentials, ThreadDataset, Value, WiFiCredentials,
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::Path,
     sync::{
         Arc,
@@ -40,7 +39,7 @@ pub struct MatterService {
     status: Arc<RwLock<MatterCommissioningStatus>>,
     operation: Arc<Mutex<()>>,
     active_config: Arc<RwLock<MatterConfig>>,
-    observations: mpsc::UnboundedSender<MatterObservationBatch>,
+    observations: mpsc::UnboundedSender<MatterRuntimeEvent>,
     command_paths: Arc<RwLock<HashMap<String, AttributePath>>>,
     generation: Arc<AtomicU64>,
 }
@@ -66,7 +65,7 @@ pub enum MatterServiceError {
 impl MatterService {
     pub fn new(
         config: &MatterConfig,
-        observations: mpsc::UnboundedSender<MatterObservationBatch>,
+        observations: mpsc::UnboundedSender<MatterRuntimeEvent>,
     ) -> Self {
         Self {
             controller: Arc::new(RwLock::new(None)),
@@ -372,25 +371,10 @@ impl MatterService {
         *self.status.write().await =
             status_for_config(config, MatterControllerState::Error, &detail, Vec::new());
     }
-
-    fn start_monitor(&self, controller: MatterController, info: matter_controller::NodeInfo) {
-        let sender = self.observations.clone();
-        let paths = self.command_paths.clone();
-        let generation = self.generation.clone();
-        let expected_generation = generation.load(Ordering::SeqCst);
-        tokio::spawn(async move {
-            monitor_node(
-                controller,
-                info,
-                sender,
-                paths,
-                generation,
-                expected_generation,
-            )
-            .await;
-        });
-    }
 }
+
+mod monitor;
+pub(crate) use monitor::RuntimeEvent as MatterRuntimeEvent;
 
 pub async fn supervise(service: MatterService, config: Arc<ArcSwap<crate::config::Config>>) {
     let mut applied: Option<MatterConfig> = None;
@@ -481,94 +465,6 @@ fn status_for_config(
         thread_credentials_configured: !config.thread_dataset_hex.trim().is_empty(),
         wifi_credentials_configured: !config.wifi_ssid.is_empty(),
     }
-}
-
-async fn monitor_node(
-    controller: MatterController,
-    info: matter_controller::NodeInfo,
-    sender: mpsc::UnboundedSender<MatterObservationBatch>,
-    command_paths: Arc<RwLock<HashMap<String, AttributePath>>>,
-    generation: Arc<AtomicU64>,
-    expected_generation: u64,
-) {
-    let node = controller.node(info.node_id);
-    let address = format!("matter:{:016X}", info.node_id);
-    if let Ok(report) = node.read(&[ReadPath::all()]).await {
-        publish_reports(&sender, &command_paths, &address, &info, report).await;
-    }
-    let mut subscription = match node.subscribe(&[ReadPath::all()], &[], 1, 60).await {
-        Ok(subscription) => subscription,
-        Err(error) => {
-            tracing::warn!(node = %address, %error, "could not subscribe to Matter attributes");
-            return;
-        }
-    };
-    while generation.load(Ordering::SeqCst) == expected_generation {
-        match subscription.next().await {
-            Some(SubscriptionEvent::Report(report)) => {
-                publish_reports(
-                    &sender,
-                    &command_paths,
-                    &address,
-                    &info,
-                    vec![(report.path, report.value)],
-                )
-                .await;
-            }
-            Some(SubscriptionEvent::Lagged { dropped }) => {
-                tracing::warn!(node = %address, dropped, "Matter reports were dropped; refreshing state");
-                if let Ok(report) = node.read(&[ReadPath::all()]).await {
-                    publish_reports(&sender, &command_paths, &address, &info, report).await;
-                }
-            }
-            Some(SubscriptionEvent::Resubscribing { cause }) => {
-                tracing::info!(node = %address, %cause, "Matter subscription is reconnecting");
-            }
-            Some(_) => {}
-            None => break,
-        }
-    }
-    let _ = subscription.cancel().await;
-}
-
-async fn publish_reports(
-    sender: &mpsc::UnboundedSender<MatterObservationBatch>,
-    command_paths: &RwLock<HashMap<String, AttributePath>>,
-    address: &str,
-    info: &matter_controller::NodeInfo,
-    reports: Vec<(AttributePath, Value)>,
-) {
-    let mut observations = Vec::new();
-    let mut seen = HashSet::new();
-    for (path, value) in reports {
-        let Some(observation) =
-            integrations::matter_attribute_observation(path.cluster, path.attribute, &value)
-        else {
-            continue;
-        };
-        let key = command_key(address, &observation.kind);
-        if observation.writable {
-            command_paths.write().await.insert(key.clone(), path);
-        }
-        if seen.insert(key) {
-            observations.push(observation);
-        }
-    }
-    if observations.is_empty() {
-        return;
-    }
-    let _ = sender.send(MatterObservationBatch {
-        address: address.into(),
-        name: info
-            .label
-            .clone()
-            .unwrap_or_else(|| format!("Matter device {:08X}", info.node_id as u32)),
-        manufacturer: info
-            .vendor_id
-            .map(|vendor| format!("Matter vendor {vendor}")),
-        model: info.product_id.map(|product| format!("Product {product}")),
-        observations,
-    });
 }
 
 fn command_key(address: &str, kind: &CapabilityKind) -> String {
