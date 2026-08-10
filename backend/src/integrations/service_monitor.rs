@@ -237,6 +237,52 @@ fn request(
             ResponseFormat::Json
         }
         Buienradar | Smhi | Ipma | ForecastSolar => ResponseFormat::Json,
+        Openexchangerates => {
+            url.query_pairs_mut()
+                .append_pair("app_id", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        AlphaVantage | Etherscan | Lastfm => {
+            url.query_pairs_mut()
+                .append_pair("apikey", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        SteamOnline | Youtube => {
+            url.query_pairs_mut()
+                .append_pair("key", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Discogs | Reddit => {
+            request = request
+                .bearer_auth(required_token(target)?)
+                .header("User-Agent", "Haven/0.1 home-automation");
+            ResponseFormat::Json
+        }
+        Twitch => {
+            request = request
+                .bearer_auth(required_token(target)?)
+                .header("Client-Id", target.username.trim());
+            ResponseFormat::Json
+        }
+        Lichess => {
+            if !target.token.trim().is_empty() {
+                request = request.bearer_auth(target.token.trim());
+            }
+            ResponseFormat::Json
+        }
+        Opensky => {
+            if !target.username.trim().is_empty() {
+                request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
+            }
+            ResponseFormat::Json
+        }
+        Bitcoin | Coinbase | Kraken | ChessCom | Iss | UsgsEarthquakesFeed | Gdacs => {
+            request = request.header("User-Agent", "Haven/0.1 home-automation");
+            ResponseFormat::Json
+        }
     };
     Ok((request, format))
 }
@@ -275,6 +321,9 @@ fn path(kind: ServiceKind) -> &'static str {
         Qbittorrent => "api/v2/app/version",
         MetNo | Openweathermap | Accuweather | Tomorrowio | Weatherflow | Nws | Buienradar
         | MeteoFrance | Aemet | Smhi | Ipma | Waqi | Airnow | Openuv | ForecastSolar => "",
+        Bitcoin | Coinbase | Openexchangerates | AlphaVantage | Etherscan | Kraken
+        | SteamOnline | Lastfm | Twitch | Youtube | Discogs | Reddit | Lichess | ChessCom | Iss
+        | Opensky | UsgsEarthquakesFeed | Gdacs => "",
     }
 }
 
@@ -803,6 +852,129 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
                 result.push(number(CapabilityKind::Energy, watt_hours, Some("Wh")));
             }
         }
+        Bitcoin => push_number(
+            &mut result,
+            value,
+            &["/bpi/USD/rate_float", "/bitcoin/usd"],
+            CapabilityKind::Monetary,
+            Some("USD"),
+        ),
+        Coinbase => push_number(
+            &mut result,
+            value,
+            &["/data/rates/USD", "/data/amount"],
+            CapabilityKind::Monetary,
+            Some("USD"),
+        ),
+        Openexchangerates => push_number(
+            &mut result,
+            value,
+            &["/rates/GBP", "/rates/USD"],
+            CapabilityKind::Monetary,
+            None,
+        ),
+        AlphaVantage => push_number(
+            &mut result,
+            value,
+            &["/Global Quote/05. price"],
+            CapabilityKind::Monetary,
+            Some("USD"),
+        ),
+        Etherscan => push_number(
+            &mut result,
+            value,
+            &["/result"],
+            CapabilityKind::Monetary,
+            Some("wei"),
+        ),
+        Kraken => push_number(
+            &mut result,
+            value,
+            &["/result/XXBTZUSD/c/0", "/result/XBTUSD/c/0"],
+            CapabilityKind::Monetary,
+            Some("USD"),
+        ),
+        SteamOnline => push_number(
+            &mut result,
+            value,
+            &["/response/player_count"],
+            CapabilityKind::Count,
+            None,
+        ),
+        Lastfm => {
+            push_number(
+                &mut result,
+                value,
+                &["/recenttracks/@attr/total"],
+                CapabilityKind::Count,
+                None,
+            );
+            push_text(
+                &mut result,
+                value,
+                &["/recenttracks/track/0/name"],
+                CapabilityKind::Media,
+            );
+        }
+        Twitch | Youtube | Discogs | Reddit => {
+            let count = match kind {
+                Twitch => value
+                    .pointer("/data")
+                    .and_then(Value::as_array)
+                    .map(Vec::len),
+                Youtube => value
+                    .pointer("/pageInfo/totalResults")
+                    .and_then(Value::as_u64)
+                    .map(|value| value as usize),
+                Discogs => value
+                    .pointer("/pagination/items")
+                    .and_then(Value::as_u64)
+                    .map(|value| value as usize),
+                Reddit => value
+                    .pointer("/data/dist")
+                    .and_then(Value::as_u64)
+                    .map(|value| value as usize),
+                _ => None,
+            };
+            if let Some(count) = count {
+                result.push(number(CapabilityKind::Count, count as f64, None));
+            }
+        }
+        Lichess => {
+            let count = value
+                .pointer("/playing")
+                .and_then(Value::as_array)
+                .map(Vec::len)
+                .unwrap_or(0);
+            result.push(number(CapabilityKind::Count, count as f64, None));
+        }
+        ChessCom => {
+            push_text(&mut result, value, &["/username"], CapabilityKind::Text);
+            push_number(
+                &mut result,
+                value,
+                &["/player_id"],
+                CapabilityKind::Count,
+                None,
+            );
+        }
+        Iss => push_number(
+            &mut result,
+            value,
+            &["/number", "/timestamp"],
+            CapabilityKind::Count,
+            None,
+        ),
+        Opensky => {
+            if let Some(states) = value.pointer("/states").and_then(Value::as_array) {
+                result.push(number(CapabilityKind::Count, states.len() as f64, None));
+            }
+        }
+        UsgsEarthquakesFeed | Gdacs => {
+            if let Some(features) = value.pointer("/features").and_then(Value::as_array) {
+                result.push(number(CapabilityKind::Count, features.len() as f64, None));
+            }
+        }
     }
     result
 }
@@ -1030,6 +1202,24 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Airnow => "airnow",
         Openuv => "openuv",
         ForecastSolar => "forecast_solar",
+        Bitcoin => "bitcoin",
+        Coinbase => "coinbase",
+        Openexchangerates => "openexchangerates",
+        AlphaVantage => "alpha_vantage",
+        Etherscan => "etherscan",
+        Kraken => "kraken",
+        SteamOnline => "steam_online",
+        Lastfm => "lastfm",
+        Twitch => "twitch",
+        Youtube => "youtube",
+        Discogs => "discogs",
+        Reddit => "reddit",
+        Lichess => "lichess",
+        ChessCom => "chess_com",
+        Iss => "iss",
+        Opensky => "opensky",
+        UsgsEarthquakesFeed => "usgs_earthquakes_feed",
+        Gdacs => "gdacs",
     }
 }
 
@@ -1081,6 +1271,24 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Airnow => "AirNow",
         Openuv => "OpenUV",
         ForecastSolar => "Forecast.Solar",
+        Bitcoin => "Bitcoin",
+        Coinbase => "Coinbase",
+        Openexchangerates => "Open Exchange Rates",
+        AlphaVantage => "Alpha Vantage",
+        Etherscan => "Etherscan",
+        Kraken => "Kraken",
+        SteamOnline => "Steam",
+        Lastfm => "Last.fm",
+        Twitch => "Twitch",
+        Youtube => "YouTube",
+        Discogs => "Discogs",
+        Reddit => "Reddit",
+        Lichess => "Lichess",
+        ChessCom => "Chess.com",
+        Iss => "Open Notify",
+        Opensky => "OpenSky Network",
+        UsgsEarthquakesFeed => "USGS",
+        Gdacs => "GDACS",
     }
 }
 
@@ -1116,6 +1324,14 @@ fn model(kind: ServiceKind) -> &'static str {
         Waqi | Airnow => "Air-quality service",
         Openuv => "UV forecast service",
         ForecastSolar => "Solar forecast service",
+        Bitcoin | Coinbase | Openexchangerates | AlphaVantage | Etherscan | Kraken => {
+            "Financial data service"
+        }
+        SteamOnline | Lastfm | Twitch | Youtube | Discogs | Reddit | Lichess | ChessCom => {
+            "Community data service"
+        }
+        Iss | Opensky => "Position data service",
+        UsgsEarthquakesFeed | Gdacs => "Hazard data service",
     }
 }
 
@@ -1185,6 +1401,24 @@ mod tests {
             ServiceKind::Airnow,
             ServiceKind::Openuv,
             ServiceKind::ForecastSolar,
+            ServiceKind::Bitcoin,
+            ServiceKind::Coinbase,
+            ServiceKind::Openexchangerates,
+            ServiceKind::AlphaVantage,
+            ServiceKind::Etherscan,
+            ServiceKind::Kraken,
+            ServiceKind::SteamOnline,
+            ServiceKind::Lastfm,
+            ServiceKind::Twitch,
+            ServiceKind::Youtube,
+            ServiceKind::Discogs,
+            ServiceKind::Reddit,
+            ServiceKind::Lichess,
+            ServiceKind::ChessCom,
+            ServiceKind::Iss,
+            ServiceKind::Opensky,
+            ServiceKind::UsgsEarthquakesFeed,
+            ServiceKind::Gdacs,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();

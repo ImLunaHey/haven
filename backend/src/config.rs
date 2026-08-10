@@ -133,6 +133,24 @@ pub enum ServiceKind {
     Airnow,
     Openuv,
     ForecastSolar,
+    Bitcoin,
+    Coinbase,
+    Openexchangerates,
+    AlphaVantage,
+    Etherscan,
+    Kraken,
+    SteamOnline,
+    Lastfm,
+    Twitch,
+    Youtube,
+    Discogs,
+    Reddit,
+    Lichess,
+    ChessCom,
+    Iss,
+    Opensky,
+    UsgsEarthquakesFeed,
+    Gdacs,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1173,7 +1191,15 @@ impl Config {
                     | ServiceKind::Aemet
                     | ServiceKind::Waqi
                     | ServiceKind::Airnow
-                    | ServiceKind::Openuv => has_token,
+                    | ServiceKind::Openuv
+                    | ServiceKind::Openexchangerates
+                    | ServiceKind::AlphaVantage
+                    | ServiceKind::Etherscan
+                    | ServiceKind::SteamOnline
+                    | ServiceKind::Lastfm
+                    | ServiceKind::Youtube
+                    | ServiceKind::Discogs
+                    | ServiceKind::Reddit => has_token,
                     ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
                         has_credentials
                     }
@@ -1194,7 +1220,17 @@ impl Config {
                     | ServiceKind::Buienradar
                     | ServiceKind::Smhi
                     | ServiceKind::Ipma
-                    | ServiceKind::ForecastSolar => true,
+                    | ServiceKind::ForecastSolar
+                    | ServiceKind::Bitcoin
+                    | ServiceKind::Coinbase
+                    | ServiceKind::Kraken
+                    | ServiceKind::Lichess
+                    | ServiceKind::ChessCom
+                    | ServiceKind::Iss
+                    | ServiceKind::Opensky
+                    | ServiceKind::UsgsEarthquakesFeed
+                    | ServiceKind::Gdacs => true,
+                    ServiceKind::Twitch => has_token && !target.username.trim().is_empty(),
                 };
                 anyhow::ensure!(
                     authenticated,

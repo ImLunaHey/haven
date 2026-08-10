@@ -161,6 +161,24 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | AirNow | ✅ | ✅ | Direct API-key polling publishes official AQI state |
 | OpenUV | ✅ | ✅ | Direct token-authenticated polling publishes UV-index state |
 | Forecast.Solar | ✅ | ✅ | Direct forecast polling publishes expected solar power and energy state |
+| Bitcoin | ✅ | ✅ | Direct price-feed polling publishes typed monetary state |
+| Coinbase | ✅ | ✅ | Direct exchange-rate polling publishes typed monetary state |
+| Open Exchange Rates | ✅ | ✅ | Direct API-key polling publishes typed currency-rate state |
+| Alpha Vantage | ✅ | ✅ | Direct API-key polling publishes typed market-price state |
+| Etherscan | ✅ | ✅ | Direct API-key polling publishes typed account-value state |
+| Kraken | ✅ | ✅ | Direct public ticker polling publishes typed market-price state |
+| Steam | ✅ | ✅ | Direct API polling publishes current game player counts |
+| Last.fm | ✅ | ✅ | Direct API-key polling publishes recent-track identity and totals |
+| Twitch | ✅ | ✅ | Direct OAuth polling publishes matching stream totals |
+| YouTube | ✅ | ✅ | Direct API-key polling publishes matching resource totals |
+| Discogs | ✅ | ✅ | Direct token-authenticated polling publishes collection/search totals |
+| Reddit | ✅ | ✅ | Direct OAuth polling publishes listing totals |
+| Lichess | ✅ | ✅ | Direct API polling publishes active game totals with optional authentication |
+| Chess.com | ✅ | ✅ | Direct public API polling publishes player identity and ID |
+| International Space Station | ✅ | ✅ | Direct public API polling publishes people/timestamp observations |
+| OpenSky Network | ✅ | ✅ | Direct public or authenticated API polling publishes aircraft totals |
+| USGS Earthquakes | ✅ | ✅ | Direct GeoJSON feed polling publishes matching earthquake totals |
+| GDACS | ✅ | ✅ | Direct GeoJSON feed polling publishes active disaster totals |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

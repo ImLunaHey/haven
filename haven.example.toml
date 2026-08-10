@@ -53,6 +53,10 @@ poll_seconds = 60
 # met_no, openweathermap, accuweather, tomorrowio, weatherflow, nws,
 # buienradar, meteo_france, aemet, smhi, ipma, waqi, airnow, openuv and
 # forecast_solar.
+# Data-feed kinds use a complete resource URL too: bitcoin, coinbase,
+# openexchangerates, alpha_vantage, etherscan, kraken, steam_online, lastfm,
+# twitch, youtube, discogs, reddit, lichess, chess_com, iss, opensky,
+# usgs_earthquakes_feed and gdacs.
 
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;
