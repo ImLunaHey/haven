@@ -264,6 +264,19 @@ Native Zigbee exposes live reconnect/report/command diagnostics and includes a 2
 | HomeKit Controller | 🟡 | ✅ | Native in-process HAP controller discovers and pairs HomeKit-over-IP and HomeKit-over-Bluetooth accessories, persists encrypted pairing material, reconnects after restart, imports typed sensor/light/fan/cover/lock/climate capabilities, subscribes to changes and sends commands without Homebridge. Software and contract tests pass; the apartment has no unpaired HAP accessory available for physical certification yet. The implementation uses the controller-side [`hap-controller`](https://docs.rs/hap-controller/latest/hap_controller/) API. |
 | Vendor/cloud integrations | 🟡 | ✅, extensive | Bidirectional authenticated adapter API is stable; individual vendor drivers remain a catalogue programme |
 
+### Native API recipe catalogue
+
+Haven compiles provider recipes from `backend/src/integration_recipes.json`. Each
+recipe owns provider identity, HTTP method/path, authentication shape, bounded
+response handling and typed capability extraction. Targets and credentials remain
+in the hot-reloaded local config. The compatibility site reads the same JSON
+catalogue, so implementation and support claims cannot drift into two lists.
+
+The recipe engine rejects duplicate/invalid domains, bounds responses to 1 MiB,
+caps automatic fields, deduplicates capability kinds and exercises every compiled
+request in Rust tests. Stateful authentication remains a dedicated implementation;
+for example, Transmission handles and retries its required session-ID challenge.
+
 Home Assistant’s own [Matter documentation](https://www.home-assistant.io/integrations/matter/) uses a separate Matter controller service, while its [ZHA integration](https://www.home-assistant.io/integrations/zha/) builds on zigpy and device-specific quirks. Haven keeps the Matter controller in the Rust service through the audited crate boundary while preserving its own protocol-neutral device model.
 
 ## Platform features

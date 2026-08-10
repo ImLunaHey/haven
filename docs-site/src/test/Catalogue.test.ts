@@ -1,6 +1,7 @@
 import source from "../data/homeAssistantIntegrations.json";
 import { integrationCatalogue } from "../data/catalogue";
 import { supportOverrides } from "../data/supportOverrides";
+import recipeCatalogue from "../../../backend/src/integration_recipes.json";
 import { describe, expect, it } from "vitest";
 
 describe("integration catalogue", () => {
@@ -29,5 +30,16 @@ describe("integration catalogue", () => {
     expect(integrationCatalogue.find(({ domain }) => domain === "tuya")?.level).toBe(
       "unsupported",
     );
+  });
+
+  it("derives native recipe claims from the backend catalogue", () => {
+    const recipeCount =
+      recipeCatalogue.recipes.length +
+      recipeCatalogue.families.reduce((count, family) => count + family.providers.length, 0);
+    const supportedCount = Object.values(supportOverrides).filter(
+      ({ level }) => level === "supported",
+    ).length;
+    expect(recipeCount).toBeGreaterThanOrEqual(100);
+    expect(supportedCount).toBe(200 + recipeCount);
   });
 });

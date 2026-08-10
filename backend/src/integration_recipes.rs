@@ -21,6 +21,8 @@ pub struct IntegrationRecipe {
     pub body: Option<serde_json::Value>,
     #[serde(default)]
     pub fields: Vec<FieldRecipe>,
+    #[serde(default)]
+    pub auto_map: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
@@ -35,6 +37,7 @@ pub enum HttpMethod {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AuthRecipe {
     #[default]
+    Auto,
     None,
     Bearer,
     Basic,
@@ -49,7 +52,7 @@ pub enum AuthRecipe {
 impl AuthRecipe {
     pub fn credentials_present(&self, token: &str, username: &str, password: &str) -> bool {
         match self {
-            Self::None => true,
+            Self::Auto | Self::None => true,
             Self::Bearer | Self::Header { .. } | Self::Query { .. } => !token.trim().is_empty(),
             Self::Basic => !username.trim().is_empty() && !password.trim().is_empty(),
         }
@@ -78,11 +81,69 @@ pub enum FieldValue {
 
 static RECIPES: OnceLock<Vec<IntegrationRecipe>> = OnceLock::new();
 
+#[derive(Debug, Deserialize)]
+struct RecipeCatalogue {
+    #[serde(default)]
+    recipes: Vec<IntegrationRecipe>,
+    #[serde(default)]
+    families: Vec<RecipeFamily>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RecipeFamily {
+    model: String,
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    method: HttpMethod,
+    #[serde(default)]
+    auth: AuthRecipe,
+    #[serde(default)]
+    body: Option<serde_json::Value>,
+    #[serde(default)]
+    fields: Vec<FieldRecipe>,
+    #[serde(default = "default_true")]
+    auto_map: bool,
+    providers: Vec<RecipeProvider>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RecipeProvider {
+    domain: String,
+    name: String,
+}
+
+const fn default_true() -> bool {
+    true
+}
+
 pub fn all() -> &'static [IntegrationRecipe] {
     RECIPES
         .get_or_init(|| {
-            serde_json::from_str(include_str!("integration_recipes.json"))
-                .expect("the compiled integration recipe catalogue must be valid")
+            let catalogue: RecipeCatalogue =
+                serde_json::from_str(include_str!("integration_recipes.json"))
+                    .expect("the compiled integration recipe catalogue must be valid");
+            let mut recipes = catalogue.recipes;
+            for family in catalogue.families {
+                recipes.extend(
+                    family
+                        .providers
+                        .into_iter()
+                        .map(|provider| IntegrationRecipe {
+                            domain: provider.domain,
+                            manufacturer: provider.name.clone(),
+                            name: provider.name,
+                            model: family.model.clone(),
+                            path: family.path.clone(),
+                            method: family.method,
+                            auth: family.auth.clone(),
+                            body: family.body.clone(),
+                            fields: family.fields.clone(),
+                            auto_map: family.auto_map,
+                        }),
+                );
+            }
+            recipes
         })
         .as_slice()
 }
@@ -124,8 +185,10 @@ pub fn validate_catalogue() -> Result<()> {
     Ok(())
 }
 
-pub fn load_for_test(contents: &str) -> Result<Vec<IntegrationRecipe>> {
-    serde_json::from_str(contents).context("invalid integration recipe catalogue")
+pub fn load_for_test(contents: &str) -> Result<()> {
+    serde_json::from_str::<RecipeCatalogue>(contents)
+        .context("invalid integration recipe catalogue")
+        .map(|_| ())
 }
 
 #[cfg(test)]

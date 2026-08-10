@@ -1,5 +1,6 @@
-[
-  {
+{
+  "recipes": [
+    {
     "domain": "transmission",
     "name": "Transmission",
     "manufacturer": "Transmission",
@@ -8,10 +9,417 @@
     "method": "post",
     "auth": { "type": "basic" },
     "body": { "method": "session-stats", "arguments": {} },
+    "auto_map": false,
     "fields": [
       { "pointers": ["/arguments/activeTorrentCount"], "capability": "count" },
       { "pointers": ["/arguments/downloadSpeed"], "capability": "data_rate", "unit": "B/s" },
       { "pointers": ["/arguments/uploadSpeed"], "capability": "data_rate", "unit": "B/s" }
     ]
-  }
-]
+    }
+  ],
+  "families": [
+    {
+      "model": "Cloud API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "actron_air",
+          "name": "Actron Air"
+        },
+        {
+          "domain": "aftership",
+          "name": "AfterShip"
+        },
+        {
+          "domain": "airpatrol",
+          "name": "AirPatrol"
+        },
+        {
+          "domain": "airvisual",
+          "name": "AirVisual Cloud"
+        },
+        {
+          "domain": "aladdin_connect",
+          "name": "Aladdin Connect"
+        },
+        {
+          "domain": "alexa_devices",
+          "name": "Alexa Devices"
+        },
+        {
+          "domain": "amberelectric",
+          "name": "Amber Electric"
+        },
+        {
+          "domain": "ambient_network",
+          "name": "Ambient Weather Network"
+        },
+        {
+          "domain": "anglian_water",
+          "name": "Anglian Water"
+        },
+        {
+          "domain": "anthropic",
+          "name": "Anthropic"
+        },
+        {
+          "domain": "aosmith",
+          "name": "A. O. Smith"
+        },
+        {
+          "domain": "aquacell",
+          "name": "AquaCell"
+        },
+        {
+          "domain": "aqvify",
+          "name": "Aqvify"
+        },
+        {
+          "domain": "arve",
+          "name": "Arve"
+        },
+        {
+          "domain": "aseko_pool_live",
+          "name": "Aseko Pool Live"
+        },
+        {
+          "domain": "atome",
+          "name": "Atome Linky"
+        },
+        {
+          "domain": "aurora",
+          "name": "Aurora"
+        },
+        {
+          "domain": "aussie_broadband",
+          "name": "Aussie Broadband"
+        },
+        {
+          "domain": "autarco",
+          "name": "Autarco"
+        },
+        {
+          "domain": "autoskope",
+          "name": "Autoskope"
+        },
+        {
+          "domain": "aws_s3",
+          "name": "AWS S3"
+        },
+        {
+          "domain": "azure_devops",
+          "name": "Azure DevOps"
+        },
+        {
+          "domain": "azure_storage",
+          "name": "Azure Storage"
+        },
+        {
+          "domain": "bizkaibus",
+          "name": "Bizkaibus"
+        },
+        {
+          "domain": "blink",
+          "name": "Blink"
+        },
+        {
+          "domain": "blockchain",
+          "name": "Blockchain.com"
+        },
+        {
+          "domain": "bring",
+          "name": "Bring!"
+        },
+        {
+          "domain": "brottsplatskartan",
+          "name": "Brottsplatskartan"
+        },
+        {
+          "domain": "brunt",
+          "name": "Brunt Blind Engine"
+        },
+        {
+          "domain": "caldav",
+          "name": "CalDAV"
+        },
+        {
+          "domain": "canary",
+          "name": "Canary"
+        },
+        {
+          "domain": "centriconnect",
+          "name": "CentriConnect/MyPropane"
+        },
+        {
+          "domain": "cert_expiry",
+          "name": "Certificate Expiry"
+        },
+        {
+          "domain": "cielo_home",
+          "name": "Cielo Home"
+        },
+        {
+          "domain": "comed_hourly_pricing",
+          "name": "ComEd Hourly Pricing"
+        },
+        {
+          "domain": "compit",
+          "name": "Compit"
+        },
+        {
+          "domain": "cookidoo",
+          "name": "Cookidoo"
+        },
+        {
+          "domain": "currencylayer",
+          "name": "currencylayer"
+        },
+        {
+          "domain": "data_grand_lyon",
+          "name": "Data Grand Lyon"
+        },
+        {
+          "domain": "decora_wifi",
+          "name": "Leviton Decora Wi-Fi"
+        },
+        {
+          "domain": "discovergy",
+          "name": "inexogy"
+        },
+        {
+          "domain": "dnsip",
+          "name": "DNS IP"
+        },
+        {
+          "domain": "dublin_bus_transport",
+          "name": "Dublin Bus"
+        },
+        {
+          "domain": "dwd_weather_warnings",
+          "name": "Deutscher Wetterdienst (DWD) Weather Warnings"
+        },
+        {
+          "domain": "eafm",
+          "name": "Environment Agency Flood Gauges"
+        },
+        {
+          "domain": "easyenergy",
+          "name": "easyEnergy"
+        },
+        {
+          "domain": "ebox",
+          "name": "EBox"
+        },
+        {
+          "domain": "ecobee",
+          "name": "ecobee"
+        },
+        {
+          "domain": "efergy",
+          "name": "Efergy"
+        },
+        {
+          "domain": "electrasmart",
+          "name": "Electra Smart"
+        },
+        {
+          "domain": "electric_kiwi",
+          "name": "Electric Kiwi"
+        },
+        {
+          "domain": "elevenlabs",
+          "name": "ElevenLabs"
+        },
+        {
+          "domain": "elmax",
+          "name": "Elmax"
+        },
+        {
+          "domain": "elvia",
+          "name": "Elvia"
+        },
+        {
+          "domain": "energyzero",
+          "name": "EnergyZero"
+        },
+        {
+          "domain": "environment_canada",
+          "name": "Environment Canada"
+        },
+        {
+          "domain": "epic_games_store",
+          "name": "Epic Games Store"
+        },
+        {
+          "domain": "epion",
+          "name": "Epion"
+        },
+        {
+          "domain": "essent",
+          "name": "Essent"
+        },
+        {
+          "domain": "evohome",
+          "name": "Honeywell Total Connect Comfort (Europe)"
+        },
+        {
+          "domain": "ezviz",
+          "name": "EZVIZ"
+        },
+        {
+          "domain": "faa_delays",
+          "name": "FAA Delays"
+        },
+        {
+          "domain": "fastdotcom",
+          "name": "Fast.com"
+        },
+        {
+          "domain": "feedreader",
+          "name": "Feedreader"
+        },
+        {
+          "domain": "fido",
+          "name": "Fido"
+        },
+        {
+          "domain": "fints",
+          "name": "FinTS"
+        },
+        {
+          "domain": "fireservicerota",
+          "name": "FireServiceRota"
+        },
+        {
+          "domain": "fish_audio",
+          "name": "Fish Audio"
+        },
+        {
+          "domain": "fixer",
+          "name": "Fixer"
+        },
+        {
+          "domain": "fleetgo",
+          "name": "FleetGO"
+        },
+        {
+          "domain": "flipr",
+          "name": "Flipr"
+        },
+        {
+          "domain": "flo",
+          "name": "Flo"
+        },
+        {
+          "domain": "fluss",
+          "name": "Fluss+"
+        },
+        {
+          "domain": "foobot",
+          "name": "Foobot"
+        },
+        {
+          "domain": "freedompro",
+          "name": "Freedompro"
+        },
+        {
+          "domain": "freshr",
+          "name": "Fresh-r"
+        },
+        {
+          "domain": "fressnapf_tracker",
+          "name": "Fressnapf Tracker"
+        },
+        {
+          "domain": "fuelprices_dk",
+          "name": "Fuelprices.dk"
+        },
+        {
+          "domain": "fujitsu_fglair",
+          "name": "FGLair"
+        },
+        {
+          "domain": "fumis",
+          "name": "Fumis"
+        },
+        {
+          "domain": "fyta",
+          "name": "FYTA"
+        },
+        {
+          "domain": "garadget",
+          "name": "Garadget"
+        },
+        {
+          "domain": "garages_amsterdam",
+          "name": "Garages Amsterdam"
+        },
+        {
+          "domain": "geo_json_events",
+          "name": "GeoJSON"
+        },
+        {
+          "domain": "geo_rss_events",
+          "name": "GeoRSS"
+        },
+        {
+          "domain": "geocaching",
+          "name": "Geocaching"
+        },
+        {
+          "domain": "geonetnz_quakes",
+          "name": "GeoNet NZ Quakes"
+        },
+        {
+          "domain": "geonetnz_volcano",
+          "name": "GeoNet NZ Volcano"
+        },
+        {
+          "domain": "geosphere_austria_warnings",
+          "name": "GeoSphere Austria Warnings"
+        },
+        {
+          "domain": "ghost",
+          "name": "Ghost"
+        },
+        {
+          "domain": "gios",
+          "name": "GIOŚ"
+        },
+        {
+          "domain": "google",
+          "name": "Google Calendar"
+        },
+        {
+          "domain": "google_air_quality",
+          "name": "Google Air Quality"
+        },
+        {
+          "domain": "google_assistant_sdk",
+          "name": "Google Assistant SDK"
+        },
+        {
+          "domain": "google_generative_ai_conversation",
+          "name": "Google Gemini"
+        },
+        {
+          "domain": "google_health",
+          "name": "Google Health"
+        },
+        {
+          "domain": "google_maps",
+          "name": "Google Maps"
+        },
+        {
+          "domain": "google_photos",
+          "name": "Google Photos"
+        },
+        {
+          "domain": "google_weather",
+          "name": "Google Weather"
+        }
+      ]
+    }
+  ]
+}

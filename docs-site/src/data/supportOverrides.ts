@@ -1,4 +1,5 @@
 import type { SupportOverride } from "./types";
+import { nativeRecipeSupport } from "./nativeRecipeSupport";
 
 export const supportOverrides = {
   backup: {
@@ -806,4 +807,5 @@ export const supportOverrides = {
       "Mower activity and actions exist in the device model and MQTT adapter; the Husqvarna cloud transport is not implemented.",
     evidence: "SUPPORT.md#device-and-capability-coverage",
   },
+  ...nativeRecipeSupport,
 } as const satisfies Record<string, SupportOverride>;

@@ -58,6 +58,9 @@ pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<Recipe
             .iter()
             .filter_map(|field| extract(field, &payload)),
     );
+    if recipe.auto_map {
+        append_automatic_observations(&mut observations, &payload);
+    }
     Ok(RecipeSample {
         protocol: recipe.domain.clone(),
         manufacturer: recipe.manufacturer.clone(),
@@ -80,6 +83,15 @@ fn request(
         HttpMethod::Post => client.post(url),
     };
     request = match &recipe.auth {
+        AuthRecipe::Auto => {
+            if !target.token.trim().is_empty() {
+                request.bearer_auth(target.token.trim())
+            } else if !target.username.trim().is_empty() {
+                request.basic_auth(target.username.trim(), Some(target.password.trim()))
+            } else {
+                request
+            }
+        }
         AuthRecipe::None | AuthRecipe::Query { .. } => request,
         AuthRecipe::Bearer => request.bearer_auth(target.token.trim()),
         AuthRecipe::Basic => {
@@ -157,6 +169,104 @@ fn json_text(value: &Value) -> Option<String> {
     }
 }
 
+fn append_automatic_observations(output: &mut Vec<ObservedCapability>, payload: &Value) {
+    const MAX_AUTOMATIC_FIELDS: usize = 32;
+    let mut leaves = Vec::new();
+    collect_leaves(payload, "", &mut leaves, MAX_AUTOMATIC_FIELDS * 8);
+    for (key, value) in leaves {
+        if output.len() >= MAX_AUTOMATIC_FIELDS + 1 {
+            break;
+        }
+        let normalized = key.to_ascii_lowercase().replace(['-', ' ', '.'], "_");
+        let Some((kind, unit)) = automatic_kind(&normalized) else {
+            continue;
+        };
+        if output.iter().any(|observation| observation.kind == kind) {
+            continue;
+        }
+        let capability_value = if matches!(kind, crate::domain::CapabilityKind::Connectivity) {
+            json_boolean(value).map(CapabilityValue::Boolean)
+        } else if matches!(
+            kind,
+            crate::domain::CapabilityKind::Enumeration | crate::domain::CapabilityKind::Text
+        ) {
+            json_text(value).map(CapabilityValue::Text)
+        } else {
+            json_number(value).map(CapabilityValue::Number)
+        };
+        if let Some(value) = capability_value {
+            output.push(ObservedCapability {
+                kind,
+                value,
+                unit: unit.map(str::to_owned),
+                writable: false,
+                options: Vec::new(),
+            });
+        }
+    }
+}
+
+fn collect_leaves<'a>(
+    value: &'a Value,
+    key: &str,
+    output: &mut Vec<(String, &'a Value)>,
+    limit: usize,
+) {
+    if output.len() >= limit {
+        return;
+    }
+    match value {
+        Value::Object(values) => {
+            for (child_key, child) in values {
+                collect_leaves(child, child_key, output, limit);
+                if output.len() >= limit {
+                    break;
+                }
+            }
+        }
+        Value::Array(values) => {
+            for child in values.iter().take(8) {
+                collect_leaves(child, key, output, limit);
+                if output.len() >= limit {
+                    break;
+                }
+            }
+        }
+        _ => output.push((key.to_owned(), value)),
+    }
+}
+
+fn automatic_kind(key: &str) -> Option<(crate::domain::CapabilityKind, Option<&'static str>)> {
+    use crate::domain::CapabilityKind;
+    let mapped = match key {
+        "temperature" | "temp" | "air_temperature" | "current_temperature" => {
+            (CapabilityKind::Temperature, Some("°C"))
+        }
+        "humidity" | "relative_humidity" => (CapabilityKind::Humidity, Some("%")),
+        "power" | "power_w" | "active_power" => (CapabilityKind::Power, Some("W")),
+        "energy" | "energy_kwh" | "total_energy" => (CapabilityKind::Energy, Some("kWh")),
+        "battery" | "battery_level" | "battery_percent" => (CapabilityKind::Battery, Some("%")),
+        "voltage" => (CapabilityKind::Voltage, Some("V")),
+        "current" => (CapabilityKind::Current, Some("A")),
+        "co2" | "carbon_dioxide" => (CapabilityKind::CarbonDioxide, Some("ppm")),
+        "pm1" => (CapabilityKind::Pm1, Some("µg/m³")),
+        "pm25" | "pm2_5" => (CapabilityKind::Pm25, Some("µg/m³")),
+        "pm10" => (CapabilityKind::Pm10, Some("µg/m³")),
+        "pressure" | "atmospheric_pressure" => (CapabilityKind::AtmosphericPressure, Some("hPa")),
+        "illuminance" | "lux" => (CapabilityKind::Illuminance, Some("lx")),
+        "signal_strength" | "rssi" => (CapabilityKind::SignalStrength, Some("dBm")),
+        "wind_speed" => (CapabilityKind::WindSpeed, Some("m/s")),
+        "wind_direction" => (CapabilityKind::WindDirection, Some("°")),
+        "uv" | "uv_index" => (CapabilityKind::UvIndex, None),
+        "aqi" | "air_quality_index" => (CapabilityKind::Aqi, None),
+        "status" | "state" => (CapabilityKind::Enumeration, None),
+        "online" | "connected" | "connectivity" => (CapabilityKind::Connectivity, None),
+        "count" | "total" => (CapabilityKind::Count, None),
+        _ => return None,
+    };
+    Some(mapped)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,6 +305,46 @@ mod tests {
         assert_eq!(request.method(), reqwest::Method::POST);
         assert_eq!(request.url().path(), "/transmission/rpc");
         assert!(request.headers().contains_key("authorization"));
+    }
+
+    #[test]
+    fn every_compiled_recipe_builds_a_bounded_request() {
+        let client = Client::new();
+        for recipe in integration_recipes::all() {
+            let mut target = target();
+            target.domain = recipe.domain.clone();
+            let built = request(&client, &target, recipe).unwrap().build().unwrap();
+            assert!(built.url().has_host(), "{} has a host", recipe.domain);
+            assert!(
+                built.url().as_str().len() < 2_500,
+                "{} URL is bounded",
+                recipe.domain
+            );
+        }
+    }
+
+    #[test]
+    fn automatic_mapping_is_typed_bounded_and_deduplicated() {
+        let mut observations = Vec::new();
+        append_automatic_observations(
+            &mut observations,
+            &serde_json::json!({
+                "current_temperature": 21.5,
+                "temperature": 22.0,
+                "humidity": "48",
+                "battery_percent": 91,
+                "status": "online"
+            }),
+        );
+        assert_eq!(observations.len(), 4);
+        assert_eq!(
+            observations
+                .iter()
+                .find(|item| item.kind == crate::domain::CapabilityKind::Humidity)
+                .unwrap()
+                .value,
+            CapabilityValue::Number(48.0)
+        );
     }
 
     #[tokio::test]
