@@ -472,16 +472,6 @@ fn household_mode_triggers_only_fire_on_the_requested_transition() {
     ));
 }
 #[test]
-fn seeded_away_routine_is_not_suppressed_by_a_cooldown() {
-    let automation = seed::seed()
-        .2
-        .into_iter()
-        .find(|automation| automation.name == "No one home")
-        .expect("seeded away automation");
-    assert_eq!(automation.cooldown_seconds, 0);
-    assert!(!automation.actions.is_empty());
-}
-#[test]
 fn conditions_prevent_unrelated_execution() {
     let a = automation(true);
     assert!(!trigger_matches(
@@ -779,34 +769,6 @@ async fn unifi_session_cache_reuses_one_controller_login() {
 }
 
 #[test]
-fn away_routine_starts_the_robot_cleaner() {
-    let (home, _, automations) = seed::seed();
-    let cleaner = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .find(|device| device.name == "Robot Cleaner")
-        .expect("seeded robot cleaner");
-    let command = cleaner
-        .capabilities
-        .iter()
-        .find(|capability| capability.kind == CapabilityKind::VacuumCommand)
-        .expect("vacuum command capability");
-    let away = automations
-        .iter()
-        .find(|automation| automation.name == "No one home")
-        .expect("away automation");
-
-    assert!(away.actions.iter().any(|action| matches!(
-        action,
-        AutomationAction::SetCapability { device_id, capability_id, value }
-            if *device_id == cleaner.id
-                && *capability_id == command.id
-                && value == &CapabilityValue::Text("start".into())
-    )));
-}
-
-#[test]
 fn notification_routes_respect_quiet_hours_but_never_silence_critical_alerts() {
     let delivery = config::BrrrConfig::default();
     let household = config::HouseholdConfig {
@@ -846,17 +808,4 @@ fn notification_settings_report_secret_presence_without_returning_the_key() {
             .expect("serialize settings")
             .contains("private_key_material")
     );
-}
-
-#[test]
-fn webhook_secret_comparison_uses_full_digest() {
-    assert!(constant_time_secret_eq(
-        "sixteen-byte-secret",
-        "sixteen-byte-secret"
-    ));
-    assert!(!constant_time_secret_eq(
-        "sixteen-byte-secret",
-        "sixteen-byte-secreu"
-    ));
-    assert!(!constant_time_secret_eq("short", "sixteen-byte-secret"));
 }

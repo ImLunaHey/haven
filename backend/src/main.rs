@@ -33,8 +33,6 @@ mod storage;
 mod structure_api;
 mod zigbee;
 mod zwave;
-#[cfg(test)]
-use adapter_api::constant_time_secret_eq;
 use arc_swap::ArcSwap;
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,

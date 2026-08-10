@@ -77,7 +77,7 @@ pub(crate) async fn recipe_webhook(
     Ok(StatusCode::ACCEPTED)
 }
 
-pub(crate) fn constant_time_secret_eq(supplied: &str, expected: &str) -> bool {
+fn constant_time_secret_eq(supplied: &str, expected: &str) -> bool {
     use sha2::{Digest, Sha256};
     let supplied = Sha256::digest(supplied.as_bytes());
     let expected = Sha256::digest(expected.as_bytes());
@@ -128,5 +128,23 @@ async fn adapter_command_socket(
             },
             message = input.next() => if message.is_none() { break },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn webhook_secret_comparison_uses_full_digest() {
+        assert!(constant_time_secret_eq(
+            "sixteen-byte-secret",
+            "sixteen-byte-secret"
+        ));
+        assert!(!constant_time_secret_eq(
+            "sixteen-byte-secret",
+            "sixteen-byte-secreu"
+        ));
+        assert!(!constant_time_secret_eq("short", "sixteen-byte-secret"));
     }
 }
