@@ -7,6 +7,7 @@ mod bluetooth;
 mod generic_camera;
 mod homekit;
 mod household;
+mod local_sensors;
 mod matter;
 mod moon;
 mod notifications;
@@ -23,6 +24,7 @@ pub use bluetooth::*;
 pub use generic_camera::*;
 pub use homekit::*;
 pub use household::*;
+pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
 pub use notifications::*;
@@ -313,51 +315,6 @@ pub struct JellyfinConfig {
     pub base_url: String,
     pub api_key: String,
     pub poll_seconds: u64,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
-pub struct LocalSensorConfig {
-    pub enabled: bool,
-    pub poll_seconds: u64,
-    pub uptime: bool,
-    pub local_ip: bool,
-    pub cpu_speed: bool,
-    pub season: bool,
-    pub version: bool,
-    pub season_type: SeasonTrackingType,
-    pub worldclocks: Vec<WorldClockConfig>,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum SeasonTrackingType {
-    Meteorological,
-    Astronomical,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-pub struct WorldClockConfig {
-    pub id: String,
-    pub name: String,
-    pub timezone: String,
-    pub format: String,
-}
-
-impl Default for LocalSensorConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            poll_seconds: 30,
-            uptime: true,
-            local_ip: true,
-            cpu_speed: true,
-            season: true,
-            version: true,
-            season_type: SeasonTrackingType::Meteorological,
-            worldclocks: Vec::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
@@ -798,30 +755,7 @@ impl Config {
         rest::validate(&self.rest, path)?;
         nut::validate(&self.nut, path)?;
         moon::validate(&self.moon, path)?;
-        anyhow::ensure!(
-            (5..=3_600).contains(&self.local_sensors.poll_seconds),
-            "{}: local_sensors.poll_seconds must be between 5 and 3600",
-            path.display()
-        );
-        let mut worldclock_ids = std::collections::HashSet::new();
-        for clock in &self.local_sensors.worldclocks {
-            let safe_id = !clock.id.is_empty()
-                && clock.id.len() <= 80
-                && clock.id.chars().all(|character| {
-                    character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
-                });
-            anyhow::ensure!(
-                safe_id
-                    && worldclock_ids.insert(clock.id.to_ascii_lowercase())
-                    && !clock.name.trim().is_empty()
-                    && clock.name.len() <= 100
-                    && clock.timezone.parse::<chrono_tz::Tz>().is_ok()
-                    && !clock.format.is_empty()
-                    && clock.format.len() <= 100,
-                "{}: world clocks require a unique safe id, name, IANA timezone and bounded format",
-                path.display()
-            );
-        }
+        local_sensors::validate(&self.local_sensors, path)?;
         for schedule in &self.schedules {
             anyhow::ensure!(
                 !schedule.id.trim().is_empty(),
