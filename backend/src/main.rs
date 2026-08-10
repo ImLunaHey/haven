@@ -34,6 +34,7 @@ mod scene_api;
 mod scene_engine;
 mod schedule_runtime;
 mod seed;
+mod service_monitor_runtime;
 mod state;
 mod storage;
 mod structure_api;
@@ -107,6 +108,7 @@ use scene_engine::{
 };
 use schedule_runtime::schedule_engine;
 use serde::{Deserialize, Serialize};
+use service_monitor_runtime::service_monitor_adapter;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use state::{capability_display_name, reconcile_device_observations};
 use std::{
@@ -1312,159 +1314,6 @@ async fn local_sensors_adapter(state: AppState) {
                 }
                 *state.local_sensors_status.write().await = if failures == 0 {
                     "connected"
-                } else {
-                    "degraded"
-                }
-                .into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-}
-
-async fn service_monitor_adapter(state: AppState) {
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .cookie_store(true)
-        .build()
-    {
-        Ok(client) => client,
-        Err(error) => {
-            tracing::error!(%error, "could not create service monitor HTTP client");
-            *state.service_monitor_status.write().await = "error".into();
-            return;
-        }
-    };
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().services.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if changed || !config.enabled {
-            let mut addresses = config
-                .targets
-                .iter()
-                .map(|target| {
-                    format!(
-                        "service:{}:{}",
-                        integrations::service_monitor::domain(target.kind),
-                        target.id
-                    )
-                })
-                .collect::<HashSet<_>>();
-            addresses.extend(
-                config
-                    .recipe_targets
-                    .iter()
-                    .map(|target| format!("service:{}:{}", target.domain.trim(), target.id)),
-            );
-            state.discoveries.write().await.retain(|device| {
-                !device.address.starts_with("service:") || addresses.contains(&device.address)
-            });
-        }
-        if !config.enabled || (config.targets.is_empty() && config.recipe_targets.is_empty()) {
-            *state.service_monitor_status.write().await = "disabled".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let polls = config.targets.iter().map(|target| {
-                    let client = client.clone();
-                    async move {
-                        (
-                            target,
-                            integrations::service_monitor::poll(&client, target).await,
-                        )
-                    }
-                });
-                let mut failures = 0_usize;
-                for (target, result) in futures::future::join_all(polls).await {
-                    match result {
-                        Ok(sample) => {
-                            ingest_observations_with_metadata(
-                                &state,
-                                &format!("service:{}:{}", sample.protocol, target.id),
-                                &target.name,
-                                sample.protocol,
-                                None,
-                                Some(sample.manufacturer.into()),
-                                Some(sample.model.into()),
-                                sample.observations,
-                            )
-                            .await;
-                        }
-                        Err(error) => {
-                            failures += 1;
-                            tracing::warn!(
-                                service_id = %target.id,
-                                domain = integrations::service_monitor::domain(target.kind),
-                                %error,
-                                "service poll failed"
-                            );
-                        }
-                    }
-                }
-                let pollable_recipe_targets = config.recipe_targets.iter().filter(|target| {
-                    crate::integration_recipes::find(target.domain.trim()).is_some_and(|recipe| {
-                        recipe.delivery == crate::integration_recipes::DeliveryKind::Poll
-                    })
-                });
-                let recipe_polls = pollable_recipe_targets.map(|target| {
-                    let client = client.clone();
-                    async move {
-                        (
-                            target,
-                            integrations::recipe_monitor::poll(&client, target).await,
-                        )
-                    }
-                });
-                for (target, result) in futures::future::join_all(recipe_polls).await {
-                    match result {
-                        Ok(sample) => {
-                            ingest_observations_with_metadata(
-                                &state,
-                                &format!("service:{}:{}", sample.protocol, target.id),
-                                &target.name,
-                                &sample.protocol,
-                                None,
-                                Some(sample.manufacturer),
-                                Some(sample.model),
-                                sample.observations,
-                            )
-                            .await;
-                        }
-                        Err(error) => {
-                            failures += 1;
-                            tracing::warn!(
-                                service_id = %target.id,
-                                domain = %target.domain,
-                                %error,
-                                "recipe service poll failed"
-                            );
-                        }
-                    }
-                }
-                let total_targets = config.targets.len()
-                    + config
-                        .recipe_targets
-                        .iter()
-                        .filter(|target| {
-                            crate::integration_recipes::find(target.domain.trim()).is_some_and(
-                                |recipe| {
-                                    recipe.delivery
-                                        == crate::integration_recipes::DeliveryKind::Poll
-                                },
-                            )
-                        })
-                        .count();
-                *state.service_monitor_status.write().await = if failures == 0 {
-                    "connected"
-                } else if failures == total_targets {
-                    "error"
                 } else {
                     "degraded"
                 }
