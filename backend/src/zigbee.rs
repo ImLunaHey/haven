@@ -7,9 +7,9 @@ use std::{
 };
 
 use apis_saltans_coordinator::{
-    Attributes, Binding, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
-    Event as CoordinatorEvent, Joining, Level, LocalNode, Network as CoordinatorNetworkEvent,
-    OnOff, Ota, OtaImage, Zcl,
+    Attributes, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
+    Event as CoordinatorEvent, Joining, Level, Network as CoordinatorNetworkEvent, OnOff, Ota,
+    OtaImage,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -49,7 +49,6 @@ use ota::{
     persist_image as persist_ota_image, validate_size as validate_ota_size,
 };
 mod reporting;
-use reporting::{frame as configure_reporting_frame, specs as reporting_specs};
 
 const ACTOR_CAPACITY: usize = 128;
 const MIN_COMMISSIONING_SECONDS: u64 = 30;
@@ -57,9 +56,7 @@ const MAX_COMMISSIONING_SECONDS: u64 = 254;
 const FORM_NETWORK_CONFIRMATION: &str = "CREATE NEW ZIGBEE NETWORK";
 const RESTORE_NETWORK_CONFIRMATION: &str = "RESTORE ZIGBEE NETWORK";
 const ZIGBEE_ALLIANCE_LINK_KEY: [u8; 16] = *b"ZigBeeAlliance09";
-const HOME_AUTOMATION_PROFILE_ID: u16 = 0x0104;
 const COORDINATOR_ENDPOINT: u8 = 1;
-const REPORTING_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ZigbeeQuirk {
@@ -957,8 +954,7 @@ async fn interview_device(
 
     let reporting_coordinator = coordinator.clone();
     tokio::spawn(async move {
-        configure_device_reporting(&reporting_coordinator, address, endpoints, clusters, quirk)
-            .await;
+        reporting::configure(&reporting_coordinator, address, endpoints, clusters, quirk).await;
     });
 }
 
@@ -1027,118 +1023,6 @@ async fn start_ota_update(
         let _ = service.realtime.send(RealtimeEvent::ZigbeeChanged);
     });
     Ok(())
-}
-
-async fn configure_device_reporting(
-    coordinator: &Coordinator,
-    address: core::FullAddress,
-    endpoints: HashMap<u16, core::Endpoint>,
-    clusters: BTreeSet<u16>,
-    quirk: Option<ZigbeeQuirk>,
-) {
-    let coordinator_ieee = match tokio::time::timeout(
-        REPORTING_REQUEST_TIMEOUT,
-        coordinator.get_ieee_address(),
-    )
-    .await
-    {
-        Ok(Ok(address)) => address,
-        Ok(Err(error)) => {
-            tracing::warn!(%address, %error, "could not read coordinator identity for Zigbee binding");
-            return;
-        }
-        Err(_) => {
-            tracing::warn!(%address, "timed out reading coordinator identity for Zigbee binding");
-            return;
-        }
-    };
-    let Some(source) = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(core::Endpoint::new(
-        COORDINATOR_ENDPOINT,
-    )) else {
-        tracing::error!("configured Zigbee coordinator endpoint is invalid");
-        return;
-    };
-    let Some(network_address) =
-        apis_saltans_hw::aps::apsde::NetworkAddress::new(address.short_id().as_u16())
-    else {
-        tracing::warn!(%address, "joined Zigbee device has an invalid network address");
-        return;
-    };
-    let destination = zdp::Destination::Extended {
-        address: coordinator_ieee,
-        endpoint: core::Endpoint::new(COORDINATOR_ENDPOINT),
-    };
-    let mut bound_clusters = BTreeSet::new();
-
-    for spec in reporting_specs(&clusters, quirk) {
-        let Some(endpoint) = endpoints.get(&spec.cluster).copied() else {
-            continue;
-        };
-        if bound_clusters.insert((endpoint, spec.cluster)) {
-            let Ok(cluster) = core::Cluster::try_from(spec.cluster) else {
-                tracing::debug!(%address, cluster = spec.cluster, "cannot bind an unknown Zigbee cluster");
-                continue;
-            };
-            match tokio::time::timeout(
-                REPORTING_REQUEST_TIMEOUT,
-                coordinator.bind(address, endpoint, cluster, destination),
-            )
-            .await
-            {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => tracing::debug!(
-                    %address,
-                    cluster = spec.cluster,
-                    %error,
-                    "Zigbee device rejected cluster binding"
-                ),
-                Err(_) => tracing::debug!(
-                    %address,
-                    cluster = spec.cluster,
-                    "Zigbee cluster binding timed out"
-                ),
-            }
-        }
-
-        if quirk.is_some_and(|quirk| !quirk.configures_reporting()) {
-            tracing::debug!(%address, ?quirk, "device quirk uses autonomous attribute reporting");
-            continue;
-        }
-
-        let frame = configure_reporting_frame(spec);
-        let request = apis_saltans_hw::aps::apsde::DataRequest::new(
-            apis_saltans_hw::aps::apsde::RequestDestination::Network {
-                address: network_address,
-                endpoint,
-            },
-            HOME_AUTOMATION_PROFILE_ID,
-            spec.cluster,
-            source,
-            frame,
-        )
-        .with_tx_options(apis_saltans_hw::TxOptions::ACKNOWLEDGED_TRANSMISSION);
-        match tokio::time::timeout(REPORTING_REQUEST_TIMEOUT, coordinator.transmit(request)).await {
-            Ok(Ok(())) => tracing::debug!(
-                %address,
-                cluster = spec.cluster,
-                attribute = spec.attribute,
-                "configured Zigbee attribute reporting"
-            ),
-            Ok(Err(error)) => tracing::debug!(
-                %address,
-                cluster = spec.cluster,
-                attribute = spec.attribute,
-                %error,
-                "Zigbee reporting configuration was not accepted"
-            ),
-            Err(_) => tracing::debug!(
-                %address,
-                cluster = spec.cluster,
-                attribute = spec.attribute,
-                "Zigbee reporting configuration timed out"
-            ),
-        }
-    }
 }
 
 async fn read_basic_identity(
