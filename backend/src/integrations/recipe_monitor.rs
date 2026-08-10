@@ -5,7 +5,9 @@ use serde_json::{Map, Value};
 use crate::{
     config::RecipeTargetConfig,
     domain::CapabilityValue,
-    integration_recipes::{self, AuthRecipe, FieldRecipe, FieldValue, HttpMethod, ResponseKind},
+    integration_recipes::{
+        self, AuthRecipe, FieldRecipe, FieldValue, HttpMethod, OperationRecipe, ResponseKind,
+    },
     integrations::ObservedCapability,
 };
 
@@ -22,7 +24,77 @@ pub struct RecipeSample {
 pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<RecipeSample> {
     let recipe = integration_recipes::find(target.domain.trim())
         .with_context(|| format!("unknown integration recipe '{}'", target.domain))?;
-    let initial_request = request(client, target, recipe)?;
+    let payload = execute(
+        client,
+        target,
+        recipe,
+        &recipe.path,
+        recipe.method,
+        recipe.body.as_ref(),
+    )
+    .await?;
+    sample_from_payload(recipe, &payload)
+}
+
+pub async fn command(
+    client: &Client,
+    target: &RecipeTargetConfig,
+    capability: &crate::domain::CapabilityKind,
+    value: &CapabilityValue,
+) -> Result<()> {
+    let recipe = integration_recipes::find(target.domain.trim())
+        .with_context(|| format!("unknown integration recipe '{}'", target.domain))?;
+    let command = recipe
+        .commands
+        .iter()
+        .find(|command| &command.capability == capability)
+        .context("integration capability is not commandable")?;
+    let option = match value {
+        CapabilityValue::Text(value) => value,
+        _ => bail!("integration command must be a text option"),
+    };
+    let operation = command
+        .requests
+        .get(option)
+        .with_context(|| format!("unsupported integration command '{option}'"))?;
+    let payload = execute_operation(client, target, recipe, operation).await?;
+    if let Some(error) = payload.get("error") {
+        bail!("{} rejected the command: {error}", recipe.domain);
+    }
+    if let Some(result) = payload.get("result").and_then(Value::as_str)
+        && result != "success"
+    {
+        bail!("{} rejected the command: {result}", recipe.domain);
+    }
+    Ok(())
+}
+
+async fn execute_operation(
+    client: &Client,
+    target: &RecipeTargetConfig,
+    recipe: &integration_recipes::IntegrationRecipe,
+    operation: &OperationRecipe,
+) -> Result<Value> {
+    execute(
+        client,
+        target,
+        recipe,
+        &operation.path,
+        operation.method,
+        operation.body.as_ref(),
+    )
+    .await
+}
+
+async fn execute(
+    client: &Client,
+    target: &RecipeTargetConfig,
+    recipe: &integration_recipes::IntegrationRecipe,
+    path: &str,
+    method: HttpMethod,
+    body: Option<&Value>,
+) -> Result<Value> {
+    let initial_request = request_parts(client, target, recipe, path, method, body)?;
     let mut response = initial_request
         .send()
         .await
@@ -31,7 +103,7 @@ pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<Recipe
         && response.status() == reqwest::StatusCode::CONFLICT
         && let Some(session) = response.headers().get("X-Transmission-Session-Id").cloned()
     {
-        response = request(client, target, recipe)?
+        response = request_parts(client, target, recipe, path, method, body)?
             .header("X-Transmission-Session-Id", session)
             .send()
             .await
@@ -45,7 +117,7 @@ pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<Recipe
         bail!("integration response exceeded {MAX_RESPONSE_BYTES} bytes");
     }
     let payload = parse_response(recipe.response, &bytes)?;
-    sample_from_payload(recipe, &payload)
+    Ok(payload)
 }
 
 pub fn webhook(target: &RecipeTargetConfig, payload: &Value) -> Result<RecipeSample> {
@@ -77,6 +149,13 @@ fn sample_from_payload(
     if recipe.auto_map {
         append_automatic_observations(&mut observations, payload);
     }
+    observations.extend(recipe.commands.iter().map(|command| ObservedCapability {
+        kind: command.capability.clone(),
+        value: CapabilityValue::Text("ready".into()),
+        unit: None,
+        writable: true,
+        options: command.options.clone(),
+    }));
     Ok(RecipeSample {
         protocol: recipe.domain.clone(),
         manufacturer: recipe.manufacturer.clone(),
@@ -85,19 +164,38 @@ fn sample_from_payload(
     })
 }
 
+#[cfg(test)]
 fn request(
     client: &Client,
     target: &RecipeTargetConfig,
     recipe: &integration_recipes::IntegrationRecipe,
 ) -> Result<RequestBuilder> {
-    let mut url = endpoint(&target.base_url, &recipe.path)?;
+    request_parts(
+        client,
+        target,
+        recipe,
+        &recipe.path,
+        recipe.method,
+        recipe.body.as_ref(),
+    )
+}
+
+fn request_parts(
+    client: &Client,
+    target: &RecipeTargetConfig,
+    recipe: &integration_recipes::IntegrationRecipe,
+    path: &str,
+    method: HttpMethod,
+    body: Option<&Value>,
+) -> Result<RequestBuilder> {
+    let mut url = endpoint(&target.base_url, path)?;
     if let AuthRecipe::Query { name } = &recipe.auth {
         url.query_pairs_mut().append_pair(name, target.token.trim());
     }
     for (name, value) in &recipe.query {
         url.query_pairs_mut().append_pair(name, value);
     }
-    let mut request = match recipe.method {
+    let mut request = match method {
         HttpMethod::Get => client.get(url),
         HttpMethod::Post => client.post(url),
     };
@@ -118,7 +216,7 @@ fn request(
         }
         AuthRecipe::Header { name } => request.header(name, target.token.trim()),
     };
-    if let Some(body) = &recipe.body {
+    if let Some(body) = body {
         request = request.json(body);
     }
     for (name, value) in &recipe.headers {
@@ -505,7 +603,64 @@ mod tests {
         let mut target = target();
         target.base_url = format!("http://{address}");
         let sample = poll(&Client::new(), &target).await.unwrap();
-        assert_eq!(sample.observations.len(), 3);
+        assert_eq!(sample.observations.len(), 4);
+        let command = sample
+            .observations
+            .iter()
+            .find(|observation| observation.kind == crate::domain::CapabilityKind::RemoteCommand)
+            .unwrap();
+        assert!(command.writable);
+        assert_eq!(
+            command.options,
+            ["start_all", "pause_all", "reannounce_all"]
+        );
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn transmission_commands_retry_the_session_challenge() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let mut bytes = vec![0_u8; 4096];
+            let (mut first, _) = listener.accept().await.unwrap();
+            let _ = first.read(&mut bytes).await.unwrap();
+            first
+                .write_all(b"HTTP/1.1 409 Conflict\r\nConnection: close\r\nX-Transmission-Session-Id: command-session\r\nContent-Length: 0\r\n\r\n")
+                .await
+                .unwrap();
+
+            let (mut retry, _) = listener.accept().await.unwrap();
+            let length = retry.read(&mut bytes).await.unwrap();
+            let request = String::from_utf8_lossy(&bytes[..length]);
+            assert!(request.contains("command-session"));
+            assert!(request.contains(r#""method":"torrent-stop""#));
+            let body = r#"{"arguments":{},"result":"success"}"#;
+            retry
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+        });
+
+        let mut target = target();
+        target.base_url = format!("http://{address}");
+        command(
+            &Client::new(),
+            &target,
+            &crate::domain::CapabilityKind::RemoteCommand,
+            &CapabilityValue::Text("pause_all".into()),
+        )
+        .await
+        .unwrap();
         server.await.unwrap();
     }
 }

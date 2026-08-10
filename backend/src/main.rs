@@ -4880,6 +4880,43 @@ async fn dispatch_capability_command(
         record_device_command(s, id, cap, value, source).await;
         return Ok(None);
     }
+    if let Some(protocol) = integration.0.as_deref()
+        && let Some(recipe) = crate::integration_recipes::find(protocol)
+        && recipe
+            .commands
+            .iter()
+            .any(|command| command.capability == integration.2.kind)
+    {
+        let address = integration
+            .1
+            .as_deref()
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+        let target = s
+            .config
+            .load()
+            .services
+            .recipe_targets
+            .iter()
+            .find(|target| {
+                target.domain.trim() == protocol
+                    && format!("service:{protocol}:{}", target.id) == address
+            })
+            .cloned()
+            .ok_or(StatusCode::NOT_FOUND)?;
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .cookie_store(true)
+            .build()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        integrations::recipe_monitor::command(&client, &target, &integration.2.kind, &value)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, protocol, "integration recipe command failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        record_device_command(s, id, cap, value, source).await;
+        return Ok(None);
+    }
     if integration.0.as_deref() == Some("zigbee2mqtt") {
         let publisher = s
             .mqtt_client

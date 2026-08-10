@@ -290,6 +290,11 @@ The shared recipe engine rejects duplicate/invalid domains, bounds responses to 
 caps automatic fields, deduplicates capability kinds and exercises every compiled
 request in Rust tests. Stateful authentication remains a dedicated implementation;
 for example, Transmission handles and retries its required session-ID challenge.
+Provider-specific recipes can also declare bounded typed commands. Transmission
+currently exposes tested start-all, pause-all and reannounce-all commands through
+the same backend capability command and activity pipeline; it remains `Partial`
+until torrent discovery, per-torrent controls, setup and real-daemon verification
+are complete.
 The same catalogue also contains explicit JSON-RPC requests and typed fields for
 Kodi, NZBGet and Lyrion/Squeezebox, plus local camera-server health for motionEye
 and Agent DVR. Cloud recipe targets use their complete provider resource URL so

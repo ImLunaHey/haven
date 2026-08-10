@@ -25,7 +25,7 @@ describe("integration catalogue", () => {
     expect(integrationCatalogue.find(({ domain }) => domain === "jellyfin")?.level).toBe("supported");
     expect(integrationCatalogue.find(({ domain }) => domain === "zwave_js")?.level).toBe("partial");
     expect(integrationCatalogue.find(({ domain }) => domain === "transmission")?.level).toBe(
-      "recipe",
+      "partial",
     );
     expect(integrationCatalogue.find(({ domain }) => domain === "leviton_z_wave")?.level).toBe(
       "protocol",
@@ -47,16 +47,19 @@ describe("integration catalogue", () => {
     const recipeCount =
       recipeCatalogue.recipes.length +
       recipeCatalogue.families.reduce((count, family) => count + family.providers.length, 0);
-    const recipeDomains = [
-      ...recipeCatalogue.recipes.map(({ domain }) => domain),
-      ...recipeCatalogue.families.flatMap((family) =>
-        family.providers.map(({ domain }) => domain),
-      ),
-    ];
+    const providerSpecificDomains = recipeCatalogue.recipes.map(({ domain }) => domain);
+    const genericRecipeDomains = recipeCatalogue.families.flatMap((family) =>
+      family.providers.map(({ domain }) => domain),
+    );
+    const recipeDomains = [...providerSpecificDomains, ...genericRecipeDomains];
     expect(recipeCount).toBeGreaterThanOrEqual(100);
-    for (const domain of recipeDomains) {
+    for (const domain of genericRecipeDomains) {
       const override = Object.entries(supportOverrides).find(([candidate]) => candidate === domain)?.[1];
       expect(override?.level, domain).toBe("recipe");
+    }
+    for (const domain of providerSpecificDomains) {
+      const override = Object.entries(supportOverrides).find(([candidate]) => candidate === domain)?.[1];
+      expect(override?.level, domain).toBe("partial");
     }
     const internalDomains = new Set([
       "analytics",

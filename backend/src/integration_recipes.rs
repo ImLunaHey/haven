@@ -35,7 +35,26 @@ pub struct IntegrationRecipe {
     #[serde(default)]
     pub fields: Vec<FieldRecipe>,
     #[serde(default)]
+    pub commands: Vec<CommandRecipe>,
+    #[serde(default)]
     pub auto_map: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct CommandRecipe {
+    pub capability: CapabilityKind,
+    pub options: Vec<String>,
+    pub requests: BTreeMap<String, OperationRecipe>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct OperationRecipe {
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub method: HttpMethod,
+    #[serde(default)]
+    pub body: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
@@ -140,6 +159,8 @@ struct RecipeFamily {
     delivery: DeliveryKind,
     #[serde(default)]
     fields: Vec<FieldRecipe>,
+    #[serde(default)]
+    commands: Vec<CommandRecipe>,
     #[serde(default = "default_true")]
     auto_map: bool,
     providers: Vec<RecipeProvider>,
@@ -181,6 +202,7 @@ pub fn all() -> &'static [IntegrationRecipe] {
                             response: family.response,
                             delivery: family.delivery,
                             fields: family.fields.clone(),
+                            commands: family.commands.clone(),
                             auto_map: family.auto_map,
                         }),
                 );
@@ -222,6 +244,27 @@ pub fn validate_catalogue() -> Result<()> {
                     "recipe JSON pointer must start with /"
                 );
             }
+        }
+        let mut command_capabilities = Vec::new();
+        for command in &recipe.commands {
+            ensure!(
+                !command_capabilities.contains(&command.capability),
+                "recipe command capabilities must be unique"
+            );
+            command_capabilities.push(command.capability.clone());
+            ensure!(!command.options.is_empty(), "recipe command needs options");
+            let option_set = command.options.iter().collect::<HashSet<_>>();
+            ensure!(
+                option_set.len() == command.options.len()
+                    && command.options.iter().all(|option| {
+                        !option.trim().is_empty() && command.requests.contains_key(option)
+                    })
+                    && command
+                        .requests
+                        .keys()
+                        .all(|option| option_set.contains(option)),
+                "recipe command options and requests must match"
+            );
         }
     }
     Ok(())

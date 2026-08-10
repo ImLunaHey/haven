@@ -17,6 +17,17 @@
       { "pointers": ["/arguments/activeTorrentCount"], "capability": "count" },
       { "pointers": ["/arguments/downloadSpeed"], "capability": "data_rate", "unit": "B/s" },
       { "pointers": ["/arguments/uploadSpeed"], "capability": "data_rate", "unit": "B/s" }
+    ],
+    "commands": [
+      {
+        "capability": "remote_command",
+        "options": ["start_all", "pause_all", "reannounce_all"],
+        "requests": {
+          "start_all": { "path": "transmission/rpc", "method": "post", "body": { "method": "torrent-start" } },
+          "pause_all": { "path": "transmission/rpc", "method": "post", "body": { "method": "torrent-stop" } },
+          "reannounce_all": { "path": "transmission/rpc", "method": "post", "body": { "method": "torrent-reannounce" } }
+        }
+      }
     ]
     },
     {
