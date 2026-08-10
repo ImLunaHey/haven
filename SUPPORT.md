@@ -264,6 +264,12 @@ Native Zigbee exposes live reconnect/report/command diagnostics and includes a 2
 | HomeKit Controller | 🟡 | ✅ | Native in-process HAP controller discovers and pairs HomeKit-over-IP and HomeKit-over-Bluetooth accessories, persists encrypted pairing material, reconnects after restart, imports typed sensor/light/fan/cover/lock/climate capabilities, subscribes to changes and sends commands without Homebridge. Software and contract tests pass; the apartment has no unpaired HAP accessory available for physical certification yet. The implementation uses the controller-side [`hap-controller`](https://docs.rs/hap-controller/latest/hap_controller/) API. |
 | Vendor/cloud integrations | 🟡 | ✅, extensive | Bidirectional authenticated adapter API is stable; individual vendor drivers remain a catalogue programme |
 
+Read-only provider polling and outbound-only notification delivery are useful
+building blocks, but the compatibility catalogue marks them `Partial`. They do not
+become `Supported` until provider-native setup, discovery, realtime behavior and
+applicable commands are implemented and verified. This rule also applies when a
+generic transport can already reach the service.
+
 ### Native API recipe catalogue
 
 Haven compiles HTTP adapter recipes from `backend/src/integration_recipes.json`.

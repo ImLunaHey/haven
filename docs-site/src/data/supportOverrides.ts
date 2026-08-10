@@ -1,7 +1,8 @@
 import type { SupportOverride } from "./types";
+import { integrationLimitations } from "./integrationLimitations";
 import { nativeRecipeSupport } from "./nativeRecipeSupport";
 
-export const supportOverrides = {
+const implementedClaims = {
   backup: {
     level: "supported",
     summary: "Versioned whole-home export and validated restore are built into Haven.",
@@ -809,3 +810,18 @@ export const supportOverrides = {
   },
   ...nativeRecipeSupport,
 } as const satisfies Record<string, SupportOverride>;
+
+export const supportOverrides = Object.fromEntries(
+  Object.entries(implementedClaims).map(([domain, claim]): [string, SupportOverride] => {
+    const limitation = integrationLimitations.get(domain);
+    if (!limitation || claim.level !== "supported") return [domain, claim];
+    return [
+      domain,
+      {
+        ...claim,
+        level: "partial",
+        summary: `${claim.summary} ${limitation}`,
+      },
+    ];
+  }),
+) satisfies Record<string, SupportOverride>;

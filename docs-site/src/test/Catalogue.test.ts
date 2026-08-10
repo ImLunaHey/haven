@@ -35,6 +35,14 @@ describe("integration catalogue", () => {
     );
   });
 
+  it("does not call read-only monitors or outbound-only routes fully supported", () => {
+    for (const domain of ["sonarr", "met", "tibber", "discord", "telegram_bot"]) {
+      const integration = integrationCatalogue.find((candidate) => candidate.domain === domain);
+      expect(integration?.level, domain).toBe("partial");
+      expect(integration?.supportSummary, domain).toMatch(/not complete/i);
+    }
+  });
+
   it("never promotes generic recipe coverage to supported", () => {
     const recipeCount =
       recipeCatalogue.recipes.length +
