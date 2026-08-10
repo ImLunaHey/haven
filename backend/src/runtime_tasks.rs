@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    automation_runtime::resume_pending_automations,
+    automation_recovery::resume_pending_automations,
     automation_transition_runtime::{StateTransition, automation_engine},
     availability_runtime::availability_monitor,
     bluetooth_runtime::{bluetooth_gatt_supervisor, bluetooth_scanner},

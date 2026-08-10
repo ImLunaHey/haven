@@ -31,21 +31,43 @@ pub(crate) async fn run_automation(
 
 pub(crate) async fn dispatch_automation(s: &AppState, a: &Automation, trigger: &str, reason: &str) {
     let run_token = Uuid::new_v4();
-    let run_lock = {
-        let mut locks = s.automation_run_locks.lock().await;
-        locks
-            .entry(a.id)
-            .or_insert_with(|| Arc::new(Mutex::new(())))
-            .clone()
-    };
-    match a.policy.execution_mode {
+    let run_lock = automation_run_lock(s, a.id).await;
+    if !admit_automation_run(s, a, run_token, trigger).await {
+        return;
+    }
+    let pending = pending_execution(a, run_token, trigger, reason);
+    checkpoint_new_run(s, &pending).await;
+
+    let _run_guard = run_lock.lock().await;
+    if !activate_locked_run(s, &pending).await {
+        return;
+    }
+    execute_automation_run(s, pending, run_token).await;
+    clear_active_run(s, a.id, run_token).await;
+}
+
+async fn automation_run_lock(state: &AppState, automation_id: Uuid) -> Arc<Mutex<()>> {
+    let mut locks = state.automation_run_locks.lock().await;
+    locks
+        .entry(automation_id)
+        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .clone()
+}
+
+async fn admit_automation_run(
+    state: &AppState,
+    automation: &Automation,
+    run_token: Uuid,
+    trigger: &str,
+) -> bool {
+    match automation.policy.execution_mode {
         AutomationExecutionMode::Single => {
-            let mut active = s.automation_run_tokens.lock().await;
-            if active.contains_key(&a.id) {
+            let mut active = state.automation_run_tokens.lock().await;
+            if active.contains_key(&automation.id) {
                 drop(active);
                 record_run(
-                    s,
-                    a,
+                    state,
+                    automation,
                     AutomationRunCompletion {
                         id: Uuid::new_v4(),
                         trigger: trigger.into(),
@@ -56,19 +78,31 @@ pub(crate) async fn dispatch_automation(s: &AppState, a: &Automation, trigger: &
                     },
                 )
                 .await;
-                return;
+                return false;
             }
-            active.insert(a.id, run_token);
+            active.insert(automation.id, run_token);
         }
         AutomationExecutionMode::Restart => {
-            s.automation_run_tokens.lock().await.insert(a.id, run_token);
+            state
+                .automation_run_tokens
+                .lock()
+                .await
+                .insert(automation.id, run_token);
         }
         AutomationExecutionMode::Queued => {}
     }
+    true
+}
 
-    let pending = storage::PendingAutomationExecution {
+fn pending_execution(
+    automation: &Automation,
+    run_token: Uuid,
+    trigger: &str,
+    reason: &str,
+) -> storage::PendingAutomationExecution {
+    storage::PendingAutomationExecution {
         id: run_token,
-        automation: a.clone(),
+        automation: automation.clone(),
         trigger: trigger.into(),
         reason: reason.into(),
         started_at: Utc::now(),
@@ -76,63 +110,72 @@ pub(crate) async fn dispatch_automation(s: &AppState, a: &Automation, trigger: &
         resume_at: None,
         actions_executed: 0,
         errors: Vec::new(),
-    };
-    upsert_pending_automation(s, pending.clone()).await;
+    }
+}
+
+async fn checkpoint_new_run(state: &AppState, pending: &storage::PendingAutomationExecution) {
+    upsert_pending_automation(state, pending.clone()).await;
     record_run_started(
-        s,
-        &pending,
-        if a.policy.execution_mode == AutomationExecutionMode::Queued {
+        state,
+        pending,
+        if pending.automation.policy.execution_mode == AutomationExecutionMode::Queued {
             "queued"
         } else {
             "running"
         },
     )
     .await;
-    persist_platform_now(s).await;
+    persist_platform_now(state).await;
+}
 
-    let _run_guard = run_lock.lock().await;
-    if a.policy.execution_mode == AutomationExecutionMode::Queued {
-        s.automation_run_tokens.lock().await.insert(a.id, run_token);
-        record_run_started(s, &pending, "running").await;
-    } else if !automation_run_is_current(s, a.id, run_token).await {
+async fn activate_locked_run(
+    state: &AppState,
+    pending: &storage::PendingAutomationExecution,
+) -> bool {
+    let automation = &pending.automation;
+    if automation.policy.execution_mode == AutomationExecutionMode::Queued {
+        state
+            .automation_run_tokens
+            .lock()
+            .await
+            .insert(automation.id, pending.id);
+        record_run_started(state, pending, "running").await;
+    } else if !automation_run_is_current(state, automation.id, pending.id).await {
         record_run(
-            s,
-            a,
+            state,
+            automation,
             AutomationRunCompletion {
-                id: run_token,
-                trigger: trigger.into(),
-                started_at: Utc::now(),
+                id: pending.id,
+                trigger: pending.trigger.clone(),
+                started_at: pending.started_at,
                 actions_executed: 0,
                 errors: vec!["a newer run replaced this one".into()],
                 status_override: Some("cancelled"),
             },
         )
         .await;
-        remove_pending_automation(s, run_token).await;
-        persist_platform_now(s).await;
-        return;
+        remove_pending_automation(state, pending.id).await;
+        persist_platform_now(state).await;
+        return false;
     }
+    true
+}
 
-    execute_automation_run(s, pending, run_token).await;
-    let mut active = s.automation_run_tokens.lock().await;
-    if active.get(&a.id) == Some(&run_token) {
-        active.remove(&a.id);
+async fn clear_active_run(state: &AppState, automation_id: Uuid, run_token: Uuid) {
+    let mut active = state.automation_run_tokens.lock().await;
+    if active.get(&automation_id) == Some(&run_token) {
+        active.remove(&automation_id);
     }
 }
 
-async fn execute_automation_run(
-    s: &AppState,
+pub(crate) async fn execute_automation_run(
+    state: &AppState,
     mut pending: storage::PendingAutomationExecution,
     run_token: Uuid,
 ) {
     let automation = pending.automation.clone();
-    let elapsed_seconds = (Utc::now() - pending.started_at).num_seconds().max(0) as u64;
-    let remaining_runtime = automation
-        .policy
-        .max_runtime_seconds
-        .saturating_sub(elapsed_seconds);
-    let deadline = Instant::now() + std::time::Duration::from_secs(remaining_runtime);
-    if let Some(current) = s
+    let deadline = automation_deadline(&pending);
+    if let Some(current) = state
         .automations
         .write()
         .await
@@ -143,75 +186,123 @@ async fn execute_automation_run(
     }
     let mut status_override = None;
     while pending.next_action_index < automation.actions.len() {
-        let index = pending.next_action_index;
-        if !automation_run_is_current(s, automation.id, run_token).await {
-            pending.errors.push("a newer run replaced this one".into());
-            status_override = Some("cancelled");
-            break;
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            pending.errors.push("maximum runtime expired".into());
-            status_override = Some("timed_out");
-            break;
-        }
-        let action = automation.actions[index].clone();
-        if pending.resume_at.is_none() {
-            pending.resume_at = match &action {
-                AutomationAction::Delay { seconds } => {
-                    Some(Utc::now() + Duration::seconds(*seconds as i64))
-                }
-                AutomationAction::WaitUntil {
-                    timeout_seconds, ..
-                } => Some(Utc::now() + Duration::seconds(*timeout_seconds as i64)),
-                _ => None,
-            };
-            upsert_pending_automation(s, pending.clone()).await;
-            persist_platform_now(s).await;
-        }
-        let effective_action = action_with_remaining_deadline(&action, pending.resume_at);
-        let result = tokio::time::timeout(
-            remaining,
-            execute_action_with_retry(
-                s,
-                &automation,
-                &effective_action,
-                &pending.reason,
-                run_token,
-            ),
-        )
-        .await;
-        match result {
-            Ok(Ok(())) => {
-                pending.actions_executed += 1;
-                pending.next_action_index += 1;
-                pending.resume_at = None;
-            }
-            Ok(Err(AutomationActionError::Cancelled)) => {
-                pending.errors.push("a newer run replaced this one".into());
-                status_override = Some("cancelled");
-            }
-            Ok(Err(AutomationActionError::Failed(status))) => {
-                pending
-                    .errors
-                    .push(format!("action {} failed with {status}", index + 1));
-                pending.next_action_index += 1;
-                pending.resume_at = None;
-            }
-            Err(_) => {
-                pending
-                    .errors
-                    .push(format!("action {} exceeded the maximum runtime", index + 1));
-                status_override = Some("timed_out");
-            }
-        }
-        upsert_pending_automation(s, pending.clone()).await;
-        persist_platform_now(s).await;
+        status_override =
+            execute_next_action(state, &automation, &mut pending, run_token, deadline).await;
         if status_override.is_some() {
             break;
         }
     }
-    let _ = s.tx.send(RealtimeEvent::AutomationTriggered {
+    complete_automation_run(state, automation, pending, status_override).await;
+}
+
+fn automation_deadline(pending: &storage::PendingAutomationExecution) -> Instant {
+    let elapsed_seconds = (Utc::now() - pending.started_at).num_seconds().max(0) as u64;
+    let remaining = pending
+        .automation
+        .policy
+        .max_runtime_seconds
+        .saturating_sub(elapsed_seconds);
+    Instant::now() + std::time::Duration::from_secs(remaining)
+}
+
+async fn execute_next_action(
+    state: &AppState,
+    automation: &Automation,
+    pending: &mut storage::PendingAutomationExecution,
+    run_token: Uuid,
+    deadline: Instant,
+) -> Option<&'static str> {
+    if !automation_run_is_current(state, automation.id, run_token).await {
+        pending.errors.push("a newer run replaced this one".into());
+        return Some("cancelled");
+    }
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        pending.errors.push("maximum runtime expired".into());
+        return Some("timed_out");
+    }
+    let index = pending.next_action_index;
+    let action = automation.actions[index].clone();
+    checkpoint_action_deadline(state, pending, &action).await;
+    let effective_action = action_with_remaining_deadline(&action, pending.resume_at);
+    let result = tokio::time::timeout(
+        remaining,
+        execute_action_with_retry(
+            state,
+            automation,
+            &effective_action,
+            &pending.reason,
+            run_token,
+        ),
+    )
+    .await;
+    let status = apply_action_result(pending, index, result);
+    upsert_pending_automation(state, pending.clone()).await;
+    persist_platform_now(state).await;
+    status
+}
+
+async fn checkpoint_action_deadline(
+    state: &AppState,
+    pending: &mut storage::PendingAutomationExecution,
+    action: &AutomationAction,
+) {
+    if pending.resume_at.is_some() {
+        return;
+    }
+    pending.resume_at = match action {
+        AutomationAction::Delay { seconds } => {
+            Some(Utc::now() + Duration::seconds(*seconds as i64))
+        }
+        AutomationAction::WaitUntil {
+            timeout_seconds, ..
+        } => Some(Utc::now() + Duration::seconds(*timeout_seconds as i64)),
+        _ => None,
+    };
+    upsert_pending_automation(state, pending.clone()).await;
+    persist_platform_now(state).await;
+}
+
+fn apply_action_result(
+    pending: &mut storage::PendingAutomationExecution,
+    index: usize,
+    result: Result<Result<(), AutomationActionError>, tokio::time::error::Elapsed>,
+) -> Option<&'static str> {
+    match result {
+        Ok(Ok(())) => {
+            pending.actions_executed += 1;
+            pending.next_action_index += 1;
+            pending.resume_at = None;
+            None
+        }
+        Ok(Err(AutomationActionError::Cancelled)) => {
+            pending.errors.push("a newer run replaced this one".into());
+            Some("cancelled")
+        }
+        Ok(Err(AutomationActionError::Failed(status))) => {
+            pending
+                .errors
+                .push(format!("action {} failed with {status}", index + 1));
+            pending.next_action_index += 1;
+            pending.resume_at = None;
+            None
+        }
+        Err(_) => {
+            pending
+                .errors
+                .push(format!("action {} exceeded the maximum runtime", index + 1));
+            Some("timed_out")
+        }
+    }
+}
+
+async fn complete_automation_run(
+    state: &AppState,
+    automation: Automation,
+    pending: storage::PendingAutomationExecution,
+    status_override: Option<&'static str>,
+) {
+    let _ = state.tx.send(RealtimeEvent::AutomationTriggered {
         automation_id: automation.id,
         name: automation.name.clone(),
     });
@@ -228,7 +319,7 @@ async fn execute_automation_run(
         )
     };
     record_activity(
-        s,
+        state,
         "automation",
         format!("{} ran", automation.name),
         pending.reason.clone(),
@@ -236,7 +327,7 @@ async fn execute_automation_run(
     )
     .await;
     record_run(
-        s,
+        state,
         &automation,
         AutomationRunCompletion {
             id: pending.id,
@@ -248,107 +339,6 @@ async fn execute_automation_run(
         },
     )
     .await;
-    remove_pending_automation(s, pending.id).await;
-    persist_platform_now(s).await;
-}
-
-pub(crate) async fn resume_pending_automations(s: AppState) {
-    let mut grouped = HashMap::<Uuid, Vec<storage::PendingAutomationExecution>>::new();
-    for execution in s.pending_automations.read().await.iter().cloned() {
-        grouped
-            .entry(execution.automation.id)
-            .or_default()
-            .push(execution);
-    }
-    for mut executions in grouped.into_values() {
-        executions.sort_by_key(|execution| execution.started_at);
-        let mode = executions
-            .last()
-            .map(|execution| execution.automation.policy.execution_mode.clone());
-        match mode {
-            Some(AutomationExecutionMode::Queued) => {
-                let state = s.clone();
-                tokio::spawn(async move {
-                    for execution in executions {
-                        resume_pending_automation(&state, execution).await;
-                    }
-                });
-            }
-            Some(AutomationExecutionMode::Restart) => {
-                if let Some(latest) = executions.pop() {
-                    for superseded in executions {
-                        record_run(
-                            &s,
-                            &superseded.automation,
-                            AutomationRunCompletion {
-                                id: superseded.id,
-                                trigger: superseded.trigger,
-                                started_at: superseded.started_at,
-                                actions_executed: superseded.actions_executed,
-                                errors: vec!["a newer run replaced this one during restart".into()],
-                                status_override: Some("cancelled"),
-                            },
-                        )
-                        .await;
-                        remove_pending_automation(&s, superseded.id).await;
-                    }
-                    let state = s.clone();
-                    tokio::spawn(async move {
-                        resume_pending_automation(&state, latest).await;
-                    });
-                }
-            }
-            Some(AutomationExecutionMode::Single) => {
-                if let Some(first) = executions.first().cloned() {
-                    for duplicate in executions.into_iter().skip(1) {
-                        record_run(
-                            &s,
-                            &duplicate.automation,
-                            AutomationRunCompletion {
-                                id: duplicate.id,
-                                trigger: duplicate.trigger,
-                                started_at: duplicate.started_at,
-                                actions_executed: duplicate.actions_executed,
-                                errors: vec![
-                                    "another run was already active during restart".into(),
-                                ],
-                                status_override: Some("skipped"),
-                            },
-                        )
-                        .await;
-                        remove_pending_automation(&s, duplicate.id).await;
-                    }
-                    let state = s.clone();
-                    tokio::spawn(async move {
-                        resume_pending_automation(&state, first).await;
-                    });
-                }
-            }
-            None => {}
-        }
-    }
-    persist_platform_now(&s).await;
-}
-
-async fn resume_pending_automation(s: &AppState, pending: storage::PendingAutomationExecution) {
-    let automation_id = pending.automation.id;
-    let run_token = pending.id;
-    let run_lock = {
-        let mut locks = s.automation_run_locks.lock().await;
-        locks
-            .entry(automation_id)
-            .or_insert_with(|| Arc::new(Mutex::new(())))
-            .clone()
-    };
-    let _run_guard = run_lock.lock().await;
-    s.automation_run_tokens
-        .lock()
-        .await
-        .insert(automation_id, run_token);
-    record_run_started(s, &pending, "running").await;
-    execute_automation_run(s, pending, run_token).await;
-    let mut active = s.automation_run_tokens.lock().await;
-    if active.get(&automation_id) == Some(&run_token) {
-        active.remove(&automation_id);
-    }
+    remove_pending_automation(state, pending.id).await;
+    persist_platform_now(state).await;
 }

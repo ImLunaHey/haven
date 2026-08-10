@@ -9,6 +9,7 @@ mod automation_actions;
 mod automation_api;
 mod automation_catalog;
 mod automation_conditions;
+mod automation_recovery;
 mod automation_runs;
 mod automation_runtime;
 mod automation_transition_runtime;
