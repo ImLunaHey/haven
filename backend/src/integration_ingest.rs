@@ -1,4 +1,5 @@
 use crate::availability_runtime::record_availability_event;
+use crate::state_engine::apply_event;
 use crate::*;
 
 pub(crate) async fn zigbee_observation_engine(

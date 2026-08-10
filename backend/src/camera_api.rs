@@ -1,4 +1,5 @@
 use crate::media_api::safe_jellyfin_id;
+use crate::state_engine::apply_event;
 use crate::unifi_client::shared_authenticated_client;
 use crate::virtual_runtime::device_is_virtual;
 use crate::*;

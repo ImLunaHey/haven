@@ -1,7 +1,8 @@
 use crate::{
     AppState,
     domain::{CapabilityValue, DeviceTimelineEvent, RealtimeEvent},
-    persist_device_timeline, record_activity,
+    record_activity,
+    state_engine::persist_device_timeline,
 };
 use chrono::{DateTime, Duration, Utc};
 use uuid::Uuid;

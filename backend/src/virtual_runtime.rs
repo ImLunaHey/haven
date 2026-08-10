@@ -1,7 +1,8 @@
 use crate::{
-    AppState, apply_event,
+    AppState,
     domain::{CapabilityKind, CapabilityValue, Device, EnergyRole},
     energy::{capability_number, power_in_watts},
+    state_engine::apply_event,
 };
 use uuid::Uuid;
 

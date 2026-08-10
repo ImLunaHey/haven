@@ -1,7 +1,8 @@
 use crate::{
-    AppState, apply_event, capability_values_equal,
+    AppState,
     domain::{CapabilityKind, CapabilityValue, HelperKind},
     helpers,
+    state_engine::{apply_event, capability_values_equal},
 };
 use std::collections::HashMap;
 use uuid::Uuid;

@@ -49,6 +49,7 @@ mod schedule_runtime;
 mod seed;
 mod service_monitor_runtime;
 mod state;
+mod state_engine;
 mod storage;
 mod structure_api;
 mod system_monitor_runtime;
@@ -69,8 +70,7 @@ use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
 use automation_runtime::{
-    create_notification, persist_platform_now, resume_pending_automations,
-    store_internal_notification,
+    persist_platform_now, resume_pending_automations, store_internal_notification,
 };
 use automation_transition_runtime::{StateTransition, automation_engine};
 use automation_trigger_policy::AutomationTriggerMemory;
@@ -133,6 +133,7 @@ use serde::{Deserialize, Serialize};
 use service_monitor_runtime::service_monitor_adapter;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use state::{capability_display_name, reconcile_device_observations};
+use state_engine::{ControllerCommand, controller_command_engine};
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
     path::PathBuf,
@@ -220,11 +221,6 @@ struct AppState {
     zwave: zwave::ZWaveService,
 }
 
-struct ControllerCommand {
-    device_id: Uuid,
-    capability_id: Uuid,
-    value: bool,
-}
 #[derive(Clone)]
 struct AuthSession {
     username: String,
@@ -735,301 +731,5 @@ async fn socket_task(socket: WebSocket, mut rx: broadcast::Receiver<RealtimeEven
     let (mut out, mut input) = socket.split();
     loop {
         tokio::select! {Ok(event)=rx.recv()=>if let Ok(text)=serde_json::to_string(&event)&&out.send(Message::Text(text.into())).await.is_err(){break},msg=input.next()=>if msg.is_none(){break}}
-    }
-}
-pub(crate) async fn apply_event(
-    s: &AppState,
-    device_id: Uuid,
-    capability_id: Uuid,
-    value: CapabilityValue,
-    source: &str,
-) -> Result<DeviceEvent, StatusCode> {
-    let first = apply_event_once(s, device_id, capability_id, value, source).await?;
-    let mut changed = VecDeque::from([capability_id]);
-    let mut applied = 0usize;
-    while let Some(source_id) = changed.pop_front() {
-        if applied >= 64 {
-            tracing::warn!("derived helper update limit reached");
-            break;
-        }
-        for (derived_device, derived_capability, derived_value) in
-            calculated_helper_updates(s, source_id).await
-        {
-            let behavior = helper_behavior(s, derived_device).await;
-            apply_event_once(
-                s,
-                derived_device,
-                derived_capability,
-                derived_value.clone(),
-                "helper",
-            )
-            .await?;
-            changed.push_back(derived_capability);
-            applied += 1;
-            if let Some((HelperKind::Alert, _, name)) = behavior.as_ref()
-                && derived_value.boolean() == Some(true)
-            {
-                create_notification(s, format!("{name} is active.")).await;
-            }
-            if let Some((kind, Some(actuator_capability_id), _)) = behavior
-                && matches!(
-                    kind,
-                    HelperKind::GenericThermostat | HelperKind::GenericHygrostat
-                )
-                && let Some(active) = derived_value.boolean()
-                && let Some(actuator_device_id) =
-                    capability_device_id(s, actuator_capability_id).await
-            {
-                let _ = s.controller_tx.send(ControllerCommand {
-                    device_id: actuator_device_id,
-                    capability_id: actuator_capability_id,
-                    value: active,
-                });
-            }
-        }
-    }
-    Ok(first)
-}
-
-async fn controller_command_engine(
-    state: AppState,
-    mut commands: mpsc::UnboundedReceiver<ControllerCommand>,
-) {
-    while let Some(command) = commands.recv().await {
-        if let Err(status) = dispatch_capability_command(
-            &state,
-            command.device_id,
-            command.capability_id,
-            CapabilityValue::Boolean(command.value),
-            "helper_controller",
-        )
-        .await
-        {
-            tracing::warn!(%status, capability_id = %command.capability_id, "helper controller command failed");
-        }
-    }
-}
-
-async fn helper_behavior(
-    state: &AppState,
-    device_id: Uuid,
-) -> Option<(HelperKind, Option<Uuid>, String)> {
-    state
-        .home
-        .read()
-        .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .find(|device| device.id == device_id)
-        .and_then(|device| {
-            device.metadata.helper.as_ref().map(|helper| {
-                (
-                    helper.kind,
-                    helper.actuator_capability_id,
-                    device.name.clone(),
-                )
-            })
-        })
-}
-
-async fn capability_device_id(state: &AppState, capability_id: Uuid) -> Option<Uuid> {
-    state
-        .home
-        .read()
-        .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .find(|device| {
-            device
-                .capabilities
-                .iter()
-                .any(|capability| capability.id == capability_id)
-        })
-        .map(|device| device.id)
-}
-
-async fn calculated_helper_updates(
-    state: &AppState,
-    changed_capability_id: Uuid,
-) -> Vec<(Uuid, Uuid, CapabilityValue)> {
-    let home = state.home.read().await;
-    let current = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .flat_map(|device| &device.capabilities)
-        .map(|capability| (capability.id, capability.value.clone()))
-        .collect::<HashMap<_, _>>();
-    let candidates = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .filter_map(|device| {
-            let definition = device.metadata.helper.as_ref()?;
-            definition
-                .source_capability_ids
-                .contains(&changed_capability_id)
-                .then(|| {
-                    let capability = definition
-                        .output_capability_id
-                        .and_then(|id| {
-                            device
-                                .capabilities
-                                .iter()
-                                .find(|capability| capability.id == id)
-                        })
-                        .or_else(|| device.capabilities.first())?;
-                    Some((
-                        device.id,
-                        capability.id,
-                        capability.value.clone(),
-                        definition.clone(),
-                    ))
-                })?
-        })
-        .collect::<Vec<_>>();
-    drop(home);
-    if candidates.is_empty() {
-        return vec![];
-    }
-    let wanted = candidates
-        .iter()
-        .flat_map(|(_, _, _, definition)| &definition.source_capability_ids)
-        .copied()
-        .collect::<HashSet<_>>();
-    let mut history = HashMap::<Uuid, Vec<helpers::Observation>>::new();
-    for point in state.history.read().await.iter() {
-        if wanted.contains(&point.capability_id) {
-            history
-                .entry(point.capability_id)
-                .or_default()
-                .push(helpers::Observation {
-                    timestamp: point.timestamp,
-                    value: point.value,
-                });
-        }
-    }
-    candidates
-        .into_iter()
-        .filter_map(|(device_id, capability_id, previous, definition)| {
-            let next = helpers::evaluate(&definition, &current, &history)?;
-            (!capability_values_equal(&previous, &next)).then_some((device_id, capability_id, next))
-        })
-        .collect()
-}
-
-pub(crate) fn capability_values_equal(left: &CapabilityValue, right: &CapabilityValue) -> bool {
-    match (left, right) {
-        (CapabilityValue::Number(left), CapabilityValue::Number(right)) => {
-            (left - right).abs() < 0.000_001
-        }
-        _ => left == right,
-    }
-}
-
-async fn apply_event_once(
-    s: &AppState,
-    device_id: Uuid,
-    capability_id: Uuid,
-    value: CapabilityValue,
-    source: &str,
-) -> Result<DeviceEvent, StatusCode> {
-    let event = DeviceEvent {
-        event_id: Uuid::new_v4(),
-        device_id,
-        capability_id,
-        value: value.clone(),
-        timestamp: Utc::now(),
-        source: source.into(),
-    };
-    let mut home = s.home.write().await;
-    let cap = home
-        .rooms
-        .iter_mut()
-        .flat_map(|r| &mut r.devices)
-        .find(|d| d.id == device_id)
-        .and_then(|d| d.capabilities.iter_mut().find(|c| c.id == capability_id))
-        .ok_or(StatusCode::NOT_FOUND)?;
-    if !cap.accepts(&value) {
-        return Err(StatusCode::UNPROCESSABLE_ENTITY);
-    }
-    let previous = cap.value.clone();
-    cap.value = value.clone();
-    drop(home);
-    let history_value = value
-        .number()
-        .or_else(|| value.boolean().map(|value| if value { 1.0 } else { 0.0 }));
-    if let Some(v) = history_value {
-        let mut h = s.history.write().await;
-        if h.len() >= 10000 {
-            h.pop_front();
-        }
-        h.push_back(HistoryPoint {
-            capability_id,
-            timestamp: event.timestamp,
-            value: v,
-        });
-    }
-    persist_device_timeline(
-        s,
-        DeviceTimelineEvent {
-            id: event.event_id,
-            device_id: event.device_id,
-            event_type: "device_state_changed".into(),
-            capability_id: Some(event.capability_id),
-            capability_name: None,
-            value: Some(event.value.clone()),
-            source: event.source.clone(),
-            timestamp: event.timestamp,
-        },
-    )
-    .await;
-    if let Some(pool) = &s.pool
-        && let Some(number) = history_value
-        && let Err(error) = sqlx::query("INSERT INTO sensor_history (capability_id,recorded_at,value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
-            .bind(event.capability_id).bind(event.timestamp).bind(number).execute(pool).await {
-        tracing::warn!(%error, "history persistence failed");
-    }
-    let _ = s.tx.send(RealtimeEvent::StateChanged {
-        event: event.clone(),
-    });
-    let _ = s.automation_tx.send(StateTransition {
-        capability_id,
-        previous,
-        current: value,
-    });
-    Ok(event)
-}
-
-pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimelineEvent) {
-    {
-        let mut events = state.device_events.write().await;
-        if events.len() >= 1000 {
-            events.pop_front();
-        }
-        events.push_back(event.clone());
-    }
-    if let Some(pool) = &state.pool {
-        let value = event
-            .value
-            .as_ref()
-            .and_then(|value| serde_json::to_value(value).ok());
-        if let Err(error) = sqlx::query(
-            "INSERT INTO events (id,event_type,device_id,capability_id,value,source,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING",
-        )
-        .bind(event.id)
-        .bind(&event.event_type)
-        .bind(event.device_id)
-        .bind(event.capability_id)
-        .bind(value)
-        .bind(&event.source)
-        .bind(event.timestamp)
-        .execute(pool)
-        .await
-        {
-            tracing::warn!(%error, "device timeline persistence failed");
-        }
     }
 }
