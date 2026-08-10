@@ -1,5 +1,6 @@
 use crate::{
     AppState,
+    activity_runtime::record_activity,
     availability_runtime::record_availability_event,
     camera_event_runtime::reconcile_camera_events,
     domain::{
@@ -8,7 +9,6 @@ use crate::{
     },
     energy::PoeEnergyLoad,
     integrations::unifi::PoeReading,
-    record_activity,
     state_engine::apply_event,
     unifi_snapshot::{UnifiSnapshot, fetch_shared_snapshot},
 };

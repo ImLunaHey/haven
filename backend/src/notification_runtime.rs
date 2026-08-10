@@ -1,7 +1,6 @@
 use crate::{
-    AppState, config, domain::NotificationDeliverySettings,
-    domain::UpdateNotificationDeliveryInput, integrations, record_activity,
-    store_internal_notification,
+    AppState, activity_runtime::record_activity, config, domain::NotificationDeliverySettings,
+    domain::UpdateNotificationDeliveryInput, integrations, store_internal_notification,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{Duration, Timelike, Utc};

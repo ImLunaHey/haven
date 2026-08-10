@@ -1,4 +1,4 @@
-use crate::*;
+use crate::{activity_runtime::record_activity, *};
 
 pub(crate) async fn activate_scene(
     State(s): State<AppState>,

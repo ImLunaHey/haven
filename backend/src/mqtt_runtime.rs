@@ -1,5 +1,5 @@
 use crate::availability_runtime::record_availability_event;
-use crate::*;
+use crate::{activity_runtime::record_activity, *};
 
 pub(crate) async fn mqtt_adapter(s: AppState) {
     loop {

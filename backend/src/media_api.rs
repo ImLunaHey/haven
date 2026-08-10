@@ -1,4 +1,4 @@
-use crate::{jellyfin_runtime::fetch_overview, *};
+use crate::{activity_runtime::record_activity, jellyfin_runtime::fetch_overview, *};
 
 pub(crate) async fn media(State(s): State<AppState>) -> Json<MediaOverview> {
     Json(s.media.read().await.clone())

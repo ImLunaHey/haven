@@ -1,4 +1,4 @@
-use crate::*;
+use crate::{activity_runtime::record_activity, *};
 
 pub(crate) async fn device_automation_suggestions(
     State(state): State<AppState>,

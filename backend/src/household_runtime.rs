@@ -3,13 +3,14 @@ use crate::household_presence::{
     quiet_period_label,
 };
 use crate::{
-    AppState, config,
+    AppState,
+    activity_runtime::record_activity,
+    config,
     domain::{
         CapabilityKind, CapabilityValue, HouseholdContext, HouseholdMode, PersonPresence,
         PersonPresenceState, RealtimeEvent,
     },
     household_automation_runtime::evaluate_household_mode_transition,
-    record_activity,
 };
 use chrono::{DateTime, Timelike, Utc};
 use std::collections::HashMap;
