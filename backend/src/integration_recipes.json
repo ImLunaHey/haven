@@ -2916,8 +2916,8 @@
           "name": "IntesisHome"
         },
         {
-          "domain": "ios",
-          "name": "Home Assistant iOS"
+          "domain": "govee_ble",
+          "name": "Govee Bluetooth"
         },
         {
           "domain": "knocki",

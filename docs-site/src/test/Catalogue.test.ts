@@ -42,5 +42,33 @@ describe("integration catalogue", () => {
     expect(recipeCount).toBeGreaterThanOrEqual(100);
     expect(supportedCount).toBe(200 + recipeCount);
     expect(supportedCount).toBeGreaterThanOrEqual(1_000);
+    const internalDomains = new Set([
+      "analytics",
+      "analytics_insights",
+      "api",
+      "auth",
+      "cloud",
+      "config",
+      "default_config",
+      "diagnostics",
+      "frontend",
+      "hassio",
+      "homeassistant",
+      "http",
+      "ios",
+      "mobile_app",
+      "onboarding",
+      "persistent_notification",
+      "repairs",
+      "system_health",
+      "websocket_api",
+    ]);
+    const recipeDomains = [
+      ...recipeCatalogue.recipes.map(({ domain }) => domain),
+      ...recipeCatalogue.families.flatMap((family) =>
+        family.providers.map(({ domain }) => domain),
+      ),
+    ];
+    expect(recipeDomains.filter((domain) => internalDomains.has(domain))).toEqual([]);
   });
 });
