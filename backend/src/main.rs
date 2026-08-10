@@ -35,6 +35,7 @@ pub mod integrations;
 mod matter;
 mod media_api;
 mod mqtt_runtime;
+mod network_probe_runtime;
 mod notification_runtime;
 mod scene_api;
 mod scene_engine;
@@ -110,6 +111,7 @@ use integration_ingest::{
 };
 use media_api::media_session_command;
 use mqtt_runtime::mqtt_adapter;
+use network_probe_runtime::{ping_adapter, wake_on_lan_adapter};
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use scene_engine::{
     activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
@@ -1017,147 +1019,6 @@ pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimel
         {
             tracing::warn!(%error, "device timeline persistence failed");
         }
-    }
-}
-
-async fn ping_adapter(state: AppState) {
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().ping.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if changed {
-            let addresses = config
-                .targets
-                .iter()
-                .map(|target| format!("ping:{}", target.address.to_ascii_lowercase()))
-                .collect::<HashSet<_>>();
-            state
-                .discoveries
-                .write()
-                .await
-                .retain(|device| device.protocol != "ping" || addresses.contains(&device.address));
-        }
-        if !config.enabled {
-            *state.ping_status.write().await = "disabled".into();
-        } else if config.targets.is_empty() {
-            *state.ping_status.write().await = "unconfigured".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let mut failed = false;
-                for target in &config.targets {
-                    match integrations::ping::probe(
-                        target,
-                        std::time::Duration::from_secs(config.timeout_seconds),
-                    )
-                    .await
-                    {
-                        Ok(result) => {
-                            ingest_observations(
-                                &state,
-                                &format!("ping:{}", target.address.to_ascii_lowercase()),
-                                &target.name,
-                                "ping",
-                                None,
-                                integrations::ping::observations(&result),
-                            )
-                            .await;
-                        }
-                        Err(error) => {
-                            failed = true;
-                            tracing::warn!(target = %target.address, %error, "ping probe failed");
-                        }
-                    }
-                }
-                *state.ping_status.write().await =
-                    if failed { "error" } else { "connected" }.into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-}
-
-async fn wake_on_lan_adapter(state: AppState) {
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().wake_on_lan.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if changed {
-            let addresses = config
-                .targets
-                .iter()
-                .map(|target| integrations::wake_on_lan::device_address(&target.mac))
-                .collect::<HashSet<_>>();
-            state.discoveries.write().await.retain(|device| {
-                device.protocol != "wake_on_lan" || addresses.contains(&device.address)
-            });
-        }
-        if !config.enabled {
-            *state.wake_on_lan_status.write().await = "disabled".into();
-        } else if config.targets.is_empty() {
-            *state.wake_on_lan_status.write().await = "unconfigured".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let mut failed = false;
-                for target in &config.targets {
-                    let mut observations = vec![integrations::ObservedCapability {
-                        name: None,
-                        kind: CapabilityKind::Wake,
-                        value: CapabilityValue::Text("ready".into()),
-                        unit: None,
-                        writable: true,
-                        options: vec![],
-                    }];
-                    if !target.host.is_empty() {
-                        let ping_target = config::PingTargetConfig {
-                            address: target.host.clone(),
-                            name: target.name.clone(),
-                        };
-                        match integrations::ping::probe(
-                            &ping_target,
-                            std::time::Duration::from_secs(config.timeout_seconds),
-                        )
-                        .await
-                        {
-                            Ok(result) => {
-                                observations.extend(integrations::ping::observations(&result))
-                            }
-                            Err(error) => {
-                                failed = true;
-                                tracing::warn!(target = %target.name, %error, "Wake-on-LAN host probe failed");
-                            }
-                        }
-                    }
-                    ingest_observations_with_metadata(
-                        &state,
-                        &integrations::wake_on_lan::device_address(&target.mac),
-                        &target.name,
-                        "wake_on_lan",
-                        None,
-                        None,
-                        None,
-                        observations,
-                    )
-                    .await;
-                }
-                *state.wake_on_lan_status.write().await =
-                    if failed { "error" } else { "connected" }.into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
 }
 
