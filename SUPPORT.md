@@ -179,6 +179,21 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | OpenSky Network | ✅ | ✅ | Direct public or authenticated API polling publishes aircraft totals |
 | USGS Earthquakes | ✅ | ✅ | Direct GeoJSON feed polling publishes matching earthquake totals |
 | GDACS | ✅ | ✅ | Direct GeoJSON feed polling publishes active disaster totals |
+| HomeWizard | ✅ | ✅ | Direct local API polling publishes typed power, energy, gas and water observations |
+| Ecowitt | ✅ | ✅ | Direct authenticated API polling publishes typed weather-station observations |
+| AirGradient | ✅ | ✅ | Direct local API polling publishes typed climate and air-quality observations |
+| Airthings | ✅ | ✅ | Direct bearer-authenticated polling publishes typed air-quality observations |
+| PurpleAir | ✅ | ✅ | Direct API-key polling publishes typed particulate and air-quality observations |
+| Ambient Weather Station | ✅ | ✅ | Direct authenticated API polling publishes typed weather-station observations |
+| Sensor.Community | ✅ | ✅ | Direct public API polling publishes typed particulate and climate observations |
+| AirVisual Pro | ✅ | ✅ | Direct local API polling publishes typed air-quality and climate observations |
+| Awair | ✅ | ✅ | Direct bearer-authenticated polling publishes typed air-quality observations |
+| Airly | ✅ | ✅ | Direct API-key polling publishes typed air-quality observations |
+| Electricity Maps | ✅ | ✅ | Direct token-authenticated polling publishes typed carbon-intensity state |
+| Tibber | ✅ | ✅ | Direct GraphQL polling publishes typed live energy-price state |
+| Sense | ✅ | ✅ | Direct bearer-authenticated polling publishes typed power and energy state |
+| Smappee | ✅ | ✅ | Direct bearer-authenticated polling publishes typed power and energy state |
+| Flume | ✅ | ✅ | Direct authenticated polling publishes typed water and flow state |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

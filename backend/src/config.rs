@@ -151,6 +151,21 @@ pub enum ServiceKind {
     Opensky,
     UsgsEarthquakesFeed,
     Gdacs,
+    Homewizard,
+    Ecowitt,
+    Airgradient,
+    Airthings,
+    Purpleair,
+    AmbientStation,
+    Luftdaten,
+    AirvisualPro,
+    Awair,
+    Airly,
+    Co2signal,
+    Tibber,
+    Sense,
+    Smappee,
+    Flume,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1199,7 +1214,15 @@ impl Config {
                     | ServiceKind::Lastfm
                     | ServiceKind::Youtube
                     | ServiceKind::Discogs
-                    | ServiceKind::Reddit => has_token,
+                    | ServiceKind::Reddit
+                    | ServiceKind::Airthings
+                    | ServiceKind::Purpleair
+                    | ServiceKind::Awair
+                    | ServiceKind::Airly
+                    | ServiceKind::Co2signal
+                    | ServiceKind::Tibber
+                    | ServiceKind::Sense
+                    | ServiceKind::Smappee => has_token,
                     ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
                         has_credentials
                     }
@@ -1231,6 +1254,14 @@ impl Config {
                     | ServiceKind::UsgsEarthquakesFeed
                     | ServiceKind::Gdacs => true,
                     ServiceKind::Twitch => has_token && !target.username.trim().is_empty(),
+                    ServiceKind::Ecowitt | ServiceKind::AmbientStation => {
+                        has_token && !target.password.trim().is_empty()
+                    }
+                    ServiceKind::Flume => has_token && !target.username.trim().is_empty(),
+                    ServiceKind::Homewizard
+                    | ServiceKind::Airgradient
+                    | ServiceKind::Luftdaten
+                    | ServiceKind::AirvisualPro => true,
                 };
                 anyhow::ensure!(
                     authenticated,

@@ -57,6 +57,9 @@ poll_seconds = 60
 # openexchangerates, alpha_vantage, etherscan, kraken, steam_online, lastfm,
 # twitch, youtube, discogs, reddit, lichess, chess_com, iss, opensky,
 # usgs_earthquakes_feed and gdacs.
+# Environmental/energy kinds: homewizard, ecowitt, airgradient, airthings,
+# purpleair, ambient_station, luftdaten, airvisual_pro, awair, airly,
+# co2signal, tibber, sense, smappee and flume.
 
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;

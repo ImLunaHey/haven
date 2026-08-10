@@ -283,6 +283,43 @@ fn request(
             request = request.header("User-Agent", "Haven/0.1 home-automation");
             ResponseFormat::Json
         }
+        Ecowitt | AmbientStation => {
+            url.query_pairs_mut()
+                .append_pair("api_key", required_token(target)?)
+                .append_pair("application_key", target.password.trim());
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Airthings | Awair | Sense | Smappee => {
+            request = request.bearer_auth(required_token(target)?);
+            ResponseFormat::Json
+        }
+        Purpleair => {
+            request = request.header("X-API-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Airly => {
+            request = request.header("apikey", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Co2signal => {
+            request = request.header("auth-token", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Tibber => {
+            request = client
+                .post(url)
+                .bearer_auth(required_token(target)?)
+                .json(&serde_json::json!({"query":"{viewer{homes{currentSubscription{priceInfo{current{total energy tax}}}}}}"}));
+            ResponseFormat::Json
+        }
+        Flume => {
+            request = request
+                .bearer_auth(required_token(target)?)
+                .header("Flume-Client-ID", target.username.trim());
+            ResponseFormat::Json
+        }
+        Homewizard | Airgradient | Luftdaten | AirvisualPro => ResponseFormat::Json,
     };
     Ok((request, format))
 }
@@ -324,6 +361,8 @@ fn path(kind: ServiceKind) -> &'static str {
         Bitcoin | Coinbase | Openexchangerates | AlphaVantage | Etherscan | Kraken
         | SteamOnline | Lastfm | Twitch | Youtube | Discogs | Reddit | Lichess | ChessCom | Iss
         | Opensky | UsgsEarthquakesFeed | Gdacs => "",
+        Homewizard | Ecowitt | Airgradient | Airthings | Purpleair | AmbientStation | Luftdaten
+        | AirvisualPro | Awair | Airly | Co2signal | Tibber | Sense | Smappee | Flume => "",
     }
 }
 
@@ -975,6 +1014,10 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
                 result.push(number(CapabilityKind::Count, features.len() as f64, None));
             }
         }
+        Homewizard | Ecowitt | Airgradient | Airthings | Purpleair | AmbientStation | Luftdaten
+        | AirvisualPro | Awair | Airly | Co2signal | Tibber | Sense | Smappee | Flume => {
+            parse_environment_values(&mut result, value)
+        }
     }
     result
 }
@@ -1028,6 +1071,90 @@ fn parse_weather_values(
         if let Some(value) = value.pointer(pointer).and_then(json_number) {
             output.push(number(kind.clone(), value, *unit));
         }
+    }
+}
+
+fn parse_environment_values(output: &mut Vec<ObservedCapability>, value: &Value) {
+    for (keys, kind, unit) in [
+        (
+            &["temperature", "temp", "tempf", "tempc"][..],
+            CapabilityKind::Temperature,
+            Some("°C"),
+        ),
+        (
+            &["humidity", "hum"][..],
+            CapabilityKind::Humidity,
+            Some("%"),
+        ),
+        (
+            &["co2", "carbon_dioxide"][..],
+            CapabilityKind::CarbonDioxide,
+            Some("ppm"),
+        ),
+        (
+            &["pm25", "pm2_5", "pm2.5"][..],
+            CapabilityKind::Pm25,
+            Some("µg/m³"),
+        ),
+        (&["pm10"][..], CapabilityKind::Pm10, Some("µg/m³")),
+        (
+            &["voc", "tvoc"][..],
+            CapabilityKind::VolatileOrganicCompounds,
+            Some("µg/m³"),
+        ),
+        (
+            &["pressure", "baromrelin", "baromabsin"][..],
+            CapabilityKind::AtmosphericPressure,
+            Some("hPa"),
+        ),
+        (&["radon"][..], CapabilityKind::Radon, Some("Bq/m³")),
+        (&["aqi", "air_quality_index"][..], CapabilityKind::Aqi, None),
+        (
+            &["power", "active_power_w"][..],
+            CapabilityKind::Power,
+            Some("W"),
+        ),
+        (
+            &["energy", "total_power_import_kwh"][..],
+            CapabilityKind::Energy,
+            Some("kWh"),
+        ),
+        (
+            &["flow", "flow_rate"][..],
+            CapabilityKind::VolumeFlowRate,
+            Some("L/min"),
+        ),
+        (&["water", "usage"][..], CapabilityKind::Water, Some("L")),
+        (&["total", "price"][..], CapabilityKind::Monetary, None),
+    ] {
+        if let Some(number_value) = find_numeric_key(value, keys, 0) {
+            output.push(number(kind, number_value, unit));
+        }
+    }
+}
+
+fn find_numeric_key(value: &Value, keys: &[&str], depth: usize) -> Option<f64> {
+    if depth > 12 {
+        return None;
+    }
+    match value {
+        Value::Object(object) => {
+            for (key, candidate) in object {
+                let normalized = key.to_ascii_lowercase().replace(['-', ' '], "_");
+                if keys.iter().any(|expected| normalized == *expected)
+                    && let Some(number_value) = json_number(candidate)
+                {
+                    return Some(number_value);
+                }
+            }
+            object
+                .values()
+                .find_map(|candidate| find_numeric_key(candidate, keys, depth + 1))
+        }
+        Value::Array(array) => array
+            .iter()
+            .find_map(|candidate| find_numeric_key(candidate, keys, depth + 1)),
+        _ => None,
     }
 }
 
@@ -1220,6 +1347,21 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Opensky => "opensky",
         UsgsEarthquakesFeed => "usgs_earthquakes_feed",
         Gdacs => "gdacs",
+        Homewizard => "homewizard",
+        Ecowitt => "ecowitt",
+        Airgradient => "airgradient",
+        Airthings => "airthings",
+        Purpleair => "purpleair",
+        AmbientStation => "ambient_station",
+        Luftdaten => "luftdaten",
+        AirvisualPro => "airvisual_pro",
+        Awair => "awair",
+        Airly => "airly",
+        Co2signal => "co2signal",
+        Tibber => "tibber",
+        Sense => "sense",
+        Smappee => "smappee",
+        Flume => "flume",
     }
 }
 
@@ -1289,6 +1431,21 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Opensky => "OpenSky Network",
         UsgsEarthquakesFeed => "USGS",
         Gdacs => "GDACS",
+        Homewizard => "HomeWizard",
+        Ecowitt => "Ecowitt",
+        Airgradient => "AirGradient",
+        Airthings => "Airthings",
+        Purpleair => "PurpleAir",
+        AmbientStation => "Ambient Weather",
+        Luftdaten => "Sensor.Community",
+        AirvisualPro => "IQAir",
+        Awair => "Awair",
+        Airly => "Airly",
+        Co2signal => "Electricity Maps",
+        Tibber => "Tibber",
+        Sense => "Sense",
+        Smappee => "Smappee",
+        Flume => "Flume",
     }
 }
 
@@ -1332,6 +1489,11 @@ fn model(kind: ServiceKind) -> &'static str {
         }
         Iss | Opensky => "Position data service",
         UsgsEarthquakesFeed | Gdacs => "Hazard data service",
+        Homewizard | Sense | Smappee => "Energy monitor",
+        Ecowitt | Airgradient | Airthings | Purpleair | AmbientStation | Luftdaten
+        | AirvisualPro | Awair | Airly => "Environmental monitor",
+        Co2signal | Tibber => "Energy data service",
+        Flume => "Water monitor",
     }
 }
 
@@ -1419,6 +1581,21 @@ mod tests {
             ServiceKind::Opensky,
             ServiceKind::UsgsEarthquakesFeed,
             ServiceKind::Gdacs,
+            ServiceKind::Homewizard,
+            ServiceKind::Ecowitt,
+            ServiceKind::Airgradient,
+            ServiceKind::Airthings,
+            ServiceKind::Purpleair,
+            ServiceKind::AmbientStation,
+            ServiceKind::Luftdaten,
+            ServiceKind::AirvisualPro,
+            ServiceKind::Awair,
+            ServiceKind::Airly,
+            ServiceKind::Co2signal,
+            ServiceKind::Tibber,
+            ServiceKind::Sense,
+            ServiceKind::Smappee,
+            ServiceKind::Flume,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();
@@ -1454,6 +1631,11 @@ mod tests {
             &serde_json::json!({"properties":{"timeseries":[{"data":{"instant":{"details":{"air_temperature":12.5,"relative_humidity":70.0,"air_pressure_at_sea_level":1012.0,"wind_speed":2.3}}}}]}}),
         );
         assert_eq!(met.len(), 5);
+        let environment = parse_json(
+            ServiceKind::Airgradient,
+            &serde_json::json!({"temperature":21.4,"humidity":48,"co2":612,"pm02":4}),
+        );
+        assert_eq!(environment.len(), 4);
     }
 
     #[tokio::test]
