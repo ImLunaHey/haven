@@ -39,6 +39,7 @@ mod service_monitor_runtime;
 mod state;
 mod storage;
 mod structure_api;
+mod unifi_runtime;
 mod virtual_runtime;
 mod zigbee;
 mod zwave;
@@ -54,7 +55,7 @@ use automation_runtime::{
     create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
     store_internal_notification,
 };
-use availability_runtime::{availability_monitor, record_availability_event};
+use availability_runtime::availability_monitor;
 use axum::{
     Json,
     body::{Body, to_bytes},
@@ -82,7 +83,6 @@ use btleplug::{
     },
     platform::Manager,
 };
-use camera_event_runtime::reconcile_camera_events;
 use chrono::{DateTime, Duration, NaiveTime, Utc};
 use config::Config;
 use device_command::{command, dispatch_capability_command};
@@ -125,6 +125,7 @@ use std::{
 use structure_api::valid_structure_name;
 use sunrise::{Coordinates, SolarDay, SolarEvent};
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
+use unifi_runtime::unifi_adapter;
 use uuid::Uuid;
 use virtual_runtime::virtual_device_engine;
 
@@ -1632,57 +1633,6 @@ async fn moon_adapter(state: AppState) {
     }
 }
 
-async fn unifi_adapter(s: AppState) {
-    loop {
-        let config = s.config.load().unifi.clone();
-        if !config.enabled {
-            *s.unifi_status.write().await = "disabled".into();
-            *s.protect_status.write().await = "disabled".into();
-            *s.protect_management_access.write().await = ProtectManagementAccess::Unknown;
-            s.network.write().await.status = "disabled".into();
-            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-            continue;
-        }
-        match fetch_shared_unifi_snapshot(&s, &config).await {
-            Ok(snapshot) => {
-                *s.unifi_status.write().await = "connected".into();
-                *s.protect_status.write().await = snapshot.protect_status;
-                *s.protect_management_access.write().await = snapshot.protect_management_access;
-                let network = snapshot.network;
-                let poe_loads = {
-                    let home = s.home.read().await;
-                    build_poe_energy_loads(&home, &network, &snapshot.readings)
-                };
-                *s.network.write().await = network;
-                *s.poe_loads.write().await = poe_loads;
-                let _ = s.tx.send(RealtimeEvent::NetworkChanged);
-                s.discoveries
-                    .write()
-                    .await
-                    .retain(|device| device.protocol != "unifi");
-                for reading in &snapshot.readings {
-                    update_claimed_unifi_power(&s, reading).await;
-                }
-                let cameras_changed = *s.cameras.read().await != snapshot.cameras;
-                *s.cameras.write().await = snapshot.cameras;
-                if cameras_changed {
-                    let _ = s.tx.send(RealtimeEvent::CamerasChanged);
-                }
-                reconcile_camera_events(&s, snapshot.camera_events).await;
-            }
-            Err(error) => {
-                *s.unifi_status.write().await = "error".into();
-                *s.protect_status.write().await = "unavailable".into();
-                let mut network = s.network.write().await;
-                network.status = "error".into();
-                network.generated_at = Utc::now();
-                tracing::warn!(%error, "UniFi network polling failed");
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(config.poll_seconds)).await;
-    }
-}
-
 async fn jellyfin_adapter(state: AppState) {
     let mut library_refreshed_at: Option<Instant> = None;
     let mut library_config: Option<config::JellyfinConfig> = None;
@@ -1827,13 +1777,13 @@ async fn evaluate_media_changes(
     }
 }
 
-struct UnifiSnapshot {
-    readings: Vec<integrations::unifi::PoeReading>,
-    network: NetworkOverview,
-    cameras: Vec<CameraDevice>,
-    camera_events: Vec<CameraEvent>,
-    protect_status: String,
-    protect_management_access: ProtectManagementAccess,
+pub(crate) struct UnifiSnapshot {
+    pub(crate) readings: Vec<integrations::unifi::PoeReading>,
+    pub(crate) network: NetworkOverview,
+    pub(crate) cameras: Vec<CameraDevice>,
+    pub(crate) camera_events: Vec<CameraEvent>,
+    pub(crate) protect_status: String,
+    pub(crate) protect_management_access: ProtectManagementAccess,
 }
 
 #[cfg(test)]
@@ -1845,7 +1795,7 @@ async fn fetch_unifi_snapshot(config: &config::UnifiConfig) -> anyhow::Result<Un
     fetch_unifi_snapshot_with_client(config, &client, &base).await
 }
 
-async fn fetch_shared_unifi_snapshot(
+pub(crate) async fn fetch_shared_unifi_snapshot(
     state: &AppState,
     config: &config::UnifiConfig,
 ) -> anyhow::Result<UnifiSnapshot> {
@@ -2034,130 +1984,6 @@ async fn authenticated_unifi_client(
     }
 
     Ok((client, base))
-}
-
-async fn update_claimed_unifi_power(state: &AppState, reading: &integrations::unifi::PoeReading) {
-    let address = reading.address();
-    let timestamp = Utc::now();
-    let target = {
-        let mut home = state.home.write().await;
-        refresh_claimed_unifi_heartbeat(&mut home, &address, timestamp)
-    };
-    if let Some((device_id, capability_id, recovered, device_name)) = target {
-        clear_resolved_unavailable_activity(state, &device_name).await;
-        if recovered {
-            let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
-                device_id,
-                available: true,
-                timestamp,
-            });
-            record_availability_event(state, device_id, true, "unifi", timestamp).await;
-            record_activity(
-                state,
-                "system",
-                format!("{device_name} is available again"),
-                "A fresh UniFi telemetry update arrived.".into(),
-                "Live power monitoring has resumed.".into(),
-            )
-            .await;
-        }
-        if let Some(capability_id) = capability_id {
-            let _ = apply_event(
-                state,
-                device_id,
-                capability_id,
-                CapabilityValue::Number(reading.power_w),
-                "unifi",
-            )
-            .await;
-        }
-    }
-}
-
-async fn clear_resolved_unavailable_activity(state: &AppState, device_name: &str) {
-    let mut activity = state.activity.write().await;
-    remove_resolved_unavailable_activity(&mut activity, device_name);
-}
-
-fn remove_resolved_unavailable_activity(activity: &mut VecDeque<ActivityEntry>, device_name: &str) {
-    let unavailable_title = format!("{device_name} is unavailable");
-    activity.retain(|entry| entry.title != unavailable_title);
-}
-
-fn refresh_claimed_unifi_heartbeat(
-    home: &mut Home,
-    address: &str,
-    timestamp: chrono::DateTime<Utc>,
-) -> Option<(Uuid, Option<Uuid>, bool, String)> {
-    home.rooms
-        .iter_mut()
-        .flat_map(|room| &mut room.devices)
-        .find(|device| device.metadata.address.as_deref() == Some(address))
-        .map(|device| {
-            let recovered = !device.available;
-            device.available = true;
-            device.metadata.last_seen = Some(timestamp);
-            let capability_id = device
-                .capabilities
-                .iter()
-                .find(|capability| capability.kind == CapabilityKind::Power)
-                .map(|capability| capability.id);
-            (device.id, capability_id, recovered, device.name.clone())
-        })
-}
-
-fn build_poe_energy_loads(
-    home: &Home,
-    network: &NetworkOverview,
-    readings: &[integrations::unifi::PoeReading],
-) -> Vec<PoeEnergyLoad> {
-    let room = home
-        .rooms
-        .iter()
-        .find(|room| room.name.eq_ignore_ascii_case("lounge"))
-        .or_else(|| {
-            home.rooms
-                .iter()
-                .find(|room| !room.name.eq_ignore_ascii_case("outside"))
-        });
-    let Some(room) = room else {
-        return vec![];
-    };
-    readings
-        .iter()
-        .filter(|reading| reading.power_w > 0.05)
-        .map(|reading| {
-            let name = network
-                .devices
-                .iter()
-                .find(|device| normalize_unifi_identity(&device.id) == reading.switch_id)
-                .and_then(|device| {
-                    device
-                        .ports
-                        .iter()
-                        .find(|port| port.index == reading.port_index)
-                })
-                .and_then(|port| port.client_name.clone())
-                .unwrap_or_else(|| reading.name.clone());
-            let address = reading.address();
-            PoeEnergyLoad {
-                id: Uuid::new_v5(&Uuid::NAMESPACE_URL, address.as_bytes()),
-                address,
-                name,
-                power_w: reading.power_w,
-                room_id: room.id,
-                room_name: room.name.clone(),
-            }
-        })
-        .collect()
-}
-
-fn normalize_unifi_identity(value: &str) -> String {
-    value
-        .chars()
-        .filter(|character| character.is_ascii_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
 }
 
 async fn fetch_unifi_payload(
@@ -3216,76 +3042,6 @@ mod tests {
                 .rooms
                 .iter()
                 .any(|energy_room| energy_room.id == room.id && energy_room.power_w >= 4.2)
-        );
-    }
-
-    #[test]
-    fn claimed_unifi_power_readings_refresh_availability_heartbeat() {
-        let mut home = seed::seed().0;
-        let device = &mut home.rooms[0].devices[0];
-        let device_id = device.id;
-        let power_id = Uuid::new_v4();
-        device.available = false;
-        device.metadata.address = Some("unifi-poe:switch:1".into());
-        device.metadata.last_seen = Utc.with_ymd_and_hms(2026, 8, 9, 10, 0, 0).single();
-        device.capabilities.push(Capability {
-            id: power_id,
-            kind: CapabilityKind::Power,
-            name: "Power".into(),
-            writable: false,
-            unit: Some("W".into()),
-            value: CapabilityValue::Number(2.1),
-            state_class: Some(CapabilityStateClass::Measurement),
-            options: vec![],
-            constraints: None,
-        });
-        let observed_at = Utc
-            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
-            .single()
-            .expect("valid observation time");
-
-        let target = refresh_claimed_unifi_heartbeat(&mut home, "unifi-poe:switch:1", observed_at)
-            .expect("claimed UniFi port");
-
-        assert_eq!(target.0, device_id);
-        assert_eq!(target.1, Some(power_id));
-        assert!(
-            target.2,
-            "unavailable device should be reported as recovered"
-        );
-        let refreshed = &home.rooms[0].devices[0];
-        assert!(refreshed.available);
-        assert_eq!(refreshed.metadata.last_seen, Some(observed_at));
-    }
-
-    #[test]
-    fn recovered_device_clears_only_its_resolved_unavailable_activity() {
-        let entry = |title: &str| ActivityEntry {
-            id: Uuid::new_v4(),
-            kind: "system".into(),
-            title: title.into(),
-            reason: "No update arrived for 180 seconds.".into(),
-            outcome: "Waiting for a fresh reading.".into(),
-            created_at: Utc::now(),
-        };
-        let mut activity = VecDeque::from([
-            entry("UniFi PoE · Port 1 is unavailable"),
-            entry("UniFi PoE · Port 6 is unavailable"),
-            entry("Movie Night activated"),
-        ]);
-
-        remove_resolved_unavailable_activity(&mut activity, "UniFi PoE · Port 1");
-
-        assert_eq!(activity.len(), 2);
-        assert!(
-            activity
-                .iter()
-                .all(|entry| entry.title != "UniFi PoE · Port 1 is unavailable")
-        );
-        assert!(
-            activity
-                .iter()
-                .any(|entry| entry.title == "UniFi PoE · Port 6 is unavailable")
         );
     }
 
