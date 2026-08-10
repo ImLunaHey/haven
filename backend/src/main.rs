@@ -1,6 +1,7 @@
 mod activity_runtime;
 mod adapter_api;
 mod api;
+mod api_models;
 mod api_routes;
 mod app_state;
 mod auth_api;
@@ -69,6 +70,7 @@ mod virtual_runtime;
 mod weather_runtime;
 mod zigbee;
 mod zwave;
+pub(crate) use api_models::*;
 use app_state::{AppServices, AppState, AuthSession, BluetoothGattCommandTarget, MqttPublisher};
 use argon2::{Argon2, PasswordHash, PasswordVerifier};
 use auth_api::platform_snapshot;
@@ -112,7 +114,6 @@ use scene_engine::{
     activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
     valid_restore_key,
 };
-use serde::{Deserialize, Serialize};
 use state::{capability_display_name, reconcile_device_observations};
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
@@ -121,124 +122,6 @@ use std::{
 use structure_api::valid_structure_name;
 use tokio::sync::{Mutex, broadcast, mpsc};
 use uuid::Uuid;
-
-struct AutomationRunCompletion {
-    id: Uuid,
-    trigger: String,
-    started_at: chrono::DateTime<Utc>,
-    actions_executed: usize,
-    errors: Vec<String>,
-    status_override: Option<&'static str>,
-}
-#[derive(sqlx::FromRow)]
-struct StoredDeviceTimelineEvent {
-    id: Uuid,
-    event_type: String,
-    capability_id: Option<Uuid>,
-    value: Option<serde_json::Value>,
-    source: String,
-    created_at: chrono::DateTime<Utc>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct Command {
-    value: CapabilityValue,
-}
-#[derive(Deserialize)]
-pub(crate) struct ModeCommand {
-    mode: HouseholdMode,
-    duration_minutes: Option<i64>,
-}
-#[derive(Deserialize)]
-pub(crate) struct AutomationInput {
-    name: String,
-    enabled: bool,
-    trigger: AutomationTrigger,
-    #[serde(default)]
-    conditions: Vec<AutomationCondition>,
-    #[serde(default)]
-    actions: Vec<AutomationAction>,
-    cooldown_seconds: u64,
-    policy: AutomationPolicy,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct ClaimDeviceInput {
-    address: String,
-    room_id: Uuid,
-    name: Option<String>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct UpdateDeviceInput {
-    name: String,
-    room_id: Uuid,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct AreaInput {
-    name: String,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct RoomInput {
-    name: String,
-    area_id: Option<Uuid>,
-}
-
-#[derive(Deserialize)]
-struct CalendarEventInput {
-    title: String,
-    start: chrono::DateTime<Utc>,
-    end: chrono::DateTime<Utc>,
-    #[serde(default)]
-    all_day: bool,
-    location: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct TodoInput {
-    title: String,
-    #[serde(default)]
-    completed: bool,
-    due: Option<chrono::DateTime<Utc>>,
-}
-
-#[derive(Deserialize)]
-struct ConversationInput {
-    text: String,
-}
-
-#[derive(Deserialize)]
-struct WeatherQuery {
-    hours: Option<usize>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct LoginInput {
-    username: String,
-    password: String,
-}
-
-#[derive(Serialize, Deserialize)]
-pub(crate) struct BackupBundle {
-    format: String,
-    version: u32,
-    created_at: chrono::DateTime<Utc>,
-    snapshot: storage::PlatformSnapshot,
-    #[serde(default)]
-    history: Vec<HistoryPoint>,
-}
-
-#[derive(Serialize)]
-struct BackupSummary {
-    restored_at: chrono::DateTime<Utc>,
-    rooms: usize,
-    devices: usize,
-    automations: usize,
-    scenes: usize,
-    history_points: usize,
-}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
