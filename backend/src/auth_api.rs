@@ -576,3 +576,155 @@ pub(crate) fn session_token(request: &Request) -> Option<&str> {
         .find_map(|cookie| cookie.strip_prefix("haven_session="))
         .filter(|token| !token.is_empty())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{body::Body, http::Request as HttpRequest};
+
+    #[test]
+    fn auth_roles_enforce_mutation_boundaries() {
+        assert!(role_allows(
+            &UserRole::Owner,
+            &Method::DELETE,
+            "/api/automations/1"
+        ));
+        assert!(role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/scenes/1/activate"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::DELETE,
+            "/api/automations/1"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/backups/restore"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/integrations/zigbee/network"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::PUT,
+            "/api/integrations/settings"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::GET,
+            "/api/integrations/zigbee/backup/export"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/integrations/zigbee/backup"
+        ));
+        assert!(role_allows(
+            &UserRole::Member,
+            &Method::GET,
+            "/api/devices/device/firmware"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/devices/device/firmware"
+        ));
+        assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::PUT,
+            "/api/cameras/camera/recording"
+        ));
+        assert!(!role_allows(
+            &UserRole::Viewer,
+            &Method::POST,
+            "/api/context/mode"
+        ));
+    }
+
+    #[test]
+    fn login_failure_window_discards_expired_attempts() {
+        let now = Utc::now();
+        let mut failures = VecDeque::from([
+            now - Duration::seconds(301),
+            now - Duration::seconds(20),
+            now - Duration::seconds(10),
+        ]);
+        trim_login_failures(&mut failures, now, 300);
+        assert_eq!(failures.len(), 2);
+    }
+
+    #[test]
+    fn backup_validation_rejects_dangling_scene_actions() {
+        let (home, mut scenes, automations) = seed::seed();
+        scenes[0].actions[0].device_id = Uuid::new_v4();
+        let bundle = BackupBundle {
+            format: "haven-backup".into(),
+            version: 1,
+            created_at: Utc::now(),
+            snapshot: storage::PlatformSnapshot {
+                home,
+                scenes,
+                automations,
+                runs: VecDeque::new(),
+                notifications: VecDeque::new(),
+                activity: VecDeque::new(),
+                context: None,
+                calendar: vec![],
+                todos: vec![],
+                scene_restore_points: HashMap::new(),
+                certifications: VecDeque::new(),
+                pending_automations: VecDeque::new(),
+            },
+            history: vec![],
+        };
+        assert_eq!(
+            validate_backup(&bundle),
+            Err(StatusCode::UNPROCESSABLE_ENTITY)
+        );
+    }
+
+    #[test]
+    fn session_cookie_parser_ignores_unrelated_cookies() {
+        let request = HttpRequest::builder()
+            .header(
+                header::COOKIE,
+                "theme=dark; haven_session=secret-token; locale=en",
+            )
+            .body(Body::empty())
+            .expect("valid request");
+        assert_eq!(session_token(&request), Some("secret-token"));
+
+        let unrelated = HttpRequest::builder()
+            .header(header::COOKIE, "theme=dark")
+            .body(Body::empty())
+            .expect("valid request");
+        assert_eq!(session_token(&unrelated), None);
+    }
+
+    #[test]
+    fn generated_argon2_passwords_verify() {
+        let salt = SaltString::encode_b64(b"a sufficiently long salt")
+            .expect("valid deterministic test salt");
+        let hash = Argon2::default()
+            .hash_password(b"correct horse battery staple", &salt)
+            .expect("hash password")
+            .to_string();
+        let parsed = PasswordHash::new(&hash).expect("parse password hash");
+        assert!(
+            Argon2::default()
+                .verify_password(b"correct horse battery staple", &parsed)
+                .is_ok()
+        );
+        assert!(
+            Argon2::default()
+                .verify_password(b"wrong password", &parsed)
+                .is_err()
+        );
+    }
+}
