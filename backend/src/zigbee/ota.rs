@@ -2,11 +2,98 @@ use std::{fs::File, path::PathBuf};
 
 use apis_saltans_coordinator::{OtaImage, ParseImage};
 use chrono::Utc;
+use tokio::sync::oneshot;
+use uuid::Uuid;
 
-use super::network_backup::persist_bytes_sync;
+use super::{Command, ZigbeeService, network_backup::persist_bytes_sync};
 use crate::domain::{ZigbeeOtaState, ZigbeeOtaStatus};
 
 const MAX_OTA_IMAGE_BYTES: usize = 64 * 1024 * 1024;
+
+impl ZigbeeService {
+    pub async fn ota_status(&self, address: &str) -> ZigbeeOtaStatus {
+        self.ota_statuses
+            .read()
+            .await
+            .get(address)
+            .cloned()
+            .unwrap_or_else(idle_status)
+    }
+
+    pub async fn schedule_ota(
+        &self,
+        address: &str,
+        bytes: Vec<u8>,
+    ) -> Result<ZigbeeOtaStatus, String> {
+        validate_size(bytes.len())?;
+        let target = self
+            .targets
+            .read()
+            .await
+            .get(address)
+            .cloned()
+            .ok_or_else(|| "the Zigbee device has not announced since Haven started".to_owned())?;
+        if target.ota_endpoint.is_none() {
+            return Err("the Zigbee device does not advertise OTA upgrade support".into());
+        }
+        if self.ota_cancellations.lock().await.contains_key(address) {
+            return Err("a firmware update is already active for this device".into());
+        }
+        let storage = self.ota_storage.read().await.clone();
+        let image_path = storage.join(format!("{}.ota", Uuid::new_v4()));
+        persist_image(image_path.clone(), bytes).await?;
+        let (image, status) = match parse_image(image_path.clone()).await {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                let _ = tokio::fs::remove_file(&image_path).await;
+                return Err(error);
+            }
+        };
+        let sender = self
+            .commands
+            .read()
+            .await
+            .clone()
+            .ok_or_else(|| "the Zigbee coordinator is not ready".to_owned())?;
+        let (response, result) = oneshot::channel();
+        if sender
+            .send(Command::StartOta {
+                address: address.to_owned(),
+                image: Box::new(image),
+                image_path: image_path.clone(),
+                status: status.clone(),
+                response,
+            })
+            .await
+            .is_err()
+        {
+            let _ = tokio::fs::remove_file(&image_path).await;
+            return Err("the Zigbee coordinator stopped".into());
+        }
+        match result.await {
+            Ok(Ok(())) => Ok(status),
+            Ok(Err(error)) => {
+                let _ = tokio::fs::remove_file(&image_path).await;
+                Err(error)
+            }
+            Err(_) => {
+                let _ = tokio::fs::remove_file(&image_path).await;
+                Err("the Zigbee coordinator stopped".into())
+            }
+        }
+    }
+
+    pub async fn cancel_ota(&self, address: &str) -> Result<ZigbeeOtaStatus, String> {
+        let cancellation = self
+            .ota_cancellations
+            .lock()
+            .await
+            .remove(address)
+            .ok_or_else(|| "there is no active firmware update for this device".to_owned())?;
+        let _ = cancellation.send(());
+        Ok(self.ota_status(address).await)
+    }
+}
 
 pub(super) fn idle_status() -> ZigbeeOtaStatus {
     ZigbeeOtaStatus {
@@ -71,8 +158,6 @@ fn offered_status(image: &OtaImage) -> ZigbeeOtaStatus {
 
 #[cfg(test)]
 mod tests {
-    use uuid::Uuid;
-
     use super::*;
 
     #[tokio::test]

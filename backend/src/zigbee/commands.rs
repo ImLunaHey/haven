@@ -1,8 +1,38 @@
 use apis_saltans_coordinator::{ColorControl, Coordinator, Level, OnOff};
 use apis_saltans_hw::core;
+use tokio::sync::oneshot;
 
-use super::ZigbeeTarget;
+use super::{Command, ZigbeeService, ZigbeeTarget};
 use crate::domain::{CapabilityKind, CapabilityValue};
+
+impl ZigbeeService {
+    pub async fn command(
+        &self,
+        address: String,
+        kind: CapabilityKind,
+        value: CapabilityValue,
+    ) -> Result<(), String> {
+        let sender = self
+            .commands
+            .read()
+            .await
+            .clone()
+            .ok_or_else(|| "the Zigbee coordinator is not ready".to_owned())?;
+        let (response, result) = oneshot::channel();
+        sender
+            .send(Command::SetCapability {
+                address,
+                kind,
+                value,
+                response,
+            })
+            .await
+            .map_err(|_| "the Zigbee coordinator stopped".to_owned())?;
+        result
+            .await
+            .map_err(|_| "the Zigbee coordinator stopped".to_owned())?
+    }
+}
 
 pub(super) async fn execute(
     coordinator: &Coordinator,
@@ -117,7 +147,10 @@ fn transition_duration() -> Result<core::units::Deciseconds, String> {
 
 #[cfg(test)]
 mod tests {
+    use tokio::sync::{broadcast, mpsc};
+
     use super::*;
+    use crate::config::ZigbeeConfig;
 
     #[test]
     fn converts_percent_brightness_to_zigbee_level() {
@@ -135,5 +168,43 @@ mod tests {
         );
         assert!(color_temperature_mireds(&CapabilityValue::Number(152.0)).is_err());
         assert!(color_temperature_mireds(&CapabilityValue::Boolean(true)).is_err());
+    }
+
+    #[tokio::test]
+    async fn capability_commands_use_the_coordinator_boundary() {
+        let (realtime, _) = broadcast::channel(4);
+        let service = ZigbeeService::new(
+            &ZigbeeConfig {
+                enabled: true,
+                ..ZigbeeConfig::default()
+            },
+            realtime,
+        );
+        let (commands, mut receiver) = mpsc::channel(1);
+        service.set_commands(Some(commands)).await;
+        tokio::spawn(async move {
+            let Some(Command::SetCapability {
+                address,
+                kind,
+                value,
+                response,
+            }) = receiver.recv().await
+            else {
+                return;
+            };
+            assert_eq!(address, "zigbee:00:11:22:33:44:55:66:77");
+            assert_eq!(kind, CapabilityKind::Switch);
+            assert_eq!(value, CapabilityValue::Boolean(true));
+            let _ = response.send(Ok(()));
+        });
+
+        service
+            .command(
+                "zigbee:00:11:22:33:44:55:66:77".into(),
+                CapabilityKind::Switch,
+                CapabilityValue::Boolean(true),
+            )
+            .await
+            .expect("command reaches coordinator boundary");
     }
 }
