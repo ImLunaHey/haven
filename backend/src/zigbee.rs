@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeSet, HashMap, VecDeque},
+    collections::{HashMap, VecDeque},
     num::NonZeroUsize,
     path::PathBuf,
     sync::Arc,
@@ -7,8 +7,8 @@ use std::{
 };
 
 use apis_saltans_coordinator::{
-    Attributes, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
-    Event as CoordinatorEvent, Joining, Network as CoordinatorNetworkEvent, Ota, OtaImage,
+    Coordinator, Device as CoordinatorDeviceEvent, Event as CoordinatorEvent, Joining,
+    Network as CoordinatorNetworkEvent, Ota, OtaImage,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -43,18 +43,16 @@ use network_backup::{
     persist_network_backup, validate_network_backup,
 };
 mod attributes;
-use attributes::{
-    decode_with_quirk as decode_attribute_report_with_quirk,
-    seed_capability as seed_capability_for_cluster,
-};
+use attributes::decode_with_quirk as decode_attribute_report_with_quirk;
 mod commands;
+mod device_lifecycle;
 mod ota;
 use ota::{
     idle_status as idle_ota_status, parse_image as parse_ota_image,
     persist_image as persist_ota_image, validate_size as validate_ota_size,
 };
 mod quirks;
-use quirks::{ZigbeeQuirk, detect as zigbee_quirk};
+use quirks::ZigbeeQuirk;
 mod reporting;
 
 const ACTOR_CAPACITY: usize = 128;
@@ -780,7 +778,7 @@ async fn handle_event(
                 CoordinatorDeviceEvent::Left(_) | CoordinatorDeviceEvent::KeepAlive(_) => None,
             };
             if let Some(address) = address {
-                interview_device(coordinator, address, service, discoveries).await;
+                device_lifecycle::interview(coordinator, address, service, discoveries).await;
             }
         }
         CoordinatorEvent::Zcl { indication } => {
@@ -858,100 +856,6 @@ async fn handle_attribute_report(
     }
 }
 
-async fn interview_device(
-    coordinator: &Coordinator,
-    address: core::FullAddress,
-    service: &ZigbeeService,
-    discoveries: &Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-) {
-    let Ok(descriptors) = coordinator.descriptors(address.short_id()).await else {
-        tracing::warn!(%address, "could not interview joined Zigbee device");
-        return;
-    };
-    let endpoints = descriptors
-        .values()
-        .filter_map(|descriptor| descriptor.as_ref().ok())
-        .flatten()
-        .flat_map(|descriptor| {
-            descriptor
-                .input_clusters()
-                .iter()
-                .map(move |cluster| (*cluster, descriptor.endpoint()))
-        })
-        .collect::<HashMap<_, _>>();
-    let ota_endpoint = descriptors
-        .values()
-        .filter_map(|descriptor| descriptor.as_ref().ok())
-        .flatten()
-        .find(|descriptor| descriptor.output_clusters().contains(&0x0019))
-        .map(|descriptor| descriptor.endpoint());
-    let clusters = descriptors
-        .into_values()
-        .filter_map(Result::ok)
-        .flatten()
-        .flat_map(|descriptor| descriptor.input_clusters().to_vec())
-        .collect::<BTreeSet<_>>();
-    let observations = clusters
-        .iter()
-        .copied()
-        .filter_map(seed_capability_for_cluster)
-        .collect::<Vec<_>>();
-    let (manufacturer, model) = read_basic_identity(coordinator, address, &endpoints).await;
-    let quirk = zigbee_quirk(manufacturer.as_deref(), model.as_deref());
-    let ieee = address.ieee_address().to_string();
-    let platform_address = format!("zigbee:{ieee}");
-    service.targets.write().await.insert(
-        platform_address.clone(),
-        ZigbeeTarget {
-            address,
-            endpoints: endpoints.clone(),
-            ota_endpoint,
-            quirk,
-        },
-    );
-    let short_name = ieee
-        .replace(':', "")
-        .chars()
-        .rev()
-        .take(4)
-        .collect::<String>();
-    let discovered = DiscoveredDevice {
-        address: platform_address,
-        name: model.clone().unwrap_or_else(|| {
-            format!(
-                "Zigbee device {}",
-                short_name.chars().rev().collect::<String>()
-            )
-        }),
-        protocol: "zigbee".into(),
-        manufacturer,
-        model,
-        last_seen: Utc::now(),
-        rssi: None,
-        observations,
-    };
-    let discovered_count = {
-        let mut devices = discoveries.write().await;
-        devices.retain(|candidate| candidate.address != discovered.address);
-        devices.push_front(discovered);
-        devices
-            .iter()
-            .filter(|device| device.protocol == "zigbee")
-            .count()
-    };
-    service
-        .update(|status| {
-            status.discovered_devices = discovered_count;
-            status.detail = "A Zigbee device joined and is ready to be assigned to a room.".into();
-        })
-        .await;
-
-    let reporting_coordinator = coordinator.clone();
-    tokio::spawn(async move {
-        reporting::configure(&reporting_coordinator, address, endpoints, clusters, quirk).await;
-    });
-}
-
 async fn start_ota_update(
     coordinator: Coordinator,
     service: ZigbeeService,
@@ -1017,60 +921,6 @@ async fn start_ota_update(
         let _ = service.realtime.send(RealtimeEvent::ZigbeeChanged);
     });
     Ok(())
-}
-
-async fn read_basic_identity(
-    coordinator: &Coordinator,
-    address: core::FullAddress,
-    endpoints: &HashMap<u16, core::Endpoint>,
-) -> (Option<String>, Option<String>) {
-    let Some(endpoint) = endpoints.get(&0x0000).copied() else {
-        return (None, None);
-    };
-    let Some(source) = apis_saltans_hw::aps::apsde::IndividualEndpoint::new(core::Endpoint::new(1))
-    else {
-        return (None, None);
-    };
-    let device = core::destination::Device::new(address.short_id(), endpoint);
-    let Ok(Ok(attributes)) = tokio::time::timeout(
-        Duration::from_secs(5),
-        coordinator.read(
-            device,
-            source,
-            [
-                apis_saltans_zcl::basic::Id::ManufacturerName,
-                apis_saltans_zcl::basic::Id::ModelIdentifier,
-            ],
-        ),
-    )
-    .await
-    else {
-        return (None, None);
-    };
-    let mut manufacturer = None;
-    let mut model = None;
-    for attribute in attributes.into_vec().into_iter().flatten() {
-        match attribute {
-            apis_saltans_zcl::basic::Readable::ManufacturerName(value) => {
-                manufacturer = value
-                    .try_as_str()
-                    .ok()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_owned);
-            }
-            apis_saltans_zcl::basic::Readable::ModelIdentifier(value) => {
-                model = value
-                    .try_as_str()
-                    .ok()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_owned);
-            }
-            _ => {}
-        }
-    }
-    (manufacturer, model)
 }
 
 async fn execute_device_command(
