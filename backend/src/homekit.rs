@@ -7,14 +7,17 @@ use crate::{
     integrations,
 };
 use arc_swap::ArcSwap;
-use futures::StreamExt;
 use hap_controller::{
-    Accessory, AccessoryHandle, CharValue, CharacteristicType, Discovered, HapController,
-    JsonFileStore,
+    AccessoryHandle, CharacteristicType, Discovered, HapController, JsonFileStore,
 };
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 use thiserror::Error;
 use tokio::sync::{Mutex, RwLock, mpsc};
+
+mod accessory;
+mod codec;
+
+use codec::{accessory_summary, command_key, command_value};
 
 #[derive(Debug, Clone)]
 pub struct HomeKitObservationBatch {
@@ -321,151 +324,6 @@ impl HomeKitService {
             .map(accessory_summary)
             .collect()
     }
-
-    async fn register_handle(
-        &self,
-        accessory_id: String,
-        mut handle: AccessoryHandle,
-    ) -> Result<(), HomeKitError> {
-        let accessories = handle
-            .accessories()
-            .await
-            .map_err(|error| HomeKitError::Protocol(error.to_string()))?
-            .to_vec();
-        let mut event_targets = HashMap::new();
-        let mut poll_ids = Vec::new();
-        let mut batches = Vec::new();
-        for accessory in &accessories {
-            let address = accessory_address(&accessory_id, accessory.aid);
-            let name = characteristic_text(accessory, CharacteristicType::Name)
-                .unwrap_or_else(|| format!("HomeKit accessory {}", accessory.aid));
-            let manufacturer = characteristic_text(accessory, CharacteristicType::Manufacturer);
-            let model = characteristic_text(accessory, CharacteristicType::Model);
-            let mut observations = Vec::new();
-            for service in &accessory.services {
-                for characteristic in &service.characteristics {
-                    let Some((kind, value, unit)) =
-                        observation(&characteristic.char_type, characteristic.value.as_ref())
-                    else {
-                        continue;
-                    };
-                    let writable = characteristic.perms.write;
-                    observations.push(integrations::ObservedCapability {
-                        name: None,
-                        kind: kind.clone(),
-                        value,
-                        unit,
-                        writable,
-                        options: Vec::new(),
-                    });
-                    event_targets.insert(
-                        (accessory.aid, characteristic.iid),
-                        (address.clone(), kind.clone(), writable),
-                    );
-                    if characteristic.perms.read {
-                        poll_ids.push((accessory.aid, characteristic.iid));
-                    }
-                    if writable {
-                        self.commands.write().await.insert(
-                            command_key(&address, &kind),
-                            CommandTarget {
-                                accessory_id: accessory_id.clone(),
-                                aid: accessory.aid,
-                                iid: characteristic.iid,
-                                characteristic: characteristic.char_type.clone(),
-                            },
-                        );
-                    }
-                    if characteristic.perms.events
-                        && let Err(error) =
-                            handle.subscribe(accessory.aid, characteristic.iid).await
-                    {
-                        tracing::debug!(%error, "HomeKit characteristic does not accept subscriptions");
-                    }
-                }
-            }
-            if !observations.is_empty() {
-                batches.push(HomeKitObservationBatch {
-                    address,
-                    name,
-                    manufacturer,
-                    model,
-                    observations,
-                });
-            }
-        }
-        let mut events = Box::pin(handle.events());
-        let event_sender = self.observations.clone();
-        let event_map = event_targets.clone();
-        tokio::spawn(async move {
-            while let Some(event) = events.next().await {
-                emit_observation(
-                    &event_sender,
-                    &event_map,
-                    event.aid,
-                    event.iid,
-                    &event.value,
-                );
-            }
-        });
-        let handle = Arc::new(Mutex::new(handle));
-        self.handles
-            .write()
-            .await
-            .insert(accessory_id, handle.clone());
-        let poll_sender = self.observations.clone();
-        tokio::spawn(async move {
-            let mut interval = tokio::time::interval(Duration::from_secs(60));
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            loop {
-                interval.tick().await;
-                let readings = handle.lock().await.read_many(&poll_ids).await;
-                match readings {
-                    Ok(readings) => {
-                        for ((aid, iid), value) in readings {
-                            emit_observation(&poll_sender, &event_targets, aid, iid, &value);
-                        }
-                    }
-                    Err(error) => {
-                        tracing::debug!(%error, "HomeKit heartbeat read failed");
-                    }
-                }
-            }
-        });
-        for batch in batches {
-            let _ = self.observations.send(batch);
-        }
-        Ok(())
-    }
-}
-
-fn emit_observation(
-    sender: &mpsc::UnboundedSender<HomeKitObservationBatch>,
-    targets: &HashMap<(u64, u64), (String, CapabilityKind, bool)>,
-    aid: u64,
-    iid: u64,
-    raw: &CharValue,
-) {
-    let Some((address, kind, writable)) = targets.get(&(aid, iid)) else {
-        return;
-    };
-    let Some((_, value, unit)) = observation_from_value(kind, raw) else {
-        return;
-    };
-    let _ = sender.send(HomeKitObservationBatch {
-        address: address.clone(),
-        name: "HomeKit accessory".into(),
-        manufacturer: None,
-        model: None,
-        observations: vec![integrations::ObservedCapability {
-            name: None,
-            kind: kind.clone(),
-            value,
-            unit,
-            writable: *writable,
-            options: Vec::new(),
-        }],
-    });
 }
 
 pub async fn supervise(service: HomeKitService, config: Arc<ArcSwap<crate::config::Config>>) {
@@ -482,20 +340,6 @@ pub async fn supervise(service: HomeKitService, config: Arc<ArcSwap<crate::confi
     }
 }
 
-fn accessory_summary(accessory: &Discovered) -> HomeKitAccessorySummary {
-    HomeKitAccessorySummary {
-        id: accessory.id().to_owned(),
-        name: accessory.name().to_owned(),
-        paired: accessory.paired(),
-        category: accessory.category(),
-        transport: match accessory {
-            Discovered::Ip(_) => "ip",
-            Discovered::Ble(_) => "bluetooth",
-        }
-        .into(),
-    }
-}
-
 fn status_for(
     config: &HomeKitConfig,
     state: HomeKitControllerState,
@@ -509,158 +353,5 @@ fn status_for(
         paired_accessories,
         discovered,
         detail: detail.into(),
-    }
-}
-
-fn characteristic_text(accessory: &Accessory, kind: CharacteristicType) -> Option<String> {
-    accessory
-        .services
-        .iter()
-        .flat_map(|service| &service.characteristics)
-        .find(|characteristic| characteristic.char_type == kind)
-        .and_then(|characteristic| match characteristic.value.as_ref() {
-            Some(CharValue::Str(value)) if !value.trim().is_empty() => Some(value.clone()),
-            _ => None,
-        })
-}
-
-fn observation(
-    characteristic: &CharacteristicType,
-    value: Option<&CharValue>,
-) -> Option<(CapabilityKind, CapabilityValue, Option<String>)> {
-    let (kind, unit) = match characteristic {
-        CharacteristicType::CurrentTemperature => (CapabilityKind::Temperature, Some("°C")),
-        CharacteristicType::CurrentRelativeHumidity => (CapabilityKind::Humidity, Some("%")),
-        CharacteristicType::On => (CapabilityKind::Switch, None),
-        CharacteristicType::Brightness => (CapabilityKind::Brightness, Some("%")),
-        CharacteristicType::MotionDetected => (CapabilityKind::Motion, None),
-        CharacteristicType::OccupancyDetected => (CapabilityKind::Occupancy, None),
-        CharacteristicType::CurrentAmbientLightLevel => (CapabilityKind::Illuminance, Some("lx")),
-        CharacteristicType::BatteryLevel => (CapabilityKind::Battery, Some("%")),
-        CharacteristicType::StatusLowBattery => (CapabilityKind::BatteryLow, None),
-        CharacteristicType::ContactSensorState => (CapabilityKind::Contact, None),
-        CharacteristicType::LeakDetected => (CapabilityKind::MoistureDetected, None),
-        CharacteristicType::SmokeDetected => (CapabilityKind::Smoke, None),
-        CharacteristicType::CarbonMonoxideDetected => (CapabilityKind::CarbonMonoxide, None),
-        CharacteristicType::CarbonDioxideLevel => (CapabilityKind::CarbonDioxide, Some("ppm")),
-        CharacteristicType::AirQuality => (CapabilityKind::AirQuality, None),
-        CharacteristicType::TargetTemperature => (CapabilityKind::TargetTemperature, Some("°C")),
-        CharacteristicType::CurrentPosition | CharacteristicType::TargetPosition => {
-            (CapabilityKind::CoverPosition, Some("%"))
-        }
-        CharacteristicType::RotationSpeed => (CapabilityKind::FanPercentage, Some("%")),
-        CharacteristicType::Active => (CapabilityKind::Fan, None),
-        CharacteristicType::LockCurrentState | CharacteristicType::LockTargetState => {
-            (CapabilityKind::Lock, None)
-        }
-        CharacteristicType::ColorTemperature => (CapabilityKind::ColorTemperature, Some("mired")),
-        CharacteristicType::Hue => (CapabilityKind::ColorHue, Some("°")),
-        CharacteristicType::Saturation => (CapabilityKind::ColorSaturation, Some("%")),
-        _ => return None,
-    };
-    let (_, value, _) = observation_from_value(&kind, value?)?;
-    Some((kind, value, unit.map(str::to_owned)))
-}
-
-fn observation_from_value(
-    kind: &CapabilityKind,
-    value: &CharValue,
-) -> Option<(CapabilityKind, CapabilityValue, Option<String>)> {
-    let boolean = || match value {
-        CharValue::Bool(value) => Some(*value),
-        CharValue::Uint(value) => Some(*value != 0),
-        CharValue::Int(value) => Some(*value != 0),
-        _ => None,
-    };
-    let numeric = || match value {
-        CharValue::Float(value) => Some(*value),
-        CharValue::Uint(value) => Some(*value as f64),
-        CharValue::Int(value) => Some(*value as f64),
-        _ => None,
-    };
-    let capability_value = match kind {
-        CapabilityKind::Switch
-        | CapabilityKind::Motion
-        | CapabilityKind::Occupancy
-        | CapabilityKind::BatteryLow
-        | CapabilityKind::Contact
-        | CapabilityKind::MoistureDetected
-        | CapabilityKind::Smoke
-        | CapabilityKind::Fan
-        | CapabilityKind::Lock => CapabilityValue::Boolean(boolean()?),
-        _ => CapabilityValue::Number(numeric()?),
-    };
-    Some((kind.clone(), capability_value, None))
-}
-
-fn command_value(kind: &CharacteristicType, value: CapabilityValue) -> Option<CharValue> {
-    match (kind, value) {
-        (CharacteristicType::On, CapabilityValue::Boolean(value)) => Some(CharValue::Bool(value)),
-        (CharacteristicType::Active, CapabilityValue::Boolean(value)) => {
-            Some(CharValue::Uint(u64::from(value)))
-        }
-        (CharacteristicType::LockTargetState, CapabilityValue::Boolean(value)) => {
-            Some(CharValue::Uint(u64::from(value)))
-        }
-        (
-            CharacteristicType::Brightness
-            | CharacteristicType::TargetPosition
-            | CharacteristicType::ColorTemperature,
-            CapabilityValue::Number(value),
-        ) => Some(CharValue::Uint(value.max(0.0).round() as u64)),
-        (
-            CharacteristicType::TargetTemperature
-            | CharacteristicType::RotationSpeed
-            | CharacteristicType::Hue
-            | CharacteristicType::Saturation,
-            CapabilityValue::Number(value),
-        ) if value.is_finite() => Some(CharValue::Float(value)),
-        _ => None,
-    }
-}
-
-fn accessory_address(accessory_id: &str, aid: u64) -> String {
-    format!("homekit:{accessory_id}:{aid}")
-}
-
-fn command_key(address: &str, kind: &CapabilityKind) -> String {
-    format!("{address}:{kind:?}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn maps_homekit_sensor_and_control_values_into_core_capabilities() {
-        assert_eq!(
-            observation(
-                &CharacteristicType::CurrentTemperature,
-                Some(&CharValue::Float(22.25))
-            ),
-            Some((
-                CapabilityKind::Temperature,
-                CapabilityValue::Number(22.25),
-                Some("°C".into())
-            ))
-        );
-        assert_eq!(
-            command_value(
-                &CharacteristicType::LockTargetState,
-                CapabilityValue::Boolean(true)
-            ),
-            Some(CharValue::Uint(1))
-        );
-    }
-
-    #[test]
-    fn rejects_characteristics_that_are_protocol_metadata_only() {
-        assert!(
-            observation(
-                &CharacteristicType::SerialNumber,
-                Some(&CharValue::Str("123".into()))
-            )
-            .is_none()
-        );
     }
 }
