@@ -54,83 +54,12 @@ pub(crate) fn build_energy_overview_with_poe(
     home: &Home,
     poe_loads: &[PoeEnergyLoad],
 ) -> EnergyOverview {
-    let mut sources = Vec::new();
-    let mut devices = Vec::new();
-    let mut room_totals = HashMap::<Uuid, (String, f64, f64, bool)>::new();
-    let mut solar_generation_w = 0.0;
-    let mut grid_power_w = 0.0;
-    let mut battery_power_w = 0.0;
-    let mut battery_charge_percent = None;
-    let mut load_energy_kwh = 0.0;
-    let mut load_energy_known = false;
-    let mut grid_energy_kwh = 0.0;
-
+    let mut accumulator = EnergyAccumulator::default();
     for room in &home.rooms {
         for device in &room.devices {
-            let Some((power_capability, raw_power)) =
-                capability_number(device, CapabilityKind::Power)
-            else {
-                continue;
-            };
-            let power_w = if device.available {
-                power_in_watts(power_capability, raw_power)
-            } else {
-                0.0
-            };
-            let energy_today_kwh = capability_number(device, CapabilityKind::Energy)
-                .map(|(capability, value)| energy_in_kwh(capability, value));
-            let role = device.metadata.energy_role.unwrap_or(EnergyRole::Load);
-
-            match role {
-                EnergyRole::Load => {
-                    if let Some(energy) = energy_today_kwh {
-                        load_energy_kwh += energy;
-                        load_energy_known = true;
-                    }
-                    devices.push(EnergyBreakdown {
-                        id: device.id,
-                        name: device.name.clone(),
-                        power_w: power_w.max(0.0),
-                        energy_today_kwh,
-                        share_percent: 0.0,
-                    });
-                    let entry = room_totals
-                        .entry(room.id)
-                        .or_insert_with(|| (room.name.clone(), 0.0, 0.0, false));
-                    entry.1 += power_w.max(0.0);
-                    if let Some(energy) = energy_today_kwh {
-                        entry.2 += energy;
-                        entry.3 = true;
-                    }
-                }
-                EnergyRole::Solar => solar_generation_w += power_w.max(0.0),
-                EnergyRole::Grid => {
-                    grid_power_w += power_w;
-                    grid_energy_kwh += energy_today_kwh.unwrap_or(0.0);
-                }
-                EnergyRole::Battery => {
-                    battery_power_w += power_w;
-                    battery_charge_percent =
-                        capability_number(device, CapabilityKind::Battery).map(|(_, value)| value);
-                }
-            }
-
-            if role != EnergyRole::Load {
-                sources.push(EnergySource {
-                    device_id: device.id,
-                    capability_id: power_capability.id,
-                    name: device.name.clone(),
-                    role,
-                    power_w,
-                    energy_today_kwh,
-                    charge_percent: capability_number(device, CapabilityKind::Battery)
-                        .map(|(_, value)| value),
-                    available: device.available,
-                });
-            }
+            accumulator.add_device(room.id, &room.name, device);
         }
     }
-
     let claimed_addresses = home
         .rooms
         .iter()
@@ -141,26 +70,168 @@ pub(crate) fn build_energy_overview_with_poe(
         .iter()
         .filter(|load| !claimed_addresses.contains(load.address.as_str()))
     {
-        devices.push(EnergyBreakdown {
+        accumulator.add_poe_load(load);
+    }
+    accumulator.finish()
+}
+
+type RoomTotal = (String, f64, f64, bool);
+
+#[derive(Default)]
+struct EnergyAccumulator {
+    sources: Vec<EnergySource>,
+    devices: Vec<EnergyBreakdown>,
+    room_totals: HashMap<Uuid, RoomTotal>,
+    solar_generation_w: f64,
+    grid_power_w: f64,
+    battery_power_w: f64,
+    battery_charge_percent: Option<f64>,
+    load_energy_kwh: f64,
+    load_energy_known: bool,
+    grid_energy_kwh: f64,
+}
+
+impl EnergyAccumulator {
+    fn add_device(&mut self, room_id: Uuid, room_name: &str, device: &Device) {
+        let Some((power_capability, raw_power)) = capability_number(device, CapabilityKind::Power)
+        else {
+            return;
+        };
+        let power_w = if device.available {
+            power_in_watts(power_capability, raw_power)
+        } else {
+            0.0
+        };
+        let energy_today_kwh = capability_number(device, CapabilityKind::Energy)
+            .map(|(capability, value)| energy_in_kwh(capability, value));
+        let charge_percent =
+            capability_number(device, CapabilityKind::Battery).map(|(_, value)| value);
+        let role = device.metadata.energy_role.unwrap_or(EnergyRole::Load);
+
+        match role {
+            EnergyRole::Load => {
+                self.add_device_load(room_id, room_name, device, power_w, energy_today_kwh)
+            }
+            EnergyRole::Solar => self.solar_generation_w += power_w.max(0.0),
+            EnergyRole::Grid => {
+                self.grid_power_w += power_w;
+                self.grid_energy_kwh += energy_today_kwh.unwrap_or_default();
+            }
+            EnergyRole::Battery => {
+                self.battery_power_w += power_w;
+                self.battery_charge_percent = charge_percent;
+            }
+        }
+        if role != EnergyRole::Load {
+            self.sources.push(EnergySource {
+                device_id: device.id,
+                capability_id: power_capability.id,
+                name: device.name.clone(),
+                role,
+                power_w,
+                energy_today_kwh,
+                charge_percent,
+                available: device.available,
+            });
+        }
+    }
+
+    fn add_device_load(
+        &mut self,
+        room_id: Uuid,
+        room_name: &str,
+        device: &Device,
+        power_w: f64,
+        energy_today_kwh: Option<f64>,
+    ) {
+        if let Some(energy) = energy_today_kwh {
+            self.load_energy_kwh += energy;
+            self.load_energy_known = true;
+        }
+        self.devices.push(EnergyBreakdown {
+            id: device.id,
+            name: device.name.clone(),
+            power_w: power_w.max(0.0),
+            energy_today_kwh,
+            share_percent: 0.0,
+        });
+        self.add_room_load(room_id, room_name, power_w, energy_today_kwh);
+    }
+
+    fn add_poe_load(&mut self, load: &PoeEnergyLoad) {
+        self.devices.push(EnergyBreakdown {
             id: load.id,
             name: load.name.clone(),
             power_w: load.power_w.max(0.0),
             energy_today_kwh: None,
             share_percent: 0.0,
         });
-        let entry = room_totals
-            .entry(load.room_id)
-            .or_insert_with(|| (load.room_name.clone(), 0.0, 0.0, false));
-        entry.1 += load.power_w.max(0.0);
+        self.add_room_load(load.room_id, &load.room_name, load.power_w, None);
     }
 
-    let home_consumption_w = devices.iter().map(|device| device.power_w).sum::<f64>();
-    let denominator = home_consumption_w.max(1.0);
-    for device in &mut devices {
-        device.share_percent = device.power_w / denominator * 100.0;
+    fn add_room_load(
+        &mut self,
+        room_id: Uuid,
+        room_name: &str,
+        power_w: f64,
+        energy_today_kwh: Option<f64>,
+    ) {
+        let entry = self
+            .room_totals
+            .entry(room_id)
+            .or_insert_with(|| (room_name.into(), 0.0, 0.0, false));
+        entry.1 += power_w.max(0.0);
+        if let Some(energy) = energy_today_kwh {
+            entry.2 += energy;
+            entry.3 = true;
+        }
     }
-    devices.sort_by(|left, right| right.power_w.total_cmp(&left.power_w));
-    let mut rooms = room_totals
+
+    fn finish(mut self) -> EnergyOverview {
+        let home_consumption_w = self
+            .devices
+            .iter()
+            .map(|device| device.power_w)
+            .sum::<f64>();
+        let denominator = home_consumption_w.max(1.0);
+        for device in &mut self.devices {
+            device.share_percent = device.power_w / denominator * 100.0;
+        }
+        self.devices
+            .sort_by(|left, right| right.power_w.total_cmp(&left.power_w));
+        let mut rooms = room_breakdowns(self.room_totals, denominator);
+        rooms.sort_by(|left, right| right.power_w.total_cmp(&left.power_w));
+
+        EnergyOverview {
+            generated_at: Utc::now(),
+            home_consumption_w,
+            solar_generation_w: self.solar_generation_w,
+            grid_import_w: self.grid_power_w.max(0.0),
+            grid_export_w: (-self.grid_power_w).max(0.0),
+            battery_power_w: self.battery_power_w,
+            battery_charge_percent: self.battery_charge_percent,
+            energy_today_kwh: if self.load_energy_known {
+                self.load_energy_kwh
+            } else {
+                self.grid_energy_kwh
+            },
+            self_sufficiency_percent: (home_consumption_w > 0.0).then_some(
+                ((self.solar_generation_w + self.battery_power_w.max(0.0)) / home_consumption_w
+                    * 100.0)
+                    .clamp(0.0, 100.0),
+            ),
+            sources: self.sources,
+            devices: self.devices,
+            rooms,
+        }
+    }
+}
+
+fn room_breakdowns(
+    room_totals: HashMap<Uuid, RoomTotal>,
+    denominator: f64,
+) -> Vec<EnergyBreakdown> {
+    room_totals
         .into_iter()
         .map(
             |(id, (name, power_w, energy, energy_known))| EnergyBreakdown {
@@ -171,30 +242,7 @@ pub(crate) fn build_energy_overview_with_poe(
                 share_percent: power_w / denominator * 100.0,
             },
         )
-        .collect::<Vec<_>>();
-    rooms.sort_by(|left, right| right.power_w.total_cmp(&left.power_w));
-
-    EnergyOverview {
-        generated_at: Utc::now(),
-        home_consumption_w,
-        solar_generation_w,
-        grid_import_w: grid_power_w.max(0.0),
-        grid_export_w: (-grid_power_w).max(0.0),
-        battery_power_w,
-        battery_charge_percent,
-        energy_today_kwh: if load_energy_known {
-            load_energy_kwh
-        } else {
-            grid_energy_kwh
-        },
-        self_sufficiency_percent: (home_consumption_w > 0.0).then_some(
-            ((solar_generation_w + battery_power_w.max(0.0)) / home_consumption_w * 100.0)
-                .clamp(0.0, 100.0),
-        ),
-        sources,
-        devices,
-        rooms,
-    }
+        .collect()
 }
 
 #[cfg(test)]
