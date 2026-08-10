@@ -382,34 +382,6 @@ fn media_playback_trigger_only_matches_real_state_edges() {
 }
 
 #[test]
-fn scene_restore_points_capture_previous_values_instead_of_scene_targets() {
-    let (home, scenes, _) = seed::seed();
-    let scene = scenes
-        .iter()
-        .find(|scene| scene.name == "Movie Night")
-        .expect("seeded movie scene");
-    let restore = scene_restore_actions(&home, scene);
-    assert_eq!(restore.len(), scene.actions.len());
-    for action in &restore {
-        let current = home
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
-            .find(|device| device.id == action.device_id)
-            .and_then(|device| {
-                device
-                    .capabilities
-                    .iter()
-                    .find(|capability| capability.id == action.capability_id)
-            })
-            .expect("scene capability exists");
-        assert_eq!(action.value, current.value);
-    }
-    assert!(valid_restore_key("media_lounge"));
-    assert!(!valid_restore_key("media lounge"));
-}
-
-#[test]
 fn solar_condition_tracks_real_sunset_instead_of_a_fixed_hour() {
     let household = config::HouseholdConfig {
         latitude: Some(51.5074),
@@ -579,48 +551,6 @@ fn recent_run_provides_loop_protection() {
     assert!(!automation_in_cooldown(&a, now));
 }
 
-#[test]
-fn media_preset_builds_sunset_restore_and_camera_attention_routines() {
-    let movie_scene = Uuid::new_v4();
-    let attention_scene = Uuid::new_v4();
-    let inputs = media_automation_preset_inputs(
-        &MediaAutomationPresetInput {
-            scene_id: movie_scene,
-            attention_scene_id: Some(attention_scene),
-            device_name: Some("Apple TV".into()),
-            camera_id: Some("balcony-camera".into()),
-        },
-        Some("Apple TV".into()),
-        true,
-    );
-    assert_eq!(inputs.len(), 3);
-    assert!(matches!(
-        inputs[0].conditions.as_slice(),
-        [AutomationCondition::SunBelowHorizon { offset_minutes: 0 }]
-    ));
-    assert!(matches!(
-        inputs[0].actions.as_slice(),
-        [AutomationAction::ActivateSceneWithRestore { scene_id, restore_key }]
-            if *scene_id == movie_scene && restore_key == "media_appletv"
-    ));
-    assert!(matches!(
-        inputs[1].actions.as_slice(),
-        [AutomationAction::RestoreScene { restore_key }]
-            if restore_key == "media_appletv"
-    ));
-    assert!(inputs[2].actions.iter().any(|action| matches!(
-        action,
-        AutomationAction::ControlMedia {
-            command: MediaControlAction::Pause,
-            ..
-        }
-    )));
-    assert!(inputs[2].actions.iter().any(|action| matches!(
-        action,
-        AutomationAction::ActivateScene { scene_id } if *scene_id == attention_scene
-    )));
-    assert_eq!(inputs[2].cooldown_seconds, 60);
-}
 #[test]
 fn maps_haven_commands_to_zigbee2mqtt_payload_values() {
     assert_eq!(

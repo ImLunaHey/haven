@@ -80,7 +80,7 @@ pub(crate) async fn execute_scene_with_restore(
     .await
 }
 
-pub(crate) fn scene_restore_actions(home: &Home, scene: &Scene) -> Vec<SceneAction> {
+fn scene_restore_actions(home: &Home, scene: &Scene) -> Vec<SceneAction> {
     scene
         .actions
         .iter()
@@ -127,4 +127,37 @@ pub(crate) async fn restore_scene_point(s: &AppState, restore_key: &str) -> Resu
     )
     .await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scene_restore_points_capture_previous_values_instead_of_scene_targets() {
+        let (home, scenes, _) = seed::seed();
+        let scene = scenes
+            .iter()
+            .find(|scene| scene.name == "Movie Night")
+            .expect("seeded movie scene");
+        let restore = scene_restore_actions(&home, scene);
+        assert_eq!(restore.len(), scene.actions.len());
+        for action in &restore {
+            let current = home
+                .rooms
+                .iter()
+                .flat_map(|room| &room.devices)
+                .find(|device| device.id == action.device_id)
+                .and_then(|device| {
+                    device
+                        .capabilities
+                        .iter()
+                        .find(|capability| capability.id == action.capability_id)
+                })
+                .expect("scene capability exists");
+            assert_eq!(action.value, current.value);
+        }
+        assert!(valid_restore_key("media_lounge"));
+        assert!(!valid_restore_key("media lounge"));
+    }
 }

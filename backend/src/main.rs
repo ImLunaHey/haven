@@ -95,13 +95,9 @@ use integration_ingest::{
     homekit_observation_engine, ingest_observations, ingest_observations_with_metadata,
     matter_observation_engine, zigbee_observation_engine, zwave_observation_engine,
 };
-#[cfg(test)]
-use media_api::media_automation_preset_inputs;
 use media_api::media_session_command;
 use mqtt_runtime::mqtt_adapter;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
-#[cfg(test)]
-use scene_engine::scene_restore_actions;
 use scene_engine::{
     activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
     valid_restore_key,

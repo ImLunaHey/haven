@@ -87,7 +87,7 @@ pub(crate) async fn create_media_automation_preset(
     Ok((StatusCode::CREATED, Json(created)))
 }
 
-pub(crate) fn media_automation_preset_inputs(
+fn media_automation_preset_inputs(
     preset: &MediaAutomationPresetInput,
     player: Option<String>,
     player_can_control: bool,
@@ -317,4 +317,52 @@ pub(crate) async fn media_item_image(
         .header(header::CACHE_CONTROL, "private, max-age=300")
         .body(Body::from_stream(response.bytes_stream()))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn media_preset_builds_sunset_restore_and_camera_attention_routines() {
+        let movie_scene = Uuid::new_v4();
+        let attention_scene = Uuid::new_v4();
+        let inputs = media_automation_preset_inputs(
+            &MediaAutomationPresetInput {
+                scene_id: movie_scene,
+                attention_scene_id: Some(attention_scene),
+                device_name: Some("Apple TV".into()),
+                camera_id: Some("balcony-camera".into()),
+            },
+            Some("Apple TV".into()),
+            true,
+        );
+        assert_eq!(inputs.len(), 3);
+        assert!(matches!(
+            inputs[0].conditions.as_slice(),
+            [AutomationCondition::SunBelowHorizon { offset_minutes: 0 }]
+        ));
+        assert!(matches!(
+            inputs[0].actions.as_slice(),
+            [AutomationAction::ActivateSceneWithRestore { scene_id, restore_key }]
+                if *scene_id == movie_scene && restore_key == "media_appletv"
+        ));
+        assert!(matches!(
+            inputs[1].actions.as_slice(),
+            [AutomationAction::RestoreScene { restore_key }]
+                if restore_key == "media_appletv"
+        ));
+        assert!(inputs[2].actions.iter().any(|action| matches!(
+            action,
+            AutomationAction::ControlMedia {
+                command: MediaControlAction::Pause,
+                ..
+            }
+        )));
+        assert!(inputs[2].actions.iter().any(|action| matches!(
+            action,
+            AutomationAction::ActivateScene { scene_id } if *scene_id == attention_scene
+        )));
+        assert_eq!(inputs[2].cooldown_seconds, 60);
+    }
 }
