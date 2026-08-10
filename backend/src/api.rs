@@ -4,6 +4,7 @@ use crate::{
         camera_event_clip, camera_event_thumbnail, camera_events, cameras, protect_diagnostics,
         update_camera_recording,
     },
+    controller_api::*,
     media_api::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
