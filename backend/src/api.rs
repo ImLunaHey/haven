@@ -1,5 +1,8 @@
 use crate::{
     auth_api::{auth_status, authorize_request, export_backup, login, logout, restore_backup},
+    automation_api::{
+        automation_runs, automations, create_automation, delete_automation, update_automation,
+    },
     automation_catalog::{
         automation_packs, device_automation_suggestions, install_automation_pack,
         install_device_automation_suggestion,
