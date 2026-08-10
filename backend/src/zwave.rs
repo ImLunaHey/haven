@@ -1,7 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    process::Stdio,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -9,29 +8,36 @@ use std::{
     time::Duration,
 };
 
-use arc_swap::ArcSwap;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::{ChildStdin, Command},
+    io::AsyncWriteExt,
+    process::ChildStdin,
     sync::{Mutex, RwLock, mpsc, oneshot},
     time::timeout,
 };
 use uuid::Uuid;
 
 use crate::{
-    config::{Config, ZWaveConfig},
+    config::ZWaveConfig,
     domain::{
         CapabilityKind, CapabilityValue, RestoreZWaveNetworkInput, ZWaveBackupStatus,
         ZWaveControllerState, ZWaveControllerStatus, ZWaveNetworkBackup, ZWaveOperationInput,
     },
     integrations::ObservedCapability,
 };
+
+mod capability_classification;
+mod capability_codec;
+mod driver;
+mod events;
+use capability_codec::{RawValue, RawValueId, capability_value_to_json, map_value, target_key};
+pub use driver::supervise;
+pub(crate) use events::RuntimeEvent as ZWaveRuntimeEvent;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
 const RESTORE_CONFIRMATION: &str = "RESTORE Z-WAVE NETWORK";
@@ -252,140 +258,6 @@ impl ZWaveService {
     }
 }
 
-pub async fn supervise(service: ZWaveService, config: Arc<ArcSwap<Config>>) {
-    let mut reconnect_delay = Duration::from_secs(1);
-    loop {
-        let current = config.load().zwave.clone();
-        *service.active_config.write().await = current.clone();
-        if !current.enabled {
-            service.set_disabled(&current).await;
-            tokio::time::sleep(Duration::from_secs(2)).await;
-            reconnect_delay = Duration::from_secs(1);
-            continue;
-        }
-        match run_driver(service.clone(), current.clone(), config.clone()).await {
-            Ok(DriverExit::ConfigChanged) => reconnect_delay = Duration::from_secs(1),
-            Ok(DriverExit::Stopped) => {
-                service
-                    .set_error("The Z-Wave driver stopped unexpectedly.")
-                    .await;
-                tokio::time::sleep(reconnect_delay).await;
-                reconnect_delay = (reconnect_delay * 2).min(Duration::from_secs(30));
-            }
-            Err(error) => {
-                tracing::warn!(%error, "Z-Wave controller unavailable");
-                service.set_error(&error.to_string()).await;
-                tokio::time::sleep(reconnect_delay).await;
-                reconnect_delay = (reconnect_delay * 2).min(Duration::from_secs(30));
-            }
-        }
-    }
-}
-
-mod events;
-pub(crate) use events::RuntimeEvent as ZWaveRuntimeEvent;
-
-enum DriverExit {
-    ConfigChanged,
-    Stopped,
-}
-
-async fn run_driver(
-    service: ZWaveService,
-    active: ZWaveConfig,
-    config: Arc<ArcSwap<Config>>,
-) -> Result<DriverExit, ZWaveError> {
-    tokio::fs::create_dir_all(&active.cache_dir)
-        .await
-        .map_err(|error| ZWaveError::Driver(error.to_string()))?;
-    if let Some(parent) = Path::new(&active.network_backup).parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|error| ZWaveError::Driver(error.to_string()))?;
-    }
-    {
-        let mut status = service.status.write().await;
-        *status = status_for_config(&active);
-        status.state = ZWaveControllerState::Starting;
-        status.detail = format!("Opening {} securely…", active.serial_port);
-    }
-    service.targets.write().await.clear();
-    service.mark_all_unavailable().await;
-    service.node_addresses.write().await.clear();
-    let mut child = Command::new(&active.node_command)
-        .arg(&active.driver_script)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| ZWaveError::Driver(error.to_string()))?;
-    let stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| ZWaveError::Driver("driver stdin is unavailable".into()))?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| ZWaveError::Driver("driver stdout is unavailable".into()))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| ZWaveError::Driver("driver stderr is unavailable".into()))?;
-    *service.writer.lock().await = Some(stdin);
-    let reader_service = service.clone();
-    let reader = tokio::spawn(async move {
-        let mut lines = BufReader::new(stdout).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            match serde_json::from_str::<Value>(&line) {
-                Ok(message) => events::process_message(&reader_service, message).await,
-                Err(error) => tracing::warn!(%error, "invalid Z-Wave driver message"),
-            }
-        }
-    });
-    tokio::spawn(async move {
-        let mut lines = BufReader::new(stderr).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            tracing::debug!(message = %line, "Z-Wave driver");
-        }
-    });
-
-    let configure = json!({
-        "op":"configure",
-        "serial_port":active.serial_port,
-        "cache_dir":active.cache_dir,
-        "s2_access_control_key":active.s2_access_control_key,
-        "s2_authenticated_key":active.s2_authenticated_key,
-        "s2_unauthenticated_key":active.s2_unauthenticated_key,
-        "s0_legacy_key":active.s0_legacy_key,
-        "s2_lr_access_control_key":active.s2_lr_access_control_key,
-        "s2_lr_authenticated_key":active.s2_lr_authenticated_key,
-    });
-    service.request(configure).await?;
-    loop {
-        tokio::select! {
-            result = child.wait() => {
-                reader.abort();
-                service.mark_all_unavailable().await;
-                *service.writer.lock().await = None;
-                fail_pending(&service, "Z-Wave driver stopped").await;
-                result.map_err(|error| ZWaveError::Driver(error.to_string()))?;
-                return Ok(DriverExit::Stopped);
-            }
-            _ = tokio::time::sleep(Duration::from_secs(2)) => {
-                if config.load().zwave != active || service.generation.swap(0, Ordering::SeqCst) > 0 {
-                    let _ = child.kill().await;
-                    reader.abort();
-                    service.mark_all_unavailable().await;
-                    *service.writer.lock().await = None;
-                    fail_pending(&service, "Z-Wave driver restarted").await;
-                    return Ok(DriverExit::ConfigChanged);
-                }
-            }
-        }
-    }
-}
-
 impl ZWaveService {
     async fn set_disabled(&self, config: &ZWaveConfig) {
         self.mark_all_unavailable().await;
@@ -400,281 +272,6 @@ impl ZWaveService {
         status.state = ZWaveControllerState::Error;
         status.detail = detail.to_owned();
     }
-}
-
-async fn fail_pending(service: &ZWaveService, reason: &str) {
-    for (_, sender) in service.pending.lock().await.drain() {
-        let _ = sender.send(Err(reason.to_owned()));
-    }
-}
-
-fn map_value(raw: &RawValue) -> Option<ObservedCapability> {
-    if raw.metadata.secret || raw.value.is_null() {
-        return None;
-    }
-    let description = normalized_description(raw);
-    if [
-        "user code",
-        "credential",
-        "network key",
-        "device specific key",
-        "dsk",
-    ]
-    .iter()
-    .any(|sensitive| description.contains(sensitive))
-    {
-        return None;
-    }
-    let kind = classify_value(&description, raw)?;
-    let value = normalize_value(&kind, &raw.value, &raw.metadata.states)?;
-    let options = raw
-        .metadata
-        .states
-        .as_ref()
-        .map(|states| states.values().cloned().collect())
-        .unwrap_or_default();
-    Some(ObservedCapability {
-        name: None,
-        kind,
-        value,
-        unit: raw.metadata.unit.clone(),
-        writable: raw.metadata.writable,
-        options,
-    })
-}
-
-fn classify_value(description: &str, raw: &RawValue) -> Option<CapabilityKind> {
-    let unit = raw
-        .metadata
-        .unit
-        .as_deref()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let event = raw.event || !raw.metadata.stateful;
-    let contains = |needles: &[&str]| needles.iter().any(|needle| description.contains(needle));
-    if event
-        || contains(&[
-            "central scene",
-            "scene event",
-            "keypad button",
-            "button press",
-        ])
-    {
-        return Some(CapabilityKind::ButtonEvent);
-    }
-    if contains(&[
-        "target temperature",
-        "heating setpoint",
-        "cooling setpoint",
-        "thermostat setpoint",
-    ]) {
-        return Some(CapabilityKind::TargetTemperature);
-    }
-    if contains(&["temperature", "air temperature", "water temperature"])
-        || matches!(unit.as_str(), "°c" | "°f" | "c" | "f")
-    {
-        return Some(CapabilityKind::Temperature);
-    }
-    if contains(&["relative humidity", "humidity"]) {
-        return Some(CapabilityKind::Humidity);
-    }
-    if contains(&["illuminance", "luminance", "lux"]) || unit == "lx" {
-        return Some(CapabilityKind::Illuminance);
-    }
-    if contains(&["carbon dioxide", "co2"]) {
-        return Some(CapabilityKind::CarbonDioxide);
-    }
-    if contains(&["carbon monoxide", "co alarm"]) {
-        return Some(CapabilityKind::CarbonMonoxide);
-    }
-    if contains(&["volatile organic", "voc"]) {
-        return Some(CapabilityKind::VolatileOrganicCompounds);
-    }
-    if contains(&["pm2.5", "pm 2.5"]) {
-        return Some(CapabilityKind::Pm25);
-    }
-    if contains(&["air quality", "aqi"]) {
-        return Some(CapabilityKind::AirQuality);
-    }
-    if contains(&["water leak", "leak detected", "water alarm"]) {
-        return Some(CapabilityKind::MoistureDetected);
-    }
-    if contains(&["smoke", "fire alarm"]) {
-        return Some(CapabilityKind::Smoke);
-    }
-    if contains(&["motion", "home security motion"]) {
-        return Some(CapabilityKind::Motion);
-    }
-    if contains(&["occupancy", "presence"]) {
-        return Some(CapabilityKind::Occupancy);
-    }
-    if contains(&["contact", "door open", "window open", "access control door"]) {
-        return Some(CapabilityKind::Contact);
-    }
-    if contains(&["tamper"]) {
-        return Some(CapabilityKind::Tamper);
-    }
-    if contains(&["battery low", "low battery"]) {
-        return Some(CapabilityKind::BatteryLow);
-    }
-    if contains(&["battery level", "battery"]) && (unit == "%" || raw.value.is_number()) {
-        return Some(CapabilityKind::Battery);
-    }
-    if contains(&["door lock", "locked", "lock state"]) {
-        return Some(CapabilityKind::Lock);
-    }
-    if contains(&[
-        "cover",
-        "blind",
-        "shade",
-        "barrier",
-        "window covering",
-        "position",
-    ]) && unit == "%"
-    {
-        return Some(CapabilityKind::CoverPosition);
-    }
-    if contains(&["fan mode", "fan state"]) {
-        return Some(CapabilityKind::Fan);
-    }
-    if contains(&["fan speed", "fan level"]) {
-        return Some(CapabilityKind::FanPercentage);
-    }
-    if contains(&["thermostat mode", "hvac mode"]) {
-        return Some(CapabilityKind::HvacMode);
-    }
-    if contains(&["active power", "power consumption", "electric power"]) || unit == "w" {
-        return Some(CapabilityKind::Power);
-    }
-    if contains(&["energy consumption", "electric energy"]) || matches!(unit.as_str(), "kwh" | "wh")
-    {
-        return Some(CapabilityKind::Energy);
-    }
-    if contains(&["voltage"]) || unit == "v" {
-        return Some(CapabilityKind::Voltage);
-    }
-    if contains(&["electric current", "current measurement"]) || unit == "a" {
-        return Some(CapabilityKind::Current);
-    }
-    if contains(&["frequency"]) || unit == "hz" {
-        return Some(CapabilityKind::Frequency);
-    }
-    if contains(&["multilevel switch", "dimmer", "brightness", "current value"]) && unit == "%" {
-        return Some(CapabilityKind::Brightness);
-    }
-    if contains(&[
-        "binary switch",
-        "switch state",
-        "target value",
-        "current value",
-    ]) && (raw.value.is_boolean() || raw.value.is_number())
-    {
-        return Some(CapabilityKind::Switch);
-    }
-    match raw.metadata.value_type.as_str() {
-        "boolean" => Some(CapabilityKind::GenericBoolean),
-        "number" => Some(CapabilityKind::Count),
-        "string" => Some(CapabilityKind::Text),
-        _ => None,
-    }
-}
-
-fn normalize_value(
-    kind: &CapabilityKind,
-    raw: &Value,
-    states: &Option<HashMap<String, String>>,
-) -> Option<CapabilityValue> {
-    let boolean_kind = matches!(
-        kind,
-        CapabilityKind::Switch
-            | CapabilityKind::Lock
-            | CapabilityKind::Contact
-            | CapabilityKind::Motion
-            | CapabilityKind::Occupancy
-            | CapabilityKind::Smoke
-            | CapabilityKind::MoistureDetected
-            | CapabilityKind::Tamper
-            | CapabilityKind::BatteryLow
-            | CapabilityKind::GenericBoolean
-    );
-    if boolean_kind {
-        return raw
-            .as_bool()
-            .map(CapabilityValue::Boolean)
-            .or_else(|| {
-                raw.as_f64()
-                    .map(|value| CapabilityValue::Boolean(value != 0.0))
-            })
-            .or_else(|| {
-                raw.as_str().map(|value| {
-                    CapabilityValue::Boolean(matches!(
-                        value.to_ascii_lowercase().as_str(),
-                        "on" | "true" | "locked" | "open" | "active" | "detected"
-                    ))
-                })
-            });
-    }
-    if let Some(number) = raw.as_f64().filter(|number| number.is_finite()) {
-        if matches!(
-            kind,
-            CapabilityKind::HvacMode
-                | CapabilityKind::Fan
-                | CapabilityKind::Text
-                | CapabilityKind::ButtonEvent
-        ) {
-            let key = if number.fract() == 0.0 {
-                format!("{}", number as i64)
-            } else {
-                number.to_string()
-            };
-            if let Some(label) = states.as_ref().and_then(|states| states.get(&key)) {
-                return Some(CapabilityValue::Text(label.clone()));
-            }
-        }
-        return Some(CapabilityValue::Number(number));
-    }
-    if let Some(value) = raw.as_str() {
-        return Some(CapabilityValue::Text(value.to_owned()));
-    }
-    if let Some(values) = raw
-        .as_array()
-        .filter(|values| values.iter().all(Value::is_string))
-    {
-        return Some(CapabilityValue::TextList(
-            values
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect(),
-        ));
-    }
-    serde_json::to_string(raw).ok().map(CapabilityValue::Text)
-}
-
-fn normalized_description(raw: &RawValue) -> String {
-    [
-        raw.value_id.command_class_name.as_deref(),
-        raw.value_id.property_name.as_deref(),
-        raw.value_id.property_key_name.as_deref(),
-        raw.metadata.label.as_deref(),
-        raw.metadata.description.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" ")
-    .to_ascii_lowercase()
-}
-
-fn capability_value_to_json(value: CapabilityValue) -> Value {
-    serde_json::to_value(value).unwrap_or(Value::Null)
-}
-
-fn target_key(address: &str, kind: &CapabilityKind) -> String {
-    format!(
-        "{address}:{}",
-        serde_json::to_string(kind).unwrap_or_default()
-    )
 }
 
 fn status_for_config(config: &ZWaveConfig) -> ZWaveControllerStatus {
@@ -791,132 +388,9 @@ struct RawNode {
     values: Vec<RawValue>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-struct RawValue {
-    value_id: RawValueId,
-    value: Value,
-    metadata: RawMetadata,
-    #[serde(default)]
-    event: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RawValueId {
-    command_class: u16,
-    command_class_name: Option<String>,
-    endpoint: Option<u16>,
-    property: Value,
-    property_name: Option<String>,
-    property_key: Option<Value>,
-    property_key_name: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct RawMetadata {
-    #[serde(rename = "type")]
-    value_type: String,
-    writable: bool,
-    label: Option<String>,
-    description: Option<String>,
-    unit: Option<String>,
-    states: Option<HashMap<String, String>>,
-    #[serde(default = "default_true")]
-    stateful: bool,
-    #[serde(default)]
-    secret: bool,
-}
-
-const fn default_true() -> bool {
-    true
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn raw(description: &str, value: Value, unit: Option<&str>, writable: bool) -> RawValue {
-        RawValue {
-            value_id: RawValueId {
-                command_class: 49,
-                command_class_name: Some(description.into()),
-                endpoint: Some(0),
-                property: json!("value"),
-                property_name: None,
-                property_key: None,
-                property_key_name: None,
-            },
-            value,
-            metadata: RawMetadata {
-                value_type: "number".into(),
-                writable,
-                label: None,
-                description: None,
-                unit: unit.map(str::to_owned),
-                states: None,
-                stateful: true,
-                secret: false,
-            },
-            event: false,
-        }
-    }
-
-    #[test]
-    fn maps_common_sensor_and_actuator_values() {
-        let temperature = map_value(&raw(
-            "Multilevel Sensor Air temperature",
-            json!(22.4),
-            Some("°C"),
-            false,
-        ))
-        .expect("temperature");
-        assert_eq!(temperature.kind, CapabilityKind::Temperature);
-        assert_eq!(temperature.value, CapabilityValue::Number(22.4));
-        let switch = map_value(&raw("Binary Switch current value", json!(true), None, true))
-            .expect("switch");
-        assert_eq!(switch.kind, CapabilityKind::Switch);
-        assert_eq!(switch.value, CapabilityValue::Boolean(true));
-        assert!(switch.writable);
-    }
-
-    #[test]
-    fn maps_safety_and_energy_values() {
-        assert_eq!(
-            map_value(&raw(
-                "Notification Water leak detected",
-                json!(1),
-                None,
-                false
-            ))
-            .expect("leak")
-            .kind,
-            CapabilityKind::MoistureDetected
-        );
-        assert_eq!(
-            map_value(&raw(
-                "Meter Electric energy",
-                json!(4.2),
-                Some("kWh"),
-                false
-            ))
-            .expect("energy")
-            .kind,
-            CapabilityKind::Energy
-        );
-        assert_eq!(
-            map_value(&raw("Meter Active power", json!(52.0), Some("W"), false))
-                .expect("power")
-                .kind,
-            CapabilityKind::Power
-        );
-    }
-
-    #[test]
-    fn never_exposes_credentials_as_capabilities() {
-        assert!(map_value(&raw("User Code credential", json!("1234"), None, true)).is_none());
-        let mut secret = raw("Configuration", json!(1), None, true);
-        secret.metadata.secret = true;
-        assert!(map_value(&secret).is_none());
-    }
 
     #[test]
     fn validates_s2_pin_and_backup_integrity() {
