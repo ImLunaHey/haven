@@ -1,4 +1,4 @@
-use crate::{AppState, controller_api::*};
+use crate::{AppState, controller_api::*, integration_settings_api::*};
 use axum::{
     Router,
     routing::{get, post},

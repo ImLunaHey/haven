@@ -46,6 +46,7 @@ mod household_runtime;
 mod integration_discovery_api;
 mod integration_ingest;
 mod integration_recipes;
+mod integration_settings_api;
 pub mod integrations;
 mod jellyfin_runtime;
 mod local_sensors_runtime;
