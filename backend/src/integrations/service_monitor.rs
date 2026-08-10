@@ -40,6 +40,17 @@ pub async fn poll(client: &Client, target: &ServiceTargetConfig) -> Result<Servi
         }
         ResponseFormat::Text => parse_metrics(&String::from_utf8_lossy(&bytes)),
         ResponseFormat::PlexXml => parse_plex(&String::from_utf8_lossy(&bytes)),
+        ResponseFormat::PlainText => vec![
+            boolean(CapabilityKind::Connectivity, true),
+            text(
+                CapabilityKind::Text,
+                String::from_utf8_lossy(&bytes)
+                    .trim()
+                    .chars()
+                    .take(256)
+                    .collect(),
+            ),
+        ],
     };
     Ok(ServiceSample {
         protocol: domain(target.kind),
@@ -54,6 +65,7 @@ enum ResponseFormat {
     Json,
     Text,
     PlexXml,
+    PlainText,
 }
 
 fn request(
@@ -320,6 +332,36 @@ fn request(
             ResponseFormat::Json
         }
         Homewizard | Airgradient | Luftdaten | AirvisualPro => ResponseFormat::Json,
+        Dropbox => {
+            request = client
+                .post(url)
+                .bearer_auth(required_token(target)?)
+                .json(&serde_json::json!({}));
+            ResponseFormat::Json
+        }
+        Notion => {
+            request = client
+                .post(url)
+                .bearer_auth(required_token(target)?)
+                .header("Notion-Version", "2022-06-28")
+                .json(&serde_json::json!({}));
+            ResponseFormat::Json
+        }
+        Nextdns => {
+            request = request.header("X-Api-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Duckdns => {
+            url.query_pairs_mut()
+                .append_pair("token", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::PlainText
+        }
+        Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks | Todoist
+        | Mealie | Tractive | GoogleMail | Fitbit | Withings | Dexcom | Monzo | Starlingbank => {
+            request = request.bearer_auth(required_token(target)?);
+            ResponseFormat::Json
+        }
     };
     Ok((request, format))
 }
@@ -363,6 +405,9 @@ fn path(kind: ServiceKind) -> &'static str {
         | Opensky | UsgsEarthquakesFeed | Gdacs => "",
         Homewizard | Ecowitt | Airgradient | Airthings | Purpleair | AmbientStation | Luftdaten
         | AirvisualPro | Awair | Airly | Co2signal | Tibber | Sense | Smappee | Flume => "",
+        Dropbox | Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks
+        | Todoist | Mealie | Tractive | Notion | GoogleMail | Fitbit | Withings | Dexcom
+        | Monzo | Starlingbank | Nextdns | Duckdns => "",
     }
 }
 
@@ -1018,6 +1063,9 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         | AirvisualPro | Awair | Airly | Co2signal | Tibber | Sense | Smappee | Flume => {
             parse_environment_values(&mut result, value)
         }
+        Dropbox | Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks
+        | Todoist | Mealie | Tractive | Notion | GoogleMail | Fitbit | Withings | Dexcom
+        | Monzo | Starlingbank | Nextdns | Duckdns => parse_personal_values(&mut result, value),
     }
     result
 }
@@ -1154,6 +1202,79 @@ fn find_numeric_key(value: &Value, keys: &[&str], depth: usize) -> Option<f64> {
         Value::Array(array) => array
             .iter()
             .find_map(|candidate| find_numeric_key(candidate, keys, depth + 1)),
+        _ => None,
+    }
+}
+
+fn parse_personal_values(output: &mut Vec<ObservedCapability>, value: &Value) {
+    if let Some(name) = find_text_key(value, &["name", "display_name", "email", "domain"], 0) {
+        output.push(text(CapabilityKind::Text, name));
+    }
+    for (keys, kind, unit) in [
+        (
+            &["quota", "used", "storage_used", "size"][..],
+            CapabilityKind::DataSize,
+            Some("B"),
+        ),
+        (
+            &["count", "total", "result_size_estimate"][..],
+            CapabilityKind::Count,
+            None,
+        ),
+        (
+            &["battery", "battery_level"][..],
+            CapabilityKind::Battery,
+            Some("%"),
+        ),
+        (
+            &["distance", "distance_m"][..],
+            CapabilityKind::Distance,
+            Some("m"),
+        ),
+        (
+            &["glucose", "glucose_value"][..],
+            CapabilityKind::BloodGlucoseConcentration,
+            Some("mg/dL"),
+        ),
+        (
+            &["weight", "weight_kg"][..],
+            CapabilityKind::Weight,
+            Some("kg"),
+        ),
+        (&["balance", "amount"][..], CapabilityKind::Monetary, None),
+    ] {
+        if let Some(number_value) = find_numeric_key(value, keys, 0) {
+            output.push(number(kind, number_value, unit));
+        }
+    }
+    if output.len() == 1
+        && let Some(array) = value.as_array()
+    {
+        output.push(number(CapabilityKind::Count, array.len() as f64, None));
+    }
+}
+
+fn find_text_key(value: &Value, keys: &[&str], depth: usize) -> Option<String> {
+    if depth > 12 {
+        return None;
+    }
+    match value {
+        Value::Object(object) => {
+            for (key, candidate) in object {
+                let normalized = key.to_ascii_lowercase().replace(['-', ' '], "_");
+                if keys.iter().any(|expected| normalized == *expected)
+                    && let Some(text_value) = candidate.as_str()
+                {
+                    return Some(text_value.to_owned());
+                }
+            }
+            object
+                .values()
+                .find_map(|candidate| find_text_key(candidate, keys, depth + 1))
+        }
+        Value::Array(array) => array
+            .iter()
+            .find_map(|candidate| find_text_key(candidate, keys, depth + 1)),
         _ => None,
     }
 }
@@ -1362,6 +1483,24 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Sense => "sense",
         Smappee => "smappee",
         Flume => "flume",
+        Dropbox => "dropbox",
+        Onedrive => "onedrive",
+        OnedriveForBusiness => "onedrive_for_business",
+        GoogleDrive => "google_drive",
+        GoogleSheets => "google_sheets",
+        GoogleTasks => "google_tasks",
+        Todoist => "todoist",
+        Mealie => "mealie",
+        Tractive => "tractive",
+        Notion => "notion",
+        GoogleMail => "google_mail",
+        Fitbit => "fitbit",
+        Withings => "withings",
+        Dexcom => "dexcom",
+        Monzo => "monzo",
+        Starlingbank => "starlingbank",
+        Nextdns => "nextdns",
+        Duckdns => "duckdns",
     }
 }
 
@@ -1446,6 +1585,20 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Sense => "Sense",
         Smappee => "Smappee",
         Flume => "Flume",
+        Dropbox => "Dropbox",
+        Onedrive | OnedriveForBusiness => "Microsoft",
+        GoogleDrive | GoogleSheets | GoogleTasks | GoogleMail => "Google",
+        Todoist => "Todoist",
+        Mealie => "Mealie",
+        Tractive => "Tractive",
+        Notion => "Notion",
+        Fitbit => "Fitbit",
+        Withings => "Withings",
+        Dexcom => "Dexcom",
+        Monzo => "Monzo",
+        Starlingbank => "Starling Bank",
+        Nextdns => "NextDNS",
+        Duckdns => "Duck DNS",
     }
 }
 
@@ -1494,6 +1647,13 @@ fn model(kind: ServiceKind) -> &'static str {
         | AirvisualPro | Awair | Airly => "Environmental monitor",
         Co2signal | Tibber => "Energy data service",
         Flume => "Water monitor",
+        Dropbox | Onedrive | OnedriveForBusiness | GoogleDrive => "Cloud storage",
+        GoogleSheets | GoogleTasks | Todoist | Notion | GoogleMail => "Productivity service",
+        Mealie => "Recipe service",
+        Tractive => "Pet tracker",
+        Fitbit | Withings | Dexcom => "Health data service",
+        Monzo | Starlingbank => "Banking data service",
+        Nextdns | Duckdns => "DNS service",
     }
 }
 
@@ -1596,6 +1756,24 @@ mod tests {
             ServiceKind::Sense,
             ServiceKind::Smappee,
             ServiceKind::Flume,
+            ServiceKind::Dropbox,
+            ServiceKind::Onedrive,
+            ServiceKind::OnedriveForBusiness,
+            ServiceKind::GoogleDrive,
+            ServiceKind::GoogleSheets,
+            ServiceKind::GoogleTasks,
+            ServiceKind::Todoist,
+            ServiceKind::Mealie,
+            ServiceKind::Tractive,
+            ServiceKind::Notion,
+            ServiceKind::GoogleMail,
+            ServiceKind::Fitbit,
+            ServiceKind::Withings,
+            ServiceKind::Dexcom,
+            ServiceKind::Monzo,
+            ServiceKind::Starlingbank,
+            ServiceKind::Nextdns,
+            ServiceKind::Duckdns,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();

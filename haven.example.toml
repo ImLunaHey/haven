@@ -60,6 +60,10 @@ poll_seconds = 60
 # Environmental/energy kinds: homewizard, ecowitt, airgradient, airthings,
 # purpleair, ambient_station, luftdaten, airvisual_pro, awair, airly,
 # co2signal, tibber, sense, smappee and flume.
+# Personal/cloud API kinds: dropbox, onedrive, onedrive_for_business,
+# google_drive, google_sheets, google_tasks, todoist, mealie, tractive,
+# notion, google_mail, fitbit, withings, dexcom, monzo, starlingbank, nextdns
+# and duckdns. OAuth access tokens stay in this hot-reloaded local file.
 
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;

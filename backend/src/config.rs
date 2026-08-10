@@ -166,6 +166,24 @@ pub enum ServiceKind {
     Sense,
     Smappee,
     Flume,
+    Dropbox,
+    Onedrive,
+    OnedriveForBusiness,
+    GoogleDrive,
+    GoogleSheets,
+    GoogleTasks,
+    Todoist,
+    Mealie,
+    Tractive,
+    Notion,
+    GoogleMail,
+    Fitbit,
+    Withings,
+    Dexcom,
+    Monzo,
+    Starlingbank,
+    Nextdns,
+    Duckdns,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1223,6 +1241,24 @@ impl Config {
                     | ServiceKind::Tibber
                     | ServiceKind::Sense
                     | ServiceKind::Smappee => has_token,
+                    ServiceKind::Dropbox
+                    | ServiceKind::Onedrive
+                    | ServiceKind::OnedriveForBusiness
+                    | ServiceKind::GoogleDrive
+                    | ServiceKind::GoogleSheets
+                    | ServiceKind::GoogleTasks
+                    | ServiceKind::Todoist
+                    | ServiceKind::Mealie
+                    | ServiceKind::Tractive
+                    | ServiceKind::Notion
+                    | ServiceKind::GoogleMail
+                    | ServiceKind::Fitbit
+                    | ServiceKind::Withings
+                    | ServiceKind::Dexcom
+                    | ServiceKind::Monzo
+                    | ServiceKind::Starlingbank
+                    | ServiceKind::Nextdns
+                    | ServiceKind::Duckdns => has_token,
                     ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
                         has_credentials
                     }

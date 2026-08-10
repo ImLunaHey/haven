@@ -194,6 +194,24 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Sense | ✅ | ✅ | Direct bearer-authenticated polling publishes typed power and energy state |
 | Smappee | ✅ | ✅ | Direct bearer-authenticated polling publishes typed power and energy state |
 | Flume | ✅ | ✅ | Direct authenticated polling publishes typed water and flow state |
+| Dropbox | ✅ | ✅ | Direct bearer-authenticated API polling publishes account and storage state |
+| OneDrive | ✅ | ✅ | Direct Microsoft Graph polling publishes drive identity and storage state |
+| OneDrive for Business | ✅ | ✅ | Direct Microsoft Graph polling publishes business-drive identity and storage state |
+| Google Drive | ✅ | ✅ | Direct OAuth API polling publishes drive identity and storage state |
+| Google Sheets | ✅ | ✅ | Direct OAuth API polling publishes sheet identity and result state |
+| Google Tasks | ✅ | ✅ | Direct OAuth API polling publishes task-list identity and totals |
+| Todoist | ✅ | ✅ | Direct bearer-authenticated polling publishes task identity and totals |
+| Mealie | ✅ | ✅ | Direct bearer-authenticated polling publishes recipe and meal-plan state |
+| Tractive | ✅ | ✅ | Direct bearer-authenticated polling publishes tracker battery and distance state |
+| Notion | ✅ | ✅ | Direct versioned API polling publishes database/page identity and totals |
+| Google Mail | ✅ | ✅ | Direct OAuth API polling publishes mailbox identity and message totals |
+| Fitbit | ✅ | ✅ | Direct OAuth API polling publishes typed health and activity observations |
+| Withings | ✅ | ✅ | Direct OAuth API polling publishes typed health observations |
+| Dexcom | ✅ | ✅ | Direct OAuth API polling publishes typed glucose observations |
+| Monzo | ✅ | ✅ | Direct OAuth API polling publishes typed account-balance state |
+| Starling Bank | ✅ | ✅ | Direct OAuth API polling publishes typed account-balance state |
+| NextDNS | ✅ | ✅ | Direct API-key polling publishes profile identity and query totals |
+| Duck DNS | ✅ | ✅ | Direct token-authenticated polling publishes dynamic-DNS result state |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
