@@ -63,8 +63,6 @@ use axum::{
     Router,
     routing::{get, post},
 };
-#[cfg(test)]
-use bluetooth_runtime::{bluetooth_gatt_codec, decode_bluetooth_gatt_value};
 use bluetooth_runtime::{
     bluetooth_gatt_command_key, bluetooth_gatt_supervisor, bluetooth_scanner,
     encode_bluetooth_gatt_value, record_discovery,
@@ -78,16 +76,12 @@ use btleplug::{
 };
 use chrono::{DateTime, Datelike, Duration, NaiveTime, Timelike, Utc};
 use config::Config;
-#[cfg(test)]
-use device_command::{cleaner_state_for_command, zigbee2mqtt_command};
 use device_command::{command, dispatch_capability_command};
 use device_insights::{
     build_device_diagnostics, device_integration_status, load_device_timeline,
     related_automation_ids, related_scene_ids,
 };
 use domain::*;
-#[cfg(test)]
-use energy::build_energy_overview;
 use energy::{PoeEnergyLoad, build_energy_overview_with_poe, capability_number, power_in_watts};
 use futures::{SinkExt, StreamExt, future::BoxFuture};
 use history::HistoryPoint;

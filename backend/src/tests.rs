@@ -552,103 +552,6 @@ fn recent_run_provides_loop_protection() {
 }
 
 #[test]
-fn maps_haven_commands_to_zigbee2mqtt_payload_values() {
-    assert_eq!(
-        zigbee2mqtt_command(&CapabilityKind::Switch, &CapabilityValue::Boolean(true)),
-        Some(("state", serde_json::json!("ON")))
-    );
-    assert_eq!(
-        zigbee2mqtt_command(&CapabilityKind::Brightness, &CapabilityValue::Number(50.0)),
-        Some(("brightness", serde_json::json!(127.0)))
-    );
-    assert!(
-        zigbee2mqtt_command(&CapabilityKind::Temperature, &CapabilityValue::Number(20.0)).is_none()
-    );
-    assert_eq!(
-        zigbee2mqtt_command(
-            &CapabilityKind::CoverPosition,
-            &CapabilityValue::Number(75.0)
-        ),
-        Some(("position", serde_json::json!(75.0)))
-    );
-    assert_eq!(
-        zigbee2mqtt_command(&CapabilityKind::Lock, &CapabilityValue::Boolean(true)),
-        Some(("state", serde_json::json!("LOCK")))
-    );
-    assert_eq!(
-        zigbee2mqtt_command(
-            &CapabilityKind::FanOscillating,
-            &CapabilityValue::Boolean(true)
-        ),
-        Some(("oscillation", serde_json::json!("ON")))
-    );
-    assert_eq!(
-        zigbee2mqtt_command(
-            &CapabilityKind::FanPercentage,
-            &CapabilityValue::Number(65.0)
-        ),
-        Some(("percentage", serde_json::json!(65.0)))
-    );
-    assert_eq!(
-        zigbee2mqtt_command(
-            &CapabilityKind::TargetHumidity,
-            &CapabilityValue::Number(55.0)
-        ),
-        Some(("target_humidity", serde_json::json!(55.0)))
-    );
-}
-
-#[test]
-fn energy_overview_includes_generation_storage_and_load_breakdowns() {
-    let mut home = seed::seed().0;
-    seed::ensure_energy_devices(&mut home);
-    let overview = build_energy_overview(&home);
-    assert!(
-        overview
-            .sources
-            .iter()
-            .any(|source| source.role == EnergyRole::Solar)
-    );
-    assert!(
-        overview
-            .sources
-            .iter()
-            .any(|source| source.role == EnergyRole::Battery)
-    );
-    assert!(!overview.devices.is_empty());
-    assert!(!overview.rooms.is_empty());
-    assert!(overview.home_consumption_w > 0.0);
-    assert!(overview.battery_charge_percent.is_some());
-    let device_total = overview
-        .devices
-        .iter()
-        .map(|device| device.power_w)
-        .sum::<f64>();
-    assert!((device_total - overview.home_consumption_w).abs() < 0.01);
-}
-
-#[test]
-fn energy_overview_normalizes_power_units() {
-    let mut home = seed::seed().0;
-    seed::ensure_energy_devices(&mut home);
-    let grid = home
-        .rooms
-        .iter_mut()
-        .flat_map(|room| &mut room.devices)
-        .find(|device| device.metadata.energy_role == Some(EnergyRole::Grid))
-        .expect("grid meter");
-    let power = grid
-        .capabilities
-        .iter_mut()
-        .find(|capability| capability.kind == CapabilityKind::Power)
-        .expect("grid power");
-    power.unit = Some("kW".into());
-    power.value = CapabilityValue::Number(1.5);
-    let overview = build_energy_overview(&home);
-    assert_eq!(overview.grid_import_w, 1_500.0);
-}
-
-#[test]
 fn unclaimed_poe_ports_feed_energy_without_becoming_devices() {
     let home = seed::seed().0;
     let room = home.rooms[0].clone();
@@ -876,38 +779,6 @@ async fn unifi_session_cache_reuses_one_controller_login() {
 }
 
 #[test]
-fn cleaner_commands_translate_to_domain_state_transitions() {
-    assert_eq!(
-        cleaner_state_for_command(
-            &CapabilityKind::VacuumCommand,
-            &CapabilityValue::Text("start".into()),
-        ),
-        Some((CapabilityKind::VacuumState, "cleaning"))
-    );
-    assert_eq!(
-        cleaner_state_for_command(
-            &CapabilityKind::VacuumAreas,
-            &CapabilityValue::TextList(vec!["Lounge".into(), "Kitchen".into()]),
-        ),
-        Some((CapabilityKind::VacuumState, "cleaning"))
-    );
-    assert_eq!(
-        cleaner_state_for_command(
-            &CapabilityKind::LawnMowerCommand,
-            &CapabilityValue::Text("dock".into()),
-        ),
-        Some((CapabilityKind::LawnMowerState, "returning"))
-    );
-    assert_eq!(
-        cleaner_state_for_command(
-            &CapabilityKind::VacuumCommand,
-            &CapabilityValue::Text("locate".into()),
-        ),
-        None
-    );
-}
-
-#[test]
 fn away_routine_starts_the_robot_cleaner() {
     let (home, _, automations) = seed::seed();
     let cleaner = home
@@ -933,42 +804,6 @@ fn away_routine_starts_the_robot_cleaner() {
                 && *capability_id == command.id
                 && value == &CapabilityValue::Text("start".into())
     )));
-}
-
-#[test]
-fn standard_gatt_environmental_values_decode_to_core_capabilities() {
-    let device = config::BluetoothGattDeviceConfig::default();
-    let uuid =
-        Uuid::parse_str("00002a6e-0000-1000-8000-00805f9b34fb").expect("standard temperature UUID");
-    let codec = bluetooth_gatt_codec(uuid, &device).expect("standard codec");
-    let observation =
-        decode_bluetooth_gatt_value(&2_215_i16.to_le_bytes(), &codec).expect("temperature value");
-    assert_eq!(observation.kind, CapabilityKind::Temperature);
-    assert!(
-        observation
-            .value
-            .number()
-            .is_some_and(|value| (value - 22.15).abs() < 1e-9)
-    );
-    assert_eq!(observation.unit.as_deref(), Some("°C"));
-}
-
-#[test]
-fn custom_gatt_codec_round_trips_writable_numbers() {
-    let codec = config::BluetoothGattCharacteristicConfig {
-        uuid: "00000000-0000-0000-0000-000000000001".into(),
-        kind: CapabilityKind::Brightness,
-        format: config::BluetoothGattValueFormat::Uint16Le,
-        scale: 0.1,
-        offset: -10.0,
-        unit: "%".into(),
-        writable: true,
-    };
-    let bytes = encode_bluetooth_gatt_value(&CapabilityValue::Number(42.0), &codec)
-        .expect("encoded GATT value");
-    let decoded = decode_bluetooth_gatt_value(&bytes, &codec).expect("decoded GATT value");
-    assert_eq!(decoded.value, CapabilityValue::Number(42.0));
-    assert!(decoded.writable);
 }
 
 #[test]

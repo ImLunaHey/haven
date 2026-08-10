@@ -401,7 +401,7 @@ async fn apply_local_capability_command(
     Ok(event)
 }
 
-pub(crate) fn cleaner_state_for_command(
+fn cleaner_state_for_command(
     kind: &CapabilityKind,
     value: &CapabilityValue,
 ) -> Option<(CapabilityKind, &'static str)> {
@@ -428,7 +428,7 @@ pub(crate) fn cleaner_state_for_command(
         _ => None,
     }
 }
-pub(crate) fn zigbee2mqtt_command(
+fn zigbee2mqtt_command(
     kind: &CapabilityKind,
     value: &CapabilityValue,
 ) -> Option<(&'static str, serde_json::Value)> {
@@ -488,5 +488,90 @@ pub(crate) fn zigbee2mqtt_command(
         )),
         CapabilityKind::Effect => Some(("effect", serde_json::json!(value))),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_haven_commands_to_zigbee2mqtt_payload_values() {
+        assert_eq!(
+            zigbee2mqtt_command(&CapabilityKind::Switch, &CapabilityValue::Boolean(true)),
+            Some(("state", serde_json::json!("ON")))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(&CapabilityKind::Brightness, &CapabilityValue::Number(50.0)),
+            Some(("brightness", serde_json::json!(127.0)))
+        );
+        assert!(
+            zigbee2mqtt_command(&CapabilityKind::Temperature, &CapabilityValue::Number(20.0))
+                .is_none()
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::CoverPosition,
+                &CapabilityValue::Number(75.0)
+            ),
+            Some(("position", serde_json::json!(75.0)))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(&CapabilityKind::Lock, &CapabilityValue::Boolean(true)),
+            Some(("state", serde_json::json!("LOCK")))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::FanOscillating,
+                &CapabilityValue::Boolean(true)
+            ),
+            Some(("oscillation", serde_json::json!("ON")))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::FanPercentage,
+                &CapabilityValue::Number(65.0)
+            ),
+            Some(("percentage", serde_json::json!(65.0)))
+        );
+        assert_eq!(
+            zigbee2mqtt_command(
+                &CapabilityKind::TargetHumidity,
+                &CapabilityValue::Number(55.0)
+            ),
+            Some(("target_humidity", serde_json::json!(55.0)))
+        );
+    }
+
+    #[test]
+    fn cleaner_commands_translate_to_domain_state_transitions() {
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::VacuumCommand,
+                &CapabilityValue::Text("start".into()),
+            ),
+            Some((CapabilityKind::VacuumState, "cleaning"))
+        );
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::VacuumAreas,
+                &CapabilityValue::TextList(vec!["Lounge".into(), "Kitchen".into()]),
+            ),
+            Some((CapabilityKind::VacuumState, "cleaning"))
+        );
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::LawnMowerCommand,
+                &CapabilityValue::Text("dock".into()),
+            ),
+            Some((CapabilityKind::LawnMowerState, "returning"))
+        );
+        assert_eq!(
+            cleaner_state_for_command(
+                &CapabilityKind::VacuumCommand,
+                &CapabilityValue::Text("locate".into()),
+            ),
+            None
+        );
     }
 }

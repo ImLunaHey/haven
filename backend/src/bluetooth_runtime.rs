@@ -331,7 +331,7 @@ async fn read_bluetooth_gatt_characteristics(
     }
 }
 
-pub(crate) fn bluetooth_gatt_codec(
+fn bluetooth_gatt_codec(
     uuid: Uuid,
     device: &config::BluetoothGattDeviceConfig,
 ) -> Option<config::BluetoothGattCharacteristicConfig> {
@@ -386,7 +386,7 @@ pub(crate) fn bluetooth_gatt_codec(
     })
 }
 
-pub(crate) fn decode_bluetooth_gatt_value(
+fn decode_bluetooth_gatt_value(
     bytes: &[u8],
     codec: &config::BluetoothGattCharacteristicConfig,
 ) -> Option<integrations::ObservedCapability> {
@@ -521,4 +521,45 @@ pub(crate) async fn record_discovery(s: &AppState, discovery: integrations::Disc
 
 fn send_discovery_changed(state: &AppState) {
     let _ = state.tx.send(RealtimeEvent::NativeDiscoveryChanged);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standard_gatt_environmental_values_decode_to_core_capabilities() {
+        let device = config::BluetoothGattDeviceConfig::default();
+        let uuid = Uuid::parse_str("00002a6e-0000-1000-8000-00805f9b34fb")
+            .expect("standard temperature UUID");
+        let codec = bluetooth_gatt_codec(uuid, &device).expect("standard codec");
+        let observation = decode_bluetooth_gatt_value(&2_215_i16.to_le_bytes(), &codec)
+            .expect("temperature value");
+        assert_eq!(observation.kind, CapabilityKind::Temperature);
+        assert!(
+            observation
+                .value
+                .number()
+                .is_some_and(|value| (value - 22.15).abs() < 1e-9)
+        );
+        assert_eq!(observation.unit.as_deref(), Some("°C"));
+    }
+
+    #[test]
+    fn custom_gatt_codec_round_trips_writable_numbers() {
+        let codec = config::BluetoothGattCharacteristicConfig {
+            uuid: "00000000-0000-0000-0000-000000000001".into(),
+            kind: CapabilityKind::Brightness,
+            format: config::BluetoothGattValueFormat::Uint16Le,
+            scale: 0.1,
+            offset: -10.0,
+            unit: "%".into(),
+            writable: true,
+        };
+        let bytes = encode_bluetooth_gatt_value(&CapabilityValue::Number(42.0), &codec)
+            .expect("encoded GATT value");
+        let decoded = decode_bluetooth_gatt_value(&bytes, &codec).expect("decoded GATT value");
+        assert_eq!(decoded.value, CapabilityValue::Number(42.0));
+        assert!(decoded.writable);
+    }
 }

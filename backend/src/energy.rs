@@ -46,7 +46,7 @@ fn energy_in_kwh(capability: &Capability, value: f64) -> f64 {
 }
 
 #[cfg(test)]
-pub(crate) fn build_energy_overview(home: &Home) -> EnergyOverview {
+fn build_energy_overview(home: &Home) -> EnergyOverview {
     build_energy_overview_with_poe(home, &[])
 }
 
@@ -194,5 +194,61 @@ pub(crate) fn build_energy_overview_with_poe(
         sources,
         devices,
         rooms,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{domain::*, seed};
+
+    #[test]
+    fn energy_overview_includes_generation_storage_and_load_breakdowns() {
+        let mut home = seed::seed().0;
+        seed::ensure_energy_devices(&mut home);
+        let overview = build_energy_overview(&home);
+        assert!(
+            overview
+                .sources
+                .iter()
+                .any(|source| source.role == EnergyRole::Solar)
+        );
+        assert!(
+            overview
+                .sources
+                .iter()
+                .any(|source| source.role == EnergyRole::Battery)
+        );
+        assert!(!overview.devices.is_empty());
+        assert!(!overview.rooms.is_empty());
+        assert!(overview.home_consumption_w > 0.0);
+        assert!(overview.battery_charge_percent.is_some());
+        let device_total = overview
+            .devices
+            .iter()
+            .map(|device| device.power_w)
+            .sum::<f64>();
+        assert!((device_total - overview.home_consumption_w).abs() < 0.01);
+    }
+
+    #[test]
+    fn energy_overview_normalizes_power_units() {
+        let mut home = seed::seed().0;
+        seed::ensure_energy_devices(&mut home);
+        let grid = home
+            .rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.energy_role == Some(EnergyRole::Grid))
+            .expect("grid meter");
+        let power = grid
+            .capabilities
+            .iter_mut()
+            .find(|capability| capability.kind == CapabilityKind::Power)
+            .expect("grid power");
+        power.unit = Some("kW".into());
+        power.value = CapabilityValue::Number(1.5);
+        let overview = build_energy_overview(&home);
+        assert_eq!(overview.grid_import_w, 1_500.0);
     }
 }
