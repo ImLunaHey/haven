@@ -156,8 +156,46 @@ async fn update_discoveries(
         .count()
 }
 
-fn platform_address(address: core::FullAddress) -> String {
+pub(super) fn platform_address(address: core::FullAddress) -> String {
     format!("zigbee:{}", address.ieee_address())
+}
+
+pub(super) async fn platform_address_for_short(
+    service: &ZigbeeService,
+    short_id: core::short_id::Device,
+) -> Option<String> {
+    service
+        .targets
+        .read()
+        .await
+        .iter()
+        .find_map(|(address, target)| {
+            (target.address.short_id() == short_id).then(|| address.clone())
+        })
+}
+
+pub(super) async fn forget(
+    service: &ZigbeeService,
+    discoveries: &Arc<RwLock<VecDeque<DiscoveredDevice>>>,
+    address: core::FullAddress,
+) -> String {
+    let platform_address = platform_address(address);
+    service.targets.write().await.remove(&platform_address);
+    let discovered_count = {
+        let mut devices = discoveries.write().await;
+        devices.retain(|candidate| candidate.address != platform_address);
+        devices
+            .iter()
+            .filter(|device| device.protocol == "zigbee")
+            .count()
+    };
+    service
+        .update(|status| {
+            status.discovered_devices = discovered_count;
+            status.detail = "A Zigbee device left the network.".into();
+        })
+        .await;
+    platform_address
 }
 
 fn default_device_name(address: core::FullAddress) -> String {
@@ -241,5 +279,21 @@ mod tests {
         assert_eq!(clean_string(Some("  IKEA  ")).as_deref(), Some("IKEA"));
         assert_eq!(clean_string(Some("  ")), None);
         assert_eq!(clean_string(None), None);
+    }
+
+    #[test]
+    fn platform_addresses_are_stable_across_short_address_changes() {
+        let ieee = core::IeeeAddress::new(0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77);
+        let first = core::FullAddress::new(
+            ieee,
+            core::short_id::Device::new(0x1234).expect("allocated address"),
+        );
+        let rejoined = core::FullAddress::new(
+            ieee,
+            core::short_id::Device::new(0x5678).expect("allocated address"),
+        );
+
+        assert_eq!(platform_address(first), platform_address(rejoined));
+        assert_eq!(platform_address(first), "zigbee:00:11:22:33:44:55:66:77");
     }
 }

@@ -16,7 +16,7 @@ use tokio::{
 use tokio_serial::SerialPortBuilderExt;
 
 use super::{
-    Command, NetworkStartup, ObservationBatch, ZigbeeService, execute_device_command, handle_event,
+    Command, NetworkStartup, RuntimeEvent, ZigbeeService, execute_device_command, handle_event,
     network_credentials, start_ota_update,
 };
 use crate::{config::ZigbeeConfig, integrations::DiscoveredDevice};
@@ -28,7 +28,7 @@ pub(super) async fn run(
     service: ZigbeeService,
     config: ZigbeeConfig,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-    observations: mpsc::UnboundedSender<ObservationBatch>,
+    observations: mpsc::UnboundedSender<RuntimeEvent>,
     network_startup: Option<NetworkStartup>,
 ) -> Result<(), String> {
     if let Some(address) = config.transport.strip_prefix("tcp://") {
@@ -53,7 +53,7 @@ async fn run_ash<T>(
     transport: T,
     service: ZigbeeService,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-    observations: mpsc::UnboundedSender<ObservationBatch>,
+    observations: mpsc::UnboundedSender<RuntimeEvent>,
     network_startup: Option<NetworkStartup>,
 ) -> Result<(), String>
 where
@@ -152,7 +152,7 @@ async fn event_loop(
     coordinator: Coordinator,
     service: ZigbeeService,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-    observations: mpsc::UnboundedSender<ObservationBatch>,
+    observations: mpsc::UnboundedSender<RuntimeEvent>,
     event_rx: &mut mpsc::Receiver<apis_saltans_coordinator::Event>,
 ) -> Result<(), String> {
     let (commands, mut command_rx) = mpsc::channel(16);

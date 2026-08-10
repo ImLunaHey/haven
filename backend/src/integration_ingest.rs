@@ -1,29 +1,37 @@
+use crate::automation_runs::persist_platform_now;
 use crate::availability_runtime::record_availability_event;
 use crate::state_engine::apply_event;
 use crate::*;
 
 pub(crate) async fn zigbee_observation_engine(
     state: AppState,
-    mut receiver: mpsc::UnboundedReceiver<zigbee::ObservationBatch>,
+    mut receiver: mpsc::UnboundedReceiver<zigbee::RuntimeEvent>,
 ) {
-    while let Some(batch) = receiver.recv().await {
-        let name = batch
-            .address
-            .strip_prefix("zigbee:")
-            .and_then(|address| address.rsplit(':').next())
-            .map_or_else(
-                || "Zigbee device".to_owned(),
-                |suffix| format!("Zigbee device {suffix}"),
-            );
-        ingest_observations(
-            &state,
-            &batch.address,
-            &name,
-            "zigbee",
-            batch.rssi,
-            batch.observations,
-        )
-        .await;
+    while let Some(event) = receiver.recv().await {
+        match event {
+            zigbee::RuntimeEvent::Observations(batch) => {
+                let name = batch
+                    .address
+                    .strip_prefix("zigbee:")
+                    .and_then(|address| address.rsplit(':').next())
+                    .map_or_else(
+                        || "Zigbee device".to_owned(),
+                        |suffix| format!("Zigbee device {suffix}"),
+                    );
+                ingest_observations(
+                    &state,
+                    &batch.address,
+                    &name,
+                    "zigbee",
+                    batch.rssi,
+                    batch.observations,
+                )
+                .await;
+            }
+            zigbee::RuntimeEvent::Availability { address, available } => {
+                ingest_availability(&state, &address, available, "zigbee").await;
+            }
+        }
     }
 }
 
@@ -114,9 +122,7 @@ pub(crate) async fn ingest_observations_with_metadata(
             .flat_map(|room| &mut room.devices)
             .find(|device| device.metadata.address.as_deref() == Some(address))
             .map(|device| {
-                let recovered = !device.available;
-                device.available = true;
-                device.metadata.last_seen = Some(Utc::now());
+                let recovered = update_device_availability(device, true, Utc::now());
                 let (added_capabilities, targets) =
                     reconcile_device_observations(device, &observations);
                 (device.id, recovered, added_capabilities, targets)
@@ -153,5 +159,62 @@ pub(crate) async fn ingest_observations_with_metadata(
             },
         )
         .await;
+    }
+}
+
+async fn ingest_availability(state: &AppState, address: &str, available: bool, source: &str) {
+    let timestamp = Utc::now();
+    let transition = {
+        let mut home = state.home.write().await;
+        home.rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.address.as_deref() == Some(address))
+            .and_then(|device| {
+                update_device_availability(device, available, timestamp).then_some(device.id)
+            })
+    };
+    let Some(device_id) = transition else {
+        return;
+    };
+    persist_platform_now(state).await;
+    let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
+        device_id,
+        available,
+        timestamp,
+    });
+    record_availability_event(state, device_id, available, source, timestamp).await;
+}
+
+fn update_device_availability(
+    device: &mut Device,
+    available: bool,
+    timestamp: chrono::DateTime<Utc>,
+) -> bool {
+    let changed = device.available != available;
+    device.available = available;
+    if available {
+        device.metadata.last_seen = Some(timestamp);
+    }
+    changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn availability_transitions_update_last_seen_without_duplicate_events() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        let offline_at = Utc::now();
+        assert!(update_device_availability(&mut device, false, offline_at));
+        assert!(!device.available);
+        assert!(!update_device_availability(&mut device, false, offline_at));
+
+        let recovered_at = offline_at + chrono::Duration::seconds(5);
+        assert!(update_device_availability(&mut device, true, recovered_at));
+        assert!(device.available);
+        assert_eq!(device.metadata.last_seen, Some(recovered_at));
+        assert!(!update_device_availability(&mut device, true, recovered_at));
     }
 }

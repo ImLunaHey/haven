@@ -25,7 +25,7 @@ use crate::{
         ZigbeeBackupStatus, ZigbeeCommissioningStatus, ZigbeeControllerState, ZigbeeDiagnostics,
         ZigbeeNetworkBackup, ZigbeeOtaState, ZigbeeOtaStatus,
     },
-    integrations::{DiscoveredDevice, ObservedCapability},
+    integrations::DiscoveredDevice,
 };
 
 mod network_backup;
@@ -46,6 +46,8 @@ use ota::{
 mod quirks;
 use quirks::ZigbeeQuirk;
 mod reporting;
+mod runtime_event;
+pub(crate) use runtime_event::{ObservationBatch, RuntimeEvent};
 mod transport;
 
 const MIN_COMMISSIONING_SECONDS: u64 = 30;
@@ -58,13 +60,6 @@ const COORDINATOR_ENDPOINT: u8 = 1;
 enum NetworkStartup {
     Create(ZigbeeNetworkBackup),
     Restore(ZigbeeNetworkBackup),
-}
-
-#[derive(Debug)]
-pub struct ObservationBatch {
-    pub address: String,
-    pub rssi: Option<i16>,
-    pub observations: Vec<ObservedCapability>,
 }
 
 enum Command {
@@ -562,7 +557,7 @@ pub async fn supervise(
     service: ZigbeeService,
     config: Arc<ArcSwap<Config>>,
     discoveries: Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-    observations: mpsc::UnboundedSender<ObservationBatch>,
+    observations: mpsc::UnboundedSender<RuntimeEvent>,
 ) {
     let mut active_config: Option<ZigbeeConfig> = None;
     let mut controller: Option<JoinHandle<Result<(), String>>> = None;
@@ -613,24 +608,50 @@ async fn handle_event(
     coordinator: &Coordinator,
     service: &ZigbeeService,
     discoveries: &Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-    observations: &mpsc::UnboundedSender<ObservationBatch>,
+    observations: &mpsc::UnboundedSender<RuntimeEvent>,
 ) {
     match event {
         CoordinatorEvent::Network(event) => service.mark_network(event).await,
-        CoordinatorEvent::Device(event) => {
-            let address = match event {
-                CoordinatorDeviceEvent::Joined(address)
-                | CoordinatorDeviceEvent::Announced(address)
-                | CoordinatorDeviceEvent::Rejoined { address, .. } => Some(address),
-                CoordinatorDeviceEvent::Left(_) | CoordinatorDeviceEvent::KeepAlive(_) => None,
-            };
-            if let Some(address) = address {
+        CoordinatorEvent::Device(event) => match event {
+            CoordinatorDeviceEvent::Joined(address)
+            | CoordinatorDeviceEvent::Announced(address)
+            | CoordinatorDeviceEvent::Rejoined { address, .. } => {
+                send_availability(
+                    observations,
+                    device_lifecycle::platform_address(address),
+                    true,
+                );
                 device_lifecycle::interview(coordinator, address, service, discoveries).await;
             }
-        }
+            CoordinatorDeviceEvent::Left(address) => {
+                let address = device_lifecycle::forget(service, discoveries, address).await;
+                send_availability(observations, address, false);
+            }
+            CoordinatorDeviceEvent::KeepAlive(destination) => {
+                if let Some(address) =
+                    device_lifecycle::platform_address_for_short(service, destination.device())
+                        .await
+                {
+                    send_availability(observations, address, true);
+                }
+            }
+        },
         CoordinatorEvent::Zcl { indication } => {
             handle_attribute_report(indication, service, observations).await;
         }
+    }
+}
+
+fn send_availability(
+    events: &mpsc::UnboundedSender<RuntimeEvent>,
+    address: String,
+    available: bool,
+) {
+    if events
+        .send(RuntimeEvent::Availability { address, available })
+        .is_err()
+    {
+        tracing::warn!("Zigbee runtime event pipeline stopped");
     }
 }
 
@@ -641,7 +662,7 @@ async fn handle_attribute_report(
         (),
     >,
     service: &ZigbeeService,
-    observations: &mpsc::UnboundedSender<ObservationBatch>,
+    observations: &mpsc::UnboundedSender<RuntimeEvent>,
 ) {
     use apis_saltans_hw::aps::apsde::Source;
     use apis_saltans_zcl::{Cluster, global};
@@ -692,11 +713,11 @@ async fn handle_attribute_report(
     }
     service.record_report().await;
     if observations
-        .send(ObservationBatch {
+        .send(RuntimeEvent::Observations(ObservationBatch {
             address,
             rssi,
             observations: decoded,
-        })
+        }))
         .is_err()
     {
         tracing::warn!("Zigbee observation pipeline stopped");

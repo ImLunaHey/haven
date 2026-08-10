@@ -28,7 +28,7 @@ use crate::{
     unifi_runtime::unifi_adapter,
     virtual_runtime::virtual_device_engine,
     weather_runtime::{moon_adapter, open_meteo_adapter},
-    zigbee::{self, ObservationBatch},
+    zigbee::{self, RuntimeEvent as ZigbeeRuntimeEvent},
     zwave::{self, ZWaveObservationBatch},
 };
 use std::path::PathBuf;
@@ -37,8 +37,8 @@ use tokio::sync::mpsc;
 pub(crate) struct RuntimeReceivers {
     pub(crate) automation: mpsc::UnboundedReceiver<StateTransition>,
     pub(crate) controller: mpsc::UnboundedReceiver<ControllerCommand>,
-    pub(crate) zigbee_sender: mpsc::UnboundedSender<ObservationBatch>,
-    pub(crate) zigbee: mpsc::UnboundedReceiver<ObservationBatch>,
+    pub(crate) zigbee_sender: mpsc::UnboundedSender<ZigbeeRuntimeEvent>,
+    pub(crate) zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
     pub(crate) matter: mpsc::UnboundedReceiver<MatterObservationBatch>,
     pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
     pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
@@ -85,8 +85,8 @@ fn spawn_core_tasks(
 
 fn spawn_protocol_tasks(
     state: &AppState,
-    zigbee_sender: mpsc::UnboundedSender<ObservationBatch>,
-    zigbee: mpsc::UnboundedReceiver<ObservationBatch>,
+    zigbee_sender: mpsc::UnboundedSender<ZigbeeRuntimeEvent>,
+    zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
     matter: mpsc::UnboundedReceiver<MatterObservationBatch>,
     homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
     zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
