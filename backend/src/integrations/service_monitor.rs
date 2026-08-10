@@ -92,6 +92,9 @@ fn request(
     if let Some(request) = request_builders::build_personal_request(client, target)? {
         return Ok(request);
     }
+    if let Some(request) = request_builders::build_travel_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
@@ -356,53 +359,24 @@ fn request(
         | Dropbox | Notion | Nextdns | Duckdns => {
             unreachable!("personal services are handled before the main request match")
         }
-        GoogleTravelTime => {
-            url.query_pairs_mut()
-                .append_pair("key", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        HereTravelTime => {
-            url.query_pairs_mut()
-                .append_pair("apiKey", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        NederlandseSpoorwegen | Delijn => {
-            request = request.header("Ocp-Apim-Subscription-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        TransportNsw => {
-            request = request.header(
-                "Authorization",
-                format!("apikey {}", required_token(target)?),
-            );
-            ResponseFormat::Json
-        }
-        UkTransport => {
-            url.query_pairs_mut()
-                .append_pair("app_key", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Mta => {
-            request = request.header("x-api-key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Rejseplanen | Rmvtransport => {
-            url.query_pairs_mut()
-                .append_pair("accessId", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Vasttrafik => {
-            request = request.bearer_auth(required_token(target)?);
-            ResponseFormat::Json
-        }
-        WazeTravelTime | SwissPublicTransport | EnturPublicTransport | LondonUnderground | Nmbs
-        | IrishRailTransport | Citybikes => {
-            request = request.header("User-Agent", "Haven/0.1 home-automation");
-            ResponseFormat::Json
+        GoogleTravelTime
+        | HereTravelTime
+        | NederlandseSpoorwegen
+        | Delijn
+        | TransportNsw
+        | UkTransport
+        | Mta
+        | Rejseplanen
+        | Rmvtransport
+        | Vasttrafik
+        | WazeTravelTime
+        | SwissPublicTransport
+        | EnturPublicTransport
+        | LondonUnderground
+        | Nmbs
+        | IrishRailTransport
+        | Citybikes => {
+            unreachable!("travel services are handled before the main request match")
         }
         EnphaseEnvoy | GrowattServer | Powerwall | Wallbox | VictronGx | Homevolt
         | KostalPlenticore | Apsystems => {
