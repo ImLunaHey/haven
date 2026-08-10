@@ -121,6 +121,9 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
     if let Some(observations) = json_parsers::parse_weather(kind, value) {
         return observations;
     }
+    if let Some(observations) = json_parsers::parse_environment(kind, value) {
+        return observations;
+    }
     let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
     match kind {
         Sonarr | Radarr | Lidarr => {
@@ -553,7 +556,7 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         }
         Homewizard | Ecowitt | Airgradient | Airthings | Purpleair | AmbientStation | Luftdaten
         | AirvisualPro | Awair | Airly | Co2signal | Tibber | Sense | Smappee | Flume => {
-            parse_environment_values(&mut result, value)
+            unreachable!("environment JSON is handled before the main parser match")
         }
         Dropbox | Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks
         | Todoist | Mealie | Tractive | Notion | GoogleMail | Fitbit | Withings | Dexcom
