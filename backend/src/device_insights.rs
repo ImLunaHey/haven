@@ -258,3 +258,110 @@ pub(crate) async fn load_device_timeline(
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_diagnostics_surface_battery_signal_and_safety_issues() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.capabilities.extend([
+            Capability {
+                id: Uuid::new_v4(),
+                kind: CapabilityKind::Battery,
+                name: "Battery".into(),
+                writable: false,
+                unit: Some("%".into()),
+                value: CapabilityValue::Number(8.0),
+                state_class: Some(CapabilityStateClass::Measurement),
+                options: vec![],
+                constraints: None,
+            },
+            Capability {
+                id: Uuid::new_v4(),
+                kind: CapabilityKind::SignalStrength,
+                name: "Signal".into(),
+                writable: false,
+                unit: Some("dBm".into()),
+                value: CapabilityValue::Number(-82.0),
+                state_class: Some(CapabilityStateClass::Measurement),
+                options: vec![],
+                constraints: None,
+            },
+            Capability {
+                id: Uuid::new_v4(),
+                kind: CapabilityKind::Smoke,
+                name: "Smoke".into(),
+                writable: false,
+                unit: None,
+                value: CapabilityValue::Boolean(true),
+                state_class: None,
+                options: vec![],
+                constraints: None,
+            },
+        ]);
+        let diagnostics = build_device_diagnostics(&device, Utc::now(), 180, Some("connected"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "low_battery"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "weak_signal"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "smoke"));
+        assert!(diagnostics.iter().all(|issue| issue.code != "healthy"));
+    }
+
+    #[test]
+    fn healthy_device_receives_a_quiet_positive_diagnostic() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.available = true;
+        device.metadata.last_seen = Some(Utc::now());
+        let diagnostics = build_device_diagnostics(&device, Utc::now(), 180, Some("connected"));
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].code, "healthy");
+        assert_eq!(diagnostics[0].severity, DeviceDiagnosticSeverity::Info);
+    }
+
+    #[test]
+    fn device_relationships_include_capability_rules_and_scene_actions() {
+        let device = seed::seed().0.rooms[0].devices[0].clone();
+        let capability_id = device.capabilities[0].id;
+        let scene_id = Uuid::new_v4();
+        let scene = Scene {
+            id: scene_id,
+            name: "Device scene".into(),
+            icon: "sparkles".into(),
+            actions: vec![SceneAction {
+                device_id: device.id,
+                capability_id,
+                value: device.capabilities[0].value.clone(),
+            }],
+        };
+        let automations = [
+            Automation {
+                id: Uuid::new_v4(),
+                name: "Observe device".into(),
+                enabled: true,
+                trigger: AutomationTrigger::CapabilityChanged { capability_id },
+                conditions: vec![],
+                actions: vec![],
+                cooldown_seconds: 30,
+                policy: AutomationPolicy::default(),
+                last_run: None,
+            },
+            Automation {
+                id: Uuid::new_v4(),
+                name: "Run scene".into(),
+                enabled: true,
+                trigger: AutomationTrigger::Manual,
+                conditions: vec![],
+                actions: vec![AutomationAction::ActivateScene { scene_id }],
+                cooldown_seconds: 30,
+                policy: AutomationPolicy::default(),
+                last_run: None,
+            },
+        ];
+        let scene_ids = related_scene_ids(&device, &[scene]);
+        let automation_ids =
+            related_automation_ids(&device, &automations, &scene_ids.iter().copied().collect());
+        assert_eq!(scene_ids, vec![scene_id]);
+        assert_eq!(automation_ids.len(), 2);
+    }
+}

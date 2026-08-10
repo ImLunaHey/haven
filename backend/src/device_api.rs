@@ -365,3 +365,51 @@ pub(crate) fn build_device_certification(
         completed_at: Utc::now(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn certification_never_presents_virtual_hardware_as_verified() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.metadata.integration = Some("virtual".into());
+        device.metadata.protocol = Some("virtual".into());
+        let certification = build_device_certification(&device, "Lounge".into(), &[], false, false);
+        assert_eq!(certification.state, DeviceCertificationState::TestOnly);
+        assert!(certification.checks.iter().any(|check| {
+            check.id == "identity" && check.status == CertificationCheckStatus::NotApplicable
+        }));
+    }
+
+    #[test]
+    fn physical_certification_requires_observed_event_history_and_automation_evidence() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.metadata.integration = Some("matter".into());
+        device.metadata.protocol = Some("matter".into());
+        device.metadata.manufacturer = Some("Test maker".into());
+        device.metadata.model = Some("Test sensor".into());
+        let event = DeviceTimelineEvent {
+            id: Uuid::new_v4(),
+            device_id: device.id,
+            event_type: "device_state_changed".into(),
+            capability_id: device.capabilities.first().map(|capability| capability.id),
+            capability_name: None,
+            value: device
+                .capabilities
+                .first()
+                .map(|capability| capability.value.clone()),
+            source: "matter".into(),
+            timestamp: Utc::now(),
+        };
+        let certification =
+            build_device_certification(&device, "Lounge".into(), &[event], true, true);
+        assert_ne!(certification.state, DeviceCertificationState::Blocked);
+        assert!(certification.checks.iter().any(|check| {
+            check.id == "telemetry" && check.status == CertificationCheckStatus::Passed
+        }));
+        assert!(certification.checks.iter().any(|check| {
+            check.id == "automation" && check.status == CertificationCheckStatus::Passed
+        }));
+    }
+}

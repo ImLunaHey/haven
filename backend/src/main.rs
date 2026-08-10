@@ -85,8 +85,6 @@ use btleplug::{
 use chrono::{DateTime, Datelike, Duration, NaiveTime, Timelike, Utc};
 use config::Config;
 #[cfg(test)]
-use device_api::build_device_certification;
-#[cfg(test)]
 use device_command::{cleaner_state_for_command, zigbee2mqtt_command};
 use device_command::{command, dispatch_capability_command};
 use device_insights::{
