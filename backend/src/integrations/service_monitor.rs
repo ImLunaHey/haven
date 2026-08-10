@@ -17,7 +17,6 @@ mod request_builders;
 mod text_responses;
 mod urls;
 use capabilities::{boolean, number, push_number, push_text, text};
-use json_fallbacks::parse_travel_values;
 pub use metadata::domain;
 use metadata::{manufacturer, model};
 use text_responses::{parse_metrics, parse_plex};
@@ -128,6 +127,9 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         return observations;
     }
     if let Some(observations) = json_parsers::parse_personal(kind, value) {
+        return observations;
+    }
+    if let Some(observations) = json_parsers::parse_travel(kind, value) {
         return observations;
     }
     let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
@@ -585,7 +587,7 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         | Delijn
         | Nmbs
         | IrishRailTransport
-        | Citybikes => parse_travel_values(&mut result, value),
+        | Citybikes => unreachable!("travel JSON is handled before the main parser match"),
         EnphaseEnvoy | Fronius | Solaredge | Sma | GrowattServer | Powerwall
         | TeslaWallConnector | Wallbox | VictronGx | Homevolt | Solax | KostalPlenticore
         | Apsystems | Pvoutput | Iotawatt | Emoncms | Youless => {
