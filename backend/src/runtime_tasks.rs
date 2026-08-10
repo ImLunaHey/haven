@@ -23,6 +23,7 @@ use crate::{
     rest_runtime::rest_adapter,
     schedule_runtime::schedule_engine,
     service_monitor_runtime::service_monitor_adapter,
+    shelly_runtime::shelly_adapter,
     state_engine::{ControllerCommand, controller_command_engine},
     system_monitor_runtime::system_monitor_adapter,
     unifi_runtime::unifi_adapter,
@@ -128,4 +129,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(system_monitor_adapter(state.clone()));
     tokio::spawn(local_sensors_adapter(state.clone()));
     tokio::spawn(service_monitor_adapter(state.clone()));
+    tokio::spawn(shelly_adapter(state.clone()));
 }

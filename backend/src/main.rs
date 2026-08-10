@@ -64,6 +64,7 @@ mod scene_engine;
 mod schedule_runtime;
 mod seed;
 mod service_monitor_runtime;
+mod shelly_runtime;
 mod state;
 mod state_engine;
 mod storage;

@@ -12,6 +12,7 @@ pub mod ping;
 pub mod recipe_monitor;
 pub mod rest;
 pub mod service_monitor;
+pub mod shelly;
 pub mod system_monitor;
 pub mod unifi;
 pub mod unifi_protect;

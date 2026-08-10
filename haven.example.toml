@@ -312,6 +312,21 @@ timeout_seconds = 10
 # value_field = "value" # omit to send the capability value as the JSON body
 # headers = {}
 
+[shelly]
+# Native local Shelly Gen2/Gen3/Gen4 RPC. Each relay, light, cover, input,
+# sensor and power meter channel becomes a capability-rich Haven device. RPC
+# digest credentials remain backend-only and changes hot-reload.
+enabled = false
+poll_seconds = 15
+timeout_seconds = 8
+
+# [[shelly.devices]]
+# id = "kitchen-relay"
+# name = "Kitchen relay"
+# base_url = "http://10.0.0.42"
+# password = "" # optional; Shelly RPC user is always admin
+# verify_tls = true
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

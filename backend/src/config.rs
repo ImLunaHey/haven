@@ -15,6 +15,7 @@ mod nut;
 mod ping;
 mod rest;
 mod services;
+mod shelly;
 mod system_monitor;
 mod unifi;
 mod wake_on_lan;
@@ -34,6 +35,7 @@ pub use nut::*;
 pub use ping::*;
 pub use rest::*;
 pub use services::*;
+pub use shelly::*;
 pub use system_monitor::*;
 pub use unifi::*;
 pub use wake_on_lan::*;
@@ -63,6 +65,7 @@ pub struct Config {
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
+    pub shelly: ShellyConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -240,6 +243,7 @@ impl Config {
         authentication::validate(&self.auth, path)?;
         notifications::validate(&self.notifications, path)?;
         services::validate(&self.services, path)?;
+        shelly::validate(&self.shelly, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()
