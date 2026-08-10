@@ -1,4 +1,5 @@
 use crate::{
+    adapter_api::{adapter_commands, adapter_event, recipe_webhook},
     auth_api::{auth_status, authorize_request, export_backup, login, logout, restore_backup},
     automation_api::{
         automation_runs, automations, create_automation, delete_automation, update_automation,
