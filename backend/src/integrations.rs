@@ -18,7 +18,7 @@ pub mod unifi_protect;
 mod units;
 pub mod wake_on_lan;
 mod zigbee2mqtt;
-use crate::domain::CapabilityKind;
+mod zigbee_clusters;
 
 mod mqtt;
 pub use matter::{
@@ -31,28 +31,8 @@ pub use model::{
 };
 pub use mqtt::{MqttDiscoveryEntity, mqtt_discovery_entities, mqtt_discovery_entity};
 pub use units::convert as convert_observation_unit;
+pub use zigbee_clusters::capability as zigbee_cluster_capability;
 pub use zigbee2mqtt::observations as zigbee2mqtt_observations;
-
-/// Maps standard Zigbee Cluster Library attributes without an MQTT bridge.
-pub fn zigbee_cluster_capability(cluster: u16, attribute: u16) -> Option<CapabilityKind> {
-    match (cluster, attribute) {
-        (0x0402, 0x0000) => Some(CapabilityKind::Temperature),
-        (0x0403, 0x0000) => Some(CapabilityKind::Pressure),
-        (0x0405, 0x0000) => Some(CapabilityKind::Humidity),
-        (0x0406, 0x0000) => Some(CapabilityKind::Occupancy),
-        (0x0400, 0x0000) => Some(CapabilityKind::Illuminance),
-        (0x0001, 0x0021) => Some(CapabilityKind::Battery),
-        (0x0006, 0x0000) => Some(CapabilityKind::Switch),
-        (0x0008, 0x0000) => Some(CapabilityKind::Brightness),
-        (0x0300, 0x0007) => Some(CapabilityKind::ColorTemperature),
-        (0x0500, 0x0002) => Some(CapabilityKind::Contact),
-        (0x0702, 0x0000) => Some(CapabilityKind::Energy),
-        (0x0B04, 0x0505) => Some(CapabilityKind::Voltage),
-        (0x0B04, 0x0508) => Some(CapabilityKind::Current),
-        (0x0B04, 0x050B) => Some(CapabilityKind::Power),
-        _ => None,
-    }
-}
 
 /// Maps BTHome v2 object identifiers received directly from BLE advertisements.
 mod bthome;
@@ -61,22 +41,10 @@ pub use bthome::{bthome_object_capability, decode_bthome_v2, decode_bthome_v2_en
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::CapabilityValue;
+    use crate::domain::{CapabilityKind, CapabilityValue};
 
     #[test]
-    fn native_protocols_normalise_to_core_capabilities() {
-        assert!(matches!(
-            zigbee_cluster_capability(0x0402, 0),
-            Some(CapabilityKind::Temperature)
-        ));
-        assert!(matches!(
-            zigbee_cluster_capability(0x0300, 0x0007),
-            Some(CapabilityKind::ColorTemperature)
-        ));
-        assert!(matches!(
-            matter_cluster_capability(0x0406, 0),
-            Some(CapabilityKind::Occupancy)
-        ));
+    fn maps_bthome_objects_to_core_capabilities() {
         assert!(matches!(
             bthome_object_capability(0x12),
             Some(CapabilityKind::CarbonDioxide)
