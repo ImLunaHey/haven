@@ -12,6 +12,8 @@ mod automation_runtime;
 mod automation_transition_runtime;
 mod automation_trigger_policy;
 mod availability_runtime;
+mod backup_api;
+mod backup_validation;
 mod bluetooth_runtime;
 mod bootstrap;
 mod camera_api;
@@ -71,9 +73,7 @@ mod weather_runtime;
 mod zigbee;
 mod zwave;
 pub(crate) use api_models::*;
-use app_state::{AppServices, AppState, AuthSession, BluetoothGattCommandTarget, MqttPublisher};
-use argon2::{Argon2, PasswordHash, PasswordVerifier};
-use auth_api::platform_snapshot;
+use app_state::{AppServices, AppState, BluetoothGattCommandTarget, MqttPublisher};
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
@@ -82,8 +82,7 @@ use axum::{
     Json,
     body::{Body, to_bytes},
     extract::{Path, Query, Request, State},
-    http::{HeaderValue, Method, StatusCode, header},
-    middleware::Next,
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use bluetooth_runtime::{
@@ -105,7 +104,6 @@ use device_insights::{
 };
 use domain::*;
 use futures::{StreamExt, future::BoxFuture};
-use history::HistoryPoint;
 use integration_ingest::ingest_observations;
 use media_api::media_session_command;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
@@ -116,7 +114,7 @@ use scene_engine::{
 };
 use state::{capability_display_name, reconcile_device_observations};
 use std::{
-    collections::{BTreeSet, HashMap, HashSet, VecDeque},
+    collections::{BTreeSet, HashMap, HashSet},
     sync::{Arc, atomic::Ordering},
 };
 use structure_api::valid_structure_name;

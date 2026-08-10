@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    auth_api::{export_backup, restore_backup},
+    backup_api::{export_backup, restore_backup},
     core_api::{energy, home, network},
     history,
     realtime_api::realtime,
