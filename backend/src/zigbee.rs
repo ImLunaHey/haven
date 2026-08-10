@@ -48,6 +48,8 @@ use ota::{
     idle_status as idle_ota_status, parse_image as parse_ota_image,
     persist_image as persist_ota_image, validate_size as validate_ota_size,
 };
+mod quirks;
+use quirks::{ZigbeeQuirk, detect as zigbee_quirk};
 mod reporting;
 
 const ACTOR_CAPACITY: usize = 128;
@@ -57,19 +59,6 @@ const FORM_NETWORK_CONFIRMATION: &str = "CREATE NEW ZIGBEE NETWORK";
 const RESTORE_NETWORK_CONFIRMATION: &str = "RESTORE ZIGBEE NETWORK";
 const ZIGBEE_ALLIANCE_LINK_KEY: [u8; 16] = *b"ZigBeeAlliance09";
 const COORDINATOR_ENDPOINT: u8 = 1;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ZigbeeQuirk {
-    Aqara,
-    Ikea,
-    Sonoff,
-}
-
-impl ZigbeeQuirk {
-    const fn configures_reporting(self) -> bool {
-        !matches!(self, Self::Aqara)
-    }
-}
 
 #[derive(Clone, Debug)]
 enum NetworkStartup {
@@ -1173,24 +1162,6 @@ fn color_temperature_mireds(value: &CapabilityValue) -> Result<core::units::Mire
         .map_err(|_| "invalid color temperature".to_owned())
 }
 
-fn zigbee_quirk(manufacturer: Option<&str>, model: Option<&str>) -> Option<ZigbeeQuirk> {
-    let manufacturer = manufacturer.unwrap_or_default().to_ascii_lowercase();
-    let model = model.unwrap_or_default().to_ascii_lowercase();
-    if manufacturer.contains("lumi") || manufacturer.contains("aqara") || model.starts_with("lumi.")
-    {
-        Some(ZigbeeQuirk::Aqara)
-    } else if manufacturer.contains("ikea") || model.starts_with("tradfri") {
-        Some(ZigbeeQuirk::Ikea)
-    } else if manufacturer.contains("sonoff")
-        || manufacturer.contains("ewelink")
-        || model.starts_with("snzb-")
-    {
-        Some(ZigbeeQuirk::Sonoff)
-    } else {
-        None
-    }
-}
-
 fn decode_attribute_report_with_quirk(
     cluster: u16,
     attribute: u16,
@@ -1508,23 +1479,6 @@ mod tests {
         );
         assert!(color_temperature_mireds(&CapabilityValue::Number(152.0)).is_err());
         assert!(color_temperature_mireds(&CapabilityValue::Boolean(true)).is_err());
-    }
-
-    #[test]
-    fn selects_bounded_manufacturer_quirks() {
-        assert_eq!(
-            zigbee_quirk(Some("LUMI"), Some("lumi.weather")),
-            Some(ZigbeeQuirk::Aqara)
-        );
-        assert_eq!(
-            zigbee_quirk(Some("IKEA of Sweden"), Some("TRADFRI bulb E27")),
-            Some(ZigbeeQuirk::Ikea)
-        );
-        assert_eq!(
-            zigbee_quirk(Some("eWeLink"), Some("SNZB-02D")),
-            Some(ZigbeeQuirk::Sonoff)
-        );
-        assert_eq!(zigbee_quirk(Some("Unknown"), Some("Sensor")), None);
     }
 
     #[test]
