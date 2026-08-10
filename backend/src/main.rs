@@ -13,7 +13,9 @@ mod bluetooth_runtime;
 mod camera_api;
 mod camera_automation_runtime;
 mod camera_event_runtime;
+mod checkpoint_runtime;
 mod config;
+mod config_runtime;
 mod controller_api;
 mod device_api;
 mod device_command;
@@ -573,54 +575,6 @@ async fn health(State(s): State<AppState>) -> Json<serde_json::Value> {
 
 fn local_sensor_health(enabled: bool, status: &str) -> &str {
     if enabled { status } else { "disabled" }
-}
-async fn config_watcher(state: AppState, path: std::path::PathBuf) {
-    let mut tick = tokio::time::interval(std::time::Duration::from_secs(2));
-    loop {
-        tick.tick().await;
-        match Config::load_path(&path) {
-            Ok(next) if *state.config.load_full() != next => {
-                let previous = state.config.load_full();
-                if previous.server != next.server || previous.database != next.database {
-                    tracing::warn!(
-                        "server.bind and database.url changes require a backend restart"
-                    );
-                }
-                state.config.store(Arc::new(next));
-                tracing::info!(path = %path.display(), "configuration hot-reloaded");
-            }
-            Ok(_) => {}
-            Err(error) => {
-                tracing::warn!(%error, "configuration reload rejected; keeping last valid settings")
-            }
-        }
-    }
-}
-async fn checkpoint_platform(state: AppState) {
-    let Some(pool) = state.pool.clone() else {
-        return;
-    };
-    let mut interval = tokio::time::interval(std::time::Duration::from_secs(10));
-    loop {
-        interval.tick().await;
-        let snapshot = storage::PlatformSnapshot {
-            home: state.home.read().await.clone(),
-            scenes: state.scenes.read().await.clone(),
-            automations: state.automations.read().await.clone(),
-            runs: state.runs.read().await.clone(),
-            notifications: state.notifications.read().await.clone(),
-            activity: state.activity.read().await.clone(),
-            context: Some(state.context.read().await.clone()),
-            calendar: state.calendar.read().await.clone(),
-            todos: state.todos.read().await.clone(),
-            scene_restore_points: state.scene_restore_points.read().await.clone(),
-            certifications: state.certifications.read().await.clone(),
-            pending_automations: state.pending_automations.read().await.clone(),
-        };
-        if let Err(error) = storage::save(&pool, &snapshot).await {
-            tracing::warn!(%error, "platform checkpoint failed");
-        }
-    }
 }
 async fn home(State(s): State<AppState>) -> Json<Home> {
     Json(s.home.read().await.clone())
