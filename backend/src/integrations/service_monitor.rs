@@ -101,6 +101,9 @@ fn request(
     if let Some(request) = request_builders::build_environment_request(client, target)? {
         return Ok(request);
     }
+    if let Some(request) = request_builders::build_weather_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
@@ -234,49 +237,10 @@ fn request(
             ResponseFormat::Json
         }
         Qbittorrent => unreachable!("qBittorrent uses its authenticated two-step poll"),
-        MetNo | Nws => {
-            request = request.header("User-Agent", "Haven/0.1 home-automation");
-            ResponseFormat::Json
+        MetNo | Nws | Openweathermap | Accuweather | Tomorrowio | Weatherflow | Waqi
+        | MeteoFrance | Aemet | Airnow | Openuv | Buienradar | Smhi | Ipma | ForecastSolar => {
+            unreachable!("weather services are handled before the main request match")
         }
-        Openweathermap => {
-            url.query_pairs_mut()
-                .append_pair("appid", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Accuweather | Tomorrowio => {
-            url.query_pairs_mut()
-                .append_pair("apikey", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Weatherflow | Waqi => {
-            url.query_pairs_mut()
-                .append_pair("token", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        MeteoFrance => {
-            request = request.bearer_auth(required_token(target)?);
-            ResponseFormat::Json
-        }
-        Aemet => {
-            url.query_pairs_mut()
-                .append_pair("api_key", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Airnow => {
-            url.query_pairs_mut()
-                .append_pair("API_KEY", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Openuv => {
-            request = request.header("x-access-token", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Buienradar | Smhi | Ipma | ForecastSolar => ResponseFormat::Json,
         Openexchangerates => {
             url.query_pairs_mut()
                 .append_pair("app_id", required_token(target)?);
