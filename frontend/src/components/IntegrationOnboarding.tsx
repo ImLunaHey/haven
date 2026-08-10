@@ -1,4 +1,4 @@
-import { Bluetooth, Check, ChevronRight, Cpu, HousePlug, LoaderCircle, Radio, RadioTower, Unplug, X } from "lucide-react";
+import { Bluetooth, Check, ChevronRight, Cpu, HousePlug, LoaderCircle, Radio, RadioTower, Unplug, Wifi, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -7,8 +7,9 @@ import MatterIntegrationForm from "./MatterIntegrationForm";
 import HomeKitIntegrationForm from "./HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "./ZigbeeIntegrationForm";
 import ZWaveIntegrationForm from "./ZWaveIntegrationForm";
+import ShellyIntegrationForm from "./ShellyIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
@@ -16,6 +17,7 @@ const integrations = [
   { id: "matter" as const, name: "Matter", summary: "Apple Home multi-admin, Thread and Wi-Fi", icon: Cpu },
   { id: "homekit" as const, name: "HomeKit", summary: "Direct local HAP accessories over IP and Bluetooth", icon: HousePlug },
   { id: "zwave" as const, name: "Z-Wave", summary: "Direct USB radio with S2, SmartStart and Long Range", icon: Radio },
+  { id: "shelly" as const, name: "Shelly", summary: "Direct local relays, lights, covers, sensors and energy", icon: Wifi },
 ];
 
 export default function IntegrationOnboarding() {
@@ -99,6 +101,7 @@ export default function IntegrationOnboarding() {
             {selected === "matter" && <MatterIntegrationForm settings={settings.matter} onCancel={close} onSaved={close} />}
             {selected === "homekit" && <HomeKitIntegrationForm settings={settings.homekit} onCancel={close} onSaved={close} />}
             {selected === "zwave" && <ZWaveIntegrationForm settings={settings.zwave} onCancel={close} onSaved={close} />}
+            {selected === "shelly" && <ShellyIntegrationForm settings={settings.shelly} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

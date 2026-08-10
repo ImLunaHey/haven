@@ -69,6 +69,8 @@ export type { HomeKitAccessorySummary } from "../../shared/generated/HomeKitAcce
 export type { HomeKitControllerState } from "../../shared/generated/HomeKitControllerState";
 export type { HomeKitControllerStatus } from "../../shared/generated/HomeKitControllerStatus";
 export type { HomeKitIntegrationSettings } from "../../shared/generated/HomeKitIntegrationSettings";
+export type { ShellyIntegrationSettings } from "../../shared/generated/ShellyIntegrationSettings";
+export type { ShellyDeviceSettings } from "../../shared/generated/ShellyDeviceSettings";
 export type { HomeKitPairInput } from "../../shared/generated/HomeKitPairInput";
 export type { ZigbeeCommissioningStatus } from "../../shared/generated/ZigbeeCommissioningStatus";
 export type { ZigbeeControllerState } from "../../shared/generated/ZigbeeControllerState";

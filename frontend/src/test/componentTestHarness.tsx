@@ -476,6 +476,7 @@ beforeEach(() => {
     matter: { enabled: false, production_attestation: false, allow_test_roots: false, paa_roots: "", cd_roots: "", paa_roots_configured: false, cd_roots_configured: false, thread_credentials_configured: false, wifi_credentials_configured: false },
     homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
     zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
+    shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
   });
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,

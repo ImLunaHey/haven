@@ -10,6 +10,7 @@ import MatterIntegrationForm from "../components/MatterIntegrationForm";
 import HomeKitIntegrationForm from "../components/HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "../components/ZigbeeIntegrationForm";
 import ZWaveIntegrationForm from "../components/ZWaveIntegrationForm";
+import ShellyIntegrationForm from "../components/ShellyIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -47,6 +48,7 @@ const settings: IntegrationSettings = {
   },
   homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
   zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
+  shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -68,13 +70,14 @@ describe("native integration onboarding", () => {
       { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "homekit", name: "HomeKit Controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zwave", name: "Z-Wave controller", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "shelly", name: "Shelly", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 5 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 6 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -93,6 +96,25 @@ describe("native integration onboarding", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save Z-Wave setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "zwave", enabled: true, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache" }));
     expect(screen.queryByDisplayValue(/^[a-f0-9]{32}$/)).not.toBeInTheDocument();
+  });
+
+  it("adds a password-protected local Shelly device", async () => {
+    renderWithQuery(<ShellyIntegrationForm settings={settings.shelly} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Native Shelly RPC" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add device" }));
+    await userEvent.clear(screen.getByLabelText("Shelly 1 name"));
+    await userEvent.type(screen.getByLabelText("Shelly 1 name"), "Kitchen relay");
+    await userEvent.clear(screen.getByLabelText("Shelly 1 URL"));
+    await userEvent.type(screen.getByLabelText("Shelly 1 URL"), "http://10.0.0.42");
+    await userEvent.type(screen.getByLabelText("Shelly 1 password"), "local-secret");
+    await userEvent.click(screen.getByRole("button", { name: "Save Shelly setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "shelly",
+      enabled: true,
+      poll_seconds: 15,
+      timeout_seconds: 8,
+      devices: [{ id: "shelly-1", name: "Kitchen relay", base_url: "http://10.0.0.42", password: "local-secret", verify_tls: true }],
+    }));
   });
 
   it("enables Bluetooth and active discovery through the config mutation", async () => {

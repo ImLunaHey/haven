@@ -5,12 +5,15 @@ pub(crate) async fn integration_controllers(
 ) -> Json<Vec<IntegrationControllerStatus>> {
     let config = s.config.load();
     let bluetooth_enabled = config.bluetooth.enabled;
+    let shelly_enabled = config.shelly.enabled;
+    let shelly_devices = config.shelly.devices.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
     let homekit = s.homekit.status().await;
     let zwave = s.zwave.status().await;
     let bluetooth_status = s.bluetooth_status.read().await.clone();
+    let shelly_status = s.shelly_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -58,6 +61,13 @@ pub(crate) async fn integration_controllers(
             enabled: bluetooth_enabled,
             status: bluetooth_status,
             detail: "Direct local advertisements, including encrypted BTHome devices.".into(),
+        },
+        IntegrationControllerStatus {
+            id: "shelly".into(),
+            name: "Shelly RPC".into(),
+            enabled: shelly_enabled,
+            status: shelly_status,
+            detail: format!("{shelly_devices} local Shelly device(s) configured."),
         },
     ])
 }

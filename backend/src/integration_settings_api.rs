@@ -39,6 +39,23 @@ fn snapshot(config: &Config, config_writable: bool) -> IntegrationSettings {
             cache_dir: config.zwave.cache_dir.clone(),
             security_keys_configured: zwave_keys_configured(&config.zwave),
         },
+        shelly: ShellyIntegrationSettings {
+            enabled: config.shelly.enabled,
+            poll_seconds: config.shelly.poll_seconds,
+            timeout_seconds: config.shelly.timeout_seconds,
+            devices: config
+                .shelly
+                .devices
+                .iter()
+                .map(|device| ShellyDeviceSettings {
+                    id: device.id.clone(),
+                    name: device.name.clone(),
+                    base_url: device.base_url.clone(),
+                    password_configured: !device.password.is_empty(),
+                    verify_tls: device.verify_tls,
+                })
+                .collect(),
+        },
     }
 }
 
@@ -145,7 +162,48 @@ fn apply_update(config: &mut Config, input: UpdateIntegrationSettingsInput) {
             driver_script,
             cache_dir,
         ),
+        UpdateIntegrationSettingsInput::Shelly {
+            enabled,
+            poll_seconds,
+            timeout_seconds,
+            devices,
+        } => apply_shelly(
+            &mut config.shelly,
+            enabled,
+            poll_seconds,
+            timeout_seconds,
+            devices,
+        ),
     }
+}
+
+fn apply_shelly(
+    config: &mut config::ShellyConfig,
+    enabled: bool,
+    poll_seconds: u64,
+    timeout_seconds: u64,
+    devices: Vec<ShellyDeviceSettingsInput>,
+) {
+    let passwords = config
+        .devices
+        .iter()
+        .map(|device| (device.id.clone(), device.password.clone()))
+        .collect::<std::collections::HashMap<_, _>>();
+    config.enabled = enabled;
+    config.poll_seconds = poll_seconds;
+    config.timeout_seconds = timeout_seconds;
+    config.devices = devices
+        .into_iter()
+        .map(|device| config::ShellyDeviceConfig {
+            password: device
+                .password
+                .unwrap_or_else(|| passwords.get(&device.id).cloned().unwrap_or_default()),
+            id: device.id.trim().to_owned(),
+            name: device.name.trim().to_owned(),
+            base_url: device.base_url.trim().trim_end_matches('/').to_owned(),
+            verify_tls: device.verify_tls,
+        })
+        .collect();
 }
 
 struct MatterSecrets {
@@ -246,5 +304,32 @@ mod tests {
                 .len(),
             6
         );
+    }
+
+    #[test]
+    fn shelly_update_preserves_omitted_passwords() {
+        let mut config = config::ShellyConfig {
+            devices: vec![config::ShellyDeviceConfig {
+                id: "relay".into(),
+                password: "secret".into(),
+                ..config::ShellyDeviceConfig::default()
+            }],
+            ..config::ShellyConfig::default()
+        };
+        apply_shelly(
+            &mut config,
+            true,
+            10,
+            5,
+            vec![ShellyDeviceSettingsInput {
+                id: "relay".into(),
+                name: "Relay".into(),
+                base_url: "http://10.0.0.42/".into(),
+                password: None,
+                verify_tls: true,
+            }],
+        );
+        assert_eq!(config.devices[0].password, "secret");
+        assert_eq!(config.devices[0].base_url, "http://10.0.0.42");
     }
 }
