@@ -132,6 +132,9 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
     if let Some(observations) = json_parsers::parse_travel(kind, value) {
         return observations;
     }
+    if let Some(observations) = json_parsers::parse_community(kind, value) {
+        return observations;
+    }
     let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
     match kind {
         Sonarr | Radarr | Lidarr => {
@@ -439,128 +442,10 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         | MeteoFrance | Aemet | Smhi | Ipma | Waqi | Airnow | Openuv | ForecastSolar => {
             unreachable!("weather JSON is handled before the main parser match")
         }
-        Bitcoin => push_number(
-            &mut result,
-            value,
-            &["/bpi/USD/rate_float", "/bitcoin/usd"],
-            CapabilityKind::Monetary,
-            Some("USD"),
-        ),
-        Coinbase => push_number(
-            &mut result,
-            value,
-            &["/data/rates/USD", "/data/amount"],
-            CapabilityKind::Monetary,
-            Some("USD"),
-        ),
-        Openexchangerates => push_number(
-            &mut result,
-            value,
-            &["/rates/GBP", "/rates/USD"],
-            CapabilityKind::Monetary,
-            None,
-        ),
-        AlphaVantage => push_number(
-            &mut result,
-            value,
-            &["/Global Quote/05. price"],
-            CapabilityKind::Monetary,
-            Some("USD"),
-        ),
-        Etherscan => push_number(
-            &mut result,
-            value,
-            &["/result"],
-            CapabilityKind::Monetary,
-            Some("wei"),
-        ),
-        Kraken => push_number(
-            &mut result,
-            value,
-            &["/result/XXBTZUSD/c/0", "/result/XBTUSD/c/0"],
-            CapabilityKind::Monetary,
-            Some("USD"),
-        ),
-        SteamOnline => push_number(
-            &mut result,
-            value,
-            &["/response/player_count"],
-            CapabilityKind::Count,
-            None,
-        ),
-        Lastfm => {
-            push_number(
-                &mut result,
-                value,
-                &["/recenttracks/@attr/total"],
-                CapabilityKind::Count,
-                None,
-            );
-            push_text(
-                &mut result,
-                value,
-                &["/recenttracks/track/0/name"],
-                CapabilityKind::Media,
-            );
-        }
-        Twitch | Youtube | Discogs | Reddit => {
-            let count = match kind {
-                Twitch => value
-                    .pointer("/data")
-                    .and_then(Value::as_array)
-                    .map(Vec::len),
-                Youtube => value
-                    .pointer("/pageInfo/totalResults")
-                    .and_then(Value::as_u64)
-                    .map(|value| value as usize),
-                Discogs => value
-                    .pointer("/pagination/items")
-                    .and_then(Value::as_u64)
-                    .map(|value| value as usize),
-                Reddit => value
-                    .pointer("/data/dist")
-                    .and_then(Value::as_u64)
-                    .map(|value| value as usize),
-                _ => None,
-            };
-            if let Some(count) = count {
-                result.push(number(CapabilityKind::Count, count as f64, None));
-            }
-        }
-        Lichess => {
-            let count = value
-                .pointer("/playing")
-                .and_then(Value::as_array)
-                .map(Vec::len)
-                .unwrap_or(0);
-            result.push(number(CapabilityKind::Count, count as f64, None));
-        }
-        ChessCom => {
-            push_text(&mut result, value, &["/username"], CapabilityKind::Text);
-            push_number(
-                &mut result,
-                value,
-                &["/player_id"],
-                CapabilityKind::Count,
-                None,
-            );
-        }
-        Iss => push_number(
-            &mut result,
-            value,
-            &["/number", "/timestamp"],
-            CapabilityKind::Count,
-            None,
-        ),
-        Opensky => {
-            if let Some(states) = value.pointer("/states").and_then(Value::as_array) {
-                result.push(number(CapabilityKind::Count, states.len() as f64, None));
-            }
-        }
-        UsgsEarthquakesFeed | Gdacs => {
-            if let Some(features) = value.pointer("/features").and_then(Value::as_array) {
-                result.push(number(CapabilityKind::Count, features.len() as f64, None));
-            }
+        Bitcoin | Coinbase | Openexchangerates | AlphaVantage | Etherscan | Kraken
+        | SteamOnline | Lastfm | Twitch | Youtube | Discogs | Reddit | Lichess | ChessCom | Iss
+        | Opensky | UsgsEarthquakesFeed | Gdacs => {
+            unreachable!("community JSON is handled before the main parser match")
         }
         Homewizard | Ecowitt | Airgradient | Airthings | Purpleair | AmbientStation | Luftdaten
         | AirvisualPro | Awair | Airly | Co2signal | Tibber | Sense | Smappee | Flume => {
