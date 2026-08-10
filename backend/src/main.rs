@@ -11,6 +11,7 @@ mod automation_transition_runtime;
 mod automation_trigger_policy;
 mod availability_runtime;
 mod bluetooth_runtime;
+mod bootstrap;
 mod camera_api;
 mod camera_automation_runtime;
 mod camera_event_runtime;
@@ -68,10 +69,7 @@ mod weather_runtime;
 mod zigbee;
 mod zwave;
 use arc_swap::ArcSwap;
-use argon2::{
-    Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
-    password_hash::{SaltString, rand_core::OsRng},
-};
+use argon2::{Argon2, PasswordHash, PasswordVerifier};
 use auth_api::platform_snapshot;
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
@@ -108,7 +106,6 @@ use domain::*;
 use energy::PoeEnergyLoad;
 use futures::{StreamExt, future::BoxFuture};
 use history::HistoryPoint;
-use household_presence::quiet_period_label;
 use integration_ingest::ingest_observations;
 use media_api::media_session_command;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
@@ -118,7 +115,7 @@ use scene_engine::{
     valid_restore_key,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{PgPool, postgres::PgPoolOptions};
+use sqlx::PgPool;
 use state::{capability_display_name, reconcile_device_observations};
 use state_engine::ControllerCommand;
 use std::{
@@ -340,99 +337,17 @@ struct BackupSummary {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    if std::env::args().any(|argument| argument == "--hash-password") {
-        let password = rpassword::prompt_password("Password: ")?;
-        anyhow::ensure!(!password.is_empty(), "password cannot be empty");
-        let salt = SaltString::generate(&mut OsRng);
-        let hash = Argon2::default()
-            .hash_password(password.as_bytes(), &salt)
-            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
-        println!("{hash}");
+    let Some(bootstrap::Bootstrap {
+        config,
+        config_path,
+        pool,
+        snapshot,
+        initial_activity,
+        initial_context,
+    }) = bootstrap::initialize().await?
+    else {
         return Ok(());
-    }
-    let (config, config_path) = Config::load()?;
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::new(&config.logging.filter))
-        .init();
-    if let Some(path) = &config_path {
-        tracing::info!(path = %path.display(), "configuration loaded");
-    } else {
-        tracing::warn!("haven.toml not found; using safe defaults");
-    }
-    let pool = match config.database.url.as_deref() {
-        Some(url) => match PgPoolOptions::new()
-            .max_connections(8)
-            .acquire_timeout(std::time::Duration::from_secs(3))
-            .connect(url)
-            .await
-        {
-            Ok(p) => {
-                sqlx::migrate!("./migrations").run(&p).await?;
-                Some(p)
-            }
-            Err(e) => {
-                tracing::warn!(%e,"database unavailable; running in resilient memory mode");
-                None
-            }
-        },
-        None => None,
     };
-    let seeded = seed::initial();
-    let snapshot = if let Some(database) = &pool {
-        storage::load(database)
-            .await?
-            .unwrap_or(storage::PlatformSnapshot {
-                home: seeded.0,
-                scenes: seeded.1,
-                automations: seeded.2,
-                runs: VecDeque::new(),
-                notifications: VecDeque::new(),
-                activity: VecDeque::new(),
-                context: None,
-                calendar: vec![],
-                todos: vec![],
-                scene_restore_points: HashMap::new(),
-                certifications: VecDeque::new(),
-                pending_automations: VecDeque::new(),
-            })
-    } else {
-        storage::PlatformSnapshot {
-            home: seeded.0,
-            scenes: seeded.1,
-            automations: seeded.2,
-            runs: VecDeque::new(),
-            notifications: VecDeque::new(),
-            activity: VecDeque::new(),
-            context: None,
-            calendar: vec![],
-            todos: vec![],
-            scene_restore_points: HashMap::new(),
-            certifications: VecDeque::new(),
-            pending_automations: VecDeque::new(),
-        }
-    };
-    let initial_activity = if snapshot.activity.is_empty() {
-        VecDeque::from([ActivityEntry {
-            id: Uuid::new_v4(),
-            kind: "system".into(),
-            title: "Haven is looking after your home".into(),
-            reason: "Automation monitoring is active.".into(),
-            outcome: "Monitoring your connected and virtual devices".into(),
-            created_at: Utc::now(),
-        }])
-    } else {
-        snapshot.activity
-    };
-    let initial_away_period = quiet_period_label(config.household.away_grace_seconds);
-    let initial_context = snapshot.context.unwrap_or(HouseholdContext {
-        mode: HouseholdMode::Home,
-        occupied_rooms: vec![],
-        people: vec![],
-        evidence: "Presence sensors are warming up.".into(),
-        next_action: format!("Haven will switch to Away after {initial_away_period} of quiet."),
-        since: Utc::now(),
-        manual_until: None,
-    });
     let (tx, _) = broadcast::channel(256);
     let zigbee = zigbee::ZigbeeService::new(&config.zigbee, tx.clone());
     let (automation_tx, automation_rx) = mpsc::unbounded_channel();

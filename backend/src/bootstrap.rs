@@ -1,0 +1,180 @@
+use crate::{
+    config::Config,
+    domain::{ActivityEntry, HouseholdContext, HouseholdMode},
+    household_presence::quiet_period_label,
+    seed, storage,
+};
+use argon2::{
+    Argon2, PasswordHasher,
+    password_hash::{SaltString, rand_core::OsRng},
+};
+use chrono::Utc;
+use sqlx::{PgPool, postgres::PgPoolOptions};
+use std::{collections::VecDeque, path::PathBuf};
+use uuid::Uuid;
+
+pub(crate) struct Bootstrap {
+    pub(crate) config: Config,
+    pub(crate) config_path: Option<PathBuf>,
+    pub(crate) pool: Option<PgPool>,
+    pub(crate) snapshot: storage::PlatformSnapshot,
+    pub(crate) initial_activity: VecDeque<ActivityEntry>,
+    pub(crate) initial_context: HouseholdContext,
+}
+
+pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
+    if hash_password_requested()? {
+        return Ok(None);
+    }
+
+    let (config, config_path) = load_config()?;
+    let pool = connect_database(&config).await?;
+    let snapshot = load_snapshot(pool.as_ref()).await?;
+    let initial_activity = initial_activity(snapshot.activity.clone());
+    let initial_context = initial_context(
+        snapshot.context.clone(),
+        config.household.away_grace_seconds,
+    );
+
+    Ok(Some(Bootstrap {
+        config,
+        config_path,
+        pool,
+        snapshot,
+        initial_activity,
+        initial_context,
+    }))
+}
+
+fn hash_password_requested() -> anyhow::Result<bool> {
+    if !std::env::args().any(|argument| argument == "--hash-password") {
+        return Ok(false);
+    }
+    let password = rpassword::prompt_password("Password: ")?;
+    anyhow::ensure!(!password.is_empty(), "password cannot be empty");
+    let salt = SaltString::generate(&mut OsRng);
+    let hash = Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+    println!("{hash}");
+    Ok(true)
+}
+
+fn load_config() -> anyhow::Result<(Config, Option<PathBuf>)> {
+    let (config, config_path) = Config::load()?;
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::new(&config.logging.filter))
+        .init();
+    if let Some(path) = &config_path {
+        tracing::info!(path = %path.display(), "configuration loaded");
+    } else {
+        tracing::warn!("haven.toml not found; using safe defaults");
+    }
+    Ok((config, config_path))
+}
+
+async fn connect_database(config: &Config) -> anyhow::Result<Option<PgPool>> {
+    let Some(url) = config.database.url.as_deref() else {
+        return Ok(None);
+    };
+    let pool = PgPoolOptions::new()
+        .max_connections(8)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect(url)
+        .await;
+    match pool {
+        Ok(pool) => {
+            sqlx::migrate!("./migrations").run(&pool).await?;
+            Ok(Some(pool))
+        }
+        Err(error) => {
+            tracing::warn!(%error, "database unavailable; running in resilient memory mode");
+            Ok(None)
+        }
+    }
+}
+
+async fn load_snapshot(pool: Option<&PgPool>) -> anyhow::Result<storage::PlatformSnapshot> {
+    let fallback = default_snapshot();
+    let Some(pool) = pool else {
+        return Ok(fallback);
+    };
+    Ok(storage::load(pool).await?.unwrap_or(fallback))
+}
+
+fn default_snapshot() -> storage::PlatformSnapshot {
+    let (home, scenes, automations) = seed::initial();
+    storage::PlatformSnapshot {
+        home,
+        scenes,
+        automations,
+        runs: VecDeque::new(),
+        notifications: VecDeque::new(),
+        activity: VecDeque::new(),
+        context: None,
+        calendar: vec![],
+        todos: vec![],
+        scene_restore_points: Default::default(),
+        certifications: VecDeque::new(),
+        pending_automations: VecDeque::new(),
+    }
+}
+
+fn initial_activity(activity: VecDeque<ActivityEntry>) -> VecDeque<ActivityEntry> {
+    if !activity.is_empty() {
+        return activity;
+    }
+    VecDeque::from([ActivityEntry {
+        id: Uuid::new_v4(),
+        kind: "system".into(),
+        title: "Haven is looking after your home".into(),
+        reason: "Automation monitoring is active.".into(),
+        outcome: "Monitoring your connected and virtual devices".into(),
+        created_at: Utc::now(),
+    }])
+}
+
+fn initial_context(context: Option<HouseholdContext>, away_grace_seconds: i64) -> HouseholdContext {
+    context.unwrap_or_else(|| HouseholdContext {
+        mode: HouseholdMode::Home,
+        occupied_rooms: vec![],
+        people: vec![],
+        evidence: "Presence sensors are warming up.".into(),
+        next_action: format!(
+            "Haven will switch to Away after {} of quiet.",
+            quiet_period_label(away_grace_seconds)
+        ),
+        since: Utc::now(),
+        manual_until: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initial_activity_preserves_persisted_history() {
+        let persisted = VecDeque::from([ActivityEntry {
+            id: Uuid::nil(),
+            kind: "scene".into(),
+            title: "Movie Night".into(),
+            reason: "Manual request".into(),
+            outcome: "Applied".into(),
+            created_at: Utc::now(),
+        }]);
+
+        assert_eq!(
+            initial_activity(persisted.clone()).front().unwrap().id,
+            Uuid::nil()
+        );
+    }
+
+    #[test]
+    fn initial_context_explains_the_configured_away_delay() {
+        let context = initial_context(None, 120);
+
+        assert_eq!(context.mode, HouseholdMode::Home);
+        assert!(context.next_action.contains("2 minutes"));
+    }
+}

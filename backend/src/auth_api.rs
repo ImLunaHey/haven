@@ -580,6 +580,7 @@ pub(crate) fn session_token(request: &Request) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argon2::{PasswordHasher, password_hash::SaltString};
     use axum::{body::Body, http::Request as HttpRequest};
 
     #[test]
