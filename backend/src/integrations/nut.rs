@@ -260,7 +260,7 @@ pub async fn poll(target: &NutDeviceConfig, timeout_seconds: u64) -> Result<NutS
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::{io::AsyncReadExt, net::TcpListener};
+    use tokio::{io::AsyncBufReadExt, net::TcpListener};
 
     #[test]
     fn maps_core_ups_values_to_typed_capabilities() {
@@ -298,12 +298,18 @@ mod tests {
             .expect("bind NUT test");
         let address = listener.local_addr().expect("NUT test address");
         let server = tokio::spawn(async move {
-            let (mut stream, _) = listener.accept().await.expect("NUT connection");
-            let mut request = [0; 1024];
-            let length = stream.read(&mut request).await.expect("read NUT request");
-            let request = String::from_utf8_lossy(&request[..length]);
-            assert!(request.contains("USERNAME haven\nPASSWORD secret\nLIST VAR main\n"));
-            stream.write_all(b"OK\nOK\nBEGIN LIST VAR main\nVAR main device.mfr \"APC\"\nVAR main device.model \"Smart-UPS\"\nVAR main ups.status \"OL CHRG\"\nVAR main battery.charge \"100\"\nEND LIST VAR main\n")
+            let (stream, _) = listener.accept().await.expect("NUT connection");
+            let mut reader = BufReader::new(stream);
+            let mut request = String::new();
+            while !request.ends_with("LIST VAR main\n") {
+                let read = reader
+                    .read_line(&mut request)
+                    .await
+                    .expect("read NUT request");
+                assert!(read > 0, "NUT client closed before completing its request");
+            }
+            assert_eq!(request, "USERNAME haven\nPASSWORD secret\nLIST VAR main\n");
+            reader.get_mut().write_all(b"OK\nOK\nBEGIN LIST VAR main\nVAR main device.mfr \"APC\"\nVAR main device.model \"Smart-UPS\"\nVAR main ups.status \"OL CHRG\"\nVAR main battery.charge \"100\"\nEND LIST VAR main\n")
                 .await.expect("write NUT response");
         });
         let target = NutDeviceConfig {
