@@ -420,6 +420,413 @@
           "name": "Google Weather"
         }
       ]
+    },
+    {
+      "model": "Cloud API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "green_planet_energy",
+          "name": "Green Planet Energy"
+        },
+        {
+          "domain": "habitica",
+          "name": "Habitica"
+        },
+        {
+          "domain": "hanna",
+          "name": "Hanna"
+        },
+        {
+          "domain": "haveibeenpwned",
+          "name": "HaveIBeenPwned"
+        },
+        {
+          "domain": "hive",
+          "name": "Hive"
+        },
+        {
+          "domain": "hko",
+          "name": "Hong Kong Observatory"
+        },
+        {
+          "domain": "honeywell",
+          "name": "Honeywell Total Connect Comfort (US)"
+        },
+        {
+          "domain": "qld_bushfire",
+          "name": "Queensland Bushfire Alert"
+        },
+        {
+          "domain": "huisbaasje",
+          "name": "EnergyFlip"
+        },
+        {
+          "domain": "huum",
+          "name": "Huum"
+        },
+        {
+          "domain": "hvv_departures",
+          "name": "HVV Departures"
+        },
+        {
+          "domain": "hydrawise",
+          "name": "Hunter Hydrawise"
+        },
+        {
+          "domain": "hypontech",
+          "name": "Hypontech Cloud"
+        },
+        {
+          "domain": "iaqualink",
+          "name": "Jandy iAquaLink"
+        },
+        {
+          "domain": "icloud",
+          "name": "Apple iCloud"
+        },
+        {
+          "domain": "igloohome",
+          "name": "igloohome"
+        },
+        {
+          "domain": "ign_sismologia",
+          "name": "IGN Sismología"
+        },
+        {
+          "domain": "imgw_pib",
+          "name": "IMGW-PIB"
+        },
+        {
+          "domain": "imou",
+          "name": "Imou"
+        },
+        {
+          "domain": "intelliclima",
+          "name": "IntelliClima"
+        },
+        {
+          "domain": "iotty",
+          "name": "iotty"
+        },
+        {
+          "domain": "iqvia",
+          "name": "IQVIA"
+        },
+        {
+          "domain": "irm_kmi",
+          "name": "IRM KMI Weather Belgium"
+        },
+        {
+          "domain": "israel_rail",
+          "name": "Israel Railways"
+        },
+        {
+          "domain": "ista_ecotrend",
+          "name": "ista EcoTrend"
+        },
+        {
+          "domain": "ituran",
+          "name": "Ituran"
+        },
+        {
+          "domain": "justnimbus",
+          "name": "JustNimbus"
+        },
+        {
+          "domain": "kaiterra",
+          "name": "Kaiterra"
+        },
+        {
+          "domain": "kiwi",
+          "name": "KIWI"
+        },
+        {
+          "domain": "lacrosse_view",
+          "name": "LaCrosse View"
+        },
+        {
+          "domain": "launch_library",
+          "name": "Launch Library"
+        },
+        {
+          "domain": "laundrify",
+          "name": "laundrify"
+        },
+        {
+          "domain": "liebherr",
+          "name": "Liebherr"
+        },
+        {
+          "domain": "linode",
+          "name": "Linode"
+        },
+        {
+          "domain": "litellm",
+          "name": "LiteLLM"
+        },
+        {
+          "domain": "lojack",
+          "name": "LoJack"
+        },
+        {
+          "domain": "london_air",
+          "name": "London Air"
+        },
+        {
+          "domain": "lyric",
+          "name": "Honeywell Lyric"
+        },
+        {
+          "domain": "meater",
+          "name": "Meater"
+        },
+        {
+          "domain": "melcloud",
+          "name": "MELCloud"
+        },
+        {
+          "domain": "melcloud_home",
+          "name": "MELCloud Home"
+        },
+        {
+          "domain": "melissa",
+          "name": "Melissa"
+        },
+        {
+          "domain": "meraki",
+          "name": "Meraki"
+        },
+        {
+          "domain": "met_eireann",
+          "name": "Met Éireann"
+        },
+        {
+          "domain": "meteo_lt",
+          "name": "Meteo.lt"
+        },
+        {
+          "domain": "meteoalarm",
+          "name": "MeteoAlarm"
+        },
+        {
+          "domain": "meteoclimatic",
+          "name": "Meteoclimatic"
+        },
+        {
+          "domain": "metoffice",
+          "name": "Met Office"
+        },
+        {
+          "domain": "microbees",
+          "name": "microBees"
+        },
+        {
+          "domain": "monarch_money",
+          "name": "Monarch Money"
+        },
+        {
+          "domain": "mullvad",
+          "name": "Mullvad VPN"
+        },
+        {
+          "domain": "mvglive",
+          "name": "MVG"
+        },
+        {
+          "domain": "myuplink",
+          "name": "myUplink"
+        },
+        {
+          "domain": "neato",
+          "name": "Neato Botvac"
+        },
+        {
+          "domain": "netatmo",
+          "name": "Netatmo"
+        },
+        {
+          "domain": "neurio_energy",
+          "name": "Neurio energy"
+        },
+        {
+          "domain": "nexia",
+          "name": "Nexia/American Standard/Trane"
+        },
+        {
+          "domain": "nextbus",
+          "name": "NextBus"
+        },
+        {
+          "domain": "nightscout",
+          "name": "Nightscout"
+        },
+        {
+          "domain": "nilu",
+          "name": "Norwegian Institute for Air Research (NILU)"
+        },
+        {
+          "domain": "nina",
+          "name": "NINA"
+        },
+        {
+          "domain": "nintendo_parental_controls",
+          "name": "Nintendo Switch parental controls"
+        },
+        {
+          "domain": "nissan_leaf",
+          "name": "Nissan Leaf"
+        },
+        {
+          "domain": "no_ip",
+          "name": "No-IP.com"
+        },
+        {
+          "domain": "noaa_tides",
+          "name": "NOAA Tides"
+        },
+        {
+          "domain": "nordpool",
+          "name": "Nord Pool"
+        },
+        {
+          "domain": "norway_air",
+          "name": "Om Luftkvalitet i Norge (Norway Air)"
+        },
+        {
+          "domain": "nsw_fuel_station",
+          "name": "NSW Fuel Station Price"
+        },
+        {
+          "domain": "nsw_rural_fire_service_feed",
+          "name": "NSW Rural Fire Service Incidents"
+        },
+        {
+          "domain": "nuheat",
+          "name": "NuHeat"
+        },
+        {
+          "domain": "nyt_games",
+          "name": "NYT Games"
+        },
+        {
+          "domain": "oasa_telematics",
+          "name": "OASA Telematics"
+        },
+        {
+          "domain": "ohmconnect",
+          "name": "OhmConnect"
+        },
+        {
+          "domain": "ohme",
+          "name": "Ohme"
+        },
+        {
+          "domain": "omie",
+          "name": "OMIE - Spain and Portugal electricity prices"
+        },
+        {
+          "domain": "omnilogic",
+          "name": "Hayward Omnilogic"
+        },
+        {
+          "domain": "ondilo_ico",
+          "name": "Ondilo ICO"
+        },
+        {
+          "domain": "open_router",
+          "name": "OpenRouter"
+        },
+        {
+          "domain": "openai_conversation",
+          "name": "OpenAI"
+        },
+        {
+          "domain": "openerz",
+          "name": "Open ERZ"
+        },
+        {
+          "domain": "opensensemap",
+          "name": "openSenseMap"
+        },
+        {
+          "domain": "opower",
+          "name": "Opower"
+        },
+        {
+          "domain": "oru",
+          "name": "Orange and Rockland Utility (ORU)"
+        },
+        {
+          "domain": "osoenergy",
+          "name": "OSO Energy"
+        },
+        {
+          "domain": "ourgroceries",
+          "name": "OurGroceries"
+        },
+        {
+          "domain": "ovhcloud_ai_endpoints",
+          "name": "OVHcloud AI Endpoints"
+        },
+        {
+          "domain": "ovo_energy",
+          "name": "OVO Energy"
+        },
+        {
+          "domain": "paj_gps",
+          "name": "PAJ GPS"
+        },
+        {
+          "domain": "peco",
+          "name": "PECO Outage Counter"
+        },
+        {
+          "domain": "pegel_online",
+          "name": "PEGELONLINE"
+        },
+        {
+          "domain": "radio_browser",
+          "name": "Radio Browser"
+        },
+        {
+          "domain": "picnic",
+          "name": "Picnic"
+        },
+        {
+          "domain": "playstation_network",
+          "name": "PlayStation Network"
+        },
+        {
+          "domain": "pocketcasts",
+          "name": "Pocket Casts"
+        },
+        {
+          "domain": "point",
+          "name": "Minut Point"
+        },
+        {
+          "domain": "poolsense",
+          "name": "PoolSense"
+        },
+        {
+          "domain": "powerfox",
+          "name": "Powerfox Cloud"
+        },
+        {
+          "domain": "prosegur",
+          "name": "Prosegur Alarm"
+        },
+        {
+          "domain": "ptdevices",
+          "name": "PTDevices"
+        },
+        {
+          "domain": "pvpc_hourly_pricing",
+          "name": "Spain electricity hourly pricing (PVPC)"
+        }
+      ]
     }
   ]
 }
