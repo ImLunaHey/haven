@@ -1,6 +1,7 @@
 use crate::{
     AppState,
     activity_runtime::record_activity,
+    automation_runs::persist_platform_now,
     domain::{CapabilityValue, DeviceTimelineEvent, RealtimeEvent},
     state_engine::persist_device_timeline,
 };
@@ -33,6 +34,9 @@ pub(crate) async fn availability_monitor(state: AppState) {
                 })
                 .collect::<Vec<_>>()
         };
+        if !unavailable.is_empty() {
+            persist_platform_now(&state).await;
+        }
         for (device_id, name) in unavailable {
             let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
                 device_id,
