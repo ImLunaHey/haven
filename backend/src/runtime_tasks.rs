@@ -29,7 +29,7 @@ use crate::{
     virtual_runtime::virtual_device_engine,
     weather_runtime::{moon_adapter, open_meteo_adapter},
     zigbee::{self, RuntimeEvent as ZigbeeRuntimeEvent},
-    zwave::{self, ZWaveObservationBatch},
+    zwave::{self, ZWaveRuntimeEvent},
 };
 use std::path::PathBuf;
 use tokio::sync::mpsc;
@@ -41,7 +41,7 @@ pub(crate) struct RuntimeReceivers {
     pub(crate) zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
     pub(crate) matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
-    pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
+    pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
 }
 
 pub(crate) fn spawn_runtime_tasks(
@@ -89,7 +89,7 @@ fn spawn_protocol_tasks(
     zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
     matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
-    zwave: mpsc::UnboundedReceiver<ZWaveObservationBatch>,
+    zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
 ) {
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(bluetooth_gatt_supervisor(state.clone()));

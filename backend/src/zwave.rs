@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     process::Stdio,
     sync::{
@@ -28,8 +28,7 @@ use crate::{
     config::{Config, ZWaveConfig},
     domain::{
         CapabilityKind, CapabilityValue, RestoreZWaveNetworkInput, ZWaveBackupStatus,
-        ZWaveControllerState, ZWaveControllerStatus, ZWaveNetworkBackup, ZWaveNodeSummary,
-        ZWaveOperationInput,
+        ZWaveControllerState, ZWaveControllerStatus, ZWaveNetworkBackup, ZWaveOperationInput,
     },
     integrations::ObservedCapability,
 };
@@ -54,7 +53,8 @@ pub struct ZWaveService {
     writer: Arc<Mutex<Option<ChildStdin>>>,
     pending: Arc<Mutex<PendingRequests>>,
     targets: Arc<RwLock<HashMap<String, ZWaveTarget>>>,
-    observations: mpsc::UnboundedSender<ZWaveObservationBatch>,
+    observations: mpsc::UnboundedSender<ZWaveRuntimeEvent>,
+    node_addresses: Arc<RwLock<HashMap<u16, HashSet<String>>>>,
     active_config: Arc<RwLock<ZWaveConfig>>,
     generation: Arc<AtomicU64>,
 }
@@ -80,7 +80,7 @@ pub enum ZWaveError {
 impl ZWaveService {
     pub fn new(
         config: &ZWaveConfig,
-        observations: mpsc::UnboundedSender<ZWaveObservationBatch>,
+        observations: mpsc::UnboundedSender<ZWaveRuntimeEvent>,
     ) -> Self {
         Self {
             status: Arc::new(RwLock::new(status_for_config(config))),
@@ -88,6 +88,7 @@ impl ZWaveService {
             pending: Arc::new(Mutex::new(HashMap::new())),
             targets: Arc::new(RwLock::new(HashMap::new())),
             observations,
+            node_addresses: Arc::new(RwLock::new(HashMap::new())),
             active_config: Arc::new(RwLock::new(config.clone())),
             generation: Arc::new(AtomicU64::new(0)),
         }
@@ -281,6 +282,9 @@ pub async fn supervise(service: ZWaveService, config: Arc<ArcSwap<Config>>) {
     }
 }
 
+mod events;
+pub(crate) use events::RuntimeEvent as ZWaveRuntimeEvent;
+
 enum DriverExit {
     ConfigChanged,
     Stopped,
@@ -306,6 +310,8 @@ async fn run_driver(
         status.detail = format!("Opening {} securely…", active.serial_port);
     }
     service.targets.write().await.clear();
+    service.mark_all_unavailable().await;
+    service.node_addresses.write().await.clear();
     let mut child = Command::new(&active.node_command)
         .arg(&active.driver_script)
         .stdin(Stdio::piped())
@@ -332,7 +338,7 @@ async fn run_driver(
         let mut lines = BufReader::new(stdout).lines();
         while let Ok(Some(line)) = lines.next_line().await {
             match serde_json::from_str::<Value>(&line) {
-                Ok(message) => process_message(&reader_service, message).await,
+                Ok(message) => events::process_message(&reader_service, message).await,
                 Err(error) => tracing::warn!(%error, "invalid Z-Wave driver message"),
             }
         }
@@ -360,6 +366,7 @@ async fn run_driver(
         tokio::select! {
             result = child.wait() => {
                 reader.abort();
+                service.mark_all_unavailable().await;
                 *service.writer.lock().await = None;
                 fail_pending(&service, "Z-Wave driver stopped").await;
                 result.map_err(|error| ZWaveError::Driver(error.to_string()))?;
@@ -369,6 +376,7 @@ async fn run_driver(
                 if config.load().zwave != active || service.generation.swap(0, Ordering::SeqCst) > 0 {
                     let _ = child.kill().await;
                     reader.abort();
+                    service.mark_all_unavailable().await;
                     *service.writer.lock().await = None;
                     fail_pending(&service, "Z-Wave driver restarted").await;
                     return Ok(DriverExit::ConfigChanged);
@@ -380,9 +388,11 @@ async fn run_driver(
 
 impl ZWaveService {
     async fn set_disabled(&self, config: &ZWaveConfig) {
+        self.mark_all_unavailable().await;
         *self.status.write().await = status_for_config(config);
         *self.writer.lock().await = None;
         self.targets.write().await.clear();
+        self.node_addresses.write().await.clear();
     }
 
     async fn set_error(&self, detail: &str) {
@@ -395,194 +405,6 @@ impl ZWaveService {
 async fn fail_pending(service: &ZWaveService, reason: &str) {
     for (_, sender) in service.pending.lock().await.drain() {
         let _ = sender.send(Err(reason.to_owned()));
-    }
-}
-
-async fn process_message(service: &ZWaveService, message: Value) {
-    match message.get("type").and_then(Value::as_str) {
-        Some("response") => {
-            if let Some(id) = message
-                .get("id")
-                .and_then(Value::as_str)
-                .and_then(|id| Uuid::parse_str(id).ok())
-                && let Some(sender) = service.pending.lock().await.remove(&id)
-            {
-                let result = if message.get("ok").and_then(Value::as_bool) == Some(true) {
-                    Ok(message.get("result").cloned().unwrap_or(Value::Null))
-                } else {
-                    Err(message
-                        .get("error")
-                        .and_then(Value::as_str)
-                        .unwrap_or("unknown Z-Wave driver error")
-                        .to_owned())
-                };
-                let _ = sender.send(result);
-            }
-        }
-        Some("ready") => {
-            if let Ok(ready) = serde_json::from_value::<RawReady>(message) {
-                let nodes = ready.nodes.iter().map(node_summary).collect::<Vec<_>>();
-                let backup_path = PathBuf::from(&service.active_config.read().await.network_backup);
-                {
-                    let mut status = service.status.write().await;
-                    status.state = ZWaveControllerState::Ready;
-                    status.driver_version = ready.driver_version;
-                    status.home_id = ready.home_id.map(|id| format!("{id:08X}"));
-                    status.controller_node_id = ready.controller_node_id;
-                    status.nodes = nodes;
-                    status.backup_available = backup_path.exists();
-                    status.detail =
-                        format!("Connected locally with {} node(s).", status.nodes.len());
-                }
-                for node in ready.nodes {
-                    process_node(service, node).await;
-                }
-            }
-        }
-        Some("node") | Some("node_added") => {
-            if let Some(node) = message.get("node").cloned()
-                && let Ok(node) = serde_json::from_value::<RawNode>(node)
-            {
-                upsert_node_status(service, &node).await;
-                process_node(service, node).await;
-            }
-        }
-        Some("value") => {
-            if let Ok(update) = serde_json::from_value::<RawValueUpdate>(message) {
-                upsert_node_status(service, &update.node).await;
-                process_value(service, &update.node, update.value).await;
-            }
-        }
-        Some("availability") => {
-            if let (Some(node_id), Some(status)) = (
-                message.get("node_id").and_then(Value::as_u64),
-                message.get("status").and_then(Value::as_i64),
-            ) {
-                let available = status != 3;
-                let _ = service.observations.send(ZWaveObservationBatch {
-                    address: format!("node-{node_id}-endpoint-0"),
-                    name: format!("Z-Wave device {node_id}"),
-                    manufacturer: None,
-                    model: None,
-                    observations: vec![ObservedCapability {
-                        name: None,
-                        kind: CapabilityKind::Connectivity,
-                        value: CapabilityValue::Boolean(available),
-                        unit: None,
-                        writable: false,
-                        options: Vec::new(),
-                    }],
-                });
-            }
-        }
-        Some("node_removed") => {
-            if let Some(node_id) = message.get("node_id").and_then(Value::as_u64) {
-                service
-                    .status
-                    .write()
-                    .await
-                    .nodes
-                    .retain(|node| u64::from(node.node_id) != node_id);
-                service
-                    .targets
-                    .write()
-                    .await
-                    .retain(|_, target| u64::from(target.node_id) != node_id);
-            }
-        }
-        Some("operation") => {
-            let operation = message
-                .get("operation")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let state = message
-                .get("state")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let mut status = service.status.write().await;
-            if state == "started" {
-                status.state = if operation == "inclusion" {
-                    ZWaveControllerState::Including
-                } else {
-                    ZWaveControllerState::Excluding
-                };
-                status.detail =
-                    format!("Z-Wave {operation} is active. Put the device into pairing mode.");
-            } else {
-                status.state = ZWaveControllerState::Ready;
-                status.detail = if state == "failed" {
-                    format!("Z-Wave {operation} failed. Check the device distance and reset state.")
-                } else {
-                    format!("Z-Wave {operation} stopped.")
-                };
-            }
-        }
-        Some("error") => {
-            let detail = message
-                .get("error")
-                .and_then(Value::as_str)
-                .unwrap_or("Z-Wave driver error");
-            service.set_error(detail).await;
-        }
-        _ => {}
-    }
-}
-
-async fn process_node(service: &ZWaveService, node: RawNode) {
-    for value in node.values.clone() {
-        process_value(service, &node, value).await;
-    }
-}
-
-async fn process_value(service: &ZWaveService, node: &RawNode, raw: RawValue) {
-    let Some(observation) = map_value(&raw) else {
-        return;
-    };
-    let endpoint = raw.value_id.endpoint.unwrap_or(0);
-    let address = format!("node-{}-endpoint-{endpoint}", node.node_id);
-    if observation.writable {
-        service.targets.write().await.insert(
-            target_key(&address, &observation.kind),
-            ZWaveTarget {
-                node_id: node.node_id,
-                value_id: raw.value_id.clone(),
-            },
-        );
-    }
-    let endpoint_suffix = (endpoint > 0).then(|| format!(" · Endpoint {endpoint}"));
-    let _ = service.observations.send(ZWaveObservationBatch {
-        address,
-        name: format!("{}{}", node.name, endpoint_suffix.unwrap_or_default()),
-        manufacturer: node.manufacturer.clone(),
-        model: node.model.clone(),
-        observations: vec![observation],
-    });
-}
-
-async fn upsert_node_status(service: &ZWaveService, node: &RawNode) {
-    let summary = node_summary(node);
-    let mut status = service.status.write().await;
-    if let Some(current) = status
-        .nodes
-        .iter_mut()
-        .find(|current| current.node_id == node.node_id)
-    {
-        *current = summary;
-    } else {
-        status.nodes.push(summary);
-        status.nodes.sort_by_key(|node| node.node_id);
-    }
-}
-
-fn node_summary(node: &RawNode) -> ZWaveNodeSummary {
-    ZWaveNodeSummary {
-        node_id: node.node_id,
-        name: node.name.clone(),
-        manufacturer: node.manufacturer.clone(),
-        model: node.model.clone(),
-        firmware_version: node.firmware_version.clone(),
-        ready: node.ready,
-        secure: node.highest_security_class.is_some_and(|class| class >= 0),
     }
 }
 

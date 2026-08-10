@@ -82,20 +82,27 @@ pub(crate) async fn homekit_observation_engine(
 
 pub(crate) async fn zwave_observation_engine(
     state: AppState,
-    mut receiver: mpsc::UnboundedReceiver<zwave::ZWaveObservationBatch>,
+    mut receiver: mpsc::UnboundedReceiver<zwave::ZWaveRuntimeEvent>,
 ) {
-    while let Some(batch) = receiver.recv().await {
-        ingest_observations_with_metadata(
-            &state,
-            &batch.address,
-            &batch.name,
-            "zwave",
-            None,
-            batch.manufacturer,
-            batch.model,
-            batch.observations,
-        )
-        .await;
+    while let Some(event) = receiver.recv().await {
+        match event {
+            zwave::ZWaveRuntimeEvent::Observations(batch) => {
+                ingest_observations_with_metadata(
+                    &state,
+                    &batch.address,
+                    &batch.name,
+                    "zwave",
+                    None,
+                    batch.manufacturer,
+                    batch.model,
+                    batch.observations,
+                )
+                .await;
+            }
+            zwave::ZWaveRuntimeEvent::Availability { address, available } => {
+                ingest_availability(&state, &address, available, "zwave").await;
+            }
+        }
     }
 }
 
