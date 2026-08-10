@@ -2,7 +2,7 @@ use crate::media_api::safe_jellyfin_id;
 use crate::state_engine::apply_event;
 use crate::unifi_client::shared_authenticated_client;
 use crate::virtual_runtime::device_is_virtual;
-use crate::{activity_runtime::record_activity, *};
+use crate::{activity_runtime::record_activity, automation_runs::persist_platform_now, *};
 use serde::Deserialize;
 
 pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {

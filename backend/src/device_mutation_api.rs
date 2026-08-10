@@ -1,5 +1,6 @@
 use crate::{
     activity_runtime::record_activity,
+    automation_runs::persist_platform_now,
     state_engine::{apply_event, calculated_helper_updates},
     *,
 };

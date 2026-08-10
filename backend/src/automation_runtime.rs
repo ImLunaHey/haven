@@ -2,7 +2,10 @@ use crate::automation_actions::{
     AutomationActionError, action_with_remaining_deadline, automation_run_is_current,
     execute_action_with_retry,
 };
-use crate::backup_api::platform_snapshot;
+use crate::automation_runs::{
+    persist_platform_now, record_run, record_run_started, remove_pending_automation,
+    upsert_pending_automation,
+};
 use crate::{activity_runtime::record_activity, *};
 use std::time::Instant;
 pub(crate) async fn run_automation(
@@ -247,104 +250,6 @@ async fn execute_automation_run(
     .await;
     remove_pending_automation(s, pending.id).await;
     persist_platform_now(s).await;
-}
-
-async fn record_run(s: &AppState, a: &Automation, completion: AutomationRunCompletion) {
-    let run = AutomationRun {
-        id: completion.id,
-        automation_id: a.id,
-        status: if let Some(status) = completion.status_override {
-            status.into()
-        } else if completion.errors.is_empty() {
-            "succeeded".into()
-        } else if completion.actions_executed > 0 {
-            "partially_succeeded".into()
-        } else {
-            "failed".into()
-        },
-        trigger: completion.trigger,
-        started_at: completion.started_at,
-        finished_at: Utc::now(),
-        actions_executed: completion.actions_executed,
-        error: (!completion.errors.is_empty()).then(|| completion.errors.join("; ")),
-    };
-    let status = run.status.clone();
-    let mut runs = s.runs.write().await;
-    if let Some(current) = runs.iter_mut().find(|current| current.id == completion.id) {
-        *current = run;
-    } else {
-        if runs.len() >= 500 {
-            runs.pop_back();
-        }
-        runs.push_front(run);
-    }
-    drop(runs);
-    let _ = s.tx.send(RealtimeEvent::AutomationRunChanged {
-        automation_id: a.id,
-        run_id: completion.id,
-        status,
-    });
-}
-
-async fn record_run_started(
-    s: &AppState,
-    pending: &storage::PendingAutomationExecution,
-    status: &str,
-) {
-    let mut runs = s.runs.write().await;
-    let run = AutomationRun {
-        id: pending.id,
-        automation_id: pending.automation.id,
-        status: status.into(),
-        trigger: pending.trigger.clone(),
-        started_at: pending.started_at,
-        finished_at: Utc::now(),
-        actions_executed: pending.actions_executed,
-        error: None,
-    };
-    if let Some(current) = runs.iter_mut().find(|current| current.id == pending.id) {
-        *current = run;
-    } else {
-        if runs.len() >= 500 {
-            runs.pop_back();
-        }
-        runs.push_front(run);
-    }
-    drop(runs);
-    let _ = s.tx.send(RealtimeEvent::AutomationRunChanged {
-        automation_id: pending.automation.id,
-        run_id: pending.id,
-        status: status.into(),
-    });
-}
-
-async fn upsert_pending_automation(s: &AppState, pending: storage::PendingAutomationExecution) {
-    let mut executions = s.pending_automations.write().await;
-    if let Some(current) = executions
-        .iter_mut()
-        .find(|current| current.id == pending.id)
-    {
-        *current = pending;
-    } else {
-        executions.push_back(pending);
-    }
-}
-
-async fn remove_pending_automation(s: &AppState, run_id: Uuid) {
-    s.pending_automations
-        .write()
-        .await
-        .retain(|execution| execution.id != run_id);
-}
-
-pub(crate) async fn persist_platform_now(s: &AppState) {
-    let Some(pool) = &s.pool else {
-        return;
-    };
-    let snapshot = platform_snapshot(s).await;
-    if let Err(error) = storage::save(pool, &snapshot).await {
-        tracing::warn!(%error, "automation checkpoint failed");
-    }
 }
 
 pub(crate) async fn resume_pending_automations(s: AppState) {

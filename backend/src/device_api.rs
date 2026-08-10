@@ -1,4 +1,4 @@
-use crate::{activity_runtime::record_activity, *};
+use crate::{activity_runtime::record_activity, automation_runs::persist_platform_now, *};
 
 pub(crate) async fn devices(State(s): State<AppState>) -> Json<Vec<Device>> {
     Json(

@@ -9,6 +9,7 @@ mod automation_actions;
 mod automation_api;
 mod automation_catalog;
 mod automation_conditions;
+mod automation_runs;
 mod automation_runtime;
 mod automation_transition_runtime;
 mod automation_trigger_policy;
@@ -78,7 +79,6 @@ use app_state::{AppServices, AppState, BluetoothGattCommandTarget, MqttPublisher
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
-use automation_runtime::persist_platform_now;
 use axum::{
     Json,
     body::{Body, to_bytes},
