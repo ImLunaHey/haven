@@ -1,0 +1,138 @@
+use anyhow::Result;
+use reqwest::{
+    Url,
+    header::{HeaderName, HeaderValue},
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, collections::HashSet, path::Path};
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct GenericCameraConfig {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub cameras: Vec<GenericCameraTargetConfig>,
+}
+
+impl Default for GenericCameraConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            poll_seconds: 30,
+            cameras: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct GenericCameraTargetConfig {
+    pub id: String,
+    pub name: String,
+    pub snapshot_url: String,
+    pub username: String,
+    pub password: String,
+    pub bearer_token: String,
+    pub headers: HashMap<String, String>,
+    pub verify_tls: bool,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u16,
+}
+
+impl Default for GenericCameraTargetConfig {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            snapshot_url: String::new(),
+            username: String::new(),
+            password: String::new(),
+            bearer_token: String::new(),
+            headers: HashMap::new(),
+            verify_tls: true,
+            width: 1280,
+            height: 720,
+            fps: 1,
+        }
+    }
+}
+
+pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> {
+    anyhow::ensure!(
+        (5..=3_600).contains(&config.poll_seconds),
+        "{}: generic_camera poll_seconds must be between 5 and 3600",
+        path.display()
+    );
+    let mut ids = HashSet::new();
+    for camera in &config.cameras {
+        let id_valid = !camera.id.is_empty()
+            && camera.id.len() <= 80
+            && camera.id.chars().all(|character| {
+                character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
+            });
+        anyhow::ensure!(
+            id_valid
+                && ids.insert(camera.id.to_ascii_lowercase())
+                && !camera.name.trim().is_empty()
+                && camera.name.len() <= 100
+                && Url::parse(&camera.snapshot_url)
+                    .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+                && camera.username.is_empty() == camera.password.is_empty()
+                && (camera.bearer_token.is_empty() || camera.username.is_empty())
+                && (160..=7680).contains(&camera.width)
+                && (90..=4320).contains(&camera.height)
+                && (1..=60).contains(&camera.fps)
+                && camera.headers.len() <= 32
+                && camera.headers.iter().all(|(name, value)| {
+                    name.len() <= 100
+                        && value.len() <= 4096
+                        && HeaderName::from_bytes(name.as_bytes()).is_ok()
+                        && HeaderValue::from_str(value).is_ok()
+                }),
+            "{}: generic cameras require a unique safe id, name, HTTP(S) snapshot URL, one authentication method, valid dimensions and safe headers",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+
+    #[test]
+    fn accepts_valid_http_camera() {
+        let config: Config = toml::from_str(
+            r#"[generic_camera]
+enabled = true
+
+[[generic_camera.cameras]]
+id = "front-door"
+name = "Front Door"
+snapshot_url = "https://camera.local/snapshot.jpg"
+bearer_token = "secret"
+width = 1920
+height = 1080
+fps = 15"#,
+        )
+        .expect("valid camera config");
+        assert!(config.validate(Path::new("test.toml")).is_ok());
+    }
+
+    #[test]
+    fn rejects_conflicting_authentication_methods() {
+        let config: Config = toml::from_str(
+            r#"[[generic_camera.cameras]]
+id = "front-door"
+name = "Front Door"
+snapshot_url = "https://camera.local/snapshot.jpg"
+username = "camera"
+password = "secret"
+bearer_token = "also-secret""#,
+        )
+        .expect("valid TOML shape");
+        assert!(config.validate(Path::new("test.toml")).is_err());
+    }
+}
