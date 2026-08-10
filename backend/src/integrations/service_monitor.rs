@@ -17,7 +17,7 @@ mod request_builders;
 mod text_responses;
 mod urls;
 use capabilities::{boolean, number, push_number, push_text, text};
-use json_fallbacks::{parse_environment_values, parse_personal_values, parse_travel_values};
+use json_fallbacks::{parse_personal_values, parse_travel_values};
 pub use metadata::domain;
 use metadata::{manufacturer, model};
 use text_responses::{parse_metrics, parse_plex};
@@ -122,6 +122,9 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         return observations;
     }
     if let Some(observations) = json_parsers::parse_environment(kind, value) {
+        return observations;
+    }
+    if let Some(observations) = json_parsers::parse_energy(kind, value) {
         return observations;
     }
     let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
@@ -581,7 +584,7 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         EnphaseEnvoy | Fronius | Solaredge | Sma | GrowattServer | Powerwall
         | TeslaWallConnector | Wallbox | VictronGx | Homevolt | Solax | KostalPlenticore
         | Apsystems | Pvoutput | Iotawatt | Emoncms | Youless => {
-            parse_environment_values(&mut result, value)
+            unreachable!("energy JSON is handled before the main parser match")
         }
     }
     result
