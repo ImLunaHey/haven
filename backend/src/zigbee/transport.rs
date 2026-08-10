@@ -16,7 +16,7 @@ use tokio::{
 use tokio_serial::SerialPortBuilderExt;
 
 use super::{
-    Command, NetworkStartup, RuntimeEvent, ZigbeeService, execute_device_command, handle_event,
+    Command, NetworkStartup, RuntimeEvent, ZigbeeService, events, execute_device_command,
     network_credentials, start_ota_update,
 };
 use crate::{config::ZigbeeConfig, integrations::DiscoveredDevice};
@@ -168,7 +168,7 @@ async fn event_loop(
                 let Some(event) = event else {
                     return Err("coordinator event stream closed".into());
                 };
-                handle_event(event, &coordinator, &service, &discoveries, &observations).await;
+                events::handle(event, &coordinator, &service, &discoveries, &observations).await;
             }
         }
     }

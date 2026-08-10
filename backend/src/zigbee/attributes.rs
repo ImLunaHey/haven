@@ -1,10 +1,80 @@
 use apis_saltans_hw::core::types::Type;
+use tokio::sync::mpsc;
 
-use super::quirks::ZigbeeQuirk;
+use super::{ObservationBatch, RuntimeEvent, ZigbeeService, quirks::ZigbeeQuirk};
 use crate::{
     domain::{CapabilityKind, CapabilityValue},
     integrations::ObservedCapability,
 };
+
+pub(super) async fn handle_report(
+    indication: apis_saltans_hw::aps::apsde::DataIndication<
+        apis_saltans_zcl::Frame<apis_saltans_zcl::Cluster>,
+        (),
+        (),
+    >,
+    service: &ZigbeeService,
+    runtime: &mpsc::UnboundedSender<RuntimeEvent>,
+) {
+    use apis_saltans_hw::aps::apsde::Source;
+    use apis_saltans_zcl::{Cluster, global};
+
+    let cluster = indication.metadata().cluster_id();
+    // EZSP exposes this field as link quality, not RSSI. Do not present a
+    // positive LQI value as dBm in the protocol-independent UI.
+    let rssi = None;
+    let source = indication.metadata().source();
+    let target = {
+        let targets = service.targets.read().await;
+        targets.iter().find_map(|(platform_address, target)| {
+            let matches = match source {
+                Source::Network { address, .. } => {
+                    target.address.short_id().as_u16() == address.as_u16()
+                }
+                Source::Extended { address, .. } | Source::ExtendedWithoutEndpoint(address) => {
+                    target.address.ieee_address() == address
+                }
+            };
+            matches.then(|| (platform_address.clone(), target.quirk))
+        })
+    };
+    let Some((address, quirk)) = target else {
+        tracing::debug!(
+            ?source,
+            cluster,
+            "ignored a report from an unknown Zigbee device"
+        );
+        return;
+    };
+    let Cluster::Global(global::Command::ReportAttributes(report)) =
+        indication.into_parts().1.into_payload()
+    else {
+        return;
+    };
+    let decoded = report
+        .into_reports()
+        .into_vec()
+        .into_iter()
+        .filter_map(|report| {
+            let (attribute, value) = report.into_parts();
+            decode_with_quirk(cluster, attribute, &value, quirk)
+        })
+        .collect::<Vec<_>>();
+    if decoded.is_empty() {
+        return;
+    }
+    service.record_report().await;
+    if runtime
+        .send(RuntimeEvent::Observations(ObservationBatch {
+            address,
+            rssi,
+            observations: decoded,
+        }))
+        .is_err()
+    {
+        tracing::warn!("Zigbee observation pipeline stopped");
+    }
+}
 
 pub(super) fn decode_with_quirk(
     cluster: u16,

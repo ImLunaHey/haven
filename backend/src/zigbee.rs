@@ -5,10 +5,7 @@ use std::{
     time::Duration,
 };
 
-use apis_saltans_coordinator::{
-    Coordinator, Device as CoordinatorDeviceEvent, Event as CoordinatorEvent,
-    Network as CoordinatorNetworkEvent, Ota, OtaImage,
-};
+use apis_saltans_coordinator::{Coordinator, Network as CoordinatorNetworkEvent, Ota, OtaImage};
 use apis_saltans_hw::core;
 use arc_swap::ArcSwap;
 use chrono::Utc;
@@ -35,9 +32,9 @@ use network_backup::{
     persist_network_backup, validate_network_backup,
 };
 mod attributes;
-use attributes::decode_with_quirk as decode_attribute_report_with_quirk;
 mod commands;
 mod device_lifecycle;
+mod events;
 mod ota;
 use ota::{
     idle_status as idle_ota_status, parse_image as parse_ota_image,
@@ -600,127 +597,6 @@ pub async fn supervise(
                 .await
             }));
         }
-    }
-}
-
-async fn handle_event(
-    event: CoordinatorEvent,
-    coordinator: &Coordinator,
-    service: &ZigbeeService,
-    discoveries: &Arc<RwLock<VecDeque<DiscoveredDevice>>>,
-    observations: &mpsc::UnboundedSender<RuntimeEvent>,
-) {
-    match event {
-        CoordinatorEvent::Network(event) => service.mark_network(event).await,
-        CoordinatorEvent::Device(event) => match event {
-            CoordinatorDeviceEvent::Joined(address)
-            | CoordinatorDeviceEvent::Announced(address)
-            | CoordinatorDeviceEvent::Rejoined { address, .. } => {
-                send_availability(
-                    observations,
-                    device_lifecycle::platform_address(address),
-                    true,
-                );
-                device_lifecycle::interview(coordinator, address, service, discoveries).await;
-            }
-            CoordinatorDeviceEvent::Left(address) => {
-                let address = device_lifecycle::forget(service, discoveries, address).await;
-                send_availability(observations, address, false);
-            }
-            CoordinatorDeviceEvent::KeepAlive(destination) => {
-                if let Some(address) =
-                    device_lifecycle::platform_address_for_short(service, destination.device())
-                        .await
-                {
-                    send_availability(observations, address, true);
-                }
-            }
-        },
-        CoordinatorEvent::Zcl { indication } => {
-            handle_attribute_report(indication, service, observations).await;
-        }
-    }
-}
-
-fn send_availability(
-    events: &mpsc::UnboundedSender<RuntimeEvent>,
-    address: String,
-    available: bool,
-) {
-    if events
-        .send(RuntimeEvent::Availability { address, available })
-        .is_err()
-    {
-        tracing::warn!("Zigbee runtime event pipeline stopped");
-    }
-}
-
-async fn handle_attribute_report(
-    indication: apis_saltans_hw::aps::apsde::DataIndication<
-        apis_saltans_zcl::Frame<apis_saltans_zcl::Cluster>,
-        (),
-        (),
-    >,
-    service: &ZigbeeService,
-    observations: &mpsc::UnboundedSender<RuntimeEvent>,
-) {
-    use apis_saltans_hw::aps::apsde::Source;
-    use apis_saltans_zcl::{Cluster, global};
-
-    let cluster = indication.metadata().cluster_id();
-    // EZSP exposes this field as link quality, not RSSI. Do not present a
-    // positive LQI value as dBm in the protocol-independent UI.
-    let rssi = None;
-    let source = indication.metadata().source();
-    let target = {
-        let targets = service.targets.read().await;
-        targets.iter().find_map(|(platform_address, target)| {
-            let matches = match source {
-                Source::Network { address, .. } => {
-                    target.address.short_id().as_u16() == address.as_u16()
-                }
-                Source::Extended { address, .. } | Source::ExtendedWithoutEndpoint(address) => {
-                    target.address.ieee_address() == address
-                }
-            };
-            matches.then(|| (platform_address.clone(), target.quirk))
-        })
-    };
-    let Some((address, quirk)) = target else {
-        tracing::debug!(
-            ?source,
-            cluster,
-            "ignored a report from an unknown Zigbee device"
-        );
-        return;
-    };
-    let Cluster::Global(global::Command::ReportAttributes(report)) =
-        indication.into_parts().1.into_payload()
-    else {
-        return;
-    };
-    let decoded = report
-        .into_reports()
-        .into_vec()
-        .into_iter()
-        .filter_map(|report| {
-            let (attribute, value) = report.into_parts();
-            decode_attribute_report_with_quirk(cluster, attribute, &value, quirk)
-        })
-        .collect::<Vec<_>>();
-    if decoded.is_empty() {
-        return;
-    }
-    service.record_report().await;
-    if observations
-        .send(RuntimeEvent::Observations(ObservationBatch {
-            address,
-            rssi,
-            observations: decoded,
-        }))
-        .is_err()
-    {
-        tracing::warn!("Zigbee observation pipeline stopped");
     }
 }
 
