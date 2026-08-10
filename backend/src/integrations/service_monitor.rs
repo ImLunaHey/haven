@@ -11,11 +11,13 @@ use crate::{
 mod capabilities;
 mod metadata;
 mod qbittorrent;
+mod text_responses;
 use capabilities::{
     boolean, first_object_number, json_number, number, push_number, push_text, text,
 };
 pub use metadata::domain;
 use metadata::{manufacturer, model};
+use text_responses::{parse_metrics, parse_plex};
 
 const MAX_RESPONSE_BYTES: usize = 1_048_576;
 
@@ -1191,46 +1193,6 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
     result
 }
 
-fn parse_metrics(body: &str) -> Vec<ObservedCapability> {
-    let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
-    let mut up = 0_f64;
-    let mut down = 0_f64;
-    for line in body.lines().filter(|line| !line.starts_with('#')) {
-        let Some((metric, raw_value)) = line.rsplit_once(' ') else {
-            continue;
-        };
-        let Ok(value) = raw_value.trim().parse::<f64>() else {
-            continue;
-        };
-        if metric.starts_with("monitor_status") {
-            if value > 0.0 {
-                up += 1.0;
-            } else {
-                down += 1.0;
-            }
-        }
-    }
-    result.push(number(CapabilityKind::Count, up, None));
-    result.push(boolean(CapabilityKind::Problem, down > 0.0));
-    result
-}
-
-fn parse_plex(body: &str) -> Vec<ObservedCapability> {
-    let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
-    for (attribute, kind) in [
-        ("version", CapabilityKind::Text),
-        ("claimed", CapabilityKind::Enumeration),
-    ] {
-        if let Some(start) = body.find(&format!("{attribute}=\"")) {
-            let value = &body[start + attribute.len() + 2..];
-            if let Some(end) = value.find('"') {
-                result.push(text(kind, value[..end].to_owned()));
-            }
-        }
-    }
-    result
-}
-
 fn parse_weather_values(
     output: &mut Vec<ObservedCapability>,
     value: &Value,
@@ -1613,12 +1575,6 @@ mod tests {
             &serde_json::json!({"status":"enabled","dns_queries_today":120,"ads_percentage_today":35.0}),
         );
         assert_eq!(pihole.len(), 4);
-        let metrics = parse_metrics(
-            "monitor_status{monitor_name=\"Haven\"} 1\nmonitor_status{monitor_name=\"NAS\"} 0\n",
-        );
-        assert_eq!(metrics.len(), 3);
-        let plex = parse_plex(r#"<MediaContainer version="1.41.3" claimed="1"/>"#);
-        assert_eq!(plex.len(), 3);
         let met = parse_json(
             ServiceKind::MetNo,
             &serde_json::json!({"properties":{"timeseries":[{"data":{"instant":{"details":{"air_temperature":12.5,"relative_humidity":70.0,"air_pressure_at_sea_level":1012.0,"wind_speed":2.3}}}}]}}),
