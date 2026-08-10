@@ -23,7 +23,7 @@ const implementedClaims = {
   homekit_controller: {
     level: "partial",
     summary:
-      "Native HAP-over-IP and Bluetooth pairing, state subscriptions and commands are implemented; representative physical accessories still need certification.",
+      "Native HAP-over-IP and Bluetooth pairing, state subscriptions, commands and persisted availability lifecycle are implemented; representative physical accessories still need certification.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   input_boolean: {

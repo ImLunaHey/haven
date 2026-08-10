@@ -63,20 +63,27 @@ pub(crate) async fn matter_observation_engine(
 
 pub(crate) async fn homekit_observation_engine(
     state: AppState,
-    mut receiver: mpsc::UnboundedReceiver<homekit::HomeKitObservationBatch>,
+    mut receiver: mpsc::UnboundedReceiver<homekit::HomeKitRuntimeEvent>,
 ) {
-    while let Some(batch) = receiver.recv().await {
-        ingest_observations_with_metadata(
-            &state,
-            &batch.address,
-            &batch.name,
-            "homekit",
-            None,
-            batch.manufacturer,
-            batch.model,
-            batch.observations,
-        )
-        .await;
+    while let Some(event) = receiver.recv().await {
+        match event {
+            homekit::HomeKitRuntimeEvent::Observations(batch) => {
+                ingest_observations_with_metadata(
+                    &state,
+                    &batch.address,
+                    &batch.name,
+                    "homekit",
+                    None,
+                    batch.manufacturer,
+                    batch.model,
+                    batch.observations,
+                )
+                .await;
+            }
+            homekit::HomeKitRuntimeEvent::Availability { address, available } => {
+                ingest_availability(&state, &address, available, "homekit").await;
+            }
+        }
     }
 }
 

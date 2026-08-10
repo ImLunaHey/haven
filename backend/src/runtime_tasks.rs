@@ -8,7 +8,7 @@ use crate::{
     config_runtime::config_watcher,
     generic_camera_runtime::generic_camera_adapter,
     helper_runtime::helper_clock_engine,
-    homekit::{self, HomeKitObservationBatch},
+    homekit::{self, HomeKitRuntimeEvent},
     household_runtime::context_engine,
     integration_ingest::{
         homekit_observation_engine, matter_observation_engine, zigbee_observation_engine,
@@ -40,7 +40,7 @@ pub(crate) struct RuntimeReceivers {
     pub(crate) zigbee_sender: mpsc::UnboundedSender<ZigbeeRuntimeEvent>,
     pub(crate) zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
     pub(crate) matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
-    pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
+    pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitRuntimeEvent>,
     pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
 }
 
@@ -88,7 +88,7 @@ fn spawn_protocol_tasks(
     zigbee_sender: mpsc::UnboundedSender<ZigbeeRuntimeEvent>,
     zigbee: mpsc::UnboundedReceiver<ZigbeeRuntimeEvent>,
     matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
-    homekit: mpsc::UnboundedReceiver<HomeKitObservationBatch>,
+    homekit: mpsc::UnboundedReceiver<HomeKitRuntimeEvent>,
     zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
 ) {
     tokio::spawn(bluetooth_scanner(state.clone()));

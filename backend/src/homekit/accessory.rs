@@ -1,4 +1,8 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
 
 use futures::StreamExt;
 use hap_controller::{AccessoryHandle, CharValue, CharacteristicType};
@@ -9,6 +13,7 @@ use super::{
     codec::{
         accessory_address, characteristic_text, command_key, observation, observation_from_value,
     },
+    events::{RuntimeEvent, send_availability, send_observations},
 };
 use crate::domain::CapabilityKind;
 use crate::integrations;
@@ -27,6 +32,7 @@ impl HomeKitService {
         let mut event_targets = HashMap::new();
         let mut poll_ids = Vec::new();
         let mut batches = Vec::new();
+        let expected_generation = self.generation.load(Ordering::SeqCst);
         for accessory in &accessories {
             let batch = self
                 .register_accessory(
@@ -41,15 +47,17 @@ impl HomeKitService {
                 batches.push(batch);
             }
         }
-        self.spawn_event_monitor(&mut handle, event_targets.clone());
+        self.spawn_event_monitor(&mut handle, event_targets.clone(), expected_generation);
         let handle = Arc::new(Mutex::new(handle));
         self.handles
             .write()
             .await
             .insert(accessory_id, handle.clone());
-        self.spawn_poll_monitor(handle, poll_ids, event_targets);
+        self.spawn_poll_monitor(handle, poll_ids, event_targets, expected_generation);
         for batch in batches {
-            let _ = self.observations.send(batch);
+            let address = batch.address.clone();
+            send_observations(&self.events, batch);
+            send_availability(&self.events, address, true);
         }
         Ok(())
     }
@@ -63,6 +71,12 @@ impl HomeKitService {
         poll_ids: &mut Vec<(u64, u64)>,
     ) -> Option<HomeKitObservationBatch> {
         let address = accessory_address(accessory_id, accessory.aid);
+        self.accessory_addresses
+            .write()
+            .await
+            .entry(accessory_id.into())
+            .or_default()
+            .insert(address.clone());
         let name = characteristic_text(accessory, CharacteristicType::Name)
             .unwrap_or_else(|| format!("HomeKit accessory {}", accessory.aid));
         let manufacturer = characteristic_text(accessory, CharacteristicType::Manufacturer);
@@ -143,12 +157,34 @@ impl HomeKitService {
         }
     }
 
-    fn spawn_event_monitor(&self, handle: &mut AccessoryHandle, targets: EventTargets) {
+    fn spawn_event_monitor(
+        &self,
+        handle: &mut AccessoryHandle,
+        targets: EventTargets,
+        expected_generation: u64,
+    ) {
         let mut events = Box::pin(handle.events());
-        let sender = self.observations.clone();
+        let sender = self.events.clone();
+        let generation = self.generation.clone();
+        let addresses = target_addresses(&targets);
         tokio::spawn(async move {
-            while let Some(event) = events.next().await {
-                emit_observation(&sender, &targets, event.aid, event.iid, &event.value);
+            loop {
+                tokio::select! {
+                    event = events.next() => match event {
+                        Some(event) => {
+                            emit_observation(&sender, &targets, event.aid, event.iid, &event.value);
+                        }
+                        None => break,
+                    },
+                    _ = tokio::time::sleep(Duration::from_secs(5)) => {
+                        if generation.load(Ordering::SeqCst) != expected_generation {
+                            return;
+                        }
+                    }
+                }
+            }
+            if generation.load(Ordering::SeqCst) == expected_generation {
+                emit_availability(&sender, &addresses, false);
             }
         });
     }
@@ -158,30 +194,56 @@ impl HomeKitService {
         handle: Arc<Mutex<AccessoryHandle>>,
         poll_ids: Vec<(u64, u64)>,
         targets: EventTargets,
+        expected_generation: u64,
     ) {
-        let sender = self.observations.clone();
+        let sender = self.events.clone();
+        let generation = self.generation.clone();
+        let addresses = target_addresses(&targets);
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(60));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut health = HeartbeatHealth::default();
             loop {
                 interval.tick().await;
+                if generation.load(Ordering::SeqCst) != expected_generation {
+                    return;
+                }
                 match handle.lock().await.read_many(&poll_ids).await {
                     Ok(readings) => {
+                        if health.record(true).is_some() {
+                            emit_availability(&sender, &addresses, true);
+                        }
                         for ((aid, iid), value) in readings {
                             emit_observation(&sender, &targets, aid, iid, &value);
                         }
                     }
-                    Err(error) => tracing::debug!(%error, "HomeKit heartbeat read failed"),
+                    Err(error) => {
+                        tracing::debug!(%error, "HomeKit heartbeat read failed");
+                        if health.record(false) == Some(false) {
+                            emit_availability(&sender, &addresses, false);
+                        }
+                    }
                 }
             }
         });
+    }
+
+    pub(super) async fn mark_all_unavailable(&self) {
+        let addresses = self
+            .accessory_addresses
+            .read()
+            .await
+            .values()
+            .flat_map(|addresses| addresses.iter().cloned())
+            .collect::<HashSet<_>>();
+        emit_availability(&self.events, &addresses, false);
     }
 }
 
 type EventTargets = HashMap<(u64, u64), (String, CapabilityKind, bool)>;
 
 fn emit_observation(
-    sender: &mpsc::UnboundedSender<HomeKitObservationBatch>,
+    sender: &mpsc::UnboundedSender<RuntimeEvent>,
     targets: &EventTargets,
     aid: u64,
     iid: u64,
@@ -193,18 +255,76 @@ fn emit_observation(
     let Some((_, value, unit)) = observation_from_value(kind, raw) else {
         return;
     };
-    let _ = sender.send(HomeKitObservationBatch {
-        address: address.clone(),
-        name: "HomeKit accessory".into(),
-        manufacturer: None,
-        model: None,
-        observations: vec![integrations::ObservedCapability {
-            name: None,
-            kind: kind.clone(),
-            value,
-            unit,
-            writable: *writable,
-            options: Vec::new(),
-        }],
-    });
+    send_availability(sender, address, true);
+    send_observations(
+        sender,
+        HomeKitObservationBatch {
+            address: address.clone(),
+            name: "HomeKit accessory".into(),
+            manufacturer: None,
+            model: None,
+            observations: vec![integrations::ObservedCapability {
+                name: None,
+                kind: kind.clone(),
+                value,
+                unit,
+                writable: *writable,
+                options: Vec::new(),
+            }],
+        },
+    );
+}
+
+fn target_addresses(targets: &EventTargets) -> HashSet<String> {
+    targets
+        .values()
+        .map(|(address, _, _)| address.clone())
+        .collect()
+}
+
+fn emit_availability(
+    sender: &mpsc::UnboundedSender<RuntimeEvent>,
+    addresses: &HashSet<String>,
+    available: bool,
+) {
+    for address in addresses {
+        send_availability(sender, address, available);
+    }
+}
+
+#[derive(Default)]
+struct HeartbeatHealth {
+    failures: u8,
+    offline: bool,
+}
+
+impl HeartbeatHealth {
+    fn record(&mut self, succeeded: bool) -> Option<bool> {
+        if succeeded {
+            self.failures = 0;
+            return std::mem::replace(&mut self.offline, false).then_some(true);
+        }
+        self.failures = self.failures.saturating_add(1);
+        if self.failures < 3 || self.offline {
+            return None;
+        }
+        self.offline = true;
+        Some(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heartbeat_requires_three_failures_and_reports_one_recovery() {
+        let mut health = HeartbeatHealth::default();
+        assert_eq!(health.record(false), None);
+        assert_eq!(health.record(false), None);
+        assert_eq!(health.record(false), Some(false));
+        assert_eq!(health.record(false), None);
+        assert_eq!(health.record(true), Some(true));
+        assert_eq!(health.record(true), None);
+    }
 }

@@ -10,14 +10,25 @@ use arc_swap::ArcSwap;
 use hap_controller::{
     AccessoryHandle, CharacteristicType, Discovered, HapController, JsonFileStore,
 };
-use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 use thiserror::Error;
 use tokio::sync::{Mutex, RwLock, mpsc};
 
 mod accessory;
 mod codec;
+mod events;
 
 use codec::{accessory_summary, command_key, command_value};
+pub(crate) use events::RuntimeEvent as HomeKitRuntimeEvent;
+use events::send_availability;
 
 #[derive(Debug, Clone)]
 pub struct HomeKitObservationBatch {
@@ -43,9 +54,11 @@ pub struct HomeKitService {
     discovered: Arc<RwLock<HashMap<String, Discovered>>>,
     handles: Arc<RwLock<HashMap<String, Arc<Mutex<AccessoryHandle>>>>>,
     commands: Arc<RwLock<HashMap<String, CommandTarget>>>,
+    accessory_addresses: Arc<RwLock<HashMap<String, HashSet<String>>>>,
     active_config: Arc<RwLock<HomeKitConfig>>,
     operation: Arc<Mutex<()>>,
-    observations: mpsc::UnboundedSender<HomeKitObservationBatch>,
+    events: mpsc::UnboundedSender<HomeKitRuntimeEvent>,
+    generation: Arc<AtomicU64>,
 }
 
 #[derive(Debug, Error)]
@@ -63,10 +76,7 @@ pub enum HomeKitError {
 }
 
 impl HomeKitService {
-    pub fn new(
-        config: &HomeKitConfig,
-        observations: mpsc::UnboundedSender<HomeKitObservationBatch>,
-    ) -> Self {
+    pub fn new(config: &HomeKitConfig, events: mpsc::UnboundedSender<HomeKitRuntimeEvent>) -> Self {
         Self {
             controller: Arc::new(Mutex::new(None)),
             status: Arc::new(RwLock::new(status_for(
@@ -87,9 +97,11 @@ impl HomeKitService {
             discovered: Arc::new(RwLock::new(HashMap::new())),
             handles: Arc::new(RwLock::new(HashMap::new())),
             commands: Arc::new(RwLock::new(HashMap::new())),
+            accessory_addresses: Arc::new(RwLock::new(HashMap::new())),
             active_config: Arc::new(RwLock::new(config.clone())),
             operation: Arc::new(Mutex::new(())),
-            observations,
+            events,
+            generation: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -214,20 +226,26 @@ impl HomeKitService {
             .get(&target.accessory_id)
             .cloned()
             .ok_or(HomeKitError::ControllerUnavailable)?;
-        handle
+        let result = handle
             .lock()
             .await
             .write(target.aid, target.iid, value)
-            .await
-            .map_err(|error| HomeKitError::Protocol(error.to_string()))
+            .await;
+        if result.is_ok() {
+            send_availability(&self.events, address, true);
+        }
+        result.map_err(|error| HomeKitError::Protocol(error.to_string()))
     }
 
     async fn apply_config(&self, config: HomeKitConfig) {
         let _operation = self.operation.lock().await;
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        self.mark_all_unavailable().await;
         *self.active_config.write().await = config.clone();
         self.discovered.write().await.clear();
         self.handles.write().await.clear();
         self.commands.write().await.clear();
+        self.accessory_addresses.write().await.clear();
         *self.controller.lock().await = None;
         if !config.enabled {
             *self.status.write().await = status_for(
