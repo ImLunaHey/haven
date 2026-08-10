@@ -8,6 +8,7 @@ mod generic_camera;
 mod homekit;
 mod household;
 mod matter;
+mod moon;
 mod notifications;
 mod nut;
 mod ping;
@@ -23,6 +24,7 @@ pub use generic_camera::*;
 pub use homekit::*;
 pub use household::*;
 pub use matter::*;
+pub use moon::*;
 pub use notifications::*;
 pub use nut::*;
 pub use ping::*;
@@ -315,13 +317,6 @@ pub struct JellyfinConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
-pub struct MoonConfig {
-    pub enabled: bool,
-    pub poll_seconds: u64,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
 pub struct LocalSensorConfig {
     pub enabled: bool,
     pub poll_seconds: u64,
@@ -361,15 +356,6 @@ impl Default for LocalSensorConfig {
             version: true,
             season_type: SeasonTrackingType::Meteorological,
             worldclocks: Vec::new(),
-        }
-    }
-}
-
-impl Default for MoonConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            poll_seconds: 3_600,
         }
     }
 }
@@ -811,11 +797,7 @@ impl Config {
         generic_camera::validate(&self.generic_camera, path)?;
         rest::validate(&self.rest, path)?;
         nut::validate(&self.nut, path)?;
-        anyhow::ensure!(
-            (60..=86_400).contains(&self.moon.poll_seconds),
-            "{}: moon.poll_seconds must be between 60 and 86400",
-            path.display()
-        );
+        moon::validate(&self.moon, path)?;
         anyhow::ensure!(
             (5..=3_600).contains(&self.local_sensors.poll_seconds),
             "{}: local_sensors.poll_seconds must be between 5 and 3600",
@@ -885,16 +867,6 @@ mod tests {
         std::fs::remove_file(&path).expect("remove test configuration");
 
         assert_eq!(loaded, config);
-    }
-
-    #[test]
-    fn moon_polling_is_bounded_for_hot_reload() {
-        let mut config = Config::default();
-        config.moon.enabled = true;
-        config.moon.poll_seconds = 60;
-        assert!(config.validate(Path::new("test.toml")).is_ok());
-        config.moon.poll_seconds = 1;
-        assert!(config.validate(Path::new("test.toml")).is_err());
     }
 
     #[test]
