@@ -362,6 +362,54 @@ fn request(
             request = request.bearer_auth(required_token(target)?);
             ResponseFormat::Json
         }
+        GoogleTravelTime => {
+            url.query_pairs_mut()
+                .append_pair("key", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        HereTravelTime => {
+            url.query_pairs_mut()
+                .append_pair("apiKey", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        NederlandseSpoorwegen | Delijn => {
+            request = request.header("Ocp-Apim-Subscription-Key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        TransportNsw => {
+            request = request.header(
+                "Authorization",
+                format!("apikey {}", required_token(target)?),
+            );
+            ResponseFormat::Json
+        }
+        UkTransport => {
+            url.query_pairs_mut()
+                .append_pair("app_key", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Mta => {
+            request = request.header("x-api-key", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Rejseplanen | Rmvtransport => {
+            url.query_pairs_mut()
+                .append_pair("accessId", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Vasttrafik => {
+            request = request.bearer_auth(required_token(target)?);
+            ResponseFormat::Json
+        }
+        WazeTravelTime | SwissPublicTransport | EnturPublicTransport | LondonUnderground | Nmbs
+        | IrishRailTransport | Citybikes => {
+            request = request.header("User-Agent", "Haven/0.1 home-automation");
+            ResponseFormat::Json
+        }
     };
     Ok((request, format))
 }
@@ -408,6 +456,23 @@ fn path(kind: ServiceKind) -> &'static str {
         Dropbox | Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks
         | Todoist | Mealie | Tractive | Notion | GoogleMail | Fitbit | Withings | Dexcom
         | Monzo | Starlingbank | Nextdns | Duckdns => "",
+        WazeTravelTime
+        | GoogleTravelTime
+        | HereTravelTime
+        | SwissPublicTransport
+        | NederlandseSpoorwegen
+        | EnturPublicTransport
+        | TransportNsw
+        | UkTransport
+        | LondonUnderground
+        | Mta
+        | Rejseplanen
+        | Vasttrafik
+        | Rmvtransport
+        | Delijn
+        | Nmbs
+        | IrishRailTransport
+        | Citybikes => "",
     }
 }
 
@@ -1066,6 +1131,23 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         Dropbox | Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks
         | Todoist | Mealie | Tractive | Notion | GoogleMail | Fitbit | Withings | Dexcom
         | Monzo | Starlingbank | Nextdns | Duckdns => parse_personal_values(&mut result, value),
+        WazeTravelTime
+        | GoogleTravelTime
+        | HereTravelTime
+        | SwissPublicTransport
+        | NederlandseSpoorwegen
+        | EnturPublicTransport
+        | TransportNsw
+        | UkTransport
+        | LondonUnderground
+        | Mta
+        | Rejseplanen
+        | Vasttrafik
+        | Rmvtransport
+        | Delijn
+        | Nmbs
+        | IrishRailTransport
+        | Citybikes => parse_travel_values(&mut result, value),
     }
     result
 }
@@ -1276,6 +1358,44 @@ fn find_text_key(value: &Value, keys: &[&str], depth: usize) -> Option<String> {
             .iter()
             .find_map(|candidate| find_text_key(candidate, keys, depth + 1)),
         _ => None,
+    }
+}
+
+fn parse_travel_values(output: &mut Vec<ObservedCapability>, value: &Value) {
+    for (keys, kind, unit) in [
+        (
+            &["duration", "travel_time", "duration_in_traffic", "time"][..],
+            CapabilityKind::Duration,
+            Some("s"),
+        ),
+        (
+            &["distance", "distance_meters", "length"][..],
+            CapabilityKind::Distance,
+            Some("m"),
+        ),
+        (
+            &["delay", "delay_seconds"][..],
+            CapabilityKind::Duration,
+            Some("s"),
+        ),
+        (
+            &["available_bikes", "bikes", "departures", "count"][..],
+            CapabilityKind::Count,
+            None,
+        ),
+    ] {
+        if let Some(number_value) = find_numeric_key(value, keys, 0) {
+            output.push(number(kind, number_value, unit));
+        }
+    }
+    if output.len() == 1 {
+        let count = value
+            .as_array()
+            .map(Vec::len)
+            .or_else(|| value.as_object().map(serde_json::Map::len));
+        if let Some(count) = count {
+            output.push(number(CapabilityKind::Count, count as f64, None));
+        }
     }
 }
 
@@ -1501,6 +1621,23 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Starlingbank => "starlingbank",
         Nextdns => "nextdns",
         Duckdns => "duckdns",
+        WazeTravelTime => "waze_travel_time",
+        GoogleTravelTime => "google_travel_time",
+        HereTravelTime => "here_travel_time",
+        SwissPublicTransport => "swiss_public_transport",
+        NederlandseSpoorwegen => "nederlandse_spoorwegen",
+        EnturPublicTransport => "entur_public_transport",
+        TransportNsw => "transport_nsw",
+        UkTransport => "uk_transport",
+        LondonUnderground => "london_underground",
+        Mta => "mta",
+        Rejseplanen => "rejseplanen",
+        Vasttrafik => "vasttrafik",
+        Rmvtransport => "rmvtransport",
+        Delijn => "delijn",
+        Nmbs => "nmbs",
+        IrishRailTransport => "irish_rail_transport",
+        Citybikes => "citybikes",
     }
 }
 
@@ -1599,6 +1736,23 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Starlingbank => "Starling Bank",
         Nextdns => "NextDNS",
         Duckdns => "Duck DNS",
+        WazeTravelTime => "Waze",
+        GoogleTravelTime => "Google Maps",
+        HereTravelTime => "HERE",
+        SwissPublicTransport => "Swiss public transport",
+        NederlandseSpoorwegen => "Nederlandse Spoorwegen",
+        EnturPublicTransport => "Entur",
+        TransportNsw => "Transport NSW",
+        UkTransport => "Transport API",
+        LondonUnderground => "Transport for London",
+        Mta => "MTA",
+        Rejseplanen => "Rejseplanen",
+        Vasttrafik => "Västtrafik",
+        Rmvtransport => "RMV",
+        Delijn => "De Lijn",
+        Nmbs => "NMBS",
+        IrishRailTransport => "Irish Rail",
+        Citybikes => "CityBikes",
     }
 }
 
@@ -1654,6 +1808,21 @@ fn model(kind: ServiceKind) -> &'static str {
         Fitbit | Withings | Dexcom => "Health data service",
         Monzo | Starlingbank => "Banking data service",
         Nextdns | Duckdns => "DNS service",
+        WazeTravelTime | GoogleTravelTime | HereTravelTime => "Travel-time service",
+        SwissPublicTransport
+        | NederlandseSpoorwegen
+        | EnturPublicTransport
+        | TransportNsw
+        | UkTransport
+        | LondonUnderground
+        | Mta
+        | Rejseplanen
+        | Vasttrafik
+        | Rmvtransport
+        | Delijn
+        | Nmbs
+        | IrishRailTransport => "Public transport service",
+        Citybikes => "Bike-share service",
     }
 }
 
@@ -1774,6 +1943,23 @@ mod tests {
             ServiceKind::Starlingbank,
             ServiceKind::Nextdns,
             ServiceKind::Duckdns,
+            ServiceKind::WazeTravelTime,
+            ServiceKind::GoogleTravelTime,
+            ServiceKind::HereTravelTime,
+            ServiceKind::SwissPublicTransport,
+            ServiceKind::NederlandseSpoorwegen,
+            ServiceKind::EnturPublicTransport,
+            ServiceKind::TransportNsw,
+            ServiceKind::UkTransport,
+            ServiceKind::LondonUnderground,
+            ServiceKind::Mta,
+            ServiceKind::Rejseplanen,
+            ServiceKind::Vasttrafik,
+            ServiceKind::Rmvtransport,
+            ServiceKind::Delijn,
+            ServiceKind::Nmbs,
+            ServiceKind::IrishRailTransport,
+            ServiceKind::Citybikes,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();

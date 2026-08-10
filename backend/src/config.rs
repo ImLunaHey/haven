@@ -184,6 +184,23 @@ pub enum ServiceKind {
     Starlingbank,
     Nextdns,
     Duckdns,
+    WazeTravelTime,
+    GoogleTravelTime,
+    HereTravelTime,
+    SwissPublicTransport,
+    NederlandseSpoorwegen,
+    EnturPublicTransport,
+    TransportNsw,
+    UkTransport,
+    LondonUnderground,
+    Mta,
+    Rejseplanen,
+    Vasttrafik,
+    Rmvtransport,
+    Delijn,
+    Nmbs,
+    IrishRailTransport,
+    Citybikes,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1259,6 +1276,16 @@ impl Config {
                     | ServiceKind::Starlingbank
                     | ServiceKind::Nextdns
                     | ServiceKind::Duckdns => has_token,
+                    ServiceKind::GoogleTravelTime
+                    | ServiceKind::HereTravelTime
+                    | ServiceKind::NederlandseSpoorwegen
+                    | ServiceKind::TransportNsw
+                    | ServiceKind::UkTransport
+                    | ServiceKind::Mta
+                    | ServiceKind::Rejseplanen
+                    | ServiceKind::Vasttrafik
+                    | ServiceKind::Rmvtransport
+                    | ServiceKind::Delijn => has_token,
                     ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
                         has_credentials
                     }
@@ -1298,6 +1325,13 @@ impl Config {
                     | ServiceKind::Airgradient
                     | ServiceKind::Luftdaten
                     | ServiceKind::AirvisualPro => true,
+                    ServiceKind::WazeTravelTime
+                    | ServiceKind::SwissPublicTransport
+                    | ServiceKind::EnturPublicTransport
+                    | ServiceKind::LondonUnderground
+                    | ServiceKind::Nmbs
+                    | ServiceKind::IrishRailTransport
+                    | ServiceKind::Citybikes => true,
                 };
                 anyhow::ensure!(
                     authenticated,

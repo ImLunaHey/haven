@@ -64,6 +64,11 @@ poll_seconds = 60
 # google_drive, google_sheets, google_tasks, todoist, mealie, tractive,
 # notion, google_mail, fitbit, withings, dexcom, monzo, starlingbank, nextdns
 # and duckdns. OAuth access tokens stay in this hot-reloaded local file.
+# Travel/transport kinds: waze_travel_time, google_travel_time,
+# here_travel_time, swiss_public_transport, nederlandse_spoorwegen,
+# entur_public_transport, transport_nsw, uk_transport, london_underground,
+# mta, rejseplanen, vasttrafik, rmvtransport, delijn, nmbs,
+# irish_rail_transport and citybikes.
 
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;

@@ -212,6 +212,23 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Starling Bank | ✅ | ✅ | Direct OAuth API polling publishes typed account-balance state |
 | NextDNS | ✅ | ✅ | Direct API-key polling publishes profile identity and query totals |
 | Duck DNS | ✅ | ✅ | Direct token-authenticated polling publishes dynamic-DNS result state |
+| Waze Travel Time | ✅ | ✅ | Direct route polling publishes typed duration and distance state |
+| Google Maps Travel Time | ✅ | ✅ | Direct API-key route polling publishes typed duration, delay and distance state |
+| HERE Travel Time | ✅ | ✅ | Direct API-key route polling publishes typed duration, delay and distance state |
+| Swiss public transport | ✅ | ✅ | Direct public API polling publishes typed departure state |
+| Nederlandse Spoorwegen | ✅ | ✅ | Direct subscription-key polling publishes typed departure state |
+| Entur | ✅ | ✅ | Direct public API polling publishes typed departure state |
+| Transport NSW | ✅ | ✅ | Direct API-key polling publishes typed departure state |
+| UK Transport | ✅ | ✅ | Direct API-key polling publishes typed departure state |
+| London Underground | ✅ | ✅ | Direct public API polling publishes typed arrival and disruption state |
+| MTA New York City Transit | ✅ | ✅ | Direct API-key polling publishes typed arrival state |
+| Rejseplanen | ✅ | ✅ | Direct access-ID polling publishes typed departure state |
+| Västtrafik | ✅ | ✅ | Direct bearer-authenticated polling publishes typed departure state |
+| RMV | ✅ | ✅ | Direct access-ID polling publishes typed departure state |
+| De Lijn | ✅ | ✅ | Direct subscription-key polling publishes typed departure state |
+| NMBS | ✅ | ✅ | Direct public API polling publishes typed departure state |
+| Irish Rail Transport | ✅ | ✅ | Direct public API polling publishes typed departure state |
+| CityBikes | ✅ | ✅ | Direct public API polling publishes typed bike-availability state |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
