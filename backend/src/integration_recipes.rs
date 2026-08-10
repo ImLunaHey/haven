@@ -31,6 +31,8 @@ pub struct IntegrationRecipe {
     #[serde(default)]
     pub response: ResponseKind,
     #[serde(default)]
+    pub delivery: DeliveryKind,
+    #[serde(default)]
     pub fields: Vec<FieldRecipe>,
     #[serde(default)]
     pub auto_map: bool,
@@ -51,6 +53,14 @@ pub enum ResponseKind {
     Json,
     Xml,
     Text,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DeliveryKind {
+    #[default]
+    Poll,
+    Webhook,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -127,6 +137,8 @@ struct RecipeFamily {
     #[serde(default)]
     response: ResponseKind,
     #[serde(default)]
+    delivery: DeliveryKind,
+    #[serde(default)]
     fields: Vec<FieldRecipe>,
     #[serde(default = "default_true")]
     auto_map: bool,
@@ -167,6 +179,7 @@ pub fn all() -> &'static [IntegrationRecipe] {
                             query: family.query.clone(),
                             headers: family.headers.clone(),
                             response: family.response,
+                            delivery: family.delivery,
                             fields: family.fields.clone(),
                             auto_map: family.auto_map,
                         }),

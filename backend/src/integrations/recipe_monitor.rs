@@ -9,7 +9,7 @@ use crate::{
     integrations::ObservedCapability,
 };
 
-const MAX_RESPONSE_BYTES: usize = 1_048_576;
+pub const MAX_RESPONSE_BYTES: usize = 1_048_576;
 
 #[derive(Debug, Clone)]
 pub struct RecipeSample {
@@ -45,6 +45,22 @@ pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<Recipe
         bail!("integration response exceeded {MAX_RESPONSE_BYTES} bytes");
     }
     let payload = parse_response(recipe.response, &bytes)?;
+    sample_from_payload(recipe, &payload)
+}
+
+pub fn webhook(target: &RecipeTargetConfig, payload: &Value) -> Result<RecipeSample> {
+    let recipe = integration_recipes::find(target.domain.trim())
+        .with_context(|| format!("unknown integration recipe '{}'", target.domain))?;
+    if recipe.delivery != integration_recipes::DeliveryKind::Webhook {
+        bail!("integration recipe does not accept webhooks");
+    }
+    sample_from_payload(recipe, payload)
+}
+
+fn sample_from_payload(
+    recipe: &integration_recipes::IntegrationRecipe,
+    payload: &Value,
+) -> Result<RecipeSample> {
     let mut observations = vec![ObservedCapability {
         kind: crate::domain::CapabilityKind::Connectivity,
         value: CapabilityValue::Boolean(true),
@@ -56,10 +72,10 @@ pub async fn poll(client: &Client, target: &RecipeTargetConfig) -> Result<Recipe
         recipe
             .fields
             .iter()
-            .filter_map(|field| extract(field, &payload)),
+            .filter_map(|field| extract(field, payload)),
     );
     if recipe.auto_map {
-        append_automatic_observations(&mut observations, &payload);
+        append_automatic_observations(&mut observations, payload);
     }
     Ok(RecipeSample {
         protocol: recipe.domain.clone(),
@@ -345,6 +361,7 @@ mod tests {
             token: "token".into(),
             username: "haven".into(),
             password: "secret".into(),
+            webhook_secret: String::new(),
         }
     }
 

@@ -69,6 +69,7 @@ pub struct RecipeTargetConfig {
     pub token: String,
     pub username: String,
     pub password: String,
+    pub webhook_secret: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -1399,6 +1400,17 @@ impl Config {
         for target in &self.services.recipe_targets {
             let url = reqwest::Url::parse(&target.base_url).ok();
             let recipe = crate::integration_recipes::find(target.domain.trim());
+            let delivery_valid = recipe.is_some_and(|recipe| match recipe.delivery {
+                crate::integration_recipes::DeliveryKind::Poll => url.is_some_and(|url| {
+                    matches!(url.scheme(), "http" | "https")
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                }),
+                crate::integration_recipes::DeliveryKind::Webhook => {
+                    target.base_url.trim().is_empty()
+                        && (16..=512).contains(&target.webhook_secret.len())
+                }
+            });
             anyhow::ensure!(
                 !target.id.is_empty()
                     && target.id.len() <= 64
@@ -1415,17 +1427,14 @@ impl Config {
                     && target.token.len() <= 2_048
                     && target.username.len() <= 256
                     && target.password.len() <= 2_048
-                    && url.is_some_and(|url| {
-                        matches!(url.scheme(), "http" | "https")
-                            && url.username().is_empty()
-                            && url.password().is_none()
-                    })
+                    && target.webhook_secret.len() <= 512
+                    && delivery_valid
                     && recipe.is_some_and(|recipe| recipe.auth.credentials_present(
                         &target.token,
                         &target.username,
                         &target.password
                     )),
-                "{}: recipe targets require a known domain, unique safe ID, name, credential-free HTTP(S) URL and the recipe's credentials",
+                "{}: recipe targets require a known domain, unique safe ID, name, valid delivery configuration and the recipe's credentials",
                 path.display()
             );
         }

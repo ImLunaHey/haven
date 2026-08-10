@@ -726,6 +726,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/auth/login", post(login))
         .route("/api/auth/logout", post(logout))
         .route("/api/integrations/events", post(adapter_event))
+        .route(
+            "/api/integrations/recipes/{id}/events",
+            post(recipe_webhook),
+        )
         .route("/api/integrations/commands", get(adapter_commands))
         .merge(protected)
         .layer(CorsLayer::permissive())
@@ -765,6 +769,67 @@ async fn adapter_event(
     drop(config);
     ingest_observations(&s, &address, &name, &protocol, rssi, observations).await;
     Ok(StatusCode::ACCEPTED)
+}
+
+async fn recipe_webhook(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    request: Request,
+) -> Result<StatusCode, StatusCode> {
+    let config = s.config.load_full();
+    if !config.services.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let target = config
+        .services
+        .recipe_targets
+        .iter()
+        .find(|target| target.id == id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let supplied = request
+        .headers()
+        .get("x-haven-webhook-secret")
+        .and_then(|value| value.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if !constant_time_secret_eq(supplied, &target.webhook_secret) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let bytes = to_bytes(
+        request.into_body(),
+        integrations::recipe_monitor::MAX_RESPONSE_BYTES,
+    )
+    .await
+    .map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)?;
+    let payload: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let sample = integrations::recipe_monitor::webhook(&target, &payload)
+        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    ingest_observations_with_metadata(
+        &s,
+        &format!("service:{}:{}", sample.protocol, target.id),
+        &target.name,
+        &sample.protocol,
+        None,
+        Some(sample.manufacturer),
+        Some(sample.model),
+        sample.observations,
+    )
+    .await;
+    Ok(StatusCode::ACCEPTED)
+}
+
+fn constant_time_secret_eq(supplied: &str, expected: &str) -> bool {
+    use sha2::{Digest, Sha256};
+    let supplied = Sha256::digest(supplied.as_bytes());
+    let expected = Sha256::digest(expected.as_bytes());
+    supplied
+        .iter()
+        .zip(expected.iter())
+        .fold(0_u8, |difference, (left, right)| {
+            difference | (left ^ right)
+        })
+        == 0
 }
 
 async fn adapter_commands(
@@ -9114,7 +9179,12 @@ async fn service_monitor_adapter(state: AppState) {
                         }
                     }
                 }
-                let recipe_polls = config.recipe_targets.iter().map(|target| {
+                let pollable_recipe_targets = config.recipe_targets.iter().filter(|target| {
+                    crate::integration_recipes::find(target.domain.trim()).is_some_and(|recipe| {
+                        recipe.delivery == crate::integration_recipes::DeliveryKind::Poll
+                    })
+                });
+                let recipe_polls = pollable_recipe_targets.map(|target| {
                     let client = client.clone();
                     async move {
                         (
@@ -9149,7 +9219,19 @@ async fn service_monitor_adapter(state: AppState) {
                         }
                     }
                 }
-                let total_targets = config.targets.len() + config.recipe_targets.len();
+                let total_targets = config.targets.len()
+                    + config
+                        .recipe_targets
+                        .iter()
+                        .filter(|target| {
+                            crate::integration_recipes::find(target.domain.trim()).is_some_and(
+                                |recipe| {
+                                    recipe.delivery
+                                        == crate::integration_recipes::DeliveryKind::Poll
+                                },
+                            )
+                        })
+                        .count();
                 *state.service_monitor_status.write().await = if failures == 0 {
                     "connected"
                 } else if failures == total_targets {
