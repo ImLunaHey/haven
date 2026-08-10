@@ -110,6 +110,9 @@ fn request(
     if let Some(request) = request_builders::build_media_request(client, target)? {
         return Ok(request);
     }
+    if let Some(request) = request_builders::build_infrastructure_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
