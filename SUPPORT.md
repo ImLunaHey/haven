@@ -281,6 +281,11 @@ Kodi, NZBGet and Lyrion/Squeezebox, plus local camera-server health for motionEy
 and Agent DVR. Cloud recipe targets use their complete provider resource URL so
 location, account and device identifiers stay in hot-reloaded local config.
 
+Push recipes expose an authenticated per-target webhook instead of being polled.
+Incoming JSON is bounded before parsing, authenticated with a hot-reloaded secret,
+mapped to protocol-neutral capabilities, persisted, evaluated by automations and
+broadcast to the frontend through the normal realtime path.
+
 Home Assistant’s own [Matter documentation](https://www.home-assistant.io/integrations/matter/) uses a separate Matter controller service, while its [ZHA integration](https://www.home-assistant.io/integrations/zha/) builds on zigpy and device-specific quirks. Haven keeps the Matter controller in the Rust service through the audited crate boundary while preserving its own protocol-neutral device model.
 
 ## Platform features

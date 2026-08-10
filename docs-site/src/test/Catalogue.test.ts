@@ -27,7 +27,7 @@ describe("integration catalogue", () => {
     expect(integrationCatalogue.find(({ domain }) => domain === "leviton_z_wave")?.level).toBe(
       "protocol",
     );
-    expect(integrationCatalogue.find(({ domain }) => domain === "tuya")?.level).toBe(
+    expect(integrationCatalogue.find(({ domain }) => domain === "pilight")?.level).toBe(
       "unsupported",
     );
   });
@@ -41,5 +41,6 @@ describe("integration catalogue", () => {
     ).length;
     expect(recipeCount).toBeGreaterThanOrEqual(100);
     expect(supportedCount).toBe(200 + recipeCount);
+    expect(supportedCount).toBeGreaterThanOrEqual(1_000);
   });
 });

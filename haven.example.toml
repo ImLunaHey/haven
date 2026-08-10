@@ -60,6 +60,15 @@ poll_seconds = 60
 # catalogue domain, `base_url` to that provider's complete JSON resource URL,
 # and provide `token` (bearer), or `username`/`password` (Basic), when required.
 # The compatibility docs are generated from the exact compiled recipe list.
+#
+# Push recipes do not need a source URL. The provider sends JSON events to
+# POST /api/integrations/recipes/{id}/events with the secret in the
+# X-Haven-Webhook-Secret header. The body is bounded to 1 MiB before parsing.
+# [[services.recipe_targets]]
+# id = "abode"
+# name = "Abode"
+# domain = "abode"
+# webhook_secret = "replace-with-at-least-16-random-characters"
 
 # Other kinds: radarr, lidarr, sabnzbd, tautulli, octoprint, nextcloud,
 # proxmoxve, portainer, glances, pi_hole, adguard, github, gitlab_ci and
