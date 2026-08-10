@@ -32,6 +32,7 @@ mod integration_discovery_api;
 mod integration_ingest;
 mod integration_recipes;
 pub mod integrations;
+mod local_sensors_runtime;
 mod matter;
 mod media_api;
 mod mqtt_runtime;
@@ -45,6 +46,7 @@ mod service_monitor_runtime;
 mod state;
 mod storage;
 mod structure_api;
+mod system_monitor_runtime;
 mod unifi_client;
 mod unifi_runtime;
 mod unifi_snapshot;
@@ -109,6 +111,7 @@ use integration_ingest::{
     homekit_observation_engine, ingest_observations, ingest_observations_with_metadata,
     matter_observation_engine, zigbee_observation_engine, zwave_observation_engine,
 };
+use local_sensors_runtime::local_sensors_adapter;
 use media_api::media_session_command;
 use mqtt_runtime::mqtt_adapter;
 use network_probe_runtime::{ping_adapter, wake_on_lan_adapter};
@@ -132,6 +135,7 @@ use std::{
     time::Instant,
 };
 use structure_api::valid_structure_name;
+use system_monitor_runtime::system_monitor_adapter;
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use unifi_client::UnifiSession;
 use unifi_runtime::unifi_adapter;
@@ -1019,105 +1023,6 @@ pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimel
         {
             tracing::warn!(%error, "device timeline persistence failed");
         }
-    }
-}
-
-async fn system_monitor_adapter(state: AppState) {
-    let mut monitor = integrations::system_monitor::SystemMonitor::new();
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().system_monitor.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if !config.enabled {
-            *state.system_monitor_status.write().await = "disabled".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed()
-                        >= integrations::system_monitor::polling_delay(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let observations = monitor
-                    .sample(std::path::Path::new(&config.disk_path))
-                    .await;
-                ingest_observations_with_metadata(
-                    &state,
-                    "system-monitor:local",
-                    &config.name,
-                    "system_monitor",
-                    None,
-                    Some("Haven".into()),
-                    Some(std::env::consts::OS.into()),
-                    observations,
-                )
-                .await;
-                *state.system_monitor_status.write().await = "connected".into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-}
-
-async fn local_sensors_adapter(state: AppState) {
-    const PROTOCOLS: [&str; 6] = [
-        "uptime",
-        "local_ip",
-        "cpuspeed",
-        "season",
-        "version",
-        "worldclock",
-    ];
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().local_sensors.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if changed || !config.enabled {
-            state
-                .discoveries
-                .write()
-                .await
-                .retain(|device| !PROTOCOLS.contains(&device.protocol.as_str()));
-        }
-        if !config.enabled {
-            *state.local_sensors_status.write().await = "disabled".into();
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed()
-                        >= integrations::local_sensors::polling_delay(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let latitude = state.config.load().household.latitude;
-                let (devices, failures) =
-                    integrations::local_sensors::sample(&config, latitude, state.started_at).await;
-                for device in devices {
-                    ingest_observations_with_metadata(
-                        &state,
-                        &device.address,
-                        &device.name,
-                        &device.protocol,
-                        None,
-                        Some(device.manufacturer),
-                        Some(device.model),
-                        device.observations,
-                    )
-                    .await;
-                }
-                *state.local_sensors_status.write().await = if failures == 0 {
-                    "connected"
-                } else {
-                    "degraded"
-                }
-                .into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
 }
 
