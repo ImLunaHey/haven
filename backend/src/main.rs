@@ -77,7 +77,7 @@ use app_state::{AppServices, AppState, BluetoothGattCommandTarget, MqttPublisher
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
-use automation_runtime::{persist_platform_now, store_internal_notification};
+use automation_runtime::persist_platform_now;
 use axum::{
     Json,
     body::{Body, to_bytes},

@@ -1,6 +1,11 @@
 use crate::{
-    AppState, activity_runtime::record_activity, config, domain::NotificationDeliverySettings,
-    domain::UpdateNotificationDeliveryInput, integrations, store_internal_notification,
+    AppState,
+    activity_runtime::record_activity,
+    config,
+    domain::{
+        Notification, NotificationDeliverySettings, RealtimeEvent, UpdateNotificationDeliveryInput,
+    },
+    integrations,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{Duration, Timelike, Utc};
@@ -297,6 +302,36 @@ fn notification_interruption_level<'a>(
     } else {
         &config.interruption_level
     }
+}
+
+pub(crate) async fn create_notification(state: &AppState, message: String) {
+    store_internal_notification(state, &message).await;
+    let state = state.clone();
+    tokio::spawn(async move {
+        let _ = deliver_external_notification(&state, &message).await;
+    });
+}
+
+pub(crate) async fn store_internal_notification(state: &AppState, message: &str) {
+    let item = Notification {
+        id: uuid::Uuid::new_v4(),
+        message: message.into(),
+        read: false,
+        created_at: Utc::now(),
+    };
+    let id = item.id;
+    let timestamp = item.created_at;
+    let mut items = state.notifications.write().await;
+    if items.len() >= 200 {
+        items.pop_back();
+    }
+    items.push_front(item);
+    drop(items);
+    let _ = state.tx.send(RealtimeEvent::AlertCreated {
+        id,
+        message: message.into(),
+        timestamp,
+    });
 }
 
 #[cfg(test)]

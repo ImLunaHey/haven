@@ -1,11 +1,11 @@
 use crate::{
     AppState,
-    automation_runtime::create_notification,
     automation_transition_runtime::StateTransition,
     device_command::dispatch_capability_command,
     domain::{CapabilityValue, DeviceEvent, DeviceTimelineEvent, HelperKind, RealtimeEvent},
     helpers::{self, Observation},
     history::HistoryPoint,
+    notification_runtime::create_notification,
 };
 use axum::http::StatusCode;
 use chrono::Utc;

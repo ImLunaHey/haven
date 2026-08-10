@@ -1,5 +1,5 @@
 use crate::backup_api::platform_snapshot;
-use crate::notification_runtime::deliver_external_notification;
+use crate::notification_runtime::create_notification;
 use crate::{activity_runtime::record_activity, *};
 use std::time::Instant;
 
@@ -648,36 +648,6 @@ async fn resume_pending_automation(s: &AppState, pending: storage::PendingAutoma
         active.remove(&automation_id);
     }
 }
-pub(crate) async fn create_notification(s: &AppState, message: String) {
-    store_internal_notification(s, &message).await;
-    let state = s.clone();
-    tokio::spawn(async move {
-        let _ = deliver_external_notification(&state, &message).await;
-    });
-}
-
-pub(crate) async fn store_internal_notification(s: &AppState, message: &str) {
-    let item = Notification {
-        id: Uuid::new_v4(),
-        message: message.into(),
-        read: false,
-        created_at: Utc::now(),
-    };
-    let id = item.id;
-    let timestamp = item.created_at;
-    let mut items = s.notifications.write().await;
-    if items.len() >= 200 {
-        items.pop_back();
-    }
-    items.push_front(item);
-    drop(items);
-    let _ = s.tx.send(RealtimeEvent::AlertCreated {
-        id,
-        message: message.into(),
-        timestamp,
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
