@@ -229,6 +229,23 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | NMBS | ✅ | ✅ | Direct public API polling publishes typed departure state |
 | Irish Rail Transport | ✅ | ✅ | Direct public API polling publishes typed departure state |
 | CityBikes | ✅ | ✅ | Direct public API polling publishes typed bike-availability state |
+| Enphase Envoy | ✅ | ✅ | Direct authenticated polling publishes typed solar, grid and storage state |
+| Fronius | ✅ | ✅ | Direct local API polling publishes typed inverter power and energy state |
+| SolarEdge | ✅ | ✅ | Direct API-key polling publishes typed solar power and energy state |
+| SMA Solar | ✅ | ✅ | Direct local API polling publishes typed inverter power and energy state |
+| Growatt | ✅ | ✅ | Direct bearer-authenticated polling publishes typed solar and storage state |
+| Tesla Powerwall | ✅ | ✅ | Direct token-authenticated local polling publishes typed solar, grid and battery state |
+| Tesla Wall Connector | ✅ | ✅ | Direct local API polling publishes typed charging power and energy state |
+| Wallbox | ✅ | ✅ | Direct bearer-authenticated polling publishes typed charger power and energy state |
+| Victron GX | ✅ | ✅ | Direct bearer-authenticated polling publishes typed solar, battery and grid state |
+| Homevolt | ✅ | ✅ | Direct bearer-authenticated polling publishes typed battery, grid and energy state |
+| SolaX Power | ✅ | ✅ | Direct token-header polling publishes typed inverter power and energy state |
+| Kostal Plenticore | ✅ | ✅ | Direct bearer-authenticated polling publishes typed inverter and battery state |
+| APsystems | ✅ | ✅ | Direct bearer-authenticated polling publishes typed inverter power and energy state |
+| PVOutput | ✅ | ✅ | Direct API/system-key polling publishes typed solar generation state |
+| IoTaWatt | ✅ | ✅ | Direct local API polling publishes typed circuit power and energy state |
+| Emoncms | ✅ | ✅ | Direct API-key polling publishes typed power and energy feed state |
+| YouLess | ✅ | ✅ | Direct local API polling publishes typed power and energy state |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |

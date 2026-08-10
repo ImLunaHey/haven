@@ -410,6 +410,28 @@ fn request(
             request = request.header("User-Agent", "Haven/0.1 home-automation");
             ResponseFormat::Json
         }
+        EnphaseEnvoy | GrowattServer | Powerwall | Wallbox | VictronGx | Homevolt
+        | KostalPlenticore | Apsystems => {
+            request = request.bearer_auth(required_token(target)?);
+            ResponseFormat::Json
+        }
+        Solaredge | Emoncms => {
+            url.query_pairs_mut()
+                .append_pair("api_key", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Solax => {
+            request = request.header("tokenId", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Pvoutput => {
+            request = request
+                .header("X-Pvoutput-Apikey", required_token(target)?)
+                .header("X-Pvoutput-SystemId", target.username.trim());
+            ResponseFormat::Json
+        }
+        Fronius | Sma | TeslaWallConnector | Iotawatt | Youless => ResponseFormat::Json,
     };
     Ok((request, format))
 }
@@ -473,6 +495,9 @@ fn path(kind: ServiceKind) -> &'static str {
         | Nmbs
         | IrishRailTransport
         | Citybikes => "",
+        EnphaseEnvoy | Fronius | Solaredge | Sma | GrowattServer | Powerwall
+        | TeslaWallConnector | Wallbox | VictronGx | Homevolt | Solax | KostalPlenticore
+        | Apsystems | Pvoutput | Iotawatt | Emoncms | Youless => "",
     }
 }
 
@@ -1148,6 +1173,11 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
         | Nmbs
         | IrishRailTransport
         | Citybikes => parse_travel_values(&mut result, value),
+        EnphaseEnvoy | Fronius | Solaredge | Sma | GrowattServer | Powerwall
+        | TeslaWallConnector | Wallbox | VictronGx | Homevolt | Solax | KostalPlenticore
+        | Apsystems | Pvoutput | Iotawatt | Emoncms | Youless => {
+            parse_environment_values(&mut result, value)
+        }
     }
     result
 }
@@ -1638,6 +1668,23 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Nmbs => "nmbs",
         IrishRailTransport => "irish_rail_transport",
         Citybikes => "citybikes",
+        EnphaseEnvoy => "enphase_envoy",
+        Fronius => "fronius",
+        Solaredge => "solaredge",
+        Sma => "sma",
+        GrowattServer => "growatt_server",
+        Powerwall => "powerwall",
+        TeslaWallConnector => "tesla_wall_connector",
+        Wallbox => "wallbox",
+        VictronGx => "victron_gx",
+        Homevolt => "homevolt",
+        Solax => "solax",
+        KostalPlenticore => "kostal_plenticore",
+        Apsystems => "apsystems",
+        Pvoutput => "pvoutput",
+        Iotawatt => "iotawatt",
+        Emoncms => "emoncms",
+        Youless => "youless",
     }
 }
 
@@ -1753,6 +1800,22 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Nmbs => "NMBS",
         IrishRailTransport => "Irish Rail",
         Citybikes => "CityBikes",
+        EnphaseEnvoy => "Enphase",
+        Fronius => "Fronius",
+        Solaredge => "SolarEdge",
+        Sma => "SMA",
+        GrowattServer => "Growatt",
+        Powerwall | TeslaWallConnector => "Tesla",
+        Wallbox => "Wallbox",
+        VictronGx => "Victron",
+        Homevolt => "Homevolt",
+        Solax => "SolaX",
+        KostalPlenticore => "Kostal",
+        Apsystems => "APsystems",
+        Pvoutput => "PVOutput",
+        Iotawatt => "IoTaWatt",
+        Emoncms => "Emoncms",
+        Youless => "YouLess",
     }
 }
 
@@ -1823,6 +1886,10 @@ fn model(kind: ServiceKind) -> &'static str {
         | Nmbs
         | IrishRailTransport => "Public transport service",
         Citybikes => "Bike-share service",
+        EnphaseEnvoy | Fronius | Solaredge | Sma | GrowattServer | Powerwall | VictronGx
+        | Homevolt | Solax | KostalPlenticore | Apsystems | Pvoutput => "Solar and storage system",
+        TeslaWallConnector | Wallbox => "EV charger",
+        Iotawatt | Emoncms | Youless => "Energy monitor",
     }
 }
 
@@ -1960,6 +2027,23 @@ mod tests {
             ServiceKind::Nmbs,
             ServiceKind::IrishRailTransport,
             ServiceKind::Citybikes,
+            ServiceKind::EnphaseEnvoy,
+            ServiceKind::Fronius,
+            ServiceKind::Solaredge,
+            ServiceKind::Sma,
+            ServiceKind::GrowattServer,
+            ServiceKind::Powerwall,
+            ServiceKind::TeslaWallConnector,
+            ServiceKind::Wallbox,
+            ServiceKind::VictronGx,
+            ServiceKind::Homevolt,
+            ServiceKind::Solax,
+            ServiceKind::KostalPlenticore,
+            ServiceKind::Apsystems,
+            ServiceKind::Pvoutput,
+            ServiceKind::Iotawatt,
+            ServiceKind::Emoncms,
+            ServiceKind::Youless,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();

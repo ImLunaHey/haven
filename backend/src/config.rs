@@ -201,6 +201,23 @@ pub enum ServiceKind {
     Nmbs,
     IrishRailTransport,
     Citybikes,
+    EnphaseEnvoy,
+    Fronius,
+    Solaredge,
+    Sma,
+    GrowattServer,
+    Powerwall,
+    TeslaWallConnector,
+    Wallbox,
+    VictronGx,
+    Homevolt,
+    Solax,
+    KostalPlenticore,
+    Apsystems,
+    Pvoutput,
+    Iotawatt,
+    Emoncms,
+    Youless,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1286,6 +1303,18 @@ impl Config {
                     | ServiceKind::Vasttrafik
                     | ServiceKind::Rmvtransport
                     | ServiceKind::Delijn => has_token,
+                    ServiceKind::EnphaseEnvoy
+                    | ServiceKind::Solaredge
+                    | ServiceKind::GrowattServer
+                    | ServiceKind::Powerwall
+                    | ServiceKind::Wallbox
+                    | ServiceKind::VictronGx
+                    | ServiceKind::Homevolt
+                    | ServiceKind::Solax
+                    | ServiceKind::KostalPlenticore
+                    | ServiceKind::Apsystems
+                    | ServiceKind::Emoncms => has_token,
+                    ServiceKind::Pvoutput => has_token && !target.username.trim().is_empty(),
                     ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
                         has_credentials
                     }
@@ -1332,6 +1361,11 @@ impl Config {
                     | ServiceKind::Nmbs
                     | ServiceKind::IrishRailTransport
                     | ServiceKind::Citybikes => true,
+                    ServiceKind::Fronius
+                    | ServiceKind::Sma
+                    | ServiceKind::TeslaWallConnector
+                    | ServiceKind::Iotawatt
+                    | ServiceKind::Youless => true,
                 };
                 anyhow::ensure!(
                     authenticated,
