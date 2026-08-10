@@ -1,4 +1,5 @@
 use crate::media_api::safe_jellyfin_id;
+use crate::unifi_client::shared_authenticated_client;
 use crate::virtual_runtime::device_is_virtual;
 use crate::*;
 
@@ -177,7 +178,7 @@ pub(crate) async fn update_camera_recording(
     if !config.enabled || !config.protect_enabled {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
-    let (client, base) = shared_authenticated_unifi_client(&s, &config)
+    let (client, base) = shared_authenticated_client(&s, &config)
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
     let mode = match input.mode {
@@ -318,7 +319,7 @@ async fn proxy_protect_media(
     fallback_content_type: &'static str,
 ) -> Result<Response, StatusCode> {
     let config = state.config.load().unifi.clone();
-    let (client, base) = shared_authenticated_unifi_client(state, &config)
+    let (client, base) = shared_authenticated_client(state, &config)
         .await
         .map_err(|error| {
             tracing::warn!(%error, "Protect media authentication failed");
@@ -437,7 +438,7 @@ pub(crate) async fn camera_snapshot(
     let width = query.width.unwrap_or(1280).clamp(320, 2688);
     let height = query.height.unwrap_or(720).clamp(180, 1512);
     let config = s.config.load().unifi.clone();
-    let (client, base) = shared_authenticated_unifi_client(&s, &config)
+    let (client, base) = shared_authenticated_client(&s, &config)
         .await
         .map_err(|error| {
             tracing::warn!(%error, "Protect snapshot authentication failed");
