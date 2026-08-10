@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, Workflow, X } from "lucide-react";
+import { Workflow, X } from "lucide-react";
 import type { AppData } from "../appTypes";
 import type {
   Automation,
@@ -10,43 +10,17 @@ import type {
   AutomationTrigger,
   CameraDetectionKind,
   CameraEventKind,
-  MediaControlAction,
   MediaPlaybackState,
-  Value,
 } from "../types";
 import { useCreateAutomation } from "../queries/useCreateAutomation";
 import { useUpdateAutomation } from "../queries/useUpdateAutomation";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
 import { useMediaQuery } from "../queries/useMediaQuery";
-
-type ActionDraft = {
-  type: AutomationAction["type"];
-  capabilityId: string;
-  message: string;
-  sceneId: string;
-  restoreKey: string;
-  mediaDevice: string;
-  mediaCommand: MediaControlAction;
-  seconds: number;
-  value: Value;
-  conditionCapabilityId: string;
-  conditionOperator: "equal" | "not_equal" | "greater_than" | "less_than";
-  conditionValue: number;
-  timeoutSeconds: number;
-  thenSceneId: string;
-  elseSceneId: string;
-};
-
-function initialControlValue(capability?: { value: Value; options: string[] }): Value {
-  if (!capability) return true;
-  if (Array.isArray(capability.value)) {
-    return capability.value.length ? capability.value : capability.options.slice(0, 1);
-  }
-  if (typeof capability.value === "string" && capability.options.length) {
-    return capability.options[0];
-  }
-  return capability.value;
-}
+import AutomationActionsFields from "./AutomationActionsFields";
+import {
+  initialControlValue,
+  type AutomationActionDraft,
+} from "./automationEditorModel";
 
 export default function AutomationEditor({
   data,
@@ -203,7 +177,7 @@ export default function AutomationEditor({
   const [retryDelaySeconds, setRetryDelaySeconds] = useState(
     policy?.retry_delay_seconds ?? 5,
   );
-  const initialActions = automation?.actions.map<ActionDraft>((action) => {
+  const initialActions = automation?.actions.map<AutomationActionDraft>((action) => {
     const actionCondition =
       action.type === "wait_until" || action.type === "choose"
         ? action.condition
@@ -246,7 +220,7 @@ export default function AutomationEditor({
       elseSceneId: elseScene?.scene_id ?? "",
     };
   });
-  const newActionDraft = (): ActionDraft => ({
+  const newActionDraft = (): AutomationActionDraft => ({
     type: "set_capability",
     capabilityId: controls[0]?.capability.id ?? "",
     message: "Haven took care of it.",
@@ -263,13 +237,13 @@ export default function AutomationEditor({
     thenSceneId: data.scenes[0]?.id ?? "",
     elseSceneId: "",
   });
-  const [actions, setActions] = useState<ActionDraft[]>(
+  const [actions, setActions] = useState<AutomationActionDraft[]>(
     initialActions?.length
       ? initialActions
       : [newActionDraft()],
   );
 
-  const updateAction = (index: number, patch: Partial<ActionDraft>) =>
+  const updateAction = (index: number, patch: Partial<AutomationActionDraft>) =>
     setActions((current) =>
       current.map((action, item) => (item === index ? { ...action, ...patch } : action)),
     );
@@ -606,68 +580,18 @@ export default function AutomationEditor({
           )}
         </div>
       </div>
-      <div className="rule-line then">
-        <strong>THEN</strong>
-        <div className="rule-stack">
-          {actions.map((action, index) => (
-            <div className="rule-choice" key={index}>
-              <select value={action.type} onChange={(event) => updateAction(index, { type: event.target.value as AutomationAction["type"] })} aria-label={`Action ${index + 1} type`}>
-                <option value="set_capability">set a device</option>
-                <option value="activate_scene">activate a scene</option>
-                <option value="activate_scene_with_restore">activate a scene and remember the room</option>
-                <option value="restore_scene">restore the remembered room</option>
-                <option value="control_media">control media playback</option>
-                <option value="create_notification">send a notification</option>
-                <option value="delay">wait</option>
-                <option value="wait_until">wait until a condition is true</option>
-                <option value="choose">choose a scene from a condition</option>
-                <option value="log_event">record an activity</option>
-              </select>
-              {action.type === "set_capability" && <select value={action.capabilityId} onChange={(event) => {
-                const selected = controls.find(({ capability }) => capability.id === event.target.value);
-                updateAction(index, {
-                  capabilityId: event.target.value,
-                  value: initialControlValue(selected?.capability),
-                });
-              }}>{controls.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>}
-              {action.type === "set_capability" && (() => {
-                const control = controls.find(({ capability }) => capability.id === action.capabilityId);
-                if (!control) return null;
-                if (typeof control.capability.value === "boolean") {
-                  return <select aria-label={`Action ${index + 1} value`} value={action.value === false ? "off" : "on"} onChange={(event) => updateAction(index, { value: event.target.value === "on" })}><option value="on">On</option><option value="off">Off</option></select>;
-                }
-                if (typeof control.capability.value === "number") {
-                  return <input aria-label={`Action ${index + 1} value`} type="number" value={typeof action.value === "number" ? action.value : control.capability.value} onChange={(event) => updateAction(index, { value: Number(event.target.value) })} />;
-                }
-                if (Array.isArray(control.capability.value)) {
-                  return <select multiple aria-label={`Action ${index + 1} value`} value={Array.isArray(action.value) ? action.value : []} onChange={(event) => updateAction(index, { value: Array.from(event.target.selectedOptions, (option) => option.value) })}>{control.capability.options.map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select>;
-                }
-                if (control.capability.options.length) {
-                  return <select aria-label={`Action ${index + 1} value`} value={typeof action.value === "string" ? action.value : control.capability.options[0]} onChange={(event) => updateAction(index, { value: event.target.value })}>{control.capability.options.map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select>;
-                }
-                return <input aria-label={`Action ${index + 1} value`} type="text" value={typeof action.value === "string" ? action.value : ""} onChange={(event) => updateAction(index, { value: event.target.value })} />;
-              })()}
-              {(action.type === "activate_scene" || action.type === "activate_scene_with_restore") && <select aria-label={`Action ${index + 1} scene`} value={action.sceneId} onChange={(event) => updateAction(index, { sceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select>}
-              {(action.type === "activate_scene_with_restore" || action.type === "restore_scene") && <input aria-label={`Action ${index + 1} restore key`} value={action.restoreKey} onChange={(event) => updateAction(index, { restoreKey: event.target.value })} placeholder="media_lounge" />}
-              {action.type === "control_media" && <><select aria-label={`Action ${index + 1} media player`} value={action.mediaDevice} onChange={(event) => updateAction(index, { mediaDevice: event.target.value })}><option value="">Any active player</option>{media.data?.sessions.map((session) => <option value={session.device_name} key={session.id}>{session.device_name}</option>)}</select><select aria-label={`Action ${index + 1} media command`} value={action.mediaCommand} onChange={(event) => updateAction(index, { mediaCommand: event.target.value as MediaControlAction })}><option value="pause">Pause</option><option value="resume">Resume</option><option value="stop">Stop</option></select></>}
-              {(action.type === "create_notification" || action.type === "log_event") && <input aria-label={`Action ${index + 1} message`} value={action.message} onChange={(event) => updateAction(index, { message: event.target.value })} />}
-              {action.type === "delay" && <><input aria-label={`Action ${index + 1} delay`} type="number" min="0" value={action.seconds} onChange={(event) => updateAction(index, { seconds: Number(event.target.value) })} /><span>seconds</span></>}
-              {(action.type === "wait_until" || action.type === "choose") && <>
-                <select aria-label={`Action ${index + 1} condition capability`} value={action.conditionCapabilityId} onChange={(event) => updateAction(index, { conditionCapabilityId: event.target.value })}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>
-                <select aria-label={`Action ${index + 1} condition operator`} value={action.conditionOperator} onChange={(event) => updateAction(index, { conditionOperator: event.target.value as ActionDraft["conditionOperator"] })}><option value="equal">equals</option><option value="not_equal">does not equal</option><option value="greater_than">is above</option><option value="less_than">is below</option></select>
-                <input aria-label={`Action ${index + 1} condition value`} type="number" value={action.conditionValue} onChange={(event) => updateAction(index, { conditionValue: Number(event.target.value) })} />
-              </>}
-              {action.type === "wait_until" && <><input aria-label={`Action ${index + 1} timeout`} type="number" min="1" max="86400" value={action.timeoutSeconds} onChange={(event) => updateAction(index, { timeoutSeconds: Number(event.target.value) })} /><span>second timeout</span></>}
-              {action.type === "choose" && <div className="branch-scenes">
-                <label>If true <select aria-label={`Action ${index + 1} then scene`} value={action.thenSceneId} onChange={(event) => updateAction(index, { thenSceneId: event.target.value })}>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select></label>
-                <label>Otherwise <select aria-label={`Action ${index + 1} else scene`} value={action.elseSceneId} onChange={(event) => updateAction(index, { elseSceneId: event.target.value })}><option value="">Do nothing</option>{data.scenes.map((scene) => <option value={scene.id} key={scene.id}>{scene.name}</option>)}</select></label>
-              </div>}
-              {actions.length > 1 && <button className="rule-remove" onClick={() => setActions((current) => current.filter((_, item) => item !== index))} aria-label={`Remove action ${index + 1}`}><X /></button>}
-            </div>
-          ))}
-          <button className="rule-add" onClick={() => setActions((current) => [...current, newActionDraft()])}><Plus /> Add action</button>
-        </div>
-      </div>
+      <AutomationActionsFields
+        actions={actions}
+        controls={controls}
+        mediaSessions={media.data?.sessions ?? []}
+        numericSensors={numericSensors}
+        onAdd={() => setActions((current) => [...current, newActionDraft()])}
+        onRemove={(index) =>
+          setActions((current) => current.filter((_, item) => item !== index))
+        }
+        onUpdate={updateAction}
+        scenes={data.scenes}
+      />
       {(create.error || update.error) && <p role="alert">Haven couldn’t save this automation. Check each step and try again.</p>}
       <button className="primary save-rule" disabled={saving || !name.trim() || !actions.length} onClick={save}>{saving ? "Saving…" : "Save automation"}</button>
     </section>
