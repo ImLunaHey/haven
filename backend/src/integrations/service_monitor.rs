@@ -22,7 +22,6 @@ use json_fallbacks::{
 pub use metadata::domain;
 use metadata::{manufacturer, model};
 use text_responses::{parse_metrics, parse_plex};
-use urls::{endpoint, path, required_token};
 
 const MAX_RESPONSE_BYTES: usize = 1_048_576;
 
@@ -88,7 +87,6 @@ fn request(
     client: &Client,
     target: &ServiceTargetConfig,
 ) -> Result<(RequestBuilder, ResponseFormat)> {
-    use ServiceKind::*;
     if let Some(request) = request_builders::build_personal_request(client, target)? {
         return Ok(request);
     }
@@ -116,183 +114,7 @@ fn request(
     if let Some(request) = request_builders::build_observability_request(client, target)? {
         return Ok(request);
     }
-    let mut url = endpoint(target, path(target.kind))?;
-    let mut request = client.get(url.clone());
-    let format = match target.kind {
-        Sonarr | Radarr | Lidarr => {
-            request = request.header("X-Api-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Sabnzbd => {
-            url.query_pairs_mut()
-                .append_pair("mode", "queue")
-                .append_pair("output", "json")
-                .append_pair("apikey", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Tautulli => {
-            url.query_pairs_mut()
-                .append_pair("cmd", "get_activity")
-                .append_pair("apikey", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::Json
-        }
-        Octoprint => {
-            request = request.header("X-Api-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Immich => {
-            request = request.header("x-api-key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Nextcloud | Glances => {
-            if !target.username.trim().is_empty() {
-                request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
-            }
-            ResponseFormat::Json
-        }
-        Proxmoxve => {
-            request = request.header("Authorization", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Portainer => {
-            if !target.token.trim().is_empty() {
-                request = request.header("X-API-Key", target.token.trim());
-            }
-            ResponseFormat::Json
-        }
-        PiHole => {
-            if !target.token.trim().is_empty() {
-                url.query_pairs_mut()
-                    .append_pair("auth", target.token.trim());
-                request = client.get(url);
-            }
-            ResponseFormat::Json
-        }
-        Adguard => {
-            request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
-            ResponseFormat::Json
-        }
-        Github => {
-            request = request.header("User-Agent", "Haven-home-automation");
-            if !target.token.trim().is_empty() {
-                request = request.bearer_auth(target.token.trim());
-            }
-            ResponseFormat::Json
-        }
-        GitlabCi => {
-            if !target.token.trim().is_empty() {
-                request = request.header("PRIVATE-TOKEN", target.token.trim());
-            }
-            ResponseFormat::Json
-        }
-        UptimeKuma => {
-            if !target.token.trim().is_empty() {
-                url.query_pairs_mut()
-                    .append_pair("api_key", target.token.trim());
-                request = client.get(url);
-            }
-            ResponseFormat::Text
-        }
-        Emby => {
-            if !target.token.trim().is_empty() {
-                request = request.header("X-Emby-Token", target.token.trim());
-            }
-            ResponseFormat::Json
-        }
-        Seerr => {
-            request = request.header("X-Api-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Ombi => {
-            request = request.header("ApiKey", required_token(target)?);
-            ResponseFormat::Json
-        }
-        PaperlessNgx => {
-            request = request.header(
-                "Authorization",
-                format!("Token {}", required_token(target)?),
-            );
-            ResponseFormat::Json
-        }
-        Volumio | Owntone => ResponseFormat::Json,
-        Plex => {
-            url.query_pairs_mut()
-                .append_pair("X-Plex-Token", required_token(target)?);
-            request = client.get(url);
-            ResponseFormat::PlexXml
-        }
-        UptimeRobot => {
-            request = client
-                .post(url)
-                .form(&[("api_key", required_token(target)?), ("format", "json")]);
-            ResponseFormat::Json
-        }
-        Prometheus => ResponseFormat::Json,
-        Influxdb => {
-            if !target.token.trim().is_empty() {
-                request = request.header("Authorization", format!("Token {}", target.token.trim()));
-            }
-            ResponseFormat::Json
-        }
-        Sentry | Cloudflare | Tailscale => {
-            request = request.bearer_auth(required_token(target)?);
-            ResponseFormat::Json
-        }
-        Opnsense => {
-            request = request.basic_auth(target.username.trim(), Some(target.password.trim()));
-            ResponseFormat::Json
-        }
-        Syncthing => {
-            request = request.header("X-API-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Qbittorrent => unreachable!("qBittorrent uses its authenticated two-step poll"),
-        MetNo | Nws | Openweathermap | Accuweather | Tomorrowio | Weatherflow | Waqi
-        | MeteoFrance | Aemet | Airnow | Openuv | Buienradar | Smhi | Ipma | ForecastSolar => {
-            unreachable!("weather services are handled before the main request match")
-        }
-        Openexchangerates | AlphaVantage | Etherscan | Lastfm | SteamOnline | Youtube | Discogs
-        | Reddit | Twitch | Lichess | Opensky | Bitcoin | Coinbase | Kraken | ChessCom | Iss
-        | UsgsEarthquakesFeed | Gdacs => {
-            unreachable!("community services are handled before the main request match")
-        }
-        Ecowitt | AmbientStation | Airthings | Awair | Sense | Smappee | Purpleair | Airly
-        | Co2signal | Tibber | Flume | Homewizard | Airgradient | Luftdaten | AirvisualPro => {
-            unreachable!("environment services are handled before the main request match")
-        }
-        Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks | Todoist
-        | Mealie | Tractive | GoogleMail | Fitbit | Withings | Dexcom | Monzo | Starlingbank
-        | Dropbox | Notion | Nextdns | Duckdns => {
-            unreachable!("personal services are handled before the main request match")
-        }
-        GoogleTravelTime
-        | HereTravelTime
-        | NederlandseSpoorwegen
-        | Delijn
-        | TransportNsw
-        | UkTransport
-        | Mta
-        | Rejseplanen
-        | Rmvtransport
-        | Vasttrafik
-        | WazeTravelTime
-        | SwissPublicTransport
-        | EnturPublicTransport
-        | LondonUnderground
-        | Nmbs
-        | IrishRailTransport
-        | Citybikes => {
-            unreachable!("travel services are handled before the main request match")
-        }
-        EnphaseEnvoy | GrowattServer | Powerwall | Wallbox | VictronGx | Homevolt
-        | KostalPlenticore | Apsystems | Solaredge | Emoncms | Solax | Pvoutput | Fronius | Sma
-        | TeslaWallConnector | Iotawatt | Youless => {
-            unreachable!("energy services are handled before the main request match")
-        }
-    };
-    Ok((request, format))
+    bail!("unsupported service request kind: {:?}", target.kind)
 }
 
 fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
