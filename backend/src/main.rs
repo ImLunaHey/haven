@@ -1,5 +1,6 @@
 mod adapter_api;
 mod api;
+mod api_routes;
 mod auth_api;
 mod automation_api;
 mod automation_catalog;

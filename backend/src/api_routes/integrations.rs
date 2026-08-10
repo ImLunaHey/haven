@@ -1,0 +1,62 @@
+use crate::{AppState, controller_api::*};
+use axum::{
+    Router,
+    routing::{get, post},
+};
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/integrations/controllers",
+            get(integration_controllers),
+        )
+        .route(
+            "/api/integrations/settings",
+            get(integration_settings).put(update_integration_settings),
+        )
+        .route(
+            "/api/integrations/matter/commissioning",
+            get(matter_commissioning_status).post(commission_matter_device),
+        )
+        .route(
+            "/api/integrations/homekit",
+            get(homekit_status).post(discover_homekit),
+        )
+        .route("/api/integrations/homekit/pair", post(pair_homekit))
+        .route(
+            "/api/integrations/zwave",
+            get(zwave_status).post(zwave_operation),
+        )
+        .route(
+            "/api/integrations/zwave/backup",
+            get(zwave_backup_status)
+                .post(create_zwave_backup)
+                .put(restore_zwave_backup),
+        )
+        .route(
+            "/api/integrations/zwave/backup/export",
+            get(export_zwave_backup),
+        )
+        .route(
+            "/api/integrations/zigbee/commissioning",
+            get(zigbee_commissioning_status)
+                .post(start_zigbee_commissioning)
+                .delete(stop_zigbee_commissioning),
+        )
+        .route(
+            "/api/integrations/zigbee/diagnostics",
+            get(zigbee_diagnostics),
+        )
+        .route(
+            "/api/integrations/zigbee/network",
+            post(create_zigbee_network),
+        )
+        .route(
+            "/api/integrations/zigbee/backup",
+            get(zigbee_backup_status).post(restore_zigbee_network),
+        )
+        .route(
+            "/api/integrations/zigbee/backup/export",
+            get(export_zigbee_backup),
+        )
+}

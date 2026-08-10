@@ -1,0 +1,47 @@
+use crate::{
+    AppState,
+    camera_api::{
+        camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, cameras,
+        protect_diagnostics, update_camera_recording,
+    },
+    media_api::{
+        create_media_automation_preset, media, media_automation_readiness, media_item_image,
+        media_library, media_session_command,
+    },
+};
+use axum::{
+    Router,
+    routing::{get, post, put},
+};
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/cameras", get(cameras))
+        .route(
+            "/api/integrations/unifi-protect/diagnostics",
+            get(protect_diagnostics),
+        )
+        .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
+        .route("/api/cameras/{id}/recording", put(update_camera_recording))
+        .route("/api/camera-events", get(camera_events))
+        .route(
+            "/api/camera-events/{id}/thumbnail",
+            get(camera_event_thumbnail),
+        )
+        .route("/api/camera-events/{id}/clip", get(camera_event_clip))
+        .route("/api/media", get(media))
+        .route("/api/media/library", get(media_library))
+        .route(
+            "/api/media/sessions/{id}/command",
+            post(media_session_command),
+        )
+        .route("/api/media/items/{id}/image", get(media_item_image))
+        .route(
+            "/api/automations/presets/media/readiness",
+            get(media_automation_readiness),
+        )
+        .route(
+            "/api/automations/presets/media",
+            post(create_media_automation_preset),
+        )
+}

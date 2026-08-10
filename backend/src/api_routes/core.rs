@@ -1,0 +1,17 @@
+use crate::{
+    AppState,
+    auth_api::{export_backup, restore_backup},
+    energy, history, home, network, realtime,
+};
+use axum::{Router, routing::get};
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/home", get(home))
+        .route("/api/energy", get(energy))
+        .route("/api/network", get(network))
+        .route("/api/history", get(history::get_history))
+        .route("/api/realtime", get(realtime))
+        .route("/api/backups/export", get(export_backup))
+        .route("/api/backups/restore", axum::routing::post(restore_backup))
+}
