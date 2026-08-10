@@ -4,6 +4,7 @@ mod auth_api;
 mod automation_api;
 mod automation_catalog;
 mod automation_runtime;
+mod availability_runtime;
 mod bluetooth_runtime;
 mod camera_api;
 mod config;
@@ -48,6 +49,7 @@ use automation_runtime::{
     create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
     store_internal_notification,
 };
+use availability_runtime::{availability_monitor, record_availability_event};
 use axum::{
     Json,
     body::{Body, to_bytes},
@@ -988,7 +990,7 @@ async fn apply_event_once(
     Ok(event)
 }
 
-async fn persist_device_timeline(state: &AppState, event: DeviceTimelineEvent) {
+pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimelineEvent) {
     {
         let mut events = state.device_events.write().await;
         if events.len() >= 1000 {
@@ -2412,82 +2414,6 @@ async fn fetch_unifi_payload(
         .unwrap_or_else(|| anyhow::anyhow!("UniFi {resource} statistics were unavailable")))
 }
 
-async fn availability_monitor(s: AppState) {
-    let mut tick = tokio::time::interval(std::time::Duration::from_secs(10));
-    loop {
-        tick.tick().await;
-        let now = Utc::now();
-        let timeout = s.config.load().devices.availability_timeout_seconds;
-        let unavailable = {
-            let mut home = s.home.write().await;
-            home.rooms
-                .iter_mut()
-                .flat_map(|room| &mut room.devices)
-                .filter_map(|device| {
-                    let stale = device.available
-                        && device
-                            .metadata
-                            .last_seen
-                            .is_some_and(|last_seen| is_device_stale(last_seen, now, timeout));
-                    if stale {
-                        device.available = false;
-                        Some((device.id, device.name.clone()))
-                    } else {
-                        None
-                    }
-                })
-                .collect::<Vec<_>>()
-        };
-        for (device_id, name) in unavailable {
-            let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
-                device_id,
-                available: false,
-                timestamp: now,
-            });
-            record_availability_event(&s, device_id, false, "availability_monitor", now).await;
-            record_activity(
-                &s,
-                "system",
-                format!("{name} is unavailable"),
-                format!("No update arrived for {timeout} seconds."),
-                "Haven will reconnect automatically when the device reports again.".into(),
-            )
-            .await;
-        }
-    }
-}
-
-async fn record_availability_event(
-    state: &AppState,
-    device_id: Uuid,
-    available: bool,
-    source: &str,
-    timestamp: chrono::DateTime<Utc>,
-) {
-    persist_device_timeline(
-        state,
-        DeviceTimelineEvent {
-            id: Uuid::new_v4(),
-            device_id,
-            event_type: "device_availability_changed".into(),
-            capability_id: None,
-            capability_name: None,
-            value: Some(CapabilityValue::Boolean(available)),
-            source: source.into(),
-            timestamp,
-        },
-    )
-    .await;
-}
-
-fn is_device_stale(
-    last_seen: chrono::DateTime<Utc>,
-    now: chrono::DateTime<Utc>,
-    timeout_seconds: i64,
-) -> bool {
-    now - last_seen > Duration::seconds(timeout_seconds)
-}
-
 async fn virtual_device_engine(s: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(4));
     let mut n = 0f64;
@@ -3358,12 +3284,6 @@ fn trigger_matches(
 mod tests {
     use super::*;
     use chrono::TimeZone;
-    #[test]
-    fn native_devices_only_expire_after_the_hot_reloadable_timeout() {
-        let now = Utc::now();
-        assert!(!is_device_stale(now - Duration::seconds(179), now, 180));
-        assert!(is_device_stale(now - Duration::seconds(181), now, 180));
-    }
     fn automation(enabled: bool) -> Automation {
         let id = Uuid::new_v4();
         Automation {
