@@ -2221,7 +2221,7 @@ mod tests {
 
     #[test]
     fn seeded_away_routine_is_not_suppressed_by_a_cooldown() {
-        let automation = seed::seed()
+        let automation = super::seed()
             .2
             .into_iter()
             .find(|automation| automation.name == "No one home")
@@ -2232,7 +2232,7 @@ mod tests {
 
     #[test]
     fn away_routine_starts_the_robot_cleaner() {
-        let (home, _, automations) = seed::seed();
+        let (home, _, automations) = super::seed();
         let cleaner = home
             .rooms
             .iter()
