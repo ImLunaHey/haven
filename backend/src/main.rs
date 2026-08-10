@@ -35,6 +35,7 @@ mod seed;
 mod state;
 mod storage;
 mod structure_api;
+mod virtual_runtime;
 mod zigbee;
 mod zwave;
 use arc_swap::ArcSwap;
@@ -85,7 +86,7 @@ use device_insights::{
     related_automation_ids, related_scene_ids,
 };
 use domain::*;
-use energy::{PoeEnergyLoad, build_energy_overview_with_poe, capability_number, power_in_watts};
+use energy::{PoeEnergyLoad, build_energy_overview_with_poe};
 use futures::{SinkExt, StreamExt, future::BoxFuture};
 use history::HistoryPoint;
 use household_runtime::{context_engine, quiet_period_label};
@@ -117,6 +118,7 @@ use structure_api::valid_structure_name;
 use sunrise::{Coordinates, SolarDay, SolarEvent};
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use uuid::Uuid;
+use virtual_runtime::virtual_device_engine;
 
 #[derive(Clone)]
 struct AppState {
@@ -724,7 +726,7 @@ async fn socket_task(socket: WebSocket, mut rx: broadcast::Receiver<RealtimeEven
         tokio::select! {Ok(event)=rx.recv()=>if let Ok(text)=serde_json::to_string(&event)&&out.send(Message::Text(text.into())).await.is_err(){break},msg=input.next()=>if msg.is_none(){break}}
     }
 }
-async fn apply_event(
+pub(crate) async fn apply_event(
     s: &AppState,
     device_id: Uuid,
     capability_id: Uuid,
@@ -2414,124 +2416,6 @@ async fn fetch_unifi_payload(
         .unwrap_or_else(|| anyhow::anyhow!("UniFi {resource} statistics were unavailable")))
 }
 
-async fn virtual_device_engine(s: AppState) {
-    let mut tick = tokio::time::interval(std::time::Duration::from_secs(4));
-    let mut n = 0f64;
-    loop {
-        tick.tick().await;
-        n += 1.0;
-        let targets: Vec<(Uuid, Uuid, f64)> = {
-            let h = s.home.read().await;
-            let load_power_w = h
-                .rooms
-                .iter()
-                .flat_map(|room| &room.devices)
-                .filter(|device| device.metadata.energy_role == Some(EnergyRole::Load))
-                .map(|device| load_power_for_virtual_balance(device, n))
-                .sum::<f64>();
-            let solar_w = (((n / 34.0).sin() + 0.28).max(0.0) * 920.0).min(1_850.0);
-            let battery_w = if solar_w > load_power_w + 160.0 {
-                -(solar_w - load_power_w).min(430.0)
-            } else {
-                (load_power_w - solar_w).clamp(0.0, 320.0)
-            };
-            let grid_w = load_power_w - solar_w - battery_w;
-            h.rooms
-                .iter()
-                .flat_map(|r| {
-                    r.devices
-                        .iter()
-                        .filter(|device| device_is_virtual(device))
-                        .flat_map(move |d| {
-                            d.capabilities.iter().filter_map(move |c| {
-                                if matches!(c.kind, CapabilityKind::Temperature) {
-                                    let base = if r.name == "Outside" {
-                                        14.8
-                                    } else if r.name == "Bathroom" {
-                                        23.1
-                                    } else {
-                                        22.0
-                                    };
-                                    Some((d.id, c.id, base + (n / 18.0).sin() * 0.7))
-                                } else if matches!(c.kind, CapabilityKind::Humidity) {
-                                    let base = if r.name == "Bathroom" {
-                                        55.0 + if (n as i64 % 90) > 65 { 22.0 } else { 0.0 }
-                                    } else {
-                                        47.0
-                                    };
-                                    Some((d.id, c.id, base + (n / 11.0).sin() * 2.0))
-                                } else if matches!(c.kind, CapabilityKind::Power) {
-                                    let watts = match d.metadata.energy_role {
-                                        Some(EnergyRole::Solar) => solar_w,
-                                        Some(EnergyRole::Battery) => battery_w,
-                                        Some(EnergyRole::Grid) => grid_w,
-                                        _ => virtual_load_power(d, n),
-                                    };
-                                    let value = if c.unit.as_deref() == Some("kW") {
-                                        watts / 1_000.0
-                                    } else {
-                                        watts
-                                    };
-                                    Some((d.id, c.id, value))
-                                } else if matches!(c.kind, CapabilityKind::Energy) {
-                                    let watts = match d.metadata.energy_role {
-                                        Some(EnergyRole::Solar) => solar_w,
-                                        Some(EnergyRole::Grid) => grid_w.max(0.0),
-                                        _ => virtual_load_power(d, n),
-                                    };
-                                    let current = c.value.number().unwrap_or_default();
-                                    Some((d.id, c.id, current + watts.max(0.0) * 4.0 / 3_600_000.0))
-                                } else if matches!(c.kind, CapabilityKind::Battery) {
-                                    Some((d.id, c.id, 68.0 + (n / 80.0).sin() * 8.0))
-                                } else if matches!(c.kind, CapabilityKind::EnergyStorage) {
-                                    Some((d.id, c.id, (68.0 + (n / 80.0).sin() * 8.0) * 0.135))
-                                } else {
-                                    None
-                                }
-                            })
-                        })
-                })
-                .collect()
-        };
-        for (d, c, v) in targets {
-            let _ = apply_event(
-                &s,
-                d,
-                c,
-                CapabilityValue::Number((v * 100.0).round() / 100.0),
-                "virtual",
-            )
-            .await;
-        }
-        if n as i64 % 90 == 0 {
-            let doorbell = {
-                let home = s.home.read().await;
-                home.rooms
-                    .iter()
-                    .flat_map(|room| &room.devices)
-                    .find(|device| device.name == "Doorbell")
-                    .and_then(|device| {
-                        device
-                            .capabilities
-                            .iter()
-                            .find(|capability| capability.kind == CapabilityKind::ButtonEvent)
-                            .map(|capability| (device.id, capability.id))
-                    })
-            };
-            if let Some((device_id, capability_id)) = doorbell {
-                let _ = apply_event(
-                    &s,
-                    device_id,
-                    capability_id,
-                    CapabilityValue::Text("press".into()),
-                    "virtual",
-                )
-                .await;
-            }
-        }
-    }
-}
-
 async fn helper_clock_engine(state: AppState) {
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
     let mut seconds = 0u64;
@@ -2644,51 +2528,6 @@ async fn helper_clock_targets(
     (scheduled, timers)
 }
 
-fn device_is_virtual(device: &Device) -> bool {
-    device.metadata.integration.as_deref() == Some("virtual")
-}
-
-fn load_power_for_virtual_balance(device: &Device, n: f64) -> f64 {
-    if device_is_virtual(device) {
-        virtual_load_power(device, n)
-    } else {
-        capability_number(device, CapabilityKind::Power)
-            .map(|(capability, value)| power_in_watts(capability, value))
-            .unwrap_or_default()
-    }
-}
-
-fn virtual_load_power(device: &Device, n: f64) -> f64 {
-    match device.name.as_str() {
-        "Refrigerator" => 94.0 + (n / 7.0).sin() * 18.0,
-        "Network Rack" => 72.0 + (n / 13.0).sin() * 5.0,
-        "Entertainment" => 38.0 + (n / 9.0).sin() * 4.0,
-        _ => {
-            let active = device.capabilities.iter().any(|capability| {
-                matches!(
-                    capability.kind,
-                    CapabilityKind::Switch | CapabilityKind::Fan
-                ) && capability.value.boolean() == Some(true)
-            });
-            if !active {
-                return 0.3;
-            }
-            let brightness = capability_number(device, CapabilityKind::Brightness)
-                .map(|(_, value)| value / 100.0)
-                .unwrap_or(1.0);
-            let maximum = if device.name.contains("Fan") {
-                34.0
-            } else if device.name.contains("Ceiling") {
-                28.0
-            } else if device.name.contains("Backlight") {
-                12.0
-            } else {
-                18.0
-            };
-            1.2 + maximum * brightness.max(0.15)
-        }
-    }
-}
 async fn evaluate_transition(
     s: &AppState,
     cap: Uuid,
@@ -3781,28 +3620,6 @@ mod tests {
                 .iter()
                 .any(|entry| entry.title == "UniFi PoE · Port 6 is unavailable")
         );
-    }
-
-    #[test]
-    fn virtual_engine_preserves_power_reported_by_physical_integrations() {
-        let mut home = seed::seed().0;
-        seed::ensure_energy_devices(&mut home);
-        let device = home
-            .rooms
-            .iter_mut()
-            .flat_map(|room| &mut room.devices)
-            .find(|device| device.metadata.energy_role == Some(EnergyRole::Load))
-            .expect("seeded load device");
-        device.metadata.integration = Some("unifi".into());
-        let power = device
-            .capabilities
-            .iter_mut()
-            .find(|capability| capability.kind == CapabilityKind::Power)
-            .expect("load power capability");
-        power.value = CapabilityValue::Number(13.4);
-
-        assert!(!device_is_virtual(device));
-        assert_eq!(load_power_for_virtual_balance(device, 12.0), 13.4);
     }
 
     #[tokio::test]
