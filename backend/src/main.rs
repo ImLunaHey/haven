@@ -41,8 +41,6 @@ use argon2::{
     password_hash::{SaltString, rand_core::OsRng},
 };
 use auth_api::platform_snapshot;
-#[cfg(test)]
-use auth_api::{role_allows, session_token, trim_login_failures, validate_backup};
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 #[cfg(test)]
