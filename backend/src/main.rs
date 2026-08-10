@@ -76,7 +76,7 @@ mod weather_runtime;
 mod zigbee;
 mod zwave;
 pub(crate) use api_models::*;
-use app_state::{AppServices, AppState, BluetoothGattCommandTarget, MqttPublisher};
+use app_state::{AppServices, AppState, MqttPublisher};
 use automation_api::validate_automation;
 use automation_catalog::automation_from_input;
 use automation_conditions::conditions_match;
@@ -90,13 +90,7 @@ use axum::{
 use bluetooth_runtime::{
     bluetooth_gatt_command_key, encode_bluetooth_gatt_value, record_discovery,
 };
-use btleplug::{
-    api::{
-        Central, CentralEvent, CharPropFlags, Characteristic, Manager as _, Peripheral as _,
-        ScanFilter, WriteType,
-    },
-    platform::Manager,
-};
+use btleplug::api::{CharPropFlags, Peripheral as _, WriteType};
 use chrono::{Duration, NaiveTime, Utc};
 use config::Config;
 use device_command::{command, dispatch_capability_command};
@@ -105,14 +99,13 @@ use device_insights::{
     related_automation_ids, related_scene_ids,
 };
 use domain::*;
-use futures::StreamExt;
 use integration_ingest::ingest_observations;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
 use scene_engine::{activate_scene, valid_restore_key};
 use state::{capability_display_name, reconcile_device_observations};
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     sync::{Arc, atomic::Ordering},
 };
 use structure_api::valid_structure_name;
