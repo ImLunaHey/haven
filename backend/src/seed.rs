@@ -2,6 +2,7 @@ use crate::domain::*;
 use uuid::Uuid;
 
 mod helper_validation;
+mod virtual_input_helpers;
 mod virtual_physical_devices;
 mod virtual_templates;
 
@@ -140,124 +141,18 @@ pub fn virtual_device(
         virtual_physical_devices::build(template, room_id, &room_names, &default_name)
     {
         device
+    } else if let Some(device) =
+        virtual_input_helpers::build(template, room_id, &default_name, &helper)
+    {
+        device
     } else {
         match template {
             Light | ClimateSensor | PresenceSensor | SmartPlug | Fan | Lock | ContactSensor
             | Camera | RobotVacuum | RobotMower | EnergyMeter => {
                 unreachable!("physical virtual devices are handled before helper dispatch")
             }
-            InputBoolean => helper_device(
-                room_id,
-                (&default_name, "input_boolean"),
-                CapabilityKind::GenericBoolean,
-                CapabilityValue::Boolean(helper.initial_boolean.unwrap_or(false)),
-                None,
-                vec![],
-                None,
-            ),
-            InputNumber => {
-                let minimum = helper.minimum.unwrap_or(0.0);
-                let maximum = helper.maximum.unwrap_or(100.0);
-                let step = helper.step.unwrap_or(1.0);
-                helper_device(
-                    room_id,
-                    (&default_name, "input_number"),
-                    CapabilityKind::Count,
-                    CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
-                    helper.unit,
-                    vec![],
-                    Some(CapabilityConstraints {
-                        minimum: Some(minimum),
-                        maximum: Some(maximum),
-                        step: Some(step),
-                        ..empty_constraints()
-                    }),
-                )
-            }
-            InputDatetime => {
-                let has_date = helper.has_date.unwrap_or(true);
-                let has_time = helper.has_time.unwrap_or(true);
-                let initial = helper
-                    .initial_text
-                    .unwrap_or_else(|| match (has_date, has_time) {
-                        (true, true) => chrono::Utc::now().format("%Y-%m-%dT%H:%M").to_string(),
-                        (true, false) => chrono::Utc::now().format("%Y-%m-%d").to_string(),
-                        _ => chrono::Utc::now().format("%H:%M").to_string(),
-                    });
-                helper_device(
-                    room_id,
-                    (&default_name, "input_datetime"),
-                    CapabilityKind::Timestamp,
-                    CapabilityValue::Text(initial),
-                    None,
-                    vec![],
-                    Some(CapabilityConstraints {
-                        has_date,
-                        has_time,
-                        ..empty_constraints()
-                    }),
-                )
-            }
-            InputSelect => {
-                let options = helper
-                    .options
-                    .unwrap_or_else(|| vec!["Home".into(), "Away".into()]);
-                let initial = helper
-                    .initial_text
-                    .filter(|initial| options.contains(initial))
-                    .unwrap_or_else(|| options[0].clone());
-                helper_device(
-                    room_id,
-                    (&default_name, "input_select"),
-                    CapabilityKind::Enumeration,
-                    CapabilityValue::Text(initial),
-                    None,
-                    options,
-                    None,
-                )
-            }
-            InputText => helper_device(
-                room_id,
-                (&default_name, "input_text"),
-                CapabilityKind::Text,
-                CapabilityValue::Text(helper.initial_text.unwrap_or_default()),
-                None,
-                vec![],
-                Some(CapabilityConstraints {
-                    minimum_length: Some(helper.minimum_length.unwrap_or(0)),
-                    maximum_length: Some(helper.maximum_length.unwrap_or(100)),
-                    pattern: helper.pattern,
-                    password: helper.password.unwrap_or(false),
-                    ..empty_constraints()
-                }),
-            ),
-            InputButton => helper_device(
-                room_id,
-                (&default_name, "input_button"),
-                CapabilityKind::ButtonEvent,
-                CapabilityValue::Text("press".into()),
-                None,
-                vec!["press".into()],
-                None,
-            ),
-            Counter => {
-                let minimum = helper.minimum.unwrap_or(0.0);
-                let maximum = helper.maximum.unwrap_or(f64::MAX);
-                helper_device(
-                    room_id,
-                    (&default_name, "counter"),
-                    CapabilityKind::Count,
-                    CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
-                    None,
-                    vec![],
-                    Some(CapabilityConstraints {
-                        minimum: Some(minimum),
-                        maximum: Some(maximum),
-                        step: Some(helper.step.unwrap_or(1.0)),
-                        ..empty_constraints()
-                    }),
-                )
-            }
+            InputBoolean | InputNumber | InputDatetime | InputSelect | InputText | InputButton
+            | Counter => unreachable!("input helpers are handled before derived helper dispatch"),
             Threshold => derived_helper_device(
                 room_id,
                 &default_name,
@@ -520,39 +415,6 @@ fn empty_constraints() -> CapabilityConstraints {
         password: false,
         has_date: false,
         has_time: false,
-    }
-}
-
-fn helper_device(
-    room_id: Uuid,
-    identity: (&str, &str),
-    kind: CapabilityKind,
-    value: CapabilityValue,
-    unit: Option<String>,
-    options: Vec<String>,
-    constraints: Option<CapabilityConstraints>,
-) -> Device {
-    Device {
-        id: Uuid::new_v4(),
-        room_id,
-        name: identity.0.into(),
-        available: true,
-        capabilities: vec![Capability {
-            id: Uuid::new_v4(),
-            kind,
-            name: "Value".into(),
-            writable: true,
-            unit,
-            value,
-            state_class: None,
-            options,
-            constraints,
-        }],
-        metadata: DeviceMetadata {
-            protocol: Some(identity.1.into()),
-            integration: Some("helper".into()),
-            ..DeviceMetadata::default()
-        },
     }
 }
 
