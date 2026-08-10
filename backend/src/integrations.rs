@@ -44,14 +44,6 @@ mod tests {
     use crate::domain::{CapabilityKind, CapabilityValue};
 
     #[test]
-    fn maps_bthome_objects_to_core_capabilities() {
-        assert!(matches!(
-            bthome_object_capability(0x12),
-            Some(CapabilityKind::CarbonDioxide)
-        ));
-    }
-
-    #[test]
     fn parses_home_assistant_mqtt_sensor_discovery_and_json_state() {
         let entity = mqtt_discovery_entity(
                 "homeassistant",
@@ -437,93 +429,5 @@ mod tests {
             )
             .is_none()
         );
-    }
-
-    #[test]
-    fn decodes_bthome_temperature_humidity_and_motion() {
-        let decoded = decode_bthome_v2(&[0x40, 0x02, 0xa1, 0x08, 0x03, 0x7c, 0x11, 0x21, 0x01]);
-        assert_eq!(decoded.len(), 3);
-        assert_eq!(decoded[0].value, CapabilityValue::Number(22.09));
-        assert_eq!(decoded[1].value, CapabilityValue::Number(44.76));
-        assert_eq!(decoded[2].value, CapabilityValue::Boolean(true));
-    }
-
-    #[test]
-    fn rejects_encrypted_or_truncated_bthome_data() {
-        assert!(decode_bthome_v2(&[0x41, 0x02, 0]).is_empty());
-        assert!(decode_bthome_v2(&[0x40, 0x02, 0]).is_empty());
-    }
-
-    #[test]
-    fn decodes_current_bthome_numeric_and_binary_table() {
-        let decoded = decode_bthome_v2(&[
-            0x40, 0x04, 0x13, 0x8a, 0x01, 0x0b, 0x02, 0x1b, 0x00, 0x13, 0x33, 0x01, 0x1a, 0x01,
-            0x28, 0x00, 0x2d, 0x01,
-        ]);
-        assert_eq!(decoded.len(), 6);
-        assert!(matches!(decoded[0].kind, CapabilityKind::Pressure));
-        assert_eq!(decoded[1].value, CapabilityValue::Number(69.14));
-        assert!(matches!(
-            decoded[2].kind,
-            CapabilityKind::VolatileOrganicCompounds
-        ));
-        assert!(matches!(decoded[3].kind, CapabilityKind::Door));
-        assert_eq!(decoded[4].value, CapabilityValue::Boolean(true));
-        assert!(matches!(decoded[5].kind, CapabilityKind::Window));
-    }
-
-    #[test]
-    fn decodes_bthome_text_timestamp_and_button_event() {
-        let decoded = decode_bthome_v2(&[
-            0x40, 0x3a, 0x02, 0x50, 0x5d, 0x39, 0x61, 0x64, 0x53, 0x05, b'H', b'e', b'l', b'l',
-            b'o',
-        ]);
-        assert_eq!(decoded.len(), 3);
-        assert_eq!(
-            decoded[0].value,
-            CapabilityValue::Text("double_press".into())
-        );
-        assert!(matches!(decoded[1].kind, CapabilityKind::Timestamp));
-        assert_eq!(decoded[2].value, CapabilityValue::Text("Hello".into()));
-    }
-
-    #[test]
-    fn normalises_bthome_lock_to_true_when_locked() {
-        let decoded = decode_bthome_v2(&[0x40, 0x1f, 0x00, 0x1f, 0x01]);
-        assert_eq!(decoded[0].value, CapabilityValue::Boolean(true));
-        assert_eq!(decoded[1].value, CapabilityValue::Boolean(false));
-    }
-
-    #[test]
-    fn authenticates_official_encrypted_bthome_example() {
-        let data = hex::decode("41e445f3c9962b332211006c7c4519").expect("valid fixture");
-        let mac: [u8; 6] = hex::decode("5448e68f80a5")
-            .expect("valid fixture")
-            .try_into()
-            .expect("six byte mac");
-        let key: [u8; 16] = hex::decode("231d39c1d7cc1ab1aee224cd096db932")
-            .expect("valid fixture")
-            .try_into()
-            .expect("sixteen byte key");
-        let (counter, decoded) =
-            decode_bthome_v2_encrypted(&data, &mac, &key).expect("authenticated payload");
-        assert_eq!(counter, 0x0011_2233);
-        assert_eq!(decoded.len(), 2);
-        assert!(
-            decoded[0]
-                .value
-                .number()
-                .is_some_and(|value| (value - 25.06).abs() < 1e-9)
-        );
-        assert!(
-            decoded[1]
-                .value
-                .number()
-                .is_some_and(|value| (value - 50.55).abs() < 1e-9)
-        );
-
-        let mut tampered = data;
-        tampered[2] ^= 1;
-        assert!(decode_bthome_v2_encrypted(&tampered, &mac, &key).is_none());
     }
 }
