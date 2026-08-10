@@ -43,6 +43,11 @@ use network_backup::{
     load_network_backup, network_credentials, network_fingerprint, new_network_backup,
     persist_network_backup, validate_network_backup,
 };
+mod attributes;
+use attributes::{
+    decode_with_quirk as decode_attribute_report_with_quirk,
+    seed_capability as seed_capability_for_cluster,
+};
 mod ota;
 use ota::{
     idle_status as idle_ota_status, parse_image as parse_ota_image,
@@ -1162,196 +1167,6 @@ fn color_temperature_mireds(value: &CapabilityValue) -> Result<core::units::Mire
         .map_err(|_| "invalid color temperature".to_owned())
 }
 
-fn decode_attribute_report_with_quirk(
-    cluster: u16,
-    attribute: u16,
-    data: &apis_saltans_hw::core::types::Type,
-    quirk: Option<ZigbeeQuirk>,
-) -> Option<ObservedCapability> {
-    if cluster == 0x0001 && attribute == 0x0020 && quirk == Some(ZigbeeQuirk::Aqara) {
-        let voltage = unsigned_value(data)? / 10.0;
-        let percentage = ((voltage - 2.7) / 0.3 * 100.0).clamp(0.0, 100.0);
-        return Some(ObservedCapability {
-            name: None,
-            kind: CapabilityKind::Battery,
-            value: CapabilityValue::Number(percentage.round()),
-            unit: Some("%".into()),
-            writable: false,
-            options: vec![],
-        });
-    }
-    decode_attribute_report(cluster, attribute, data)
-}
-
-fn decode_attribute_report(
-    cluster: u16,
-    attribute: u16,
-    data: &apis_saltans_hw::core::types::Type,
-) -> Option<ObservedCapability> {
-    let kind = crate::integrations::zigbee_cluster_capability(cluster, attribute)?;
-    let (value, unit, writable) = match kind {
-        CapabilityKind::Temperature => (
-            CapabilityValue::Number(signed_value(data)? / 100.0),
-            Some("°C"),
-            false,
-        ),
-        CapabilityKind::Pressure => (
-            CapabilityValue::Number(signed_value(data)?),
-            Some("hPa"),
-            false,
-        ),
-        CapabilityKind::Humidity => (
-            CapabilityValue::Number(unsigned_value(data)? / 100.0),
-            Some("%"),
-            false,
-        ),
-        CapabilityKind::Illuminance => {
-            let encoded = unsigned_value(data)?;
-            let lux = if encoded <= 0.0 {
-                0.0
-            } else {
-                10_f64.powf((encoded - 1.0) / 10_000.0)
-            };
-            (CapabilityValue::Number(lux), Some("lx"), false)
-        }
-        CapabilityKind::Battery => (
-            CapabilityValue::Number(unsigned_value(data)? / 2.0),
-            Some("%"),
-            false,
-        ),
-        CapabilityKind::Switch => (CapabilityValue::Boolean(boolean_value(data)?), None, true),
-        CapabilityKind::Brightness => (
-            CapabilityValue::Number((unsigned_value(data)? / 254.0 * 100.0).clamp(0.0, 100.0)),
-            Some("%"),
-            true,
-        ),
-        CapabilityKind::ColorTemperature => (
-            CapabilityValue::Number(unsigned_value(data)?),
-            Some("mired"),
-            true,
-        ),
-        CapabilityKind::Occupancy => (
-            CapabilityValue::Boolean(bitmap_value(data)? & 1 != 0),
-            None,
-            false,
-        ),
-        CapabilityKind::Contact => (
-            CapabilityValue::Boolean(bitmap_value(data)? & 1 != 0),
-            None,
-            false,
-        ),
-        CapabilityKind::Energy => (
-            CapabilityValue::Number(unsigned_value(data)?),
-            Some("kWh"),
-            false,
-        ),
-        CapabilityKind::Voltage => (
-            CapabilityValue::Number(unsigned_value(data)? / 10.0),
-            Some("V"),
-            false,
-        ),
-        CapabilityKind::Current => (
-            CapabilityValue::Number(unsigned_value(data)? / 1_000.0),
-            Some("A"),
-            false,
-        ),
-        CapabilityKind::Power => (
-            CapabilityValue::Number(signed_value(data).or_else(|| unsigned_value(data))?),
-            Some("W"),
-            false,
-        ),
-        _ => return None,
-    };
-    Some(ObservedCapability {
-        name: None,
-        kind,
-        value,
-        unit: unit.map(str::to_owned),
-        writable,
-        options: vec![],
-    })
-}
-
-fn boolean_value(data: &apis_saltans_hw::core::types::Type) -> Option<bool> {
-    use apis_saltans_hw::core::types::Type;
-
-    match data {
-        Type::Boolean(value) => bool::try_from(*value).ok(),
-        _ => unsigned_value(data).map(|value| value != 0.0),
-    }
-}
-
-fn bitmap_value(data: &apis_saltans_hw::core::types::Type) -> Option<u64> {
-    use apis_saltans_hw::core::types::Type;
-
-    match data {
-        Type::Map8(value) => Some(u64::from(*value)),
-        Type::Map16(value) => Some(u64::from(value.into_inner())),
-        Type::Map32(value) => Some(u64::from(value.into_inner())),
-        Type::Map64(value) => Some(*value),
-        _ => unsigned_value(data).map(|value| value as u64),
-    }
-}
-
-fn unsigned_value(data: &apis_saltans_hw::core::types::Type) -> Option<f64> {
-    use apis_saltans_hw::core::types::Type;
-
-    match data {
-        Type::Uint8(value) => value.as_option().map(f64::from),
-        Type::Uint16(value) => value.as_option().map(f64::from),
-        Type::Uint24(value) => Option::<u32>::from(*value).map(f64::from),
-        Type::Uint32(value) => value.as_option().map(f64::from),
-        Type::Uint40(value) => Option::<u64>::from(*value).map(|value| value as f64),
-        Type::Uint48(value) => Option::<u64>::from(*value).map(|value| value as f64),
-        Type::Uint56(value) => Option::<u64>::from(*value).map(|value| value as f64),
-        Type::Uint64(value) => value.as_option().map(|value| value as f64),
-        _ => None,
-    }
-}
-
-fn signed_value(data: &apis_saltans_hw::core::types::Type) -> Option<f64> {
-    use apis_saltans_hw::core::types::Type;
-
-    match data {
-        Type::Int8(value) => value.as_option().map(f64::from),
-        Type::Int16(value) => value.as_option().map(f64::from),
-        Type::Int24(value) => Option::<i32>::from(*value).map(f64::from),
-        Type::Int32(value) => value.as_option().map(f64::from),
-        Type::Int40(value) => Option::<i64>::from(*value).map(|value| value as f64),
-        Type::Int48(value) => Option::<i64>::from(*value).map(|value| value as f64),
-        Type::Int56(value) => Option::<i64>::from(*value).map(|value| value as f64),
-        Type::Int64(value) => value.as_option().map(|value| value as f64),
-        _ => None,
-    }
-}
-
-fn seed_capability_for_cluster(cluster: u16) -> Option<ObservedCapability> {
-    let (attribute, value, unit, writable) = match cluster {
-        0x0001 => (0x0021, CapabilityValue::Number(0.0), Some("%"), false),
-        0x0006 => (0x0000, CapabilityValue::Boolean(false), None, true),
-        0x0008 => (0x0000, CapabilityValue::Number(0.0), Some("%"), true),
-        0x0300 => (0x0007, CapabilityValue::Number(250.0), Some("mired"), true),
-        0x0400 => (0x0000, CapabilityValue::Number(0.0), Some("lx"), false),
-        0x0402 => (0x0000, CapabilityValue::Number(0.0), Some("°C"), false),
-        0x0403 => (0x0000, CapabilityValue::Number(0.0), Some("hPa"), false),
-        0x0405 => (0x0000, CapabilityValue::Number(0.0), Some("%"), false),
-        0x0406 => (0x0000, CapabilityValue::Boolean(false), None, false),
-        0x0500 => (0x0002, CapabilityValue::Boolean(false), None, false),
-        0x0702 => (0x0000, CapabilityValue::Number(0.0), Some("kWh"), false),
-        0x0B04 => (0x050B, CapabilityValue::Number(0.0), Some("W"), false),
-        _ => return None,
-    };
-    let kind = crate::integrations::zigbee_cluster_capability(cluster, attribute)?;
-    Some(ObservedCapability {
-        name: None,
-        kind,
-        value,
-        unit: unit.map(str::to_owned),
-        writable,
-        options: vec![],
-    })
-}
-
 fn coordinator_endpoints() -> Box<[ezsp::Endpoint]> {
     let descriptor = zdp::SimpleDescriptor::new(
         core::Endpoint::new(1),
@@ -1416,62 +1231,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maps_joined_clusters_to_typed_capabilities() {
-        assert_eq!(
-            seed_capability_for_cluster(0x0402).map(|capability| capability.kind),
-            Some(crate::domain::CapabilityKind::Temperature)
-        );
-        assert_eq!(
-            seed_capability_for_cluster(0x0006).map(|capability| capability.kind),
-            Some(crate::domain::CapabilityKind::Switch)
-        );
-        assert_eq!(
-            seed_capability_for_cluster(0x0300).map(|capability| capability.kind),
-            Some(crate::domain::CapabilityKind::ColorTemperature)
-        );
-        assert!(seed_capability_for_cluster(0xFFFF).is_none());
-    }
-
-    #[test]
-    fn decodes_standard_zcl_reports_into_platform_values() {
-        let temperature = decode_attribute_report(
-            0x0402,
-            0x0000,
-            &core::types::Type::Int16(core::types::Int16::new(2_210)),
-        )
-        .expect("temperature report");
-        assert_eq!(temperature.kind, CapabilityKind::Temperature);
-        assert_eq!(temperature.value, CapabilityValue::Number(22.1));
-
-        let humidity = decode_attribute_report(
-            0x0405,
-            0x0000,
-            &core::types::Type::Uint16(core::types::Uint16::new(6_725)),
-        )
-        .expect("humidity report");
-        assert_eq!(humidity.value, CapabilityValue::Number(67.25));
-
-        let battery = decode_attribute_report(
-            0x0001,
-            0x0021,
-            &core::types::Type::Uint8(core::types::Uint8::new(171)),
-        )
-        .expect("battery report");
-        assert_eq!(battery.value, CapabilityValue::Number(85.5));
-
-        let color_temperature = decode_attribute_report(
-            0x0300,
-            0x0007,
-            &core::types::Type::Uint16(core::types::Uint16::new(370)),
-        )
-        .expect("color temperature report");
-        assert_eq!(color_temperature.kind, CapabilityKind::ColorTemperature);
-        assert_eq!(color_temperature.value, CapabilityValue::Number(370.0));
-        assert_eq!(color_temperature.unit.as_deref(), Some("mired"));
-        assert!(color_temperature.writable);
-    }
-
-    #[test]
     fn validates_native_color_temperature_commands() {
         assert_eq!(
             color_temperature_mireds(&CapabilityValue::Number(250.0)).map(u16::from),
@@ -1479,28 +1238,6 @@ mod tests {
         );
         assert!(color_temperature_mireds(&CapabilityValue::Number(152.0)).is_err());
         assert!(color_temperature_mireds(&CapabilityValue::Boolean(true)).is_err());
-    }
-
-    #[test]
-    fn normalises_aqara_battery_voltage_to_percentage() {
-        let battery = decode_attribute_report_with_quirk(
-            0x0001,
-            0x0020,
-            &core::types::Type::Uint8(core::types::Uint8::new(29)),
-            Some(ZigbeeQuirk::Aqara),
-        )
-        .expect("Aqara battery voltage");
-        assert_eq!(battery.kind, CapabilityKind::Battery);
-        assert_eq!(battery.value, CapabilityValue::Number(67.0));
-        assert!(
-            decode_attribute_report_with_quirk(
-                0x0001,
-                0x0020,
-                &core::types::Type::Uint8(core::types::Uint8::new(29)),
-                None,
-            )
-            .is_none()
-        );
     }
 
     #[tokio::test]
