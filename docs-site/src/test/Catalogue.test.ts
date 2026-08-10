@@ -26,7 +26,7 @@ describe("integration catalogue", () => {
     expect(integrationCatalogue.find(({ domain }) => domain === "leviton_z_wave")?.level).toBe(
       "protocol",
     );
-    expect(integrationCatalogue.find(({ domain }) => domain === "openweathermap")?.level).toBe(
+    expect(integrationCatalogue.find(({ domain }) => domain === "tuya")?.level).toBe(
       "unsupported",
     );
   });

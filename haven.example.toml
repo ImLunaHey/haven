@@ -49,7 +49,10 @@ poll_seconds = 60
 # uptime_kuma, emby, seerr, ombi, paperless_ngx, volumio, owntone, plex,
 # uptime_robot, prometheus, influxdb, sentry, cloudflare, tailscale, opnsense,
 # syncthing and qbittorrent. GitHub/GitLab targets use the complete repository
-# API URL.
+# API URL. Weather/data kinds also use a complete location-specific endpoint:
+# met_no, openweathermap, accuweather, tomorrowio, weatherflow, nws,
+# buienradar, meteo_france, aemet, smhi, ipma, waqi, airnow, openuv and
+# forecast_solar.
 
 [notifications.brrr]
 # Optional native Apple push delivery. Copy only the webhook key from the brrr app;

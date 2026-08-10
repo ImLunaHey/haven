@@ -194,6 +194,49 @@ fn request(
             ResponseFormat::Json
         }
         Qbittorrent => unreachable!("qBittorrent uses its authenticated two-step poll"),
+        MetNo | Nws => {
+            request = request.header("User-Agent", "Haven/0.1 home-automation");
+            ResponseFormat::Json
+        }
+        Openweathermap => {
+            url.query_pairs_mut()
+                .append_pair("appid", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Accuweather | Tomorrowio => {
+            url.query_pairs_mut()
+                .append_pair("apikey", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Weatherflow | Waqi => {
+            url.query_pairs_mut()
+                .append_pair("token", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        MeteoFrance => {
+            request = request.bearer_auth(required_token(target)?);
+            ResponseFormat::Json
+        }
+        Aemet => {
+            url.query_pairs_mut()
+                .append_pair("api_key", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Airnow => {
+            url.query_pairs_mut()
+                .append_pair("API_KEY", required_token(target)?);
+            request = client.get(url);
+            ResponseFormat::Json
+        }
+        Openuv => {
+            request = request.header("x-access-token", required_token(target)?);
+            ResponseFormat::Json
+        }
+        Buienradar | Smhi | Ipma | ForecastSolar => ResponseFormat::Json,
     };
     Ok((request, format))
 }
@@ -230,6 +273,8 @@ fn path(kind: ServiceKind) -> &'static str {
         Opnsense => "api/core/system/status",
         Syncthing => "rest/system/status",
         Qbittorrent => "api/v2/app/version",
+        MetNo | Openweathermap | Accuweather | Tomorrowio | Weatherflow | Nws | Buienradar
+        | MeteoFrance | Aemet | Smhi | Ipma | Waqi | Airnow | Openuv | ForecastSolar => "",
     }
 }
 
@@ -561,6 +606,203 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
             );
         }
         Qbittorrent => {}
+        MetNo => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                (
+                    "/properties/timeseries/0/data/instant/details/air_temperature",
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                ),
+                (
+                    "/properties/timeseries/0/data/instant/details/relative_humidity",
+                    CapabilityKind::Humidity,
+                    Some("%"),
+                ),
+                (
+                    "/properties/timeseries/0/data/instant/details/air_pressure_at_sea_level",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                (
+                    "/properties/timeseries/0/data/instant/details/wind_speed",
+                    CapabilityKind::WindSpeed,
+                    Some("m/s"),
+                ),
+            ],
+        ),
+        Openweathermap => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                ("/main/temp", CapabilityKind::Temperature, Some("K")),
+                ("/main/humidity", CapabilityKind::Humidity, Some("%")),
+                (
+                    "/main/pressure",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                ("/wind/speed", CapabilityKind::WindSpeed, Some("m/s")),
+            ],
+        ),
+        Accuweather => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                (
+                    "/0/Temperature/Metric/Value",
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                ),
+                ("/0/RelativeHumidity", CapabilityKind::Humidity, Some("%")),
+                (
+                    "/0/Pressure/Metric/Value",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                (
+                    "/0/Wind/Speed/Metric/Value",
+                    CapabilityKind::WindSpeed,
+                    Some("km/h"),
+                ),
+            ],
+        ),
+        Tomorrowio => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                (
+                    "/data/values/temperature",
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                ),
+                ("/data/values/humidity", CapabilityKind::Humidity, Some("%")),
+                (
+                    "/data/values/pressureSeaLevel",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                (
+                    "/data/values/windSpeed",
+                    CapabilityKind::WindSpeed,
+                    Some("m/s"),
+                ),
+            ],
+        ),
+        Weatherflow => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                (
+                    "/obs/0/air_temperature",
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                ),
+                (
+                    "/obs/0/relative_humidity",
+                    CapabilityKind::Humidity,
+                    Some("%"),
+                ),
+                (
+                    "/obs/0/station_pressure",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                ("/obs/0/wind_avg", CapabilityKind::WindSpeed, Some("m/s")),
+            ],
+        ),
+        Nws => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                (
+                    "/properties/temperature/value",
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                ),
+                (
+                    "/properties/relativeHumidity/value",
+                    CapabilityKind::Humidity,
+                    Some("%"),
+                ),
+                (
+                    "/properties/barometricPressure/value",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("Pa"),
+                ),
+                (
+                    "/properties/windSpeed/value",
+                    CapabilityKind::WindSpeed,
+                    Some("km/h"),
+                ),
+            ],
+        ),
+        Buienradar => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                (
+                    "/actual/stationmeasurements/0/temperature",
+                    CapabilityKind::Temperature,
+                    Some("°C"),
+                ),
+                (
+                    "/actual/stationmeasurements/0/humidity",
+                    CapabilityKind::Humidity,
+                    Some("%"),
+                ),
+                (
+                    "/actual/stationmeasurements/0/airpressure",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                (
+                    "/actual/stationmeasurements/0/windspeed",
+                    CapabilityKind::WindSpeed,
+                    Some("m/s"),
+                ),
+            ],
+        ),
+        MeteoFrance | Aemet | Smhi | Ipma => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                ("/temperature", CapabilityKind::Temperature, Some("°C")),
+                ("/humidity", CapabilityKind::Humidity, Some("%")),
+                (
+                    "/pressure",
+                    CapabilityKind::AtmosphericPressure,
+                    Some("hPa"),
+                ),
+                ("/wind_speed", CapabilityKind::WindSpeed, Some("m/s")),
+            ],
+        ),
+        Waqi => parse_weather_values(
+            &mut result,
+            value,
+            &[
+                ("/data/aqi", CapabilityKind::Aqi, None),
+                ("/data/iaqi/pm25/v", CapabilityKind::Pm25, Some("µg/m³")),
+                ("/data/iaqi/pm10/v", CapabilityKind::Pm10, Some("µg/m³")),
+            ],
+        ),
+        Airnow => {
+            parse_weather_values(&mut result, value, &[("/0/AQI", CapabilityKind::Aqi, None)])
+        }
+        Openuv => parse_weather_values(
+            &mut result,
+            value,
+            &[("/result/uv", CapabilityKind::UvIndex, None)],
+        ),
+        ForecastSolar => {
+            if let Some(watts) = first_object_number(value.pointer("/result/watts")) {
+                result.push(number(CapabilityKind::Power, watts, Some("W")));
+            }
+            if let Some(watt_hours) = first_object_number(value.pointer("/result/watt_hours_day")) {
+                result.push(number(CapabilityKind::Energy, watt_hours, Some("Wh")));
+            }
+        }
     }
     result
 }
@@ -603,6 +845,18 @@ fn parse_plex(body: &str) -> Vec<ObservedCapability> {
         }
     }
     result
+}
+
+fn parse_weather_values(
+    output: &mut Vec<ObservedCapability>,
+    value: &Value,
+    fields: &[(&str, CapabilityKind, Option<&str>)],
+) {
+    for (pointer, kind, unit) in fields {
+        if let Some(value) = value.pointer(pointer).and_then(json_number) {
+            output.push(number(kind.clone(), value, *unit));
+        }
+    }
 }
 
 async fn poll_qbittorrent(client: &Client, target: &ServiceTargetConfig) -> Result<ServiceSample> {
@@ -692,6 +946,10 @@ fn json_number(value: &Value) -> Option<f64> {
         .filter(|value| value.is_finite())
 }
 
+fn first_object_number(value: Option<&Value>) -> Option<f64> {
+    value?.as_object()?.values().find_map(json_number)
+}
+
 fn boolean(kind: CapabilityKind, value: bool) -> ObservedCapability {
     ObservedCapability {
         kind,
@@ -757,6 +1015,21 @@ pub fn domain(kind: ServiceKind) -> &'static str {
         Opnsense => "opnsense",
         Syncthing => "syncthing",
         Qbittorrent => "qbittorrent",
+        MetNo => "met",
+        Openweathermap => "openweathermap",
+        Accuweather => "accuweather",
+        Tomorrowio => "tomorrowio",
+        Weatherflow => "weatherflow",
+        Nws => "nws",
+        Buienradar => "buienradar",
+        MeteoFrance => "meteo_france",
+        Aemet => "aemet",
+        Smhi => "smhi",
+        Ipma => "ipma",
+        Waqi => "waqi",
+        Airnow => "airnow",
+        Openuv => "openuv",
+        ForecastSolar => "forecast_solar",
     }
 }
 
@@ -793,6 +1066,21 @@ fn manufacturer(kind: ServiceKind) -> &'static str {
         Opnsense => "OPNsense",
         Syncthing => "Syncthing",
         Qbittorrent => "qBittorrent",
+        MetNo => "MET Norway",
+        Openweathermap => "OpenWeather",
+        Accuweather => "AccuWeather",
+        Tomorrowio => "Tomorrow.io",
+        Weatherflow => "WeatherFlow",
+        Nws => "National Weather Service",
+        Buienradar => "Buienradar",
+        MeteoFrance => "Météo-France",
+        Aemet => "AEMET",
+        Smhi => "SMHI",
+        Ipma => "IPMA",
+        Waqi => "WAQI",
+        Airnow => "AirNow",
+        Openuv => "OpenUV",
+        ForecastSolar => "Forecast.Solar",
     }
 }
 
@@ -823,6 +1111,11 @@ fn model(kind: ServiceKind) -> &'static str {
         Opnsense => "Network firewall",
         Syncthing => "File synchronisation",
         Qbittorrent => "Torrent downloader",
+        MetNo | Openweathermap | Accuweather | Tomorrowio | Weatherflow | Nws | Buienradar
+        | MeteoFrance | Aemet | Smhi | Ipma => "Weather service",
+        Waqi | Airnow => "Air-quality service",
+        Openuv => "UV forecast service",
+        ForecastSolar => "Solar forecast service",
     }
 }
 
@@ -877,6 +1170,21 @@ mod tests {
             ServiceKind::Tailscale,
             ServiceKind::Opnsense,
             ServiceKind::Syncthing,
+            ServiceKind::MetNo,
+            ServiceKind::Openweathermap,
+            ServiceKind::Accuweather,
+            ServiceKind::Tomorrowio,
+            ServiceKind::Weatherflow,
+            ServiceKind::Nws,
+            ServiceKind::Buienradar,
+            ServiceKind::MeteoFrance,
+            ServiceKind::Aemet,
+            ServiceKind::Smhi,
+            ServiceKind::Ipma,
+            ServiceKind::Waqi,
+            ServiceKind::Airnow,
+            ServiceKind::Openuv,
+            ServiceKind::ForecastSolar,
         ] {
             let (request, _) = request(&client, &target(kind)).unwrap();
             let request = request.build().unwrap();
@@ -907,6 +1215,11 @@ mod tests {
         assert_eq!(metrics.len(), 3);
         let plex = parse_plex(r#"<MediaContainer version="1.41.3" claimed="1"/>"#);
         assert_eq!(plex.len(), 3);
+        let met = parse_json(
+            ServiceKind::MetNo,
+            &serde_json::json!({"properties":{"timeseries":[{"data":{"instant":{"details":{"air_temperature":12.5,"relative_humidity":70.0,"air_pressure_at_sea_level":1012.0,"wind_speed":2.3}}}}]}}),
+        );
+        assert_eq!(met.len(), 5);
     }
 
     #[tokio::test]

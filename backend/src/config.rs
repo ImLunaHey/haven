@@ -118,6 +118,21 @@ pub enum ServiceKind {
     Opnsense,
     Syncthing,
     Qbittorrent,
+    MetNo,
+    Openweathermap,
+    Accuweather,
+    Tomorrowio,
+    Weatherflow,
+    Nws,
+    Buienradar,
+    MeteoFrance,
+    Aemet,
+    Smhi,
+    Ipma,
+    Waqi,
+    Airnow,
+    Openuv,
+    ForecastSolar,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -1149,7 +1164,16 @@ impl Config {
                     | ServiceKind::Sentry
                     | ServiceKind::Cloudflare
                     | ServiceKind::Tailscale
-                    | ServiceKind::Syncthing => has_token,
+                    | ServiceKind::Syncthing
+                    | ServiceKind::Openweathermap
+                    | ServiceKind::Accuweather
+                    | ServiceKind::Tomorrowio
+                    | ServiceKind::Weatherflow
+                    | ServiceKind::MeteoFrance
+                    | ServiceKind::Aemet
+                    | ServiceKind::Waqi
+                    | ServiceKind::Airnow
+                    | ServiceKind::Openuv => has_token,
                     ServiceKind::Adguard | ServiceKind::Opnsense | ServiceKind::Qbittorrent => {
                         has_credentials
                     }
@@ -1164,7 +1188,13 @@ impl Config {
                     | ServiceKind::Volumio
                     | ServiceKind::Owntone
                     | ServiceKind::Prometheus
-                    | ServiceKind::Influxdb => true,
+                    | ServiceKind::Influxdb
+                    | ServiceKind::MetNo
+                    | ServiceKind::Nws
+                    | ServiceKind::Buienradar
+                    | ServiceKind::Smhi
+                    | ServiceKind::Ipma
+                    | ServiceKind::ForecastSolar => true,
                 };
                 anyhow::ensure!(
                     authenticated,

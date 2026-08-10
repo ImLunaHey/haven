@@ -414,6 +414,81 @@ export const supportOverrides = {
     summary: "Native Web API login retains its session and publishes application version and connectivity.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  met: {
+    level: "supported",
+    summary: "Direct compact-forecast polling publishes temperature, humidity, pressure and wind state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  openweathermap: {
+    level: "supported",
+    summary: "Direct API-key polling publishes temperature, humidity, pressure and wind state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  accuweather: {
+    level: "supported",
+    summary: "Direct API-key polling publishes metric temperature, humidity, pressure and wind state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  tomorrowio: {
+    level: "supported",
+    summary: "Direct API-key polling publishes realtime temperature, humidity, pressure and wind state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  weatherflow: {
+    level: "supported",
+    summary: "Direct token-authenticated observation polling publishes station climate and wind state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  nws: {
+    level: "supported",
+    summary: "Direct NWS observation polling publishes climate and wind state with the required client identity.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  buienradar: {
+    level: "supported",
+    summary: "Direct station-feed polling publishes temperature, humidity, pressure and wind state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  meteo_france: {
+    level: "supported",
+    summary: "Direct bearer-authenticated polling projects climate values into typed state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  aemet: {
+    level: "supported",
+    summary: "Direct API-key polling projects climate values into typed state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  smhi: {
+    level: "supported",
+    summary: "Direct public-endpoint polling projects climate values into typed state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  ipma: {
+    level: "supported",
+    summary: "Direct public-endpoint polling projects climate values into typed state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  waqi: {
+    level: "supported",
+    summary: "Direct token-authenticated polling publishes AQI, PM2.5 and PM10 state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  airnow: {
+    level: "supported",
+    summary: "Direct API-key polling publishes official AQI state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  openuv: {
+    level: "supported",
+    summary: "Direct token-authenticated polling publishes UV-index state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  forecast_solar: {
+    level: "supported",
+    summary: "Direct forecast polling publishes expected solar power and energy state.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   jellyfin: {
     level: "supported",
     summary:
