@@ -1,5 +1,41 @@
 use crate::*;
 
+pub(crate) async fn set_mode(
+    State(s): State<AppState>,
+    Json(command): Json<ModeCommand>,
+) -> Result<Json<HouseholdContext>, StatusCode> {
+    let minutes = command.duration_minutes.unwrap_or(match command.mode {
+        HouseholdMode::Holiday => 10_080,
+        _ => 120,
+    });
+    if !(1..=43_200).contains(&minutes) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let current = s.context.read().await.clone();
+    transition_mode(
+        &s,
+        command.mode,
+        "You set a temporary household mode.".into(),
+        Some(Utc::now() + Duration::minutes(minutes)),
+        current.occupied_rooms,
+        current.people,
+    )
+    .await;
+    Ok(Json(s.context.read().await.clone()))
+}
+pub(crate) async fn read_notification(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, StatusCode> {
+    let mut items = s.notifications.write().await;
+    let item = items
+        .iter_mut()
+        .find(|n| n.id == id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    item.read = true;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub(crate) async fn notifications(State(s): State<AppState>) -> Json<Vec<Notification>> {
     Json(s.notifications.read().await.iter().cloned().collect())
 }

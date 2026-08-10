@@ -22,8 +22,8 @@ use crate::{
     },
     household_api::{
         activity, calendar, context, conversation, create_calendar_event, create_todo,
-        delete_calendar_event, delete_todo, notifications, schedules, todos, update_calendar_event,
-        update_todo, weather,
+        delete_calendar_event, delete_todo, notifications, read_notification, schedules, set_mode,
+        todos, update_calendar_event, update_todo, weather,
     },
     integration_discovery_api::{claim_discovered_device, discovered_devices},
     media_api::{
