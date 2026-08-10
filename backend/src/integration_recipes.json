@@ -2509,6 +2509,421 @@
           "name": "Tailwind"
         }
       ]
+    },
+    {
+      "model": "Local device API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "tapsaff",
+          "name": "Taps Aff"
+        },
+        {
+          "domain": "tcp",
+          "name": "TCP"
+        },
+        {
+          "domain": "technove",
+          "name": "TechnoVE"
+        },
+        {
+          "domain": "ted5000",
+          "name": "The Energy Detective TED5000"
+        },
+        {
+          "domain": "teleinfo",
+          "name": "Teleinfo"
+        },
+        {
+          "domain": "telnet",
+          "name": "Telnet"
+        },
+        {
+          "domain": "teltonika",
+          "name": "Teltonika"
+        },
+        {
+          "domain": "temper",
+          "name": "TEMPer"
+        },
+        {
+          "domain": "thinkingcleaner",
+          "name": "Thinking Cleaner"
+        },
+        {
+          "domain": "thomson",
+          "name": "Thomson"
+        },
+        {
+          "domain": "tilt_pi",
+          "name": "Tilt Pi"
+        },
+        {
+          "domain": "tmb",
+          "name": "Transports Metropolitans de Barcelona"
+        },
+        {
+          "domain": "tolo",
+          "name": "TOLO Sauna"
+        },
+        {
+          "domain": "tomato",
+          "name": "Tomato"
+        },
+        {
+          "domain": "touchline",
+          "name": "Roth Touchline"
+        },
+        {
+          "domain": "tplink",
+          "name": "TP-Link Smart Home"
+        },
+        {
+          "domain": "tplink_omada",
+          "name": "TP-Link Omada"
+        },
+        {
+          "domain": "tradfri",
+          "name": "IKEA TRÅDFRI"
+        },
+        {
+          "domain": "twinkly",
+          "name": "Twinkly"
+        },
+        {
+          "domain": "ubus",
+          "name": "OpenWrt (ubus)"
+        },
+        {
+          "domain": "unifi_direct",
+          "name": "UniFi AP"
+        },
+        {
+          "domain": "upc_connect",
+          "name": "UPC Connect Box"
+        },
+        {
+          "domain": "upnp",
+          "name": "UPnP/IGD"
+        },
+        {
+          "domain": "uvc",
+          "name": "Ubiquiti UniFi Video"
+        },
+        {
+          "domain": "v2c",
+          "name": "V2C"
+        },
+        {
+          "domain": "vallox",
+          "name": "Vallox"
+        },
+        {
+          "domain": "velux",
+          "name": "Velux"
+        },
+        {
+          "domain": "venstar",
+          "name": "Venstar"
+        },
+        {
+          "domain": "vera",
+          "name": "Vera"
+        },
+        {
+          "domain": "versasense",
+          "name": "VersaSense"
+        },
+        {
+          "domain": "vilfo",
+          "name": "Vilfo Router"
+        },
+        {
+          "domain": "vivotek",
+          "name": "VIVOTEK"
+        },
+        {
+          "domain": "vizio",
+          "name": "VIZIO SmartCast"
+        },
+        {
+          "domain": "vlc_telnet",
+          "name": "VLC media player via Telnet"
+        },
+        {
+          "domain": "vodafone_station",
+          "name": "Vodafone Station"
+        },
+        {
+          "domain": "volkszaehler",
+          "name": "Volkszaehler"
+        },
+        {
+          "domain": "wattwaechter",
+          "name": "WattWächter Plus"
+        },
+        {
+          "domain": "webmin",
+          "name": "Webmin"
+        },
+        {
+          "domain": "wilight",
+          "name": "WiLight"
+        },
+        {
+          "domain": "wmspro",
+          "name": "WMS WebControl pro"
+        },
+        {
+          "domain": "worxlandroid",
+          "name": "Worx Landroid"
+        },
+        {
+          "domain": "ws66i",
+          "name": "Soundavo WS66i 6-Zone Amplifier"
+        },
+        {
+          "domain": "x10",
+          "name": "Heyu X10"
+        },
+        {
+          "domain": "xeoma",
+          "name": "Xeoma"
+        },
+        {
+          "domain": "xiaomi",
+          "name": "Xiaomi"
+        },
+        {
+          "domain": "xiaomi_miio",
+          "name": "Xiaomi Home"
+        },
+        {
+          "domain": "xs1",
+          "name": "EZcontrol XS1"
+        },
+        {
+          "domain": "yamaha",
+          "name": "Yamaha Network Receivers"
+        },
+        {
+          "domain": "yardian",
+          "name": "Yardian"
+        },
+        {
+          "domain": "yeelightsunflower",
+          "name": "Yeelight Sunflower"
+        },
+        {
+          "domain": "yi",
+          "name": "Yi Home Cameras"
+        },
+        {
+          "domain": "zabbix",
+          "name": "Zabbix"
+        },
+        {
+          "domain": "zerproc",
+          "name": "Zerproc"
+        },
+        {
+          "domain": "zeversolar",
+          "name": "Zeversolar"
+        },
+        {
+          "domain": "ziggo_mediabox_xl",
+          "name": "Ziggo Mediabox XL"
+        },
+        {
+          "domain": "zoneminder",
+          "name": "ZoneMinder"
+        }
+      ]
+    },
+    {
+      "model": "Cloud push API",
+      "delivery": "webhook",
+      "auth": { "type": "none" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "abode",
+          "name": "Abode"
+        },
+        {
+          "domain": "airzone_cloud",
+          "name": "Airzone Cloud"
+        },
+        {
+          "domain": "amazon_polly",
+          "name": "Amazon Polly"
+        },
+        {
+          "domain": "anova",
+          "name": "Anova"
+        },
+        {
+          "domain": "aprs",
+          "name": "APRS"
+        },
+        {
+          "domain": "august",
+          "name": "August"
+        },
+        {
+          "domain": "aws",
+          "name": "Amazon Web Services (AWS)"
+        },
+        {
+          "domain": "azure_data_explorer",
+          "name": "Azure Data Explorer"
+        },
+        {
+          "domain": "azure_event_hub",
+          "name": "Azure Event Hub"
+        },
+        {
+          "domain": "azure_service_bus",
+          "name": "Azure Service Bus"
+        },
+        {
+          "domain": "backblaze_b2",
+          "name": "Backblaze B2"
+        },
+        {
+          "domain": "baidu",
+          "name": "Baidu"
+        },
+        {
+          "domain": "blue_current",
+          "name": "Blue Current"
+        },
+        {
+          "domain": "chacon_dio",
+          "name": "Chacon DiO"
+        },
+        {
+          "domain": "cisco_webex_teams",
+          "name": "Cisco Webex Teams"
+        },
+        {
+          "domain": "clickatell",
+          "name": "Clickatell"
+        },
+        {
+          "domain": "clicksend_tts",
+          "name": "ClickSend TTS"
+        },
+        {
+          "domain": "cloudflare_r2",
+          "name": "Cloudflare R2"
+        },
+        {
+          "domain": "crownstone",
+          "name": "Crownstone"
+        },
+        {
+          "domain": "cync",
+          "name": "Cync"
+        },
+        {
+          "domain": "dialogflow",
+          "name": "Dialogflow"
+        },
+        {
+          "domain": "econet",
+          "name": "Rheem EcoNet Products"
+        },
+        {
+          "domain": "ecovacs",
+          "name": "Ecovacs"
+        },
+        {
+          "domain": "energyid",
+          "name": "EnergyID"
+        },
+        {
+          "domain": "facebook",
+          "name": "Facebook Messenger"
+        },
+        {
+          "domain": "flock",
+          "name": "Flock"
+        },
+        {
+          "domain": "foursquare",
+          "name": "Foursquare"
+        },
+        {
+          "domain": "free_mobile",
+          "name": "Free Mobile"
+        },
+        {
+          "domain": "freedns",
+          "name": "FreeDNS"
+        },
+        {
+          "domain": "gentex_homelink",
+          "name": "HomeLink"
+        },
+        {
+          "domain": "geofency",
+          "name": "Geofency"
+        },
+        {
+          "domain": "google_cloud",
+          "name": "Google Cloud"
+        },
+        {
+          "domain": "google_pubsub",
+          "name": "Google Pub/Sub"
+        },
+        {
+          "domain": "google_translate",
+          "name": "Google Translate text-to-speech"
+        },
+        {
+          "domain": "gpslogger",
+          "name": "GPSLogger"
+        },
+        {
+          "domain": "home_connect",
+          "name": "Home Connect"
+        },
+        {
+          "domain": "homematicip_cloud",
+          "name": "HomematicIP Cloud"
+        },
+        {
+          "domain": "html5",
+          "name": "HTML5 Push Notifications"
+        },
+        {
+          "domain": "idrive_e2",
+          "name": "IDrive e2"
+        },
+        {
+          "domain": "ifttt",
+          "name": "IFTTT"
+        },
+        {
+          "domain": "imap",
+          "name": "IMAP"
+        },
+        {
+          "domain": "intesishome",
+          "name": "IntesisHome"
+        },
+        {
+          "domain": "ios",
+          "name": "Home Assistant iOS"
+        },
+        {
+          "domain": "knocki",
+          "name": "Knocki"
+        }
+      ]
     }
   ]
 }

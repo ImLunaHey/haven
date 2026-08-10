@@ -2328,6 +2328,35 @@ password = "secret""#,
         )
         .expect("valid recipe service config");
         assert!(recipe.validate(Path::new("test.toml")).is_ok());
+
+        let webhook: Config = toml::from_str(
+            r#"[services]
+enabled = true
+
+[[services.recipe_targets]]
+id = "abode"
+name = "Abode"
+domain = "abode"
+webhook_secret = "sixteen-byte-secret""#,
+        )
+        .expect("valid webhook recipe config");
+        assert!(webhook.validate(Path::new("test.toml")).is_ok());
+
+        let missing_webhook_secret: Config = toml::from_str(
+            r#"[services]
+enabled = true
+
+[[services.recipe_targets]]
+id = "abode"
+name = "Abode"
+domain = "abode""#,
+        )
+        .expect("valid TOML shape");
+        assert!(
+            missing_webhook_secret
+                .validate(Path::new("test.toml"))
+                .is_err()
+        );
     }
 
     #[test]

@@ -12625,4 +12625,17 @@ mod tests {
                 .contains("private_key_material")
         );
     }
+
+    #[test]
+    fn webhook_secret_comparison_uses_full_digest() {
+        assert!(constant_time_secret_eq(
+            "sixteen-byte-secret",
+            "sixteen-byte-secret"
+        ));
+        assert!(!constant_time_secret_eq(
+            "sixteen-byte-secret",
+            "sixteen-byte-secreu"
+        ));
+        assert!(!constant_time_secret_eq("short", "sixteen-byte-secret"));
+    }
 }

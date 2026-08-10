@@ -441,6 +441,26 @@ mod tests {
         assert_eq!(text.pointer("/power").unwrap(), "42");
     }
 
+    #[test]
+    fn webhook_payload_uses_the_same_typed_pipeline() {
+        let mut target = target();
+        target.domain = "abode".into();
+        target.base_url.clear();
+        target.webhook_secret = "sixteen-byte-secret".into();
+        let sample = webhook(
+            &target,
+            &serde_json::json!({"temperature": 21.5, "battery_percent": 90}),
+        )
+        .unwrap();
+        assert_eq!(sample.protocol, "abode");
+        assert!(
+            sample
+                .observations
+                .iter()
+                .any(|value| value.kind == crate::domain::CapabilityKind::Temperature)
+        );
+    }
+
     #[tokio::test]
     async fn transmission_session_challenge_is_retried() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
