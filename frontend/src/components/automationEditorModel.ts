@@ -29,6 +29,8 @@ export type AutomationActionDraft = {
   elseSceneId: string;
 };
 
+export type HouseholdMode = "home" | "away" | "night" | "holiday";
+
 export function initialControlValue(capability?: Pick<Capability, "value" | "options">): Value {
   if (!capability) return true;
   if (Array.isArray(capability.value)) {

@@ -17,9 +17,16 @@ import { useUpdateAutomation } from "../queries/useUpdateAutomation";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
 import { useMediaQuery } from "../queries/useMediaQuery";
 import AutomationActionsFields from "./AutomationActionsFields";
+import AutomationConditionFields, {
+  type ConditionOperator,
+  type ConditionType,
+} from "./AutomationConditionFields";
+import AutomationReliabilityFields from "./AutomationReliabilityFields";
+import AutomationTriggerFields from "./AutomationTriggerFields";
 import {
   initialControlValue,
   type AutomationActionDraft,
+  type HouseholdMode,
 } from "./automationEditorModel";
 
 export default function AutomationEditor({
@@ -75,9 +82,7 @@ export default function AutomationEditor({
   const [time, setTime] = useState(
     existingTrigger?.type === "time" ? existingTrigger.time : "22:30",
   );
-  const [triggerMode, setTriggerMode] = useState<
-    "home" | "away" | "night" | "holiday"
-  >(
+  const [triggerMode, setTriggerMode] = useState<HouseholdMode>(
     existingTrigger?.type === "household_mode_changed"
       ? existingTrigger.mode
       : "away",
@@ -100,9 +105,9 @@ export default function AutomationEditor({
   const [days, setDays] = useState(
     existingTrigger?.type === "time" ? existingTrigger.days : [],
   );
-  const [conditionType, setConditionType] = useState<
-    AutomationCondition["type"] | "none"
-  >(automation?.conditions?.[0]?.type ?? "none");
+  const [conditionType, setConditionType] = useState<ConditionType>(
+    automation?.conditions?.[0]?.type ?? "none",
+  );
   const existingCondition = automation?.conditions?.[0];
   const [conditionCapability, setConditionCapability] = useState(
     existingCondition?.type === "comparison"
@@ -130,9 +135,7 @@ export default function AutomationEditor({
       ? existingCondition.value
       : 20,
   );
-  const [conditionOperator, setConditionOperator] = useState<
-    "equal" | "not_equal" | "greater_than" | "less_than"
-  >(
+  const [conditionOperator, setConditionOperator] = useState<ConditionOperator>(
     existingCondition?.type === "comparison" ||
       existingCondition?.type === "capability_comparison"
       ? existingCondition.operator
@@ -148,9 +151,7 @@ export default function AutomationEditor({
       ? existingCondition.occupied
       : true,
   );
-  const [conditionMode, setConditionMode] = useState<
-    "home" | "away" | "night" | "holiday"
-  >(
+  const [conditionMode, setConditionMode] = useState<HouseholdMode>(
     existingCondition?.type === "household_mode"
       ? existingCondition.mode
       : "home",
@@ -405,181 +406,83 @@ export default function AutomationEditor({
         Name
         <input value={name} onChange={(event) => setName(event.target.value)} />
       </label>
-      <div className="rule-line">
-        <strong>WHEN</strong>
-        <select aria-label="Trigger type" value={triggerType} onChange={(event) => chooseTriggerType(event.target.value as AutomationTrigger["type"])}>
-          <option value="numeric_above">a value rises above</option>
-          <option value="numeric_below">a value falls below</option>
-          <option value="capability_changed">a value changes</option>
-          <option value="boolean_became_true">something becomes active</option>
-          <option value="boolean_became_false">something becomes inactive</option>
-          <option value="event_received">a device event is received</option>
-          <option value="time">it is a scheduled time</option>
-          <option value="household_mode_changed">the household mode changes</option>
-          <option value="camera_event">a camera reports activity</option>
-          <option value="media_playback">Jellyfin playback changes</option>
-          <option value="manual">I run it manually</option>
-        </select>
-        {triggerType === "time" ? (
-          <div className="rule-stack">
-            <input aria-label="Scheduled time" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-            <div className="weekday-picker" aria-label="Scheduled days">
-              {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => (
-                <button
-                  type="button"
-                  className={days.includes(day) ? "selected" : ""}
-                  aria-pressed={days.includes(day)}
-                  onClick={() => setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day])}
-                  key={day}
-                >{day.slice(0, 1).toUpperCase()}</button>
-              ))}
-            </div>
-          </div>
-        ) : triggerType === "household_mode_changed" ? (
-          <select aria-label="Trigger household mode" value={triggerMode} onChange={(event) => setTriggerMode(event.target.value as typeof triggerMode)}>
-            <option value="home">Home</option>
-            <option value="away">Away</option>
-            <option value="night">Night</option>
-            <option value="holiday">Holiday</option>
-          </select>
-        ) : triggerType === "camera_event" ? (
-          <div className="rule-stack">
-            <select aria-label="Trigger camera" value={triggerCamera} onChange={(event) => setTriggerCamera(event.target.value)}>
-              <option value="">Any camera</option>
-              {(cameras.data ?? []).map((camera) => <option value={camera.id} key={camera.id}>{camera.name}</option>)}
-            </select>
-            <select aria-label="Camera event type" value={cameraEventKind} onChange={(event) => setCameraEventKind(event.target.value as CameraEventKind)}>
-              <option value="smart_detection">detects an object or sound</option>
-              <option value="motion">detects motion</option>
-              <option value="doorbell">doorbell rings</option>
-              <option value="camera_connected">comes online</option>
-              <option value="camera_disconnected">goes offline</option>
-            </select>
-            {cameraEventKind === "smart_detection" && <select aria-label="Camera detection" value={cameraDetection} onChange={(event) => setCameraDetection(event.target.value as CameraDetectionKind | "any")}>
-              <option value="any">anything recognised</option>
-              <option value="person">a person</option>
-              <option value="vehicle">a vehicle</option>
-              <option value="animal">an animal</option>
-              <option value="package">a package</option>
-              <option value="smoke_alarm">a smoke alarm</option>
-              <option value="carbon_monoxide_alarm">a carbon monoxide alarm</option>
-              <option value="baby_cry">a baby crying</option>
-            </select>}
-          </div>
-        ) : triggerType === "media_playback" ? (
-          <div className="rule-stack">
-            <select aria-label="Media player" value={mediaDevice} onChange={(event) => setMediaDevice(event.target.value)}>
-              <option value="">Any Jellyfin player</option>
-              {[...new Set((media.data?.sessions ?? []).map((session) => session.device_name))].map((device) => <option value={device} key={device}>{device}</option>)}
-            </select>
-            <select aria-label="Playback state" value={mediaState} onChange={(event) => setMediaState(event.target.value as MediaPlaybackState)}>
-              <option value="playing">starts playing</option>
-              <option value="paused">is paused</option>
-              <option value="stopped">stops playing</option>
-            </select>
-          </div>
-        ) : triggerType !== "manual" ? (
-          <>
-            <select value={triggerCapability} onChange={(event) => setTriggerCapability(event.target.value)}>
-              {(triggerType.startsWith("boolean") ? booleanSensors : triggerType === "capability_changed" ? sensors : triggerType === "event_received" ? eventSensors : numericSensors).map(({ room, device, capability }) => (
-                <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>
-              ))}
-            </select>
-            {triggerType.startsWith("numeric") && (
-              <input aria-label="Threshold" type="number" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
-            )}
-            {triggerType === "event_received" && (
-              <input
-                aria-label="Event value"
-                onChange={(event) => setEventValue(event.target.value)}
-                placeholder="any event"
-                value={eventValue}
-              />
-            )}
-          </>
-        ) : <span>from Haven</span>}
-      </div>
-      <div className="rule-line condition">
-        <strong>AND</strong>
-        <select aria-label="Condition type" value={conditionType} onChange={(event) => setConditionType(event.target.value as AutomationCondition["type"] | "none")}>
-          <option value="none">no extra condition</option>
-          <option value="comparison">a value meets a fixed level</option>
-          <option value="capability_comparison">one live value compares with another</option>
-          <option value="room_occupancy">a room is occupied</option>
-          <option value="time_range">it is within a time range</option>
-          <option value="household_mode">the household is home</option>
-          <option value="sun_below_horizon">the sun is below the horizon</option>
-        </select>
-        {conditionType === "comparison" && <>
-          <select value={conditionCapability} onChange={(event) => setConditionCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name}</option>)}</select>
-          <select aria-label="Condition operator" value={conditionOperator} onChange={(event) => setConditionOperator(event.target.value as typeof conditionOperator)}>
-            <option value="equal">equals</option>
-            <option value="not_equal">does not equal</option>
-            <option value="greater_than">is above</option>
-            <option value="less_than">is below</option>
-          </select>
-          <input aria-label="Condition value" type="number" value={conditionValue} onChange={(event) => setConditionValue(Number(event.target.value))} />
-        </>}
-        {conditionType === "capability_comparison" && <>
-          <select aria-label="Left comparison capability" value={conditionLeftCapability} onChange={(event) => setConditionLeftCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>
-          <select aria-label="Condition operator" value={conditionOperator} onChange={(event) => setConditionOperator(event.target.value as typeof conditionOperator)}>
-            <option value="greater_than">is higher than by at least</option>
-            <option value="less_than">is lower than by at least</option>
-            <option value="equal">is within</option>
-            <option value="not_equal">differs by more than</option>
-          </select>
-          <select aria-label="Right comparison capability" value={conditionRightCapability} onChange={(event) => setConditionRightCapability(event.target.value)}>{numericSensors.map(({ room, device, capability }) => <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>)}</select>
-          <input aria-label="Comparison margin" min="0" step="0.1" type="number" value={conditionMargin} onChange={(event) => setConditionMargin(Number(event.target.value))} />
-        </>}
-        {conditionType === "room_occupancy" && <><select value={conditionRoom} onChange={(event) => setConditionRoom(event.target.value)}>{data.home.rooms.map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}</select><select aria-label="Occupancy state" value={conditionOccupied ? "occupied" : "empty"} onChange={(event) => setConditionOccupied(event.target.value === "occupied")}><option value="occupied">is occupied</option><option value="empty">is empty</option></select></>}
-        {conditionType === "time_range" && <><input aria-label="Condition start" type="time" value={conditionStart} onChange={(event) => setConditionStart(event.target.value)} /><input aria-label="Condition end" type="time" value={conditionEnd} onChange={(event) => setConditionEnd(event.target.value)} /></>}
-        {conditionType === "household_mode" && <select aria-label="Household mode" value={conditionMode} onChange={(event) => setConditionMode(event.target.value as typeof conditionMode)}><option value="home">Home</option><option value="away">Away</option><option value="night">Night</option><option value="holiday">Holiday</option></select>}
-        {conditionType === "sun_below_horizon" && <><input aria-label="Sunset offset" type="number" min="-180" max="180" value={sunOffset} onChange={(event) => setSunOffset(Number(event.target.value))} /><span>minutes after sunset</span></>}
-      </div>
-      <div className="rule-line reliability">
-        <strong>BEHAVIOUR</strong>
-        <div className="reliability-grid">
-          {(triggerType.startsWith("numeric") || triggerType.startsWith("boolean")) && (
-            <label>
-              Confirm for
-              <span><input aria-label="Trigger confirmation seconds" type="number" min="0" max="86400" value={forSeconds} onChange={(event) => setForSeconds(Number(event.target.value))} /> seconds</span>
-            </label>
-          )}
-          {triggerType.startsWith("numeric") && (
-            <label>
-              Reset margin
-              <span><input aria-label="Trigger hysteresis" type="number" min="0" step="0.1" value={hysteresis} onChange={(event) => setHysteresis(Number(event.target.value))} /> from threshold</span>
-            </label>
-          )}
-          <label>
-            If already running
-            <select aria-label="Execution mode" value={executionMode} onChange={(event) => setExecutionMode(event.target.value as AutomationExecutionMode)}>
-              <option value="single">Ignore the new trigger</option>
-              <option value="restart">Restart with the latest trigger</option>
-              <option value="queued">Queue every trigger</option>
-            </select>
-          </label>
-          <label>
-            Stop after
-            <span><input aria-label="Maximum runtime seconds" type="number" min="1" max="86400" value={maxRuntimeSeconds} onChange={(event) => setMaxRuntimeSeconds(Number(event.target.value))} /> seconds</span>
-          </label>
-          <label>
-            Retry failed actions
-            <select aria-label="Retry attempts" value={retryAttempts} onChange={(event) => setRetryAttempts(Number(event.target.value))}>
-              <option value={0}>Never</option>
-              <option value={1}>Once</option>
-              <option value={2}>Twice</option>
-              <option value={3}>Three times</option>
-            </select>
-          </label>
-          {retryAttempts > 0 && (
-            <label>
-              Wait between retries
-              <span><input aria-label="Retry delay seconds" type="number" min="0" max="3600" value={retryDelaySeconds} onChange={(event) => setRetryDelaySeconds(Number(event.target.value))} /> seconds</span>
-            </label>
-          )}
-        </div>
-      </div>
+      <AutomationTriggerFields
+        booleanSensors={booleanSensors}
+        cameraDetection={cameraDetection}
+        cameraEventKind={cameraEventKind}
+        cameras={cameras.data ?? []}
+        days={days}
+        eventSensors={eventSensors}
+        eventValue={eventValue}
+        mediaDevice={mediaDevice}
+        mediaSessions={media.data?.sessions ?? []}
+        mediaState={mediaState}
+        numericSensors={numericSensors}
+        onCameraDetectionChange={setCameraDetection}
+        onCameraEventKindChange={setCameraEventKind}
+        onDaysChange={setDays}
+        onEventValueChange={setEventValue}
+        onMediaDeviceChange={setMediaDevice}
+        onMediaStateChange={setMediaState}
+        onThresholdChange={setThreshold}
+        onTimeChange={setTime}
+        onTriggerCameraChange={setTriggerCamera}
+        onTriggerCapabilityChange={setTriggerCapability}
+        onTriggerModeChange={setTriggerMode}
+        onTriggerTypeChange={chooseTriggerType}
+        sensors={sensors}
+        threshold={threshold}
+        time={time}
+        triggerCamera={triggerCamera}
+        triggerCapability={triggerCapability}
+        triggerMode={triggerMode}
+        triggerType={triggerType}
+      />
+      <AutomationConditionFields
+        conditionCapability={conditionCapability}
+        conditionEnd={conditionEnd}
+        conditionLeftCapability={conditionLeftCapability}
+        conditionMargin={conditionMargin}
+        conditionMode={conditionMode}
+        conditionOccupied={conditionOccupied}
+        conditionOperator={conditionOperator}
+        conditionRightCapability={conditionRightCapability}
+        conditionRoom={conditionRoom}
+        conditionStart={conditionStart}
+        conditionType={conditionType}
+        conditionValue={conditionValue}
+        numericSensors={numericSensors}
+        onConditionCapabilityChange={setConditionCapability}
+        onConditionEndChange={setConditionEnd}
+        onConditionLeftCapabilityChange={setConditionLeftCapability}
+        onConditionMarginChange={setConditionMargin}
+        onConditionModeChange={setConditionMode}
+        onConditionOccupiedChange={setConditionOccupied}
+        onConditionOperatorChange={setConditionOperator}
+        onConditionRightCapabilityChange={setConditionRightCapability}
+        onConditionRoomChange={setConditionRoom}
+        onConditionStartChange={setConditionStart}
+        onConditionTypeChange={setConditionType}
+        onConditionValueChange={setConditionValue}
+        onSunOffsetChange={setSunOffset}
+        rooms={data.home.rooms}
+        sunOffset={sunOffset}
+      />
+      <AutomationReliabilityFields
+        executionMode={executionMode}
+        forSeconds={forSeconds}
+        hysteresis={hysteresis}
+        maxRuntimeSeconds={maxRuntimeSeconds}
+        onExecutionModeChange={setExecutionMode}
+        onForSecondsChange={setForSeconds}
+        onHysteresisChange={setHysteresis}
+        onMaxRuntimeSecondsChange={setMaxRuntimeSeconds}
+        onRetryAttemptsChange={setRetryAttempts}
+        onRetryDelaySecondsChange={setRetryDelaySeconds}
+        retryAttempts={retryAttempts}
+        retryDelaySeconds={retryDelaySeconds}
+        triggerType={triggerType}
+      />
       <AutomationActionsFields
         actions={actions}
         controls={controls}
