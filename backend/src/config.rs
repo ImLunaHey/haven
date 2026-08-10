@@ -45,6 +45,7 @@ pub struct ServiceMonitorConfig {
     pub enabled: bool,
     pub poll_seconds: u64,
     pub targets: Vec<ServiceTargetConfig>,
+    pub recipe_targets: Vec<RecipeTargetConfig>,
 }
 
 impl Default for ServiceMonitorConfig {
@@ -53,8 +54,21 @@ impl Default for ServiceMonitorConfig {
             enabled: false,
             poll_seconds: 60,
             targets: Vec::new(),
+            recipe_targets: Vec::new(),
         }
     }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct RecipeTargetConfig {
+    pub id: String,
+    pub name: String,
+    pub domain: String,
+    pub base_url: String,
+    pub token: String,
+    pub username: String,
+    pub password: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -1376,6 +1390,45 @@ impl Config {
                 );
             }
         }
+        crate::integration_recipes::validate_catalogue().with_context(|| {
+            format!(
+                "{}: compiled integration recipe catalogue is invalid",
+                path.display()
+            )
+        })?;
+        for target in &self.services.recipe_targets {
+            let url = reqwest::Url::parse(&target.base_url).ok();
+            let recipe = crate::integration_recipes::find(target.domain.trim());
+            anyhow::ensure!(
+                !target.id.is_empty()
+                    && target.id.len() <= 64
+                    && target
+                        .id
+                        .chars()
+                        .all(|character| character.is_ascii_alphanumeric()
+                            || "_-".contains(character))
+                    && service_ids.insert(target.id.to_ascii_lowercase())
+                    && !target.name.trim().is_empty()
+                    && target.name.len() <= 100
+                    && target.domain.len() <= 100
+                    && target.base_url.len() <= 2_048
+                    && target.token.len() <= 2_048
+                    && target.username.len() <= 256
+                    && target.password.len() <= 2_048
+                    && url.is_some_and(|url| {
+                        matches!(url.scheme(), "http" | "https")
+                            && url.username().is_empty()
+                            && url.password().is_none()
+                    })
+                    && recipe.is_some_and(|recipe| recipe.auth.credentials_present(
+                        &target.token,
+                        &target.username,
+                        &target.password
+                    )),
+                "{}: recipe targets require a known domain, unique safe ID, name, credential-free HTTP(S) URL and the recipe's credentials",
+                path.display()
+            );
+        }
         anyhow::ensure!(
             (3..=20).contains(&self.auth.max_attempts),
             "{}: auth.max_attempts must be between 3 and 20",
@@ -2251,6 +2304,21 @@ base_url = "http://10.0.0.20:8989""#,
         )
         .expect("valid TOML shape");
         assert!(missing_token.validate(Path::new("test.toml")).is_err());
+
+        let recipe: Config = toml::from_str(
+            r#"[services]
+enabled = true
+
+[[services.recipe_targets]]
+id = "transmission"
+name = "Transmission"
+domain = "transmission"
+base_url = "http://10.0.0.20:9091"
+username = "haven"
+password = "secret""#,
+        )
+        .expect("valid recipe service config");
+        assert!(recipe.validate(Path::new("test.toml")).is_ok());
     }
 
     #[test]

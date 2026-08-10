@@ -2,6 +2,7 @@ mod config;
 mod domain;
 mod helpers;
 mod homekit;
+mod integration_recipes;
 pub mod integrations;
 mod matter;
 mod seed;
@@ -9047,7 +9048,7 @@ async fn service_monitor_adapter(state: AppState) {
         let changed = previous.as_ref() != Some(&config);
         previous = Some(config.clone());
         if changed || !config.enabled {
-            let addresses = config
+            let mut addresses = config
                 .targets
                 .iter()
                 .map(|target| {
@@ -9058,11 +9059,17 @@ async fn service_monitor_adapter(state: AppState) {
                     )
                 })
                 .collect::<HashSet<_>>();
+            addresses.extend(
+                config
+                    .recipe_targets
+                    .iter()
+                    .map(|target| format!("service:{}:{}", target.domain.trim(), target.id)),
+            );
             state.discoveries.write().await.retain(|device| {
                 !device.address.starts_with("service:") || addresses.contains(&device.address)
             });
         }
-        if !config.enabled || config.targets.is_empty() {
+        if !config.enabled || (config.targets.is_empty() && config.recipe_targets.is_empty()) {
             *state.service_monitor_status.write().await = "disabled".into();
         } else {
             let due = changed
@@ -9107,9 +9114,45 @@ async fn service_monitor_adapter(state: AppState) {
                         }
                     }
                 }
+                let recipe_polls = config.recipe_targets.iter().map(|target| {
+                    let client = client.clone();
+                    async move {
+                        (
+                            target,
+                            integrations::recipe_monitor::poll(&client, target).await,
+                        )
+                    }
+                });
+                for (target, result) in futures::future::join_all(recipe_polls).await {
+                    match result {
+                        Ok(sample) => {
+                            ingest_observations_with_metadata(
+                                &state,
+                                &format!("service:{}:{}", sample.protocol, target.id),
+                                &target.name,
+                                &sample.protocol,
+                                None,
+                                Some(sample.manufacturer),
+                                Some(sample.model),
+                                sample.observations,
+                            )
+                            .await;
+                        }
+                        Err(error) => {
+                            failures += 1;
+                            tracing::warn!(
+                                service_id = %target.id,
+                                domain = %target.domain,
+                                %error,
+                                "recipe service poll failed"
+                            );
+                        }
+                    }
+                }
+                let total_targets = config.targets.len() + config.recipe_targets.len();
                 *state.service_monitor_status.write().await = if failures == 0 {
                     "connected"
-                } else if failures == config.targets.len() {
+                } else if failures == total_targets {
                     "error"
                 } else {
                     "degraded"

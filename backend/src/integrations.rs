@@ -7,6 +7,7 @@ pub mod notifications;
 pub mod nut;
 pub mod open_meteo;
 pub mod ping;
+pub mod recipe_monitor;
 pub mod rest;
 pub mod service_monitor;
 pub mod system_monitor;

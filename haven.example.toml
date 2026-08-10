@@ -44,6 +44,18 @@ poll_seconds = 60
 # base_url = "http://10.0.0.20:2283"
 # token = "IMMICH_API_KEY"
 
+# Declarative native recipes share the same hot-reloaded polling and event
+# pipeline. The recipe owns the product endpoint, HTTP method, authentication
+# shape and typed response mapping; config only supplies the local address and
+# credentials.
+# [[services.recipe_targets]]
+# id = "transmission"
+# name = "Transmission"
+# domain = "transmission"
+# base_url = "http://10.0.0.20:9091"
+# username = "haven"
+# password = "change-me"
+
 # Other kinds: radarr, lidarr, sabnzbd, tautulli, octoprint, nextcloud,
 # proxmoxve, portainer, glances, pi_hole, adguard, github, gitlab_ci and
 # uptime_kuma, emby, seerr, ombi, paperless_ngx, volumio, owntone, plex,

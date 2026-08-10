@@ -1,0 +1,17 @@
+[
+  {
+    "domain": "transmission",
+    "name": "Transmission",
+    "manufacturer": "Transmission",
+    "model": "Torrent downloader",
+    "path": "transmission/rpc",
+    "method": "post",
+    "auth": { "type": "basic" },
+    "body": { "method": "session-stats", "arguments": {} },
+    "fields": [
+      { "pointers": ["/arguments/activeTorrentCount"], "capability": "count" },
+      { "pointers": ["/arguments/downloadSpeed"], "capability": "data_rate", "unit": "B/s" },
+      { "pointers": ["/arguments/uploadSpeed"], "capability": "data_rate", "unit": "B/s" }
+    ]
+  }
+]
