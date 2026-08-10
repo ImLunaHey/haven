@@ -2,6 +2,7 @@ mod config;
 mod domain;
 mod energy;
 mod helpers;
+mod history;
 mod homekit;
 mod integration_recipes;
 pub mod integrations;
@@ -42,6 +43,7 @@ use domain::*;
 use energy::build_energy_overview;
 use energy::{PoeEnergyLoad, build_energy_overview_with_poe, capability_number, power_in_watts};
 use futures::{SinkExt, StreamExt, future::BoxFuture};
+use history::HistoryPoint;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, postgres::PgPoolOptions};
@@ -178,13 +180,6 @@ struct AutomationRunCompletion {
     errors: Vec<String>,
     status_override: Option<&'static str>,
 }
-#[derive(Clone, Debug, Serialize, Deserialize, sqlx::FromRow)]
-struct HistoryPoint {
-    capability_id: Uuid,
-    timestamp: chrono::DateTime<Utc>,
-    value: f64,
-}
-
 #[derive(sqlx::FromRow)]
 struct StoredDeviceTimelineEvent {
     id: Uuid,
@@ -195,11 +190,6 @@ struct StoredDeviceTimelineEvent {
     created_at: chrono::DateTime<Utc>,
 }
 
-#[derive(Deserialize)]
-struct HistoryQuery {
-    capability_id: Option<Uuid>,
-    range: Option<String>,
-}
 #[derive(Deserialize)]
 struct Command {
     value: CapabilityValue,
@@ -616,7 +606,7 @@ async fn main() -> anyhow::Result<()> {
             "/api/virtual-devices/{id}",
             axum::routing::delete(delete_virtual_device),
         )
-        .route("/api/history", get(history))
+        .route("/api/history", get(history::get_history))
         .route("/api/scenes", get(scenes).post(create_scene))
         .route("/api/scenes/{id}", put(update_scene).delete(delete_scene))
         .route("/api/scenes/{id}/activate", post(activate_scene))
@@ -5006,71 +4996,6 @@ fn zigbee2mqtt_command(
         CapabilityKind::Effect => Some(("effect", serde_json::json!(value))),
         _ => None,
     }
-}
-async fn history(
-    State(s): State<AppState>,
-    Query(q): Query<HistoryQuery>,
-) -> Json<Vec<HistoryPoint>> {
-    let (duration, bucket_seconds) = history_range(q.range.as_deref());
-    let cutoff = Utc::now() - duration;
-    if let Some(pool) = &s.pool {
-        let result = sqlx::query_as::<_, HistoryPoint>(
-            "SELECT capability_id, to_timestamp(floor(extract(epoch from recorded_at) / $3) * $3) AS timestamp, avg(value)::double precision AS value FROM sensor_history WHERE recorded_at >= $2 AND ($1::uuid IS NULL OR capability_id = $1) GROUP BY capability_id, floor(extract(epoch from recorded_at) / $3) ORDER BY timestamp",
-        )
-        .bind(q.capability_id)
-        .bind(cutoff)
-        .bind(bucket_seconds as f64)
-        .fetch_all(pool)
-        .await;
-        match result {
-            Ok(points) => return Json(points),
-            Err(error) => {
-                tracing::warn!(%error, "database history query failed; using memory window")
-            }
-        }
-    }
-    let points = s
-        .history
-        .read()
-        .await
-        .iter()
-        .filter(|point| {
-            point.timestamp >= cutoff && q.capability_id.is_none_or(|id| id == point.capability_id)
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    Json(downsample_history(&points, bucket_seconds))
-}
-
-fn history_range(range: Option<&str>) -> (Duration, i64) {
-    match range {
-        Some("7d") => (Duration::days(7), 30 * 60),
-        Some("30d") => (Duration::days(30), 2 * 60 * 60),
-        Some("12m") => (Duration::days(365), 24 * 60 * 60),
-        _ => (Duration::hours(24), 5 * 60),
-    }
-}
-
-fn downsample_history(points: &[HistoryPoint], bucket_seconds: i64) -> Vec<HistoryPoint> {
-    let mut buckets = std::collections::BTreeMap::<(Uuid, i64), (f64, usize)>::new();
-    for point in points {
-        let bucket = point.timestamp.timestamp().div_euclid(bucket_seconds) * bucket_seconds;
-        let entry = buckets
-            .entry((point.capability_id, bucket))
-            .or_insert((0.0, 0));
-        entry.0 += point.value;
-        entry.1 += 1;
-    }
-    buckets
-        .into_iter()
-        .filter_map(|((capability_id, timestamp), (sum, count))| {
-            chrono::DateTime::from_timestamp(timestamp, 0).map(|timestamp| HistoryPoint {
-                capability_id,
-                timestamp,
-                value: sum / count as f64,
-            })
-        })
-        .collect()
 }
 async fn scenes(State(s): State<AppState>) -> Json<Vec<Scene>> {
     Json(s.scenes.read().await.clone())
@@ -11396,34 +11321,6 @@ mod tests {
         assert_eq!(quiet_period_label(10), "10 seconds");
         assert_eq!(quiet_period_label(60), "1 minute");
         assert_eq!(quiet_period_label(900), "15 minutes");
-    }
-    #[test]
-    fn history_ranges_use_bounded_aggregation_buckets() {
-        assert_eq!(history_range(Some("24h")).1, 300);
-        assert_eq!(history_range(Some("7d")).1, 1_800);
-        assert_eq!(history_range(Some("30d")).1, 7_200);
-        assert_eq!(history_range(Some("12m")).1, 86_400);
-    }
-
-    #[test]
-    fn history_downsampling_averages_each_capability_separately() {
-        let id = Uuid::new_v4();
-        let timestamp = chrono::DateTime::from_timestamp(1_700_000_000, 0).expect("valid time");
-        let points = vec![
-            HistoryPoint {
-                capability_id: id,
-                timestamp,
-                value: 20.0,
-            },
-            HistoryPoint {
-                capability_id: id,
-                timestamp: timestamp + Duration::seconds(30),
-                value: 22.0,
-            },
-        ];
-        let result = downsample_history(&points, 300);
-        assert_eq!(result.len(), 1);
-        assert_eq!(result[0].value, 21.0);
     }
     #[test]
     fn native_devices_only_expire_after_the_hot_reloadable_timeout() {
