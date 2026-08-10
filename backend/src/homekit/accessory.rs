@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures::StreamExt;
-use hap_controller::{AccessoryHandle, CharValue, CharacteristicType};
+use hap_controller::{AccessoryHandle, CharValue, CharacteristicType, ConnectionState};
 use tokio::sync::{Mutex, mpsc};
 
 use super::{
@@ -48,6 +48,7 @@ impl HomeKitService {
             }
         }
         self.spawn_event_monitor(&mut handle, event_targets.clone(), expected_generation);
+        self.spawn_connection_monitor(&handle, &event_targets, expected_generation);
         let handle = Arc::new(Mutex::new(handle));
         self.handles
             .write()
@@ -166,7 +167,6 @@ impl HomeKitService {
         let mut events = Box::pin(handle.events());
         let sender = self.events.clone();
         let generation = self.generation.clone();
-        let addresses = target_addresses(&targets);
         tokio::spawn(async move {
             loop {
                 tokio::select! {
@@ -174,7 +174,7 @@ impl HomeKitService {
                         Some(event) => {
                             emit_observation(&sender, &targets, event.aid, event.iid, &event.value);
                         }
-                        None => break,
+                        None => return,
                     },
                     _ = tokio::time::sleep(Duration::from_secs(5)) => {
                         if generation.load(Ordering::SeqCst) != expected_generation {
@@ -183,8 +183,36 @@ impl HomeKitService {
                     }
                 }
             }
-            if generation.load(Ordering::SeqCst) == expected_generation {
-                emit_availability(&sender, &addresses, false);
+        });
+    }
+
+    fn spawn_connection_monitor(
+        &self,
+        handle: &AccessoryHandle,
+        targets: &EventTargets,
+        expected_generation: u64,
+    ) {
+        let mut states = Box::pin(handle.connection_state());
+        let sender = self.events.clone();
+        let generation = self.generation.clone();
+        let addresses = target_addresses(targets);
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    state = states.next() => match state {
+                        Some(state) => emit_availability(
+                            &sender,
+                            &addresses,
+                            connection_available(&state),
+                        ),
+                        None => return,
+                    },
+                    _ = tokio::time::sleep(Duration::from_secs(5)) => {
+                        if generation.load(Ordering::SeqCst) != expected_generation {
+                            return;
+                        }
+                    }
+                }
             }
         });
     }
@@ -292,6 +320,10 @@ fn emit_availability(
     }
 }
 
+fn connection_available(state: &ConnectionState) -> bool {
+    matches!(state, ConnectionState::Connected)
+}
+
 #[derive(Default)]
 struct HeartbeatHealth {
     failures: u8,
@@ -326,5 +358,14 @@ mod tests {
         assert_eq!(health.record(false), None);
         assert_eq!(health.record(true), Some(true));
         assert_eq!(health.record(true), None);
+    }
+
+    #[test]
+    fn reconnecting_session_is_not_reported_as_available() {
+        assert!(connection_available(&ConnectionState::Connected));
+        assert!(!connection_available(&ConnectionState::Reconnecting {
+            attempt: 1,
+        }));
+        assert!(!connection_available(&ConnectionState::Disconnected));
     }
 }
