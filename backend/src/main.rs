@@ -5,6 +5,7 @@ mod automation_api;
 mod automation_catalog;
 mod automation_conditions;
 mod automation_runtime;
+mod automation_transition_runtime;
 mod automation_trigger_policy;
 mod availability_runtime;
 mod bluetooth_runtime;
@@ -61,7 +62,8 @@ use automation_runtime::{
     create_notification, dispatch_automation, persist_platform_now, resume_pending_automations,
     store_internal_notification,
 };
-use automation_trigger_policy::{AutomationTriggerMemory, policy_trigger_candidate};
+use automation_transition_runtime::{StateTransition, automation_engine, automation_in_cooldown};
+use automation_trigger_policy::AutomationTriggerMemory;
 use availability_runtime::availability_monitor;
 use axum::{
     Json,
@@ -222,13 +224,6 @@ struct BluetoothGattCommandTarget {
     characteristic: Characteristic,
     codec: config::BluetoothGattCharacteristicConfig,
 }
-#[derive(Clone)]
-struct StateTransition {
-    capability_id: Uuid,
-    previous: CapabilityValue,
-    current: CapabilityValue,
-}
-
 struct AutomationRunCompletion {
     id: Uuid,
     trigger: String,
@@ -1641,128 +1636,6 @@ async fn evaluate_media_changes(
     }
 }
 
-async fn evaluate_transition(
-    s: &AppState,
-    cap: Uuid,
-    previous: &CapabilityValue,
-    current: &CapabilityValue,
-) {
-    let autos = s.automations.read().await.clone();
-    for automation in autos {
-        let candidate = {
-            let mut memories = s.automation_trigger_memory.lock().await;
-            let memory = memories.entry(automation.id).or_default();
-            policy_trigger_candidate(&automation, cap, previous, current, memory)
-        };
-        let Some(candidate_token) = candidate else {
-            continue;
-        };
-        let reason = format!(
-            "Its monitored value changed from {} to {}{}.",
-            capability_value_label(previous),
-            capability_value_label(current),
-            if automation.policy.for_seconds > 0 {
-                format!(
-                    " and remained there for {} seconds",
-                    automation.policy.for_seconds
-                )
-            } else {
-                String::new()
-            }
-        );
-        let state = s.clone();
-        tokio::spawn(async move {
-            confirm_and_dispatch_transition(&state, automation, candidate_token, cap, reason).await;
-        });
-    }
-}
-
-async fn confirm_and_dispatch_transition(
-    s: &AppState,
-    automation: Automation,
-    candidate_token: Uuid,
-    capability_id: Uuid,
-    reason: String,
-) {
-    if automation.policy.for_seconds > 0 {
-        tokio::time::sleep(std::time::Duration::from_secs(
-            automation.policy.for_seconds,
-        ))
-        .await;
-        let still_pending = s
-            .automation_trigger_memory
-            .lock()
-            .await
-            .get(&automation.id)
-            .is_some_and(|memory| memory.pending_token == Some(candidate_token));
-        if !still_pending
-            || !trigger_is_currently_active(s, &automation.trigger, capability_id).await
-        {
-            return;
-        }
-        if let Some(memory) = s
-            .automation_trigger_memory
-            .lock()
-            .await
-            .get_mut(&automation.id)
-        {
-            memory.pending_token = None;
-        }
-    }
-    if automation_in_cooldown(&automation, Utc::now())
-        || !conditions_match(s, &automation.conditions).await
-    {
-        return;
-    }
-    dispatch_automation(s, &automation, "state_transition", &reason).await;
-}
-
-async fn trigger_is_currently_active(
-    s: &AppState,
-    trigger: &AutomationTrigger,
-    capability_id: Uuid,
-) -> bool {
-    let current = s
-        .home
-        .read()
-        .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .flat_map(|device| &device.capabilities)
-        .find(|capability| capability.id == capability_id)
-        .map(|capability| capability.value.clone());
-    match (trigger, current) {
-        (
-            AutomationTrigger::NumericAbove {
-                capability_id: expected,
-                value,
-            },
-            Some(CapabilityValue::Number(current)),
-        ) => *expected == capability_id && current > *value,
-        (
-            AutomationTrigger::NumericBelow {
-                capability_id: expected,
-                value,
-            },
-            Some(CapabilityValue::Number(current)),
-        ) => *expected == capability_id && current < *value,
-        (
-            AutomationTrigger::BooleanBecameTrue {
-                capability_id: expected,
-            },
-            Some(CapabilityValue::Boolean(current)),
-        ) => *expected == capability_id && current,
-        (
-            AutomationTrigger::BooleanBecameFalse {
-                capability_id: expected,
-            },
-            Some(CapabilityValue::Boolean(current)),
-        ) => *expected == capability_id && !current,
-        _ => false,
-    }
-}
-
 pub(crate) async fn evaluate_household_mode_transition(
     s: &AppState,
     previous: &HouseholdMode,
@@ -1931,57 +1804,9 @@ fn household_mode_trigger_matches(
         )
 }
 
-fn capability_value_label(value: &CapabilityValue) -> String {
-    match value {
-        CapabilityValue::Number(value) => format!("{value:.1}"),
-        CapabilityValue::Boolean(value) => value.to_string(),
-        CapabilityValue::Text(value) => value.clone(),
-        CapabilityValue::TextList(values) => values.join(", "),
-    }
-}
-
-fn automation_in_cooldown(automation: &Automation, now: chrono::DateTime<Utc>) -> bool {
-    automation.last_run.is_some_and(|last_run| {
-        now - last_run < Duration::seconds(automation.cooldown_seconds as i64)
-    })
-}
-
-async fn automation_engine(s: AppState, mut transitions: mpsc::UnboundedReceiver<StateTransition>) {
-    while let Some(transition) = transitions.recv().await {
-        evaluate_transition(
-            &s,
-            transition.capability_id,
-            &transition.previous,
-            &transition.current,
-        )
-        .await;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn automation(enabled: bool) -> Automation {
-        let id = Uuid::new_v4();
-        Automation {
-            id,
-            name: "Humidity fan".into(),
-            enabled,
-            trigger: AutomationTrigger::NumericAbove {
-                capability_id: id,
-                value: 70.0,
-            },
-            actions: vec![AutomationAction::SetCapability {
-                device_id: Uuid::new_v4(),
-                capability_id: Uuid::new_v4(),
-                value: CapabilityValue::Boolean(true),
-            }],
-            conditions: vec![],
-            cooldown_seconds: 300,
-            policy: AutomationPolicy::default(),
-            last_run: None,
-        }
-    }
 
     #[test]
     fn camera_detection_trigger_matches_camera_kind_and_detection() {
@@ -2147,16 +1972,6 @@ mod tests {
         }
         assert!(!value_matches(&blocked));
     }
-    #[test]
-    fn recent_run_provides_loop_protection() {
-        let mut a = automation(true);
-        let now = Utc::now();
-        a.last_run = Some(now - Duration::seconds(10));
-        assert!(automation_in_cooldown(&a, now));
-        a.last_run = Some(now - Duration::seconds(301));
-        assert!(!automation_in_cooldown(&a, now));
-    }
-
     #[test]
     fn unclaimed_poe_ports_feed_energy_without_becoming_devices() {
         let home = seed::seed().0;
