@@ -21,6 +21,8 @@ use crate::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
     },
+    scene_api::{create_scene, delete_scene, scenes, update_scene},
+    scene_engine::activate_scene,
     structure_api::{areas, create_area, delete_area, room, rooms, update_area, update_room},
     *,
 };

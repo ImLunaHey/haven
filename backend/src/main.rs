@@ -17,6 +17,8 @@ mod integration_recipes;
 pub mod integrations;
 mod matter;
 mod media_api;
+mod scene_api;
+mod scene_engine;
 mod seed;
 mod state;
 mod storage;
@@ -80,6 +82,12 @@ use history::HistoryPoint;
 use media_api::media_automation_preset_inputs;
 use media_api::media_session_command;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
+#[cfg(test)]
+use scene_engine::scene_restore_actions;
+use scene_engine::{
+    activate_scene, execute_scene, execute_scene_with_restore, restore_scene_point,
+    valid_restore_key,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use state::{capability_display_name, reconcile_device_observations};
@@ -802,100 +810,6 @@ async fn network(State(s): State<AppState>) -> Json<NetworkOverview> {
     Json(s.network.read().await.clone())
 }
 
-async fn scenes(State(s): State<AppState>) -> Json<Vec<Scene>> {
-    Json(s.scenes.read().await.clone())
-}
-async fn create_scene(
-    State(s): State<AppState>,
-    Json(input): Json<SceneInput>,
-) -> Result<(StatusCode, Json<Scene>), StatusCode> {
-    validate_scene_input(&s, &input).await?;
-    let scene = Scene {
-        id: Uuid::new_v4(),
-        name: input.name,
-        icon: input.icon,
-        actions: input.actions,
-    };
-    s.scenes.write().await.push(scene.clone());
-    let _ = s.tx.send(RealtimeEvent::ScenesChanged);
-    Ok((StatusCode::CREATED, Json(scene)))
-}
-async fn update_scene(
-    State(s): State<AppState>,
-    Path(id): Path<Uuid>,
-    Json(input): Json<SceneInput>,
-) -> Result<Json<Scene>, StatusCode> {
-    validate_scene_input(&s, &input).await?;
-    let scene = Scene {
-        id,
-        name: input.name,
-        icon: input.icon,
-        actions: input.actions,
-    };
-    let mut scenes = s.scenes.write().await;
-    let current = scenes
-        .iter_mut()
-        .find(|scene| scene.id == id)
-        .ok_or(StatusCode::NOT_FOUND)?;
-    *current = scene.clone();
-    drop(scenes);
-    let _ = s.tx.send(RealtimeEvent::ScenesChanged);
-    Ok(Json(scene))
-}
-async fn delete_scene(
-    State(s): State<AppState>,
-    Path(id): Path<Uuid>,
-) -> Result<StatusCode, StatusCode> {
-    if s.automations.read().await.iter().any(|automation| {
-        automation.actions.iter().any(|action| {
-            matches!(action,
-                AutomationAction::ActivateScene { scene_id }
-                | AutomationAction::ActivateSceneWithRestore { scene_id, .. }
-                if *scene_id == id
-            )
-        })
-    }) {
-        return Err(StatusCode::CONFLICT);
-    }
-    let mut scenes = s.scenes.write().await;
-    let before = scenes.len();
-    scenes.retain(|scene| scene.id != id);
-    if scenes.len() == before {
-        return Err(StatusCode::NOT_FOUND);
-    }
-    drop(scenes);
-    let _ = s.tx.send(RealtimeEvent::ScenesChanged);
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn validate_scene_input(s: &AppState, input: &SceneInput) -> Result<(), StatusCode> {
-    if input.name.trim().is_empty()
-        || input.icon.trim().is_empty()
-        || input.actions.is_empty()
-        || input.actions.len() > 128
-    {
-        return Err(StatusCode::UNPROCESSABLE_ENTITY);
-    }
-    let home = s.home.read().await;
-    let valid = input.actions.iter().all(|action| {
-        home.rooms
-            .iter()
-            .flat_map(|room| &room.devices)
-            .find(|device| device.id == action.device_id)
-            .and_then(|device| {
-                device
-                    .capabilities
-                    .iter()
-                    .find(|capability| capability.id == action.capability_id)
-            })
-            .is_some_and(|capability| capability.writable && capability.accepts(&action.value))
-    });
-    if valid {
-        Ok(())
-    } else {
-        Err(StatusCode::UNPROCESSABLE_ENTITY)
-    }
-}
 async fn automations(State(s): State<AppState>) -> Json<Vec<Automation>> {
     Json(s.automations.read().await.clone())
 }
@@ -1614,135 +1528,6 @@ fn automation_action_is_valid(
         }
     }
 }
-async fn activate_scene(
-    State(s): State<AppState>,
-    Path(id): Path<Uuid>,
-) -> Result<StatusCode, StatusCode> {
-    execute_scene(&s, id, "A household scene was requested.").await?;
-    Ok(StatusCode::ACCEPTED)
-}
-async fn execute_scene(s: &AppState, id: Uuid, reason: &str) -> Result<(), StatusCode> {
-    let scene = s
-        .scenes
-        .read()
-        .await
-        .iter()
-        .find(|v| v.id == id)
-        .cloned()
-        .ok_or(StatusCode::NOT_FOUND)?;
-    for a in &scene.actions {
-        dispatch_capability_command(s, a.device_id, a.capability_id, a.value.clone(), "scene")
-            .await?;
-    }
-    let _ = s.tx.send(RealtimeEvent::SceneActivated {
-        scene_id: id,
-        name: scene.name.clone(),
-    });
-    record_activity(
-        s,
-        "scene",
-        format!("{} scene activated", scene.name),
-        reason.into(),
-        format!("Haven applied {} coordinated actions.", scene.actions.len()),
-    )
-    .await;
-    Ok(())
-}
-
-fn valid_restore_key(key: &str) -> bool {
-    let trimmed = key.trim();
-    !trimmed.is_empty()
-        && trimmed.len() <= 64
-        && trimmed
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-}
-
-async fn execute_scene_with_restore(
-    s: &AppState,
-    scene_id: Uuid,
-    restore_key: &str,
-) -> Result<(), StatusCode> {
-    let scene = s
-        .scenes
-        .read()
-        .await
-        .iter()
-        .find(|scene| scene.id == scene_id)
-        .cloned()
-        .ok_or(StatusCode::NOT_FOUND)?;
-    if !s
-        .scene_restore_points
-        .read()
-        .await
-        .contains_key(restore_key)
-    {
-        let home = s.home.read().await;
-        let restore = scene_restore_actions(&home, &scene);
-        drop(home);
-        s.scene_restore_points
-            .write()
-            .await
-            .entry(restore_key.into())
-            .or_insert(restore);
-    }
-    execute_scene(
-        s,
-        scene_id,
-        "An automation activated this scene and remembered the previous state.",
-    )
-    .await
-}
-
-fn scene_restore_actions(home: &Home, scene: &Scene) -> Vec<SceneAction> {
-    scene
-        .actions
-        .iter()
-        .filter_map(|action| {
-            home.rooms
-                .iter()
-                .flat_map(|room| &room.devices)
-                .find(|device| device.id == action.device_id)
-                .and_then(|device| {
-                    device
-                        .capabilities
-                        .iter()
-                        .find(|capability| capability.id == action.capability_id)
-                        .map(|capability| SceneAction {
-                            device_id: action.device_id,
-                            capability_id: action.capability_id,
-                            value: capability.value.clone(),
-                        })
-                })
-        })
-        .collect()
-}
-
-async fn restore_scene_point(s: &AppState, restore_key: &str) -> Result<(), StatusCode> {
-    let Some(actions) = s.scene_restore_points.write().await.remove(restore_key) else {
-        return Ok(());
-    };
-    for action in &actions {
-        dispatch_capability_command(
-            s,
-            action.device_id,
-            action.capability_id,
-            action.value.clone(),
-            "scene_restore",
-        )
-        .await?;
-    }
-    record_activity(
-        s,
-        "scene",
-        "Previous room state restored".into(),
-        "A context-aware automation finished.".into(),
-        format!("Haven restored {} remembered values.", actions.len()),
-    )
-    .await;
-    Ok(())
-}
-
 async fn execute_media_automation_action(
     s: &AppState,
     device_name: Option<&str>,
