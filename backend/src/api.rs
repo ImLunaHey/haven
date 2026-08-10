@@ -8,6 +8,7 @@ use crate::{
         automation_packs, device_automation_suggestions, install_automation_pack,
         install_device_automation_suggestion,
     },
+    automation_runtime::run_automation,
     camera_api::{
         camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, cameras,
         protect_diagnostics, update_camera_recording,
