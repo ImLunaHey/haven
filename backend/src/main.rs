@@ -48,6 +48,7 @@ mod unifi_client;
 mod unifi_runtime;
 mod unifi_snapshot;
 mod virtual_runtime;
+mod weather_runtime;
 mod zigbee;
 mod zwave;
 use arc_swap::ArcSwap;
@@ -134,6 +135,7 @@ use unifi_client::UnifiSession;
 use unifi_runtime::unifi_adapter;
 use uuid::Uuid;
 use virtual_runtime::virtual_device_engine;
+use weather_runtime::{moon_adapter, open_meteo_adapter};
 
 #[derive(Clone)]
 struct AppState {
@@ -1018,61 +1020,6 @@ pub(crate) async fn persist_device_timeline(state: &AppState, event: DeviceTimel
     }
 }
 
-async fn open_meteo_adapter(state: AppState) {
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .user_agent("Haven local-first home automation")
-        .build()
-    {
-        Ok(client) => client,
-        Err(error) => {
-            tracing::error!(%error, "could not create Open-Meteo client");
-            *state.weather_status.write().await = "error".into();
-            return;
-        }
-    };
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load();
-        let weather = config.weather.clone();
-        let coordinates = (config.household.latitude, config.household.longitude);
-        drop(config);
-        let current = (weather.clone(), coordinates);
-        let changed = previous.as_ref() != Some(&current);
-        previous = Some(current);
-
-        if !weather.enabled {
-            *state.weather_status.write().await = "disabled".into();
-            if changed && state.weather_forecast.write().await.take().is_some() {
-                let _ = state.tx.send(RealtimeEvent::WeatherChanged);
-            }
-        } else if let (Some(latitude), Some(longitude)) = coordinates {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(weather.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                match integrations::open_meteo::fetch(&client, latitude, longitude).await {
-                    Ok(forecast) => {
-                        *state.weather_forecast.write().await = Some(forecast);
-                        *state.weather_status.write().await = "connected".into();
-                        let _ = state.tx.send(RealtimeEvent::WeatherChanged);
-                    }
-                    Err(error) => {
-                        *state.weather_status.write().await = "error".into();
-                        tracing::warn!(%error, "Open-Meteo forecast update failed; retaining the last forecast");
-                    }
-                }
-            }
-        } else {
-            *state.weather_status.write().await = "unconfigured".into();
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-}
-
 async fn ping_adapter(state: AppState) {
     let mut previous = None;
     let mut last_poll: Option<Instant> = None;
@@ -1435,58 +1382,6 @@ async fn nut_adapter(state: AppState) {
                     _ => "degraded",
                 }
                 .into();
-            }
-        }
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    }
-}
-
-async fn moon_adapter(state: AppState) {
-    let mut previous = None;
-    let mut last_poll: Option<Instant> = None;
-    loop {
-        let config = state.config.load().moon.clone();
-        let changed = previous.as_ref() != Some(&config);
-        previous = Some(config.clone());
-        if !config.enabled {
-            *state.moon_status.write().await = "disabled".into();
-            if changed {
-                state
-                    .discoveries
-                    .write()
-                    .await
-                    .retain(|device| device.protocol != "moon");
-            }
-        } else {
-            let due = changed
-                || last_poll.is_none_or(|last| {
-                    last.elapsed() >= std::time::Duration::from_secs(config.poll_seconds)
-                });
-            if due {
-                last_poll = Some(Instant::now());
-                let phase = integrations::moon::phase(chrono::Local::now().date_naive());
-                ingest_observations_with_metadata(
-                    &state,
-                    "moon:local",
-                    "Moon",
-                    "moon",
-                    None,
-                    Some("Haven".into()),
-                    Some("Local lunar calendar".into()),
-                    vec![integrations::ObservedCapability {
-                        name: None,
-                        kind: CapabilityKind::Enumeration,
-                        value: CapabilityValue::Text(phase.into()),
-                        unit: None,
-                        writable: false,
-                        options: integrations::moon::PHASES
-                            .iter()
-                            .map(|phase| (*phase).into())
-                            .collect(),
-                    }],
-                )
-                .await;
-                *state.moon_status.write().await = "connected".into();
             }
         }
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
