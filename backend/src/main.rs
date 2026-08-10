@@ -4023,4 +4023,821 @@ fn trigger_matches(
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn household_with_tracked_member() -> config::HouseholdConfig {
+        config::HouseholdConfig {
+            network_presence_grace_seconds: 300,
+            members: vec![config::HouseholdMemberConfig {
+                id: "luna".into(),
+                name: "Luna".into(),
+                network_client_ids: vec!["client:phone".into()],
+            }],
+            ..config::HouseholdConfig::default()
+        }
+    }
+
+    fn presence_network(status: &str, clients: Vec<NetworkClient>) -> NetworkOverview {
+        NetworkOverview {
+            generated_at: Utc::now(),
+            status: status.into(),
+            devices: vec![],
+            clients,
+            total_poe_power_w: 0.0,
+            download_bps: 0.0,
+            upload_bps: 0.0,
+        }
+    }
+
+    #[test]
+    fn active_trusted_network_client_marks_person_home() {
+        let now = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid observation time");
+        let network = presence_network(
+            "connected",
+            vec![NetworkClient {
+                id: "CLIENT:PHONE".into(),
+                name: "Luna's phone".into(),
+                vendor: Some("Apple".into()),
+                ip_address: Some("10.0.0.60".into()),
+                connection: "wireless".into(),
+                network: Some("Default".into()),
+                connected_to: Some("Lounge AP".into()),
+                connected_to_id: None,
+                signal_dbm: Some(-52),
+                uptime_seconds: Some(600),
+                download_bps: 0.0,
+                upload_bps: 0.0,
+            }],
+        );
+        let people = evaluate_network_presence(
+            &household_with_tracked_member(),
+            &network,
+            &mut HashMap::new(),
+            now,
+        );
+
+        assert_eq!(people[0].state, PersonPresenceState::Home);
+        assert_eq!(
+            people[0].source.as_deref(),
+            Some("Luna's phone · Lounge AP")
+        );
+    }
+
+    #[test]
+    fn presence_grace_absorbs_sleeping_wifi_clients_before_marking_away() {
+        let now = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid observation time");
+        let household = household_with_tracked_member();
+        let network = presence_network("connected", vec![]);
+        let mut last_seen = HashMap::from([("luna".into(), now)]);
+
+        let sleeping = evaluate_network_presence(
+            &household,
+            &network,
+            &mut last_seen,
+            now + Duration::seconds(299),
+        );
+        let away = evaluate_network_presence(
+            &household,
+            &network,
+            &mut last_seen,
+            now + Duration::seconds(301),
+        );
+
+        assert_eq!(sleeping[0].state, PersonPresenceState::Home);
+        assert_eq!(away[0].state, PersonPresenceState::Away);
+    }
+
+    #[test]
+    fn controller_outage_never_infers_that_a_person_left() {
+        let now = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid observation time");
+        let people = evaluate_network_presence(
+            &household_with_tracked_member(),
+            &presence_network("error", vec![]),
+            &mut HashMap::new(),
+            now,
+        );
+
+        assert_eq!(people[0].state, PersonPresenceState::Unknown);
+        assert_eq!(
+            household_presence_evidence(&["Lounge".into()], &[]),
+            "Presence is active in Lounge."
+        );
+    }
+
+    #[test]
+    fn context_timing_copy_comes_from_household_config() {
+        let household = config::HouseholdConfig {
+            away_grace_seconds: 1_200,
+            quiet_hours_end: 7,
+            ..config::HouseholdConfig::default()
+        };
+
+        assert_eq!(
+            quiet_period_label(household.away_grace_seconds),
+            "20 minutes"
+        );
+        assert_eq!(
+            automatic_context_next_action(&HouseholdMode::Night, &household),
+            "Quiet-hour routines remain active until 07:00 UTC."
+        );
+    }
+
+    #[test]
+    fn context_grace_period_is_human_readable() {
+        assert_eq!(quiet_period_label(10), "10 seconds");
+        assert_eq!(quiet_period_label(60), "1 minute");
+        assert_eq!(quiet_period_label(900), "15 minutes");
+    }
+    #[test]
+    fn native_devices_only_expire_after_the_hot_reloadable_timeout() {
+        let now = Utc::now();
+        assert!(!is_device_stale(now - Duration::seconds(179), now, 180));
+        assert!(is_device_stale(now - Duration::seconds(181), now, 180));
+    }
+    fn automation(enabled: bool) -> Automation {
+        let id = Uuid::new_v4();
+        Automation {
+            id,
+            name: "Humidity fan".into(),
+            enabled,
+            trigger: AutomationTrigger::NumericAbove {
+                capability_id: id,
+                value: 70.0,
+            },
+            actions: vec![AutomationAction::SetCapability {
+                device_id: Uuid::new_v4(),
+                capability_id: Uuid::new_v4(),
+                value: CapabilityValue::Boolean(true),
+            }],
+            conditions: vec![],
+            cooldown_seconds: 300,
+            policy: AutomationPolicy::default(),
+            last_run: None,
+        }
+    }
+
+    #[test]
+    fn hysteresis_requires_a_real_reset_before_threshold_retriggers() {
+        let mut automation = automation(true);
+        automation.policy.hysteresis = 2.0;
+        automation.policy.for_seconds = 30;
+        let capability_id = match automation.trigger {
+            AutomationTrigger::NumericAbove { capability_id, .. } => capability_id,
+            _ => panic!("numeric trigger"),
+        };
+        let mut memory = AutomationTriggerMemory::default();
+
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(69.0),
+                &CapabilityValue::Number(71.0),
+                &mut memory,
+            )
+            .is_some()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(71.0),
+                &CapabilityValue::Number(69.0),
+                &mut memory,
+            )
+            .is_none()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(69.0),
+                &CapabilityValue::Number(71.0),
+                &mut memory,
+            )
+            .is_none()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(71.0),
+                &CapabilityValue::Number(67.0),
+                &mut memory,
+            )
+            .is_none()
+        );
+        assert!(
+            policy_trigger_candidate(
+                &automation,
+                capability_id,
+                &CapabilityValue::Number(67.0),
+                &CapabilityValue::Number(71.0),
+                &mut memory,
+            )
+            .is_some()
+        );
+    }
+
+    #[test]
+    fn humidity_threshold_triggers_fan() {
+        let a = automation(true);
+        assert!(trigger_matches(
+            &a.trigger,
+            a.enabled,
+            a.id,
+            &CapabilityValue::Number(69.0),
+            &CapabilityValue::Number(71.0)
+        ));
+        assert!(!trigger_matches(
+            &a.trigger,
+            a.enabled,
+            a.id,
+            &CapabilityValue::Number(71.0),
+            &CapabilityValue::Number(72.0)
+        ));
+    }
+    #[test]
+    fn disabled_automation_does_not_run() {
+        let a = automation(false);
+        assert!(!trigger_matches(
+            &a.trigger,
+            a.enabled,
+            a.id,
+            &CapabilityValue::Number(60.0),
+            &CapabilityValue::Number(80.0)
+        ));
+    }
+    #[test]
+    fn boolean_edges_only_fire_on_the_requested_transition() {
+        let id = Uuid::new_v4();
+        let trigger = AutomationTrigger::BooleanBecameTrue { capability_id: id };
+        assert!(trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Boolean(false),
+            &CapabilityValue::Boolean(true)
+        ));
+        assert!(!trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Boolean(true),
+            &CapabilityValue::Boolean(true)
+        ));
+    }
+    #[test]
+    fn repeated_device_events_trigger_every_time() {
+        let id = Uuid::new_v4();
+        let trigger = AutomationTrigger::EventReceived {
+            capability_id: id,
+            value: Some("double_press".into()),
+        };
+        assert!(trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Text("double_press".into()),
+            &CapabilityValue::Text("double_press".into())
+        ));
+        assert!(!trigger_matches(
+            &trigger,
+            true,
+            id,
+            &CapabilityValue::Text("double_press".into()),
+            &CapabilityValue::Text("long_press".into())
+        ));
+    }
+
+    #[test]
+    fn camera_detection_trigger_matches_camera_kind_and_detection() {
+        let event = CameraEvent {
+            id: "event".into(),
+            camera_id: Some("balcony".into()),
+            camera_name: Some("Balcony camera".into()),
+            kind: CameraEventKind::SmartDetection,
+            detections: vec![CameraDetectionKind::Person],
+            score: Some(92.0),
+            started_at: Utc::now(),
+            ended_at: None,
+            has_thumbnail: true,
+            has_clip: false,
+            source_type: "smartDetectZone".into(),
+        };
+        let trigger = AutomationTrigger::CameraEvent {
+            camera_id: Some("balcony".into()),
+            kind: Some(CameraEventKind::SmartDetection),
+            detection: Some(CameraDetectionKind::Person),
+        };
+
+        assert!(camera_event_trigger_matches(&trigger, true, &event));
+        assert!(!camera_event_trigger_matches(&trigger, false, &event));
+        assert!(!camera_event_trigger_matches(
+            &AutomationTrigger::CameraEvent {
+                camera_id: Some("front-door".into()),
+                kind: None,
+                detection: Some(CameraDetectionKind::Person),
+            },
+            true,
+            &event,
+        ));
+        assert!(!camera_event_trigger_matches(
+            &AutomationTrigger::CameraEvent {
+                camera_id: None,
+                kind: None,
+                detection: Some(CameraDetectionKind::Vehicle),
+            },
+            true,
+            &event,
+        ));
+    }
+
+    #[test]
+    fn media_playback_trigger_only_matches_real_state_edges() {
+        let session = MediaSession {
+            id: "session".into(),
+            user_name: Some("Luna".into()),
+            device_name: "Apple TV".into(),
+            client: "Jellyfin tvOS".into(),
+            state: MediaPlaybackState::Playing,
+            item_id: Some("movie".into()),
+            title: Some("Arrival".into()),
+            series_name: None,
+            season_name: None,
+            media_type: Some("Movie".into()),
+            position_seconds: Some(30),
+            duration_seconds: Some(600),
+            last_activity: Some(Utc::now()),
+            supports_remote_control: true,
+        };
+        let trigger = AutomationTrigger::MediaPlayback {
+            device_name: Some("apple tv".into()),
+            state: MediaPlaybackState::Playing,
+        };
+
+        assert!(media_trigger_matches(
+            &trigger,
+            true,
+            &session,
+            &MediaPlaybackState::Stopped,
+        ));
+        assert!(!media_trigger_matches(
+            &trigger,
+            true,
+            &session,
+            &MediaPlaybackState::Playing,
+        ));
+        assert!(!media_trigger_matches(
+            &trigger,
+            false,
+            &session,
+            &MediaPlaybackState::Stopped,
+        ));
+    }
+
+    #[test]
+    fn solar_condition_tracks_real_sunset_instead_of_a_fixed_hour() {
+        let household = config::HouseholdConfig {
+            latitude: Some(51.5074),
+            longitude: Some(-0.1278),
+            ..Default::default()
+        };
+        let midday = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid midday");
+        let night = Utc
+            .with_ymd_and_hms(2026, 8, 9, 22, 0, 0)
+            .single()
+            .expect("valid night");
+        assert!(!sun_below_horizon(&household, midday, 0));
+        assert!(sun_below_horizon(&household, night, 0));
+    }
+    #[test]
+    fn capability_comparisons_apply_a_minimum_margin() {
+        assert!(capability_comparison_matches(
+            19.5,
+            &ComparisonOperator::LessThan,
+            22.0,
+            2.0
+        ));
+        assert!(!capability_comparison_matches(
+            20.5,
+            &ComparisonOperator::LessThan,
+            22.0,
+            2.0
+        ));
+        assert!(capability_comparison_matches(
+            24.5,
+            &ComparisonOperator::GreaterThan,
+            22.0,
+            2.0
+        ));
+    }
+    #[test]
+    fn capability_comparison_equality_uses_margin_as_tolerance() {
+        assert!(capability_comparison_matches(
+            21.8,
+            &ComparisonOperator::Equal,
+            22.0,
+            0.25
+        ));
+        assert!(capability_comparison_matches(
+            21.5,
+            &ComparisonOperator::NotEqual,
+            22.0,
+            0.25
+        ));
+        assert!(!capability_comparison_matches(
+            21.5,
+            &ComparisonOperator::LessThan,
+            22.0,
+            f64::NAN
+        ));
+    }
+    #[test]
+    fn household_mode_triggers_only_fire_on_the_requested_transition() {
+        let trigger = AutomationTrigger::HouseholdModeChanged {
+            mode: HouseholdMode::Away,
+        };
+        assert!(household_mode_trigger_matches(
+            &trigger,
+            true,
+            &HouseholdMode::Home,
+            &HouseholdMode::Away
+        ));
+        assert!(!household_mode_trigger_matches(
+            &trigger,
+            true,
+            &HouseholdMode::Night,
+            &HouseholdMode::Home
+        ));
+        assert!(!household_mode_trigger_matches(
+            &trigger,
+            false,
+            &HouseholdMode::Home,
+            &HouseholdMode::Away
+        ));
+        assert!(!household_mode_trigger_matches(
+            &trigger,
+            true,
+            &HouseholdMode::Away,
+            &HouseholdMode::Away
+        ));
+    }
+    #[test]
+    fn conditions_prevent_unrelated_execution() {
+        let a = automation(true);
+        assert!(!trigger_matches(
+            &a.trigger,
+            a.enabled,
+            Uuid::new_v4(),
+            &CapabilityValue::Number(60.0),
+            &CapabilityValue::Number(80.0)
+        ));
+    }
+
+    #[test]
+    fn multiple_conditions_must_all_match() {
+        let home = seed::seed().0;
+        let capabilities = home
+            .rooms
+            .iter()
+            .flat_map(|room| &room.devices)
+            .flat_map(|device| &device.capabilities)
+            .filter_map(|capability| {
+                capability
+                    .value
+                    .number()
+                    .map(|value| (capability.id, value))
+            })
+            .take(2)
+            .collect::<Vec<_>>();
+        let matching = capabilities
+            .iter()
+            .map(|(id, value)| AutomationCondition::Comparison {
+                capability_id: *id,
+                operator: ComparisonOperator::GreaterThan,
+                value: CapabilityValue::Number(value - 1.0),
+            })
+            .collect::<Vec<_>>();
+        let value_matches = |conditions: &[AutomationCondition]| {
+            conditions.iter().all(|condition| match condition {
+                AutomationCondition::Comparison {
+                    capability_id,
+                    value: CapabilityValue::Number(right),
+                    ..
+                } => home
+                    .rooms
+                    .iter()
+                    .flat_map(|room| &room.devices)
+                    .flat_map(|device| &device.capabilities)
+                    .find(|capability| capability.id == *capability_id)
+                    .and_then(|capability| capability.value.number())
+                    .is_some_and(|left| left > *right),
+                _ => false,
+            })
+        };
+        assert!(value_matches(&matching));
+        let mut blocked = matching;
+        if let AutomationCondition::Comparison { value, .. } = &mut blocked[1] {
+            *value = CapabilityValue::Number(f64::MAX);
+        }
+        assert!(!value_matches(&blocked));
+    }
+    #[test]
+    fn recent_run_provides_loop_protection() {
+        let mut a = automation(true);
+        let now = Utc::now();
+        a.last_run = Some(now - Duration::seconds(10));
+        assert!(automation_in_cooldown(&a, now));
+        a.last_run = Some(now - Duration::seconds(301));
+        assert!(!automation_in_cooldown(&a, now));
+    }
+
+    #[test]
+    fn unclaimed_poe_ports_feed_energy_without_becoming_devices() {
+        let home = seed::seed().0;
+        let room = home.rooms[0].clone();
+        let load = PoeEnergyLoad {
+            id: Uuid::new_v4(),
+            address: "unifi-poe:switch:1".into(),
+            name: "Balcony camera".into(),
+            power_w: 4.2,
+            room_id: room.id,
+            room_name: room.name.clone(),
+        };
+        let overview = build_energy_overview_with_poe(&home, &[load]);
+        assert!(
+            overview
+                .devices
+                .iter()
+                .any(|device| device.name == "Balcony camera" && device.power_w == 4.2)
+        );
+        assert!(
+            overview
+                .rooms
+                .iter()
+                .any(|energy_room| energy_room.id == room.id && energy_room.power_w >= 4.2)
+        );
+    }
+
+    #[test]
+    fn claimed_unifi_power_readings_refresh_availability_heartbeat() {
+        let mut home = seed::seed().0;
+        let device = &mut home.rooms[0].devices[0];
+        let device_id = device.id;
+        let power_id = Uuid::new_v4();
+        device.available = false;
+        device.metadata.address = Some("unifi-poe:switch:1".into());
+        device.metadata.last_seen = Utc.with_ymd_and_hms(2026, 8, 9, 10, 0, 0).single();
+        device.capabilities.push(Capability {
+            id: power_id,
+            kind: CapabilityKind::Power,
+            name: "Power".into(),
+            writable: false,
+            unit: Some("W".into()),
+            value: CapabilityValue::Number(2.1),
+            state_class: Some(CapabilityStateClass::Measurement),
+            options: vec![],
+            constraints: None,
+        });
+        let observed_at = Utc
+            .with_ymd_and_hms(2026, 8, 9, 12, 0, 0)
+            .single()
+            .expect("valid observation time");
+
+        let target = refresh_claimed_unifi_heartbeat(&mut home, "unifi-poe:switch:1", observed_at)
+            .expect("claimed UniFi port");
+
+        assert_eq!(target.0, device_id);
+        assert_eq!(target.1, Some(power_id));
+        assert!(
+            target.2,
+            "unavailable device should be reported as recovered"
+        );
+        let refreshed = &home.rooms[0].devices[0];
+        assert!(refreshed.available);
+        assert_eq!(refreshed.metadata.last_seen, Some(observed_at));
+    }
+
+    #[test]
+    fn recovered_device_clears_only_its_resolved_unavailable_activity() {
+        let entry = |title: &str| ActivityEntry {
+            id: Uuid::new_v4(),
+            kind: "system".into(),
+            title: title.into(),
+            reason: "No update arrived for 180 seconds.".into(),
+            outcome: "Waiting for a fresh reading.".into(),
+            created_at: Utc::now(),
+        };
+        let mut activity = VecDeque::from([
+            entry("UniFi PoE · Port 1 is unavailable"),
+            entry("UniFi PoE · Port 6 is unavailable"),
+            entry("Movie Night activated"),
+        ]);
+
+        remove_resolved_unavailable_activity(&mut activity, "UniFi PoE · Port 1");
+
+        assert_eq!(activity.len(), 2);
+        assert!(
+            activity
+                .iter()
+                .all(|entry| entry.title != "UniFi PoE · Port 1 is unavailable")
+        );
+        assert!(
+            activity
+                .iter()
+                .any(|entry| entry.title == "UniFi PoE · Port 6 is unavailable")
+        );
+    }
+
+    #[test]
+    fn virtual_engine_preserves_power_reported_by_physical_integrations() {
+        let mut home = seed::seed().0;
+        seed::ensure_energy_devices(&mut home);
+        let device = home
+            .rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.metadata.energy_role == Some(EnergyRole::Load))
+            .expect("seeded load device");
+        device.metadata.integration = Some("unifi".into());
+        let power = device
+            .capabilities
+            .iter_mut()
+            .find(|capability| capability.kind == CapabilityKind::Power)
+            .expect("load power capability");
+        power.value = CapabilityValue::Number(13.4);
+
+        assert!(!device_is_virtual(device));
+        assert_eq!(load_power_for_virtual_balance(device, 12.0), 13.4);
+    }
+
+    #[tokio::test]
+    async fn unifi_client_authenticates_and_reads_poe_statistics() {
+        async fn devices(headers: HeaderMap) -> Json<serde_json::Value> {
+            assert_eq!(
+                headers
+                    .get("x-api-key")
+                    .and_then(|value| value.to_str().ok()),
+                Some("test-key")
+            );
+            Json(serde_json::json!({"data":[{
+                "mac":"AA:BB:CC:DD:EE:FF",
+                "name":"Office Switch",
+                "port_table":[{"port_idx":4,"name":"Office AP","poe_power":"7.25"}]
+            }]}))
+        }
+        async fn clients(headers: HeaderMap) -> Json<serde_json::Value> {
+            assert_eq!(
+                headers
+                    .get("x-api-key")
+                    .and_then(|value| value.to_str().ok()),
+                Some("test-key")
+            );
+            Json(serde_json::json!({"data":[{
+                "mac":"00:11:22:33:44:55",
+                "hostname":"Office Mac",
+                "is_wired":true
+            }]}))
+        }
+        async fn protect(headers: HeaderMap) -> Json<serde_json::Value> {
+            assert_eq!(
+                headers
+                    .get("x-api-key")
+                    .and_then(|value| value.to_str().ok()),
+                Some("test-key")
+            );
+            Json(serde_json::json!({"cameras":[{
+                "id":"camera-1","name":"Office Camera","marketName":"G5 Flex",
+                "isConnected":true,"channels":[{"id":0,"name":"High","width":2688,"height":1512,"fps":30}]
+            }]}))
+        }
+        let app = Router::new()
+            .route("/proxy/network/api/s/default/stat/device", get(devices))
+            .route("/proxy/network/api/s/default/stat/sta", get(clients))
+            .route("/proxy/protect/api/bootstrap", get(protect));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("test listener");
+        let address = listener.local_addr().expect("listener address");
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("test server");
+        });
+        let config = config::UnifiConfig {
+            enabled: true,
+            base_url: format!("http://{address}"),
+            api_key: "test-key".into(),
+            verify_tls: true,
+            ..config::UnifiConfig::default()
+        };
+        let snapshot = fetch_unifi_snapshot(&config).await.expect("UniFi snapshot");
+        assert_eq!(snapshot.readings.len(), 1);
+        assert_eq!(snapshot.readings[0].name, "Office AP");
+        assert_eq!(snapshot.readings[0].power_w, 7.25);
+        assert_eq!(snapshot.network.devices.len(), 1);
+        assert_eq!(snapshot.network.clients[0].name, "Office Mac");
+        assert_eq!(snapshot.cameras[0].name, "Office Camera");
+        assert_eq!(snapshot.protect_status, "connected");
+    }
+
+    #[tokio::test]
+    async fn unifi_session_cache_reuses_one_controller_login() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        async fn login(State(logins): State<Arc<AtomicUsize>>) -> StatusCode {
+            logins.fetch_add(1, Ordering::SeqCst);
+            StatusCode::OK
+        }
+
+        let logins = Arc::new(AtomicUsize::new(0));
+        let app = Router::new()
+            .route("/api/auth/login", post(login))
+            .with_state(logins.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("test listener");
+        let address = listener.local_addr().expect("listener address");
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("test server");
+        });
+        let config = config::UnifiConfig {
+            enabled: true,
+            base_url: format!("http://{address}"),
+            username: "haven".into(),
+            password: "secret".into(),
+            verify_tls: true,
+            ..config::UnifiConfig::default()
+        };
+        let cache = Mutex::new(None);
+
+        cached_authenticated_unifi_client(&cache, &config)
+            .await
+            .expect("first session");
+        cached_authenticated_unifi_client(&cache, &config)
+            .await
+            .expect("reused session");
+
+        assert_eq!(logins.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn notification_routes_respect_quiet_hours_but_never_silence_critical_alerts() {
+        let delivery = config::BrrrConfig::default();
+        let household = config::HouseholdConfig {
+            quiet_hours_start: 22,
+            quiet_hours_end: 7,
+            ..config::HouseholdConfig::default()
+        };
+        assert_eq!(
+            notification_interruption_level("Laundry finished", &delivery, &household, 23),
+            "passive"
+        );
+        assert_eq!(
+            notification_interruption_level(
+                "Smoke detected in the kitchen",
+                &delivery,
+                &household,
+                23,
+            ),
+            "critical"
+        );
+        assert_eq!(
+            notification_interruption_level(
+                "Front door has been open for ten minutes",
+                &delivery,
+                &household,
+                23,
+            ),
+            "time-sensitive"
+        );
+    }
+
+    #[test]
+    fn notification_settings_report_secret_presence_without_returning_the_key() {
+        let mut config = Config::default();
+        config.notifications.brrr.enabled = true;
+        config.notifications.brrr.webhook_key = "br_private_key_material".into();
+        let settings = notification_delivery_snapshot(&config, true);
+        assert!(settings.enabled);
+        assert!(settings.webhook_configured);
+        assert!(
+            !serde_json::to_string(&settings)
+                .expect("serialize settings")
+                .contains("private_key_material")
+        );
+    }
+}
