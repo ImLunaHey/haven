@@ -25,6 +25,7 @@ use crate::{
         delete_calendar_event, delete_todo, notifications, schedules, todos, update_calendar_event,
         update_todo, weather,
     },
+    integration_discovery_api::{claim_discovered_device, discovered_devices},
     media_api::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
