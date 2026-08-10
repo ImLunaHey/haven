@@ -135,73 +135,13 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
     if let Some(observations) = json_parsers::parse_community(kind, value) {
         return observations;
     }
+    if let Some(observations) = json_parsers::parse_media(kind, value) {
+        return observations;
+    }
     let mut result = vec![boolean(CapabilityKind::Connectivity, true)];
     match kind {
-        Sonarr | Radarr | Lidarr => {
-            push_text(&mut result, value, &["/version"], CapabilityKind::Text);
-            push_text(
-                &mut result,
-                value,
-                &["/branch"],
-                CapabilityKind::Enumeration,
-            );
-        }
-        Sabnzbd => {
-            push_text(
-                &mut result,
-                value,
-                &["/queue/status"],
-                CapabilityKind::Enumeration,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/queue/noofslots"],
-                CapabilityKind::Count,
-                None,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/queue/kbpersec"],
-                CapabilityKind::DataRate,
-                Some("kB/s"),
-            );
-        }
-        Tautulli => {
-            push_number(
-                &mut result,
-                value,
-                &["/response/data/stream_count"],
-                CapabilityKind::Count,
-                None,
-            );
-            push_number(
-                &mut result,
-                value,
-                &["/response/data/total_bandwidth"],
-                CapabilityKind::DataRate,
-                Some("kb/s"),
-            );
-        }
-        Octoprint => {
-            push_text(&mut result, value, &["/server"], CapabilityKind::Text);
-            push_text(
-                &mut result,
-                value,
-                &["/api"],
-                CapabilityKind::SettingsRevision,
-            );
-        }
-        Immich => {
-            let version = ["major", "minor", "patch"]
-                .iter()
-                .filter_map(|key| value.get(key)?.as_u64())
-                .map(|part| part.to_string())
-                .collect::<Vec<_>>();
-            if version.len() == 3 {
-                result.push(text(CapabilityKind::Text, version.join(".")));
-            }
+        Sonarr | Radarr | Lidarr | Sabnzbd | Tautulli | Octoprint | Immich => {
+            unreachable!("media JSON is handled before the main parser match")
         }
         Nextcloud => {
             push_text(
@@ -322,55 +262,9 @@ fn parse_json(kind: ServiceKind, value: &Value) -> Vec<ObservedCapability> {
             );
         }
         UptimeKuma => {}
-        Emby => {
-            push_text(&mut result, value, &["/ServerName"], CapabilityKind::Text);
-            push_text(
-                &mut result,
-                value,
-                &["/Version"],
-                CapabilityKind::SettingsRevision,
-            );
+        Emby | Seerr | Ombi | PaperlessNgx | Volumio | Owntone | Plex => {
+            unreachable!("media JSON is handled before the main parser match")
         }
-        Seerr | Ombi => {
-            push_text(
-                &mut result,
-                value,
-                &["/version", "/versionString"],
-                CapabilityKind::Text,
-            );
-        }
-        PaperlessNgx => {
-            push_number(
-                &mut result,
-                value,
-                &["/documents_total", "/documents_inbox"],
-                CapabilityKind::Count,
-                None,
-            );
-        }
-        Volumio => {
-            push_text(
-                &mut result,
-                value,
-                &["/systemversion", "/version"],
-                CapabilityKind::Text,
-            );
-        }
-        Owntone => {
-            push_text(
-                &mut result,
-                value,
-                &["/library_name", "/name"],
-                CapabilityKind::Text,
-            );
-            push_text(
-                &mut result,
-                value,
-                &["/version"],
-                CapabilityKind::SettingsRevision,
-            );
-        }
-        Plex => {}
         UptimeRobot => {
             push_number(
                 &mut result,
