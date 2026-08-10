@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
-    fs::File,
     num::NonZeroUsize,
     path::PathBuf,
     sync::Arc,
@@ -10,7 +9,7 @@ use std::{
 use apis_saltans_coordinator::{
     Attributes, Binding, ColorControl, Coordinator, Device as CoordinatorDeviceEvent, Endpoints,
     Event as CoordinatorEvent, Joining, Level, LocalNode, Network as CoordinatorNetworkEvent,
-    OnOff, Ota, OtaImage, ParseImage, Zcl,
+    OnOff, Ota, OtaImage, Zcl,
 };
 use apis_saltans_hw::{Driver, core, zdp};
 use arc_swap::ArcSwap;
@@ -43,7 +42,12 @@ mod network_backup;
 pub use network_backup::NetworkBackupError;
 use network_backup::{
     load_network_backup, network_credentials, network_fingerprint, new_network_backup,
-    persist_bytes_sync, persist_network_backup, validate_network_backup,
+    persist_network_backup, validate_network_backup,
+};
+mod ota;
+use ota::{
+    idle_status as idle_ota_status, parse_image as parse_ota_image,
+    persist_image as persist_ota_image, validate_size as validate_ota_size,
 };
 
 const ACTOR_CAPACITY: usize = 128;
@@ -56,7 +60,6 @@ const HOME_AUTOMATION_PROFILE_ID: u16 = 0x0104;
 const CONFIGURE_REPORTING_COMMAND_ID: u8 = 0x06;
 const COORDINATOR_ENDPOINT: u8 = 1;
 const REPORTING_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
-const MAX_OTA_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ReportingSpec {
@@ -583,64 +586,6 @@ pub enum RestoreNetworkError {
     InvalidBackup(String),
     #[error("could not store the Zigbee network backup: {0}")]
     Storage(NetworkBackupError),
-}
-
-fn idle_ota_status() -> ZigbeeOtaStatus {
-    ZigbeeOtaStatus {
-        state: ZigbeeOtaState::Idle,
-        description: None,
-        manufacturer_code: None,
-        image_type: None,
-        file_version: None,
-        bytes_total: None,
-        progress_percent: None,
-        detail: "No firmware update is active.".into(),
-        updated_at: Utc::now(),
-    }
-}
-
-fn validate_ota_size(bytes: usize) -> Result<(), String> {
-    if bytes < 56 {
-        return Err("the OTA image is too small to contain a Zigbee header".into());
-    }
-    if bytes > MAX_OTA_IMAGE_BYTES {
-        return Err("the OTA image exceeds the 64 MiB safety limit".into());
-    }
-    Ok(())
-}
-
-async fn persist_ota_image(path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || persist_bytes_sync(&path, &bytes))
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())
-}
-
-async fn parse_ota_image(path: PathBuf) -> Result<(OtaImage, ZigbeeOtaStatus), String> {
-    tokio::task::spawn_blocking(move || {
-        let image = File::open(&path)
-            .map_err(|error| format!("could not open OTA image: {error}"))?
-            .parse()
-            .map_err(|error| format!("invalid Zigbee OTA image: {error}"))?;
-        let id = image.id();
-        let description = image.header_string().as_str().trim().to_owned();
-        let status = ZigbeeOtaStatus {
-            state: ZigbeeOtaState::Offered,
-            description: (!description.is_empty()).then_some(description),
-            manufacturer_code: Some(id.manufacturer_code()),
-            image_type: Some(id.image_type()),
-            file_version: Some(id.file_version()),
-            bytes_total: u64::try_from(image.len()).ok(),
-            progress_percent: None,
-            detail:
-                "The validated image is offered locally. The device controls when transfer begins."
-                    .into(),
-            updated_at: Utc::now(),
-        };
-        Ok((image, status))
-    })
-    .await
-    .map_err(|error| error.to_string())?
 }
 
 pub async fn supervise(
@@ -2012,45 +1957,6 @@ mod tests {
         assert!(service.take_network_startup().await.is_none());
         assert!(service.backup_status().await.available);
         std::fs::remove_file(backup_path).expect("remove test backup");
-    }
-
-    #[tokio::test]
-    async fn validates_zigbee_ota_headers_before_offering_images() {
-        let image_path = std::env::temp_dir().join(format!("haven-ota-{}.ota", Uuid::new_v4()));
-        let mut bytes = Vec::with_capacity(56);
-        bytes.extend_from_slice(&0x0bee_f11e_u32.to_le_bytes());
-        bytes.extend_from_slice(&0x0100_u16.to_le_bytes());
-        bytes.extend_from_slice(&56_u16.to_le_bytes());
-        bytes.extend_from_slice(&0_u16.to_le_bytes());
-        bytes.extend_from_slice(&0x1234_u16.to_le_bytes());
-        bytes.extend_from_slice(&0x0001_u16.to_le_bytes());
-        bytes.extend_from_slice(&0x0102_0304_u32.to_le_bytes());
-        bytes.extend_from_slice(&2_u16.to_le_bytes());
-        let mut description = [0_u8; 32];
-        description[..10].copy_from_slice(b"Haven test");
-        bytes.extend_from_slice(&description);
-        bytes.extend_from_slice(&56_u32.to_le_bytes());
-        assert_eq!(bytes.len(), 56);
-
-        persist_ota_image(image_path.clone(), bytes)
-            .await
-            .expect("write test OTA image");
-        let (image, status) = parse_ota_image(image_path.clone())
-            .await
-            .expect("parse valid OTA image");
-        assert_eq!(status.state, ZigbeeOtaState::Offered);
-        assert_eq!(status.description.as_deref(), Some("Haven test"));
-        assert_eq!(status.manufacturer_code, Some(0x1234));
-        assert_eq!(status.file_version, Some(0x0102_0304));
-        drop(image);
-        std::fs::remove_file(image_path).expect("remove test OTA image");
-    }
-
-    #[test]
-    fn rejects_oversized_and_truncated_ota_uploads() {
-        assert!(validate_ota_size(55).is_err());
-        assert!(validate_ota_size(MAX_OTA_IMAGE_BYTES + 1).is_err());
-        assert!(validate_ota_size(56).is_ok());
     }
 
     #[tokio::test]
