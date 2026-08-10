@@ -6,11 +6,13 @@ use std::{
 };
 
 mod authentication;
+mod homekit;
 mod household;
 mod matter;
 mod notifications;
 mod zigbee;
 pub use authentication::*;
+pub use homekit::*;
 pub use household::*;
 pub use matter::*;
 pub use notifications::*;
@@ -654,24 +656,6 @@ pub struct AdapterConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
-pub struct HomeKitConfig {
-    pub enabled: bool,
-    pub pairing_storage: String,
-    pub discovery_seconds: u64,
-}
-
-impl Default for HomeKitConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            pairing_storage: "data/homekit/controller.json".into(),
-            discovery_seconds: 5,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
 pub struct ZWaveConfig {
     pub enabled: bool,
     pub serial_port: String,
@@ -1203,12 +1187,7 @@ impl Config {
         household::validate(&self.household, path)?;
         zigbee::validate(&self.zigbee, path)?;
         matter::validate(&self.matter, path)?;
-        anyhow::ensure!(
-            !self.homekit.pairing_storage.trim().is_empty()
-                && (1..=30).contains(&self.homekit.discovery_seconds),
-            "{}: HomeKit requires pairing storage and a discovery window between 1 and 30 seconds",
-            path.display()
-        );
+        homekit::validate(&self.homekit, path)?;
         anyhow::ensure!(
             !self.zwave.serial_port.trim().is_empty()
                 && !self.zwave.node_command.trim().is_empty()
