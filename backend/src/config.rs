@@ -8,9 +8,11 @@ use std::{
 mod authentication;
 mod household;
 mod notifications;
+mod zigbee;
 pub use authentication::*;
 pub use household::*;
 pub use notifications::*;
+pub use zigbee::*;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
@@ -650,30 +652,6 @@ pub struct AdapterConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
-pub struct ZigbeeConfig {
-    pub enabled: bool,
-    pub transport: String,
-    pub baud_rate: u32,
-    pub channel: u8,
-    pub network_backup: String,
-    pub ota_storage: String,
-}
-
-impl Default for ZigbeeConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            transport: "serial:///dev/ttyUSB0".into(),
-            baud_rate: 115_200,
-            channel: 15,
-            network_backup: "data/zigbee-network.json".into(),
-            ota_storage: "data/zigbee-ota".into(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(default)]
 pub struct MatterConfig {
     pub enabled: bool,
     pub fabric_storage: String,
@@ -1255,20 +1233,7 @@ impl Config {
             );
         }
         household::validate(&self.household, path)?;
-        anyhow::ensure!(
-            (11..=26).contains(&self.zigbee.channel),
-            "zigbee.channel must be between 11 and 26"
-        );
-        anyhow::ensure!(
-            !self.zigbee.network_backup.trim().is_empty(),
-            "{}: zigbee.network_backup cannot be empty",
-            path.display()
-        );
-        anyhow::ensure!(
-            !self.zigbee.ota_storage.trim().is_empty(),
-            "{}: zigbee.ota_storage cannot be empty",
-            path.display()
-        );
+        zigbee::validate(&self.zigbee, path)?;
         anyhow::ensure!(
             !self.matter.fabric_storage.trim().is_empty(),
             "{}: matter.fabric_storage cannot be empty",
