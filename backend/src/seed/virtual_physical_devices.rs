@@ -1,0 +1,367 @@
+use uuid::Uuid;
+
+use crate::domain::{
+    Capability, CapabilityKind, CapabilityValue, Device, DeviceMetadata, EnergyRole,
+    VirtualDeviceTemplate,
+};
+
+use super::{cap, light, selectable_cap};
+
+pub(super) fn build(
+    template: VirtualDeviceTemplate,
+    room_id: Uuid,
+    room_names: &[String],
+    name: &str,
+) -> Option<Device> {
+    use VirtualDeviceTemplate::*;
+    Some(match template {
+        Light => light(room_id, name),
+        ClimateSensor => climate_sensor(room_id, name),
+        PresenceSensor => presence_sensor(room_id, name),
+        SmartPlug => smart_plug(room_id, name),
+        Fan => fan(room_id, name),
+        Lock => lock(room_id, name),
+        ContactSensor => contact_sensor(room_id, name),
+        Camera => camera(room_id, name),
+        RobotVacuum => robot_vacuum(room_id, room_names, name),
+        RobotMower => robot_mower(room_id, name),
+        EnergyMeter => energy_meter(room_id, name),
+        _ => return None,
+    })
+}
+
+fn device(room_id: Uuid, name: &str, capabilities: Vec<Capability>) -> Device {
+    Device {
+        id: Uuid::new_v4(),
+        room_id,
+        name: name.into(),
+        available: true,
+        capabilities,
+        metadata: DeviceMetadata::default(),
+    }
+}
+
+fn climate_sensor(room_id: Uuid, name: &str) -> Device {
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Temperature,
+                "Temperature",
+                CapabilityValue::Number(22.0),
+                Some("°C"),
+                false,
+            ),
+            cap(
+                CapabilityKind::Humidity,
+                "Humidity",
+                CapabilityValue::Number(47.0),
+                Some("%"),
+                false,
+            ),
+            cap(
+                CapabilityKind::Battery,
+                "Battery",
+                CapabilityValue::Number(92.0),
+                Some("%"),
+                false,
+            ),
+        ],
+    )
+}
+
+fn presence_sensor(room_id: Uuid, name: &str) -> Device {
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Occupancy,
+                "Occupancy",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::Motion,
+                "Motion",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+        ],
+    )
+}
+
+fn smart_plug(room_id: Uuid, name: &str) -> Device {
+    let mut device = device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Switch,
+                "Power",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::Power,
+                "Power draw",
+                CapabilityValue::Number(0.3),
+                Some("W"),
+                false,
+            ),
+            cap(
+                CapabilityKind::Energy,
+                "Energy today",
+                CapabilityValue::Number(0.0),
+                Some("kWh"),
+                false,
+            ),
+        ],
+    );
+    device.metadata.energy_role = Some(EnergyRole::Load);
+    device
+}
+
+fn fan(room_id: Uuid, name: &str) -> Device {
+    let mut device = device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Fan,
+                "Power",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::FanPercentage,
+                "Speed",
+                CapabilityValue::Number(50.0),
+                Some("%"),
+                true,
+            ),
+            cap(
+                CapabilityKind::Power,
+                "Power draw",
+                CapabilityValue::Number(0.3),
+                Some("W"),
+                false,
+            ),
+        ],
+    );
+    device.metadata.energy_role = Some(EnergyRole::Load);
+    device
+}
+
+fn lock(room_id: Uuid, name: &str) -> Device {
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Lock,
+                "Locked",
+                CapabilityValue::Boolean(true),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::Battery,
+                "Battery",
+                CapabilityValue::Number(88.0),
+                Some("%"),
+                false,
+            ),
+        ],
+    )
+}
+
+fn contact_sensor(room_id: Uuid, name: &str) -> Device {
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Contact,
+                "Open",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::Battery,
+                "Battery",
+                CapabilityValue::Number(96.0),
+                Some("%"),
+                false,
+            ),
+        ],
+    )
+}
+
+fn camera(room_id: Uuid, name: &str) -> Device {
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::CameraStream,
+                "Live stream",
+                CapabilityValue::Boolean(true),
+                None,
+                false,
+            ),
+            selectable_cap(
+                CapabilityKind::Enumeration,
+                "Recording mode",
+                CapabilityValue::Text("detections".into()),
+                &["never", "detections", "always"],
+            ),
+            cap(
+                CapabilityKind::Motion,
+                "Motion",
+                CapabilityValue::Boolean(false),
+                None,
+                true,
+            ),
+        ],
+    )
+}
+
+fn robot_vacuum(room_id: Uuid, room_names: &[String], name: &str) -> Device {
+    let areas = Capability {
+        options: room_names.to_vec(),
+        ..cap(
+            CapabilityKind::VacuumAreas,
+            "Clean rooms",
+            CapabilityValue::TextList(vec![
+                room_names.first().cloned().unwrap_or_else(|| "Home".into()),
+            ]),
+            None,
+            true,
+        )
+    };
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::VacuumState,
+                "Activity",
+                CapabilityValue::Text("docked".into()),
+                None,
+                false,
+            ),
+            selectable_cap(
+                CapabilityKind::VacuumCommand,
+                "Cleaning command",
+                CapabilityValue::Text("start".into()),
+                &[
+                    "start",
+                    "pause",
+                    "stop",
+                    "return_home",
+                    "clean_spot",
+                    "locate",
+                ],
+            ),
+            selectable_cap(
+                CapabilityKind::VacuumFanSpeed,
+                "Cleaning power",
+                CapabilityValue::Text("balanced".into()),
+                &["quiet", "balanced", "turbo", "max"],
+            ),
+            areas,
+            cap(
+                CapabilityKind::Battery,
+                "Charge",
+                CapabilityValue::Number(86.0),
+                Some("%"),
+                false,
+            ),
+        ],
+    )
+}
+
+fn robot_mower(room_id: Uuid, name: &str) -> Device {
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::LawnMowerState,
+                "Activity",
+                CapabilityValue::Text("docked".into()),
+                None,
+                false,
+            ),
+            selectable_cap(
+                CapabilityKind::LawnMowerCommand,
+                "Mowing command",
+                CapabilityValue::Text("start".into()),
+                &["start", "pause", "return_home"],
+            ),
+            cap(
+                CapabilityKind::Battery,
+                "Charge",
+                CapabilityValue::Number(91.0),
+                Some("%"),
+                false,
+            ),
+        ],
+    )
+}
+
+fn energy_meter(room_id: Uuid, name: &str) -> Device {
+    let mut device = device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Power,
+                "Live power",
+                CapabilityValue::Number(420.0),
+                Some("W"),
+                false,
+            ),
+            cap(
+                CapabilityKind::Energy,
+                "Energy today",
+                CapabilityValue::Number(2.1),
+                Some("kWh"),
+                false,
+            ),
+        ],
+    );
+    device.metadata.energy_role = Some(EnergyRole::Grid);
+    device
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vacuum_exposes_commands_and_configured_rooms() {
+        let rooms = vec!["Lounge".into(), "Kitchen".into()];
+        let device = build(
+            VirtualDeviceTemplate::RobotVacuum,
+            Uuid::new_v4(),
+            &rooms,
+            "Vacuum",
+        )
+        .unwrap();
+
+        assert!(device.capabilities.iter().any(|capability| {
+            capability.kind == CapabilityKind::VacuumCommand && capability.writable
+        }));
+        assert!(device.capabilities.iter().any(|capability| {
+            capability.kind == CapabilityKind::VacuumAreas && capability.options == rooms
+        }));
+    }
+}

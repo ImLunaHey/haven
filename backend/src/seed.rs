@@ -2,6 +2,7 @@ use crate::domain::*;
 use uuid::Uuid;
 
 mod helper_validation;
+mod virtual_physical_devices;
 mod virtual_templates;
 
 pub use helper_validation::valid_helper_options;
@@ -135,621 +136,327 @@ pub fn virtual_device(
         .find(|item| item.id == template)
         .map(|item| item.name)
         .unwrap_or_else(|| "Virtual device".into());
-    let mut device = match template {
-        Light => light(room_id, &default_name),
-        ClimateSensor => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Temperature,
-                    "Temperature",
-                    CapabilityValue::Number(22.0),
-                    Some("°C"),
-                    false,
-                ),
-                cap(
-                    CapabilityKind::Humidity,
-                    "Humidity",
-                    CapabilityValue::Number(47.0),
-                    Some("%"),
-                    false,
-                ),
-                cap(
-                    CapabilityKind::Battery,
-                    "Battery",
-                    CapabilityValue::Number(92.0),
-                    Some("%"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        PresenceSensor => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Occupancy,
-                    "Occupancy",
-                    CapabilityValue::Boolean(false),
+    let mut device = if let Some(device) =
+        virtual_physical_devices::build(template, room_id, &room_names, &default_name)
+    {
+        device
+    } else {
+        match template {
+            Light | ClimateSensor | PresenceSensor | SmartPlug | Fan | Lock | ContactSensor
+            | Camera | RobotVacuum | RobotMower | EnergyMeter => {
+                unreachable!("physical virtual devices are handled before helper dispatch")
+            }
+            InputBoolean => helper_device(
+                room_id,
+                (&default_name, "input_boolean"),
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(helper.initial_boolean.unwrap_or(false)),
+                None,
+                vec![],
+                None,
+            ),
+            InputNumber => {
+                let minimum = helper.minimum.unwrap_or(0.0);
+                let maximum = helper.maximum.unwrap_or(100.0);
+                let step = helper.step.unwrap_or(1.0);
+                helper_device(
+                    room_id,
+                    (&default_name, "input_number"),
+                    CapabilityKind::Count,
+                    CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
+                    helper.unit,
+                    vec![],
+                    Some(CapabilityConstraints {
+                        minimum: Some(minimum),
+                        maximum: Some(maximum),
+                        step: Some(step),
+                        ..empty_constraints()
+                    }),
+                )
+            }
+            InputDatetime => {
+                let has_date = helper.has_date.unwrap_or(true);
+                let has_time = helper.has_time.unwrap_or(true);
+                let initial = helper
+                    .initial_text
+                    .unwrap_or_else(|| match (has_date, has_time) {
+                        (true, true) => chrono::Utc::now().format("%Y-%m-%dT%H:%M").to_string(),
+                        (true, false) => chrono::Utc::now().format("%Y-%m-%d").to_string(),
+                        _ => chrono::Utc::now().format("%H:%M").to_string(),
+                    });
+                helper_device(
+                    room_id,
+                    (&default_name, "input_datetime"),
+                    CapabilityKind::Timestamp,
+                    CapabilityValue::Text(initial),
                     None,
-                    true,
-                ),
-                cap(
-                    CapabilityKind::Motion,
-                    "Motion",
-                    CapabilityValue::Boolean(false),
-                    None,
-                    true,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        SmartPlug => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Switch,
-                    "Power",
-                    CapabilityValue::Boolean(false),
-                    None,
-                    true,
-                ),
-                cap(
-                    CapabilityKind::Power,
-                    "Power draw",
-                    CapabilityValue::Number(0.3),
-                    Some("W"),
-                    false,
-                ),
-                cap(
-                    CapabilityKind::Energy,
-                    "Energy today",
-                    CapabilityValue::Number(0.0),
-                    Some("kWh"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata {
-                energy_role: Some(EnergyRole::Load),
-                ..DeviceMetadata::default()
-            },
-        },
-        Fan => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Fan,
-                    "Power",
-                    CapabilityValue::Boolean(false),
-                    None,
-                    true,
-                ),
-                cap(
-                    CapabilityKind::FanPercentage,
-                    "Speed",
-                    CapabilityValue::Number(50.0),
-                    Some("%"),
-                    true,
-                ),
-                cap(
-                    CapabilityKind::Power,
-                    "Power draw",
-                    CapabilityValue::Number(0.3),
-                    Some("W"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata {
-                energy_role: Some(EnergyRole::Load),
-                ..DeviceMetadata::default()
-            },
-        },
-        Lock => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Lock,
-                    "Locked",
-                    CapabilityValue::Boolean(true),
-                    None,
-                    true,
-                ),
-                cap(
-                    CapabilityKind::Battery,
-                    "Battery",
-                    CapabilityValue::Number(88.0),
-                    Some("%"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        ContactSensor => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Contact,
-                    "Open",
-                    CapabilityValue::Boolean(false),
-                    None,
-                    true,
-                ),
-                cap(
-                    CapabilityKind::Battery,
-                    "Battery",
-                    CapabilityValue::Number(96.0),
-                    Some("%"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        Camera => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::CameraStream,
-                    "Live stream",
-                    CapabilityValue::Boolean(true),
-                    None,
-                    false,
-                ),
-                selectable_cap(
+                    vec![],
+                    Some(CapabilityConstraints {
+                        has_date,
+                        has_time,
+                        ..empty_constraints()
+                    }),
+                )
+            }
+            InputSelect => {
+                let options = helper
+                    .options
+                    .unwrap_or_else(|| vec!["Home".into(), "Away".into()]);
+                let initial = helper
+                    .initial_text
+                    .filter(|initial| options.contains(initial))
+                    .unwrap_or_else(|| options[0].clone());
+                helper_device(
+                    room_id,
+                    (&default_name, "input_select"),
                     CapabilityKind::Enumeration,
-                    "Recording mode",
-                    CapabilityValue::Text("detections".into()),
-                    &["never", "detections", "always"],
-                ),
-                cap(
-                    CapabilityKind::Motion,
-                    "Motion",
-                    CapabilityValue::Boolean(false),
+                    CapabilityValue::Text(initial),
                     None,
-                    true,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        RobotVacuum => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::VacuumState,
-                    "Activity",
-                    CapabilityValue::Text("docked".into()),
+                    options,
                     None,
-                    false,
-                ),
-                selectable_cap(
-                    CapabilityKind::VacuumCommand,
-                    "Cleaning command",
-                    CapabilityValue::Text("start".into()),
-                    &[
-                        "start",
-                        "pause",
-                        "stop",
-                        "return_home",
-                        "clean_spot",
-                        "locate",
-                    ],
-                ),
-                selectable_cap(
-                    CapabilityKind::VacuumFanSpeed,
-                    "Cleaning power",
-                    CapabilityValue::Text("balanced".into()),
-                    &["quiet", "balanced", "turbo", "max"],
-                ),
-                Capability {
-                    options: room_names.clone(),
-                    ..cap(
-                        CapabilityKind::VacuumAreas,
-                        "Clean rooms",
-                        CapabilityValue::TextList(vec![
-                            room_names.first().cloned().unwrap_or_else(|| "Home".into()),
-                        ]),
-                        None,
-                        true,
-                    )
+                )
+            }
+            InputText => helper_device(
+                room_id,
+                (&default_name, "input_text"),
+                CapabilityKind::Text,
+                CapabilityValue::Text(helper.initial_text.unwrap_or_default()),
+                None,
+                vec![],
+                Some(CapabilityConstraints {
+                    minimum_length: Some(helper.minimum_length.unwrap_or(0)),
+                    maximum_length: Some(helper.maximum_length.unwrap_or(100)),
+                    pattern: helper.pattern,
+                    password: helper.password.unwrap_or(false),
+                    ..empty_constraints()
+                }),
+            ),
+            InputButton => helper_device(
+                room_id,
+                (&default_name, "input_button"),
+                CapabilityKind::ButtonEvent,
+                CapabilityValue::Text("press".into()),
+                None,
+                vec!["press".into()],
+                None,
+            ),
+            Counter => {
+                let minimum = helper.minimum.unwrap_or(0.0);
+                let maximum = helper.maximum.unwrap_or(f64::MAX);
+                helper_device(
+                    room_id,
+                    (&default_name, "counter"),
+                    CapabilityKind::Count,
+                    CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
+                    None,
+                    vec![],
+                    Some(CapabilityConstraints {
+                        minimum: Some(minimum),
+                        maximum: Some(maximum),
+                        step: Some(helper.step.unwrap_or(1.0)),
+                        ..empty_constraints()
+                    }),
+                )
+            }
+            Threshold => derived_helper_device(
+                room_id,
+                &default_name,
+                "threshold",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Threshold,
+            ),
+            MinMax => derived_helper_device(
+                room_id,
+                &default_name,
+                "min_max",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::MinMax,
+            ),
+            Derivative => derived_helper_device(
+                room_id,
+                &default_name,
+                "derivative",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Derivative,
+            ),
+            Integral => derived_helper_device(
+                room_id,
+                &default_name,
+                "integration",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Integral,
+            ),
+            Statistics => derived_helper_device(
+                room_id,
+                &default_name,
+                "statistics",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Statistics,
+            ),
+            Filter => derived_helper_device(
+                room_id,
+                &default_name,
+                "filter",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Filter,
+            ),
+            Trend => derived_helper_device(
+                room_id,
+                &default_name,
+                "trend",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Trend,
+            ),
+            Group => derived_helper_device(
+                room_id,
+                &default_name,
+                "group",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Group,
+            ),
+            MoldIndicator => derived_helper_device(
+                room_id,
+                &default_name,
+                "mold_indicator",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                HelperOptions {
+                    unit: Some("%".into()),
+                    ..helper
                 },
-                cap(
-                    CapabilityKind::Battery,
-                    "Charge",
-                    CapabilityValue::Number(86.0),
-                    Some("%"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        RobotMower => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::LawnMowerState,
-                    "Activity",
-                    CapabilityValue::Text("docked".into()),
-                    None,
-                    false,
-                ),
-                selectable_cap(
-                    CapabilityKind::LawnMowerCommand,
-                    "Mowing command",
-                    CapabilityValue::Text("start".into()),
-                    &["start", "pause", "return_home"],
-                ),
-                cap(
-                    CapabilityKind::Battery,
-                    "Charge",
-                    CapabilityValue::Number(91.0),
-                    Some("%"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata::default(),
-        },
-        EnergyMeter => Device {
-            id: Uuid::new_v4(),
-            room_id,
-            name: default_name,
-            available: true,
-            capabilities: vec![
-                cap(
-                    CapabilityKind::Power,
-                    "Live power",
-                    CapabilityValue::Number(420.0),
-                    Some("W"),
-                    false,
-                ),
-                cap(
-                    CapabilityKind::Energy,
-                    "Energy today",
-                    CapabilityValue::Number(2.1),
-                    Some("kWh"),
-                    false,
-                ),
-            ],
-            metadata: DeviceMetadata {
-                energy_role: Some(EnergyRole::Grid),
-                ..DeviceMetadata::default()
-            },
-        },
-        InputBoolean => helper_device(
-            room_id,
-            (&default_name, "input_boolean"),
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(helper.initial_boolean.unwrap_or(false)),
-            None,
-            vec![],
-            None,
-        ),
-        InputNumber => {
-            let minimum = helper.minimum.unwrap_or(0.0);
-            let maximum = helper.maximum.unwrap_or(100.0);
-            let step = helper.step.unwrap_or(1.0);
-            helper_device(
+                HelperKind::MoldIndicator,
+            ),
+            Compensation => derived_helper_device(
                 room_id,
-                (&default_name, "input_number"),
+                &default_name,
+                "compensation",
                 CapabilityKind::Count,
-                CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
-                helper.unit,
-                vec![],
-                Some(CapabilityConstraints {
-                    minimum: Some(minimum),
-                    maximum: Some(maximum),
-                    step: Some(step),
-                    ..empty_constraints()
-                }),
-            )
-        }
-        InputDatetime => {
-            let has_date = helper.has_date.unwrap_or(true);
-            let has_time = helper.has_time.unwrap_or(true);
-            let initial = helper
-                .initial_text
-                .unwrap_or_else(|| match (has_date, has_time) {
-                    (true, true) => chrono::Utc::now().format("%Y-%m-%dT%H:%M").to_string(),
-                    (true, false) => chrono::Utc::now().format("%Y-%m-%d").to_string(),
-                    _ => chrono::Utc::now().format("%H:%M").to_string(),
-                });
-            helper_device(
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Compensation,
+            ),
+            Bayesian => derived_helper_device(
                 room_id,
-                (&default_name, "input_datetime"),
-                CapabilityKind::Timestamp,
-                CapabilityValue::Text(initial),
-                None,
-                vec![],
-                Some(CapabilityConstraints {
-                    has_date,
-                    has_time,
-                    ..empty_constraints()
-                }),
-            )
-        }
-        InputSelect => {
-            let options = helper
-                .options
-                .unwrap_or_else(|| vec!["Home".into(), "Away".into()]);
-            let initial = helper
-                .initial_text
-                .filter(|initial| options.contains(initial))
-                .unwrap_or_else(|| options[0].clone());
-            helper_device(
+                &default_name,
+                "bayesian",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Bayesian,
+            ),
+            Proximity => derived_helper_device(
                 room_id,
-                (&default_name, "input_select"),
-                CapabilityKind::Enumeration,
-                CapabilityValue::Text(initial),
-                None,
-                options,
-                None,
-            )
-        }
-        InputText => helper_device(
-            room_id,
-            (&default_name, "input_text"),
-            CapabilityKind::Text,
-            CapabilityValue::Text(helper.initial_text.unwrap_or_default()),
-            None,
-            vec![],
-            Some(CapabilityConstraints {
-                minimum_length: Some(helper.minimum_length.unwrap_or(0)),
-                maximum_length: Some(helper.maximum_length.unwrap_or(100)),
-                pattern: helper.pattern,
-                password: helper.password.unwrap_or(false),
-                ..empty_constraints()
-            }),
-        ),
-        InputButton => helper_device(
-            room_id,
-            (&default_name, "input_button"),
-            CapabilityKind::ButtonEvent,
-            CapabilityValue::Text("press".into()),
-            None,
-            vec!["press".into()],
-            None,
-        ),
-        Counter => {
-            let minimum = helper.minimum.unwrap_or(0.0);
-            let maximum = helper.maximum.unwrap_or(f64::MAX);
-            helper_device(
-                room_id,
-                (&default_name, "counter"),
+                &default_name,
+                "proximity",
                 CapabilityKind::Count,
-                CapabilityValue::Number(helper.initial_number.unwrap_or(minimum)),
-                None,
-                vec![],
-                Some(CapabilityConstraints {
-                    minimum: Some(minimum),
-                    maximum: Some(maximum),
-                    step: Some(helper.step.unwrap_or(1.0)),
-                    ..empty_constraints()
-                }),
-            )
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Proximity,
+            ),
+            UtilityMeter => derived_helper_device(
+                room_id,
+                &default_name,
+                "utility_meter",
+                CapabilityKind::Energy,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::UtilityMeter,
+            ),
+            HistoryStats => derived_helper_device(
+                room_id,
+                &default_name,
+                "history_stats",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::HistoryStats,
+            ),
+            Template => derived_helper_device(
+                room_id,
+                &default_name,
+                "template",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Template,
+            ),
+            TimesOfDay => derived_helper_device(
+                room_id,
+                &default_name,
+                "tod",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::TimesOfDay,
+            ),
+            Workday => derived_helper_device(
+                room_id,
+                &default_name,
+                "workday",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Workday,
+            ),
+            Holiday => derived_helper_device(
+                room_id,
+                &default_name,
+                "holiday",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Holiday,
+            ),
+            Random => derived_helper_device(
+                room_id,
+                &default_name,
+                "random",
+                CapabilityKind::Count,
+                CapabilityValue::Number(0.0),
+                helper,
+                HelperKind::Random,
+            ),
+            GenericThermostat => controller_helper_device(
+                room_id,
+                &default_name,
+                ("generic_thermostat", HelperKind::GenericThermostat),
+                helper,
+                (21.0, "°C", CapabilityKind::TargetTemperature),
+            ),
+            GenericHygrostat => controller_helper_device(
+                room_id,
+                &default_name,
+                ("generic_hygrostat", HelperKind::GenericHygrostat),
+                helper,
+                (55.0, "%", CapabilityKind::TargetHumidity),
+            ),
+            Timer => timer_helper_device(room_id, &default_name, helper),
+            Alert => derived_helper_device(
+                room_id,
+                &default_name,
+                "alert",
+                CapabilityKind::GenericBoolean,
+                CapabilityValue::Boolean(false),
+                helper,
+                HelperKind::Alert,
+            ),
         }
-        Threshold => derived_helper_device(
-            room_id,
-            &default_name,
-            "threshold",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Threshold,
-        ),
-        MinMax => derived_helper_device(
-            room_id,
-            &default_name,
-            "min_max",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::MinMax,
-        ),
-        Derivative => derived_helper_device(
-            room_id,
-            &default_name,
-            "derivative",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Derivative,
-        ),
-        Integral => derived_helper_device(
-            room_id,
-            &default_name,
-            "integration",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Integral,
-        ),
-        Statistics => derived_helper_device(
-            room_id,
-            &default_name,
-            "statistics",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Statistics,
-        ),
-        Filter => derived_helper_device(
-            room_id,
-            &default_name,
-            "filter",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Filter,
-        ),
-        Trend => derived_helper_device(
-            room_id,
-            &default_name,
-            "trend",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Trend,
-        ),
-        Group => derived_helper_device(
-            room_id,
-            &default_name,
-            "group",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Group,
-        ),
-        MoldIndicator => derived_helper_device(
-            room_id,
-            &default_name,
-            "mold_indicator",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            HelperOptions {
-                unit: Some("%".into()),
-                ..helper
-            },
-            HelperKind::MoldIndicator,
-        ),
-        Compensation => derived_helper_device(
-            room_id,
-            &default_name,
-            "compensation",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Compensation,
-        ),
-        Bayesian => derived_helper_device(
-            room_id,
-            &default_name,
-            "bayesian",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Bayesian,
-        ),
-        Proximity => derived_helper_device(
-            room_id,
-            &default_name,
-            "proximity",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Proximity,
-        ),
-        UtilityMeter => derived_helper_device(
-            room_id,
-            &default_name,
-            "utility_meter",
-            CapabilityKind::Energy,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::UtilityMeter,
-        ),
-        HistoryStats => derived_helper_device(
-            room_id,
-            &default_name,
-            "history_stats",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::HistoryStats,
-        ),
-        Template => derived_helper_device(
-            room_id,
-            &default_name,
-            "template",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Template,
-        ),
-        TimesOfDay => derived_helper_device(
-            room_id,
-            &default_name,
-            "tod",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::TimesOfDay,
-        ),
-        Workday => derived_helper_device(
-            room_id,
-            &default_name,
-            "workday",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Workday,
-        ),
-        Holiday => derived_helper_device(
-            room_id,
-            &default_name,
-            "holiday",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Holiday,
-        ),
-        Random => derived_helper_device(
-            room_id,
-            &default_name,
-            "random",
-            CapabilityKind::Count,
-            CapabilityValue::Number(0.0),
-            helper,
-            HelperKind::Random,
-        ),
-        GenericThermostat => controller_helper_device(
-            room_id,
-            &default_name,
-            ("generic_thermostat", HelperKind::GenericThermostat),
-            helper,
-            (21.0, "°C", CapabilityKind::TargetTemperature),
-        ),
-        GenericHygrostat => controller_helper_device(
-            room_id,
-            &default_name,
-            ("generic_hygrostat", HelperKind::GenericHygrostat),
-            helper,
-            (55.0, "%", CapabilityKind::TargetHumidity),
-        ),
-        Timer => timer_helper_device(room_id, &default_name, helper),
-        Alert => derived_helper_device(
-            room_id,
-            &default_name,
-            "alert",
-            CapabilityKind::GenericBoolean,
-            CapabilityValue::Boolean(false),
-            helper,
-            HelperKind::Alert,
-        ),
     };
     if let Some(name) = custom_name.filter(|name| !name.trim().is_empty()) {
         device.name = name.trim().chars().take(80).collect();
