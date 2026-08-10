@@ -1,4 +1,4 @@
-use crate::*;
+use crate::{jellyfin_runtime::fetch_overview, *};
 
 pub(crate) async fn media(State(s): State<AppState>) -> Json<MediaOverview> {
     Json(s.media.read().await.clone())
@@ -249,7 +249,7 @@ pub(crate) async fn media_session_command(
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         let config = refresh_state.config.load().jellyfin.clone();
-        if let Ok(overview) = fetch_jellyfin_overview(&config).await {
+        if let Ok(overview) = fetch_overview(&config).await {
             *refresh_state.media.write().await = overview;
             let _ = refresh_state.tx.send(RealtimeEvent::MediaChanged);
         }
