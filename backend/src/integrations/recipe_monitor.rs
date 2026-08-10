@@ -174,7 +174,7 @@ fn append_automatic_observations(output: &mut Vec<ObservedCapability>, payload: 
     let mut leaves = Vec::new();
     collect_leaves(payload, "", &mut leaves, MAX_AUTOMATIC_FIELDS * 8);
     for (key, value) in leaves {
-        if output.len() >= MAX_AUTOMATIC_FIELDS + 1 {
+        if output.len() > MAX_AUTOMATIC_FIELDS {
             break;
         }
         let normalized = key.to_ascii_lowercase().replace(['-', ' ', '.'], "_");

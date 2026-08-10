@@ -276,6 +276,10 @@ The recipe engine rejects duplicate/invalid domains, bounds responses to 1 MiB,
 caps automatic fields, deduplicates capability kinds and exercises every compiled
 request in Rust tests. Stateful authentication remains a dedicated implementation;
 for example, Transmission handles and retries its required session-ID challenge.
+The same catalogue also contains explicit JSON-RPC requests and typed fields for
+Kodi, NZBGet and Lyrion/Squeezebox, plus local camera-server health for motionEye
+and Agent DVR. Cloud recipe targets use their complete provider resource URL so
+location, account and device identifiers stay in hot-reloaded local config.
 
 Home Assistant’s own [Matter documentation](https://www.home-assistant.io/integrations/matter/) uses a separate Matter controller service, while its [ZHA integration](https://www.home-assistant.io/integrations/zha/) builds on zigpy and device-specific quirks. Haven keeps the Matter controller in the Rust service through the audited crate boundary while preserving its own protocol-neutral device model.
 

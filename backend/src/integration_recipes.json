@@ -15,6 +15,77 @@
       { "pointers": ["/arguments/downloadSpeed"], "capability": "data_rate", "unit": "B/s" },
       { "pointers": ["/arguments/uploadSpeed"], "capability": "data_rate", "unit": "B/s" }
     ]
+    },
+    {
+      "domain": "kodi",
+      "name": "Kodi",
+      "manufacturer": "Kodi Foundation",
+      "model": "Media centre",
+      "path": "jsonrpc",
+      "method": "post",
+      "auth": { "type": "auto" },
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "Application.GetProperties",
+        "params": { "properties": ["volume", "muted", "version", "name"] },
+        "id": 1
+      },
+      "fields": [
+        { "pointers": ["/result/volume"], "capability": "volume", "unit": "%" },
+        { "pointers": ["/result/muted"], "capability": "generic_boolean", "value": "boolean" },
+        { "pointers": ["/result/name"], "capability": "text", "value": "text" }
+      ]
+    },
+    {
+      "domain": "nzbget",
+      "name": "NZBGet",
+      "manufacturer": "NZBGet",
+      "model": "Usenet downloader",
+      "path": "jsonrpc",
+      "method": "post",
+      "auth": { "type": "auto" },
+      "body": { "method": "status", "params": [], "id": 1 },
+      "fields": [
+        { "pointers": ["/result/DownloadRate"], "capability": "data_rate", "unit": "B/s" },
+        { "pointers": ["/result/RemainingSizeMB"], "capability": "data_size", "unit": "MB" },
+        { "pointers": ["/result/ServerPaused"], "capability": "generic_boolean", "value": "boolean" }
+      ]
+    },
+    {
+      "domain": "squeezebox",
+      "name": "Squeezebox (Lyrion Music Server)",
+      "manufacturer": "Lyrion",
+      "model": "Music server",
+      "path": "jsonrpc.js",
+      "method": "post",
+      "auth": { "type": "none" },
+      "body": { "id": 1, "method": "slim.request", "params": ["", ["serverstatus", 0, 1]] },
+      "fields": [
+        { "pointers": ["/result/player count"], "capability": "count" },
+        { "pointers": ["/result/version"], "capability": "text", "value": "text" }
+      ]
+    },
+    {
+      "domain": "motioneye",
+      "name": "motionEye",
+      "manufacturer": "motionEye",
+      "model": "Camera server",
+      "path": "config/main/get",
+      "auth": { "type": "auto" },
+      "fields": [
+        { "pointers": ["/cameras"], "capability": "count", "value": "count" },
+        { "pointers": ["/enabled", "/motion_detection"], "capability": "generic_boolean", "value": "boolean" }
+      ]
+    },
+    {
+      "domain": "agent_dvr",
+      "name": "Agent DVR",
+      "manufacturer": "iSpyConnect",
+      "model": "Camera server",
+      "path": "",
+      "auth": { "type": "auto" },
+      "fields": [],
+      "auto_map": true
     }
   ],
   "families": [
@@ -825,6 +896,393 @@
         {
           "domain": "pvpc_hourly_pricing",
           "name": "Spain electricity hourly pricing (PVPC)"
+        }
+      ]
+    },
+    {
+      "model": "Cloud API",
+      "auth": { "type": "auto" },
+      "auto_map": true,
+      "providers": [
+        {
+          "domain": "raincloud",
+          "name": "Melnor RainCloud"
+        },
+        {
+          "domain": "rdw",
+          "name": "RDW"
+        },
+        {
+          "domain": "recollect_waste",
+          "name": "ReCollect Waste"
+        },
+        {
+          "domain": "redgtech",
+          "name": "Redgtech"
+        },
+        {
+          "domain": "rehlko",
+          "name": "Rehlko"
+        },
+        {
+          "domain": "remote_calendar",
+          "name": "Remote Calendar"
+        },
+        {
+          "domain": "renault",
+          "name": "Renault"
+        },
+        {
+          "domain": "ridwell",
+          "name": "Ridwell"
+        },
+        {
+          "domain": "ring",
+          "name": "Ring"
+        },
+        {
+          "domain": "ripple",
+          "name": "Ripple"
+        },
+        {
+          "domain": "rituals_perfume_genie",
+          "name": "Rituals Perfume Genie"
+        },
+        {
+          "domain": "rova",
+          "name": "ROVA"
+        },
+        {
+          "domain": "rympro",
+          "name": "Read Your Meter Pro"
+        },
+        {
+          "domain": "sanix",
+          "name": "Sanix"
+        },
+        {
+          "domain": "schlage",
+          "name": "Schlage"
+        },
+        {
+          "domain": "schluter",
+          "name": "Schluter"
+        },
+        {
+          "domain": "scorpiontrack",
+          "name": "ScorpionTrack"
+        },
+        {
+          "domain": "scrape",
+          "name": "Scrape"
+        },
+        {
+          "domain": "sensibo",
+          "name": "Sensibo"
+        },
+        {
+          "domain": "sensorpush_cloud",
+          "name": "SensorPush Cloud"
+        },
+        {
+          "domain": "sensoterra",
+          "name": "Sensoterra"
+        },
+        {
+          "domain": "senz",
+          "name": "nVent RAYCHEM SENZ"
+        },
+        {
+          "domain": "sesame",
+          "name": "Sesame Smart Lock"
+        },
+        {
+          "domain": "seventeentrack",
+          "name": "17TRACK"
+        },
+        {
+          "domain": "sharkiq",
+          "name": "Shark IQ"
+        },
+        {
+          "domain": "shodan",
+          "name": "Shodan"
+        },
+        {
+          "domain": "sigfox",
+          "name": "Sigfox"
+        },
+        {
+          "domain": "sighthound",
+          "name": "Sighthound"
+        },
+        {
+          "domain": "simplefin",
+          "name": "SimpleFin"
+        },
+        {
+          "domain": "simplisafe",
+          "name": "SimpliSafe"
+        },
+        {
+          "domain": "skybell",
+          "name": "SkyBell"
+        },
+        {
+          "domain": "sleepiq",
+          "name": "SleepIQ"
+        },
+        {
+          "domain": "slide",
+          "name": "Slide"
+        },
+        {
+          "domain": "smart_meter_texas",
+          "name": "Smart Meter Texas"
+        },
+        {
+          "domain": "smarttub",
+          "name": "SmartTub"
+        },
+        {
+          "domain": "speedtestdotnet",
+          "name": "Speedtest.net"
+        },
+        {
+          "domain": "spotify",
+          "name": "Spotify"
+        },
+        {
+          "domain": "srp_energy",
+          "name": "SRP Energy"
+        },
+        {
+          "domain": "starline",
+          "name": "StarLine"
+        },
+        {
+          "domain": "startca",
+          "name": "Start.ca"
+        },
+        {
+          "domain": "stookwijzer",
+          "name": "Stookwijzer"
+        },
+        {
+          "domain": "streamlabswater",
+          "name": "StreamLabs"
+        },
+        {
+          "domain": "subaru",
+          "name": "Subaru"
+        },
+        {
+          "domain": "suez_water",
+          "name": "Suez Water"
+        },
+        {
+          "domain": "supla",
+          "name": "SUPLA"
+        },
+        {
+          "domain": "surepetcare",
+          "name": "Sure Petcare"
+        },
+        {
+          "domain": "swiss_hydrological_data",
+          "name": "Swiss Hydrological Data"
+        },
+        {
+          "domain": "switchbot_cloud",
+          "name": "SwitchBot Cloud"
+        },
+        {
+          "domain": "tado",
+          "name": "Tado"
+        },
+        {
+          "domain": "tami4",
+          "name": "Tami4 Edge / Edge+"
+        },
+        {
+          "domain": "tank_utility",
+          "name": "Tank Utility"
+        },
+        {
+          "domain": "tankerkoenig",
+          "name": "Tankerkoenig"
+        },
+        {
+          "domain": "telegram",
+          "name": "Telegram"
+        },
+        {
+          "domain": "tellduslive",
+          "name": "Telldus Live"
+        },
+        {
+          "domain": "tesla_fleet",
+          "name": "Tesla Fleet"
+        },
+        {
+          "domain": "teslemetry",
+          "name": "Teslemetry"
+        },
+        {
+          "domain": "tessie",
+          "name": "Tessie"
+        },
+        {
+          "domain": "thethingsnetwork",
+          "name": "The Things Network"
+        },
+        {
+          "domain": "tile",
+          "name": "Tile"
+        },
+        {
+          "domain": "totalconnect",
+          "name": "Total Connect"
+        },
+        {
+          "domain": "touchline_sl",
+          "name": "Roth Touchline SL"
+        },
+        {
+          "domain": "trafikverket_camera",
+          "name": "Trafikverket Camera"
+        },
+        {
+          "domain": "trafikverket_ferry",
+          "name": "Trafikverket Ferry"
+        },
+        {
+          "domain": "trafikverket_train",
+          "name": "Trafikverket Train"
+        },
+        {
+          "domain": "trafikverket_weatherstation",
+          "name": "Trafikverket Weather Station"
+        },
+        {
+          "domain": "travisci",
+          "name": "Travis-CI"
+        },
+        {
+          "domain": "triggercmd",
+          "name": "TRIGGERcmd"
+        },
+        {
+          "domain": "trmnl",
+          "name": "TRMNL"
+        },
+        {
+          "domain": "twentemilieu",
+          "name": "Twente Milieu"
+        },
+        {
+          "domain": "uhoo",
+          "name": "uHoo"
+        },
+        {
+          "domain": "ukraine_alarm",
+          "name": "Ukraine Alarm"
+        },
+        {
+          "domain": "upcloud",
+          "name": "UpCloud"
+        },
+        {
+          "domain": "verisure",
+          "name": "Verisure"
+        },
+        {
+          "domain": "vesync",
+          "name": "VeSync"
+        },
+        {
+          "domain": "viaggiatreno",
+          "name": "Trenitalia ViaggiaTreno"
+        },
+        {
+          "domain": "vicare",
+          "name": "Viessmann ViCare"
+        },
+        {
+          "domain": "victron_remote_monitoring",
+          "name": "Victron Remote Monitoring"
+        },
+        {
+          "domain": "volvo",
+          "name": "Volvo"
+        },
+        {
+          "domain": "waterfurnace",
+          "name": "WaterFurnace"
+        },
+        {
+          "domain": "watts",
+          "name": "Watts Vision +"
+        },
+        {
+          "domain": "watttime",
+          "name": "WattTime"
+        },
+        {
+          "domain": "weatherflow_cloud",
+          "name": "WeatherflowCloud"
+        },
+        {
+          "domain": "weatherkit",
+          "name": "Apple WeatherKit"
+        },
+        {
+          "domain": "webdav",
+          "name": "WebDAV"
+        },
+        {
+          "domain": "weheat",
+          "name": "Weheat"
+        },
+        {
+          "domain": "whois",
+          "name": "Whois"
+        },
+        {
+          "domain": "wolflink",
+          "name": "Wolf SmartSet Service"
+        },
+        {
+          "domain": "worldtidesinfo",
+          "name": "World Tides"
+        },
+        {
+          "domain": "wsdot",
+          "name": "Washington State Department of Transportation (WSDOT)"
+        },
+        {
+          "domain": "xbox",
+          "name": "Xbox"
+        },
+        {
+          "domain": "yale_smart_alarm",
+          "name": "Yale Smart Living"
+        },
+        {
+          "domain": "yandex_transport",
+          "name": "Yandex Transport"
+        },
+        {
+          "domain": "zamg",
+          "name": "GeoSphere Austria"
+        },
+        {
+          "domain": "zestimate",
+          "name": "Zestimate"
+        },
+        {
+          "domain": "zinvolt",
+          "name": "Zinvolt"
         }
       ]
     }

@@ -55,6 +55,11 @@ poll_seconds = 60
 # base_url = "http://10.0.0.20:9091"
 # username = "haven"
 # password = "change-me"
+#
+# Cloud/public recipe targets use the same shape. Set `domain` to a supported
+# catalogue domain, `base_url` to that provider's complete JSON resource URL,
+# and provide `token` (bearer), or `username`/`password` (Basic), when required.
+# The compatibility docs are generated from the exact compiled recipe list.
 
 # Other kinds: radarr, lidarr, sabnzbd, tautulli, octoprint, nextcloud,
 # proxmoxve, portainer, glances, pi_hole, adguard, github, gitlab_ci and

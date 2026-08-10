@@ -1,6 +1,8 @@
 use std::{collections::HashSet, sync::OnceLock};
 
-use anyhow::{Context, Result, ensure};
+#[cfg(test)]
+use anyhow::Context;
+use anyhow::{Result, ensure};
 use serde::Deserialize;
 
 use crate::domain::CapabilityKind;
@@ -185,7 +187,8 @@ pub fn validate_catalogue() -> Result<()> {
     Ok(())
 }
 
-pub fn load_for_test(contents: &str) -> Result<()> {
+#[cfg(test)]
+fn load_for_test(contents: &str) -> Result<()> {
     serde_json::from_str::<RecipeCatalogue>(contents)
         .context("invalid integration recipe catalogue")
         .map(|_| ())
