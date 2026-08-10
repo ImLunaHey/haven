@@ -98,6 +98,9 @@ fn request(
     if let Some(request) = request_builders::build_energy_request(client, target)? {
         return Ok(request);
     }
+    if let Some(request) = request_builders::build_environment_request(client, target)? {
+        return Ok(request);
+    }
     let mut url = endpoint(target, path(target.kind))?;
     let mut request = client.get(url.clone());
     let format = match target.kind {
@@ -320,43 +323,10 @@ fn request(
             request = request.header("User-Agent", "Haven/0.1 home-automation");
             ResponseFormat::Json
         }
-        Ecowitt | AmbientStation => {
-            url.query_pairs_mut()
-                .append_pair("api_key", required_token(target)?)
-                .append_pair("application_key", target.password.trim());
-            request = client.get(url);
-            ResponseFormat::Json
+        Ecowitt | AmbientStation | Airthings | Awair | Sense | Smappee | Purpleair | Airly
+        | Co2signal | Tibber | Flume | Homewizard | Airgradient | Luftdaten | AirvisualPro => {
+            unreachable!("environment services are handled before the main request match")
         }
-        Airthings | Awair | Sense | Smappee => {
-            request = request.bearer_auth(required_token(target)?);
-            ResponseFormat::Json
-        }
-        Purpleair => {
-            request = request.header("X-API-Key", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Airly => {
-            request = request.header("apikey", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Co2signal => {
-            request = request.header("auth-token", required_token(target)?);
-            ResponseFormat::Json
-        }
-        Tibber => {
-            request = client
-                .post(url)
-                .bearer_auth(required_token(target)?)
-                .json(&serde_json::json!({"query":"{viewer{homes{currentSubscription{priceInfo{current{total energy tax}}}}}}"}));
-            ResponseFormat::Json
-        }
-        Flume => {
-            request = request
-                .bearer_auth(required_token(target)?)
-                .header("Flume-Client-ID", target.username.trim());
-            ResponseFormat::Json
-        }
-        Homewizard | Airgradient | Luftdaten | AirvisualPro => ResponseFormat::Json,
         Onedrive | OnedriveForBusiness | GoogleDrive | GoogleSheets | GoogleTasks | Todoist
         | Mealie | Tractive | GoogleMail | Fitbit | Withings | Dexcom | Monzo | Starlingbank
         | Dropbox | Notion | Nextdns | Duckdns => {
