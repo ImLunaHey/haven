@@ -1,4 +1,4 @@
-use crate::integrations::upnp::{EventNotification, UpnpDevice};
+use crate::integrations::upnp::{DlnaConnection, EventNotification, UpnpDevice};
 use std::{
     collections::HashMap,
     sync::{
@@ -13,6 +13,7 @@ use tokio::sync::{Mutex, RwLock, broadcast};
 pub(crate) struct UpnpState {
     status: Arc<RwLock<String>>,
     devices: Arc<RwLock<HashMap<String, UpnpDevice>>>,
+    connections: Arc<Mutex<HashMap<String, DlnaConnection>>>,
     callbacks: Arc<Mutex<HashMap<String, CallbackTarget>>>,
     event_tx: broadcast::Sender<String>,
     subscription_count: Arc<AtomicUsize>,
@@ -39,6 +40,7 @@ impl Default for UpnpState {
         Self {
             status: Arc::new(RwLock::new("disabled".into())),
             devices: Arc::new(RwLock::new(HashMap::new())),
+            connections: Arc::new(Mutex::new(HashMap::new())),
             callbacks: Arc::new(Mutex::new(HashMap::new())),
             event_tx,
             subscription_count: Arc::new(AtomicUsize::new(0)),
@@ -64,11 +66,28 @@ impl UpnpState {
     }
 
     pub(crate) async fn replace_devices(&self, devices: HashMap<String, UpnpDevice>) {
+        self.connections
+            .lock()
+            .await
+            .retain(|address, _| devices.contains_key(address));
         *self.devices.write().await = devices;
     }
 
     pub(crate) async fn clear_devices(&self) {
         self.devices.write().await.clear();
+        self.connections.lock().await.clear();
+    }
+
+    pub(crate) async fn connection(&self, address: &str) -> Option<DlnaConnection> {
+        self.connections.lock().await.get(address).copied()
+    }
+
+    pub(crate) async fn take_connection(&self, address: &str) -> Option<DlnaConnection> {
+        self.connections.lock().await.remove(address)
+    }
+
+    pub(crate) async fn set_connection(&self, address: String, connection: DlnaConnection) {
+        self.connections.lock().await.insert(address, connection);
     }
 
     pub(crate) async fn register_callback(&self, token: String, address: String) {
@@ -170,5 +189,24 @@ mod tests {
             state.accept_event("missing", &event).await,
             Err(EventAcceptanceError::UnknownToken)
         );
+    }
+
+    #[tokio::test]
+    async fn renderer_connections_have_one_owner_and_are_consumed_atomically() {
+        let state = UpnpState::default();
+        let connection = DlnaConnection {
+            connection_id: 4,
+            av_transport_id: 5,
+            rendering_control_id: 6,
+        };
+        state
+            .set_connection("upnp:renderer".into(), connection)
+            .await;
+        assert_eq!(state.connection("upnp:renderer").await, Some(connection));
+        assert_eq!(
+            state.take_connection("upnp:renderer").await,
+            Some(connection)
+        );
+        assert_eq!(state.take_connection("upnp:renderer").await, None);
     }
 }

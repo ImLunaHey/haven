@@ -121,39 +121,62 @@ pub(crate) async fn dlna_play(
         .device(&input.server_id)
         .await
         .ok_or((StatusCode::NOT_FOUND, "DLNA server not found".into()))?;
-    let renderer_address = {
+    let (renderer_address, renderer) = renderer(&state, input.renderer_id).await?;
+    let client = upnp::client(&config).map_err(internal_error)?;
+    let object = upnp::resolve_media_object(&client, &server, &input.object_id)
+        .await
+        .map_err(|error| playback_error(error, &server.name, &renderer.name))?;
+    let previous = state.upnp.take_connection(&renderer_address).await;
+    let (selection, connection) = upnp::play_media_object(&client, &renderer, object, previous)
+        .await
+        .map_err(|error| playback_error(error, &server.name, &renderer.name))?;
+    if let Some(connection) = connection {
+        state
+            .upnp
+            .set_connection(renderer_address.clone(), connection)
+            .await;
+    }
+    reconcile_renderer(&state, &client, &renderer_address, &renderer).await;
+    Ok(Json(DlnaPlaybackResult {
+        renderer_id: input.renderer_id,
+        title: selection.title,
+        resource_url: selection.resource.url,
+        mime_type: selection.resource.mime_type,
+        protocol_info: selection.protocol_info,
+    }))
+}
+
+async fn renderer(
+    state: &AppState,
+    renderer_id: uuid::Uuid,
+) -> Result<(String, upnp::UpnpDevice), (StatusCode, String)> {
+    let address = {
         let home = state.home.read().await;
         home.rooms
             .iter()
             .flat_map(|room| &room.devices)
-            .find(|device| device.id == input.renderer_id)
+            .find(|device| device.id == renderer_id)
             .and_then(upnp_renderer_address)
             .ok_or((StatusCode::NOT_FOUND, "DLNA renderer not found".into()))?
     };
     let renderer = state
         .upnp
-        .device(&renderer_address)
+        .device(&address)
         .await
         .ok_or((StatusCode::NOT_FOUND, "DLNA renderer is offline".into()))?;
-    let client = upnp::client(&config).map_err(internal_error)?;
-    let selection = upnp::play_media_object(&client, &server, &renderer, &input.object_id)
-        .await
-        .map_err(|error| {
-            tracing::warn!(
-                %error,
-                server = %server.name,
-                renderer = %renderer.name,
-                "DLNA playback failed"
-            );
-            (
-                StatusCode::BAD_GATEWAY,
-                "The renderer could not play a compatible version of this item".into(),
-            )
-        })?;
-    let observations = upnp::observe(&client, &renderer).await;
+    Ok((address, renderer))
+}
+
+async fn reconcile_renderer(
+    state: &AppState,
+    client: &reqwest::Client,
+    address: &str,
+    renderer: &upnp::UpnpDevice,
+) {
+    let observations = upnp::observe(client, renderer).await;
     ingest_observations_with_metadata(
-        &state,
-        &renderer_address,
+        state,
+        address,
         &renderer.name,
         "upnp",
         None,
@@ -162,13 +185,14 @@ pub(crate) async fn dlna_play(
         observations,
     )
     .await;
-    Ok(Json(DlnaPlaybackResult {
-        renderer_id: input.renderer_id,
-        title: selection.title,
-        resource_url: selection.resource.url,
-        mime_type: selection.resource.mime_type,
-        protocol_info: selection.protocol_info,
-    }))
+}
+
+fn playback_error(error: anyhow::Error, server: &str, renderer: &str) -> (StatusCode, String) {
+    tracing::warn!(%error, server, renderer, "DLNA playback failed");
+    (
+        StatusCode::BAD_GATEWAY,
+        "The renderer could not play a compatible version of this item".into(),
+    )
 }
 
 fn upnp_renderer_address(device: &Device) -> Option<String> {

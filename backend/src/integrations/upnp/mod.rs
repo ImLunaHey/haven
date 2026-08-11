@@ -7,6 +7,7 @@ use anyhow::Result;
 use std::collections::HashMap;
 
 mod connection;
+mod connection_lifecycle;
 mod content;
 mod description;
 mod didl;
@@ -15,9 +16,11 @@ mod http;
 mod igd;
 mod media;
 mod renderer_state;
+mod scpd;
 mod soap;
 mod ssdp;
 
+pub(crate) use connection_lifecycle::DlnaConnection;
 pub use description::{Service, UpnpDevice};
 pub use eventing::{
     EventLease, EventNotification, renew as renew_events, subscribe as subscribe_events,
@@ -49,14 +52,29 @@ pub async fn browse_media_server(
     content::browse(client, device, object_id, start, count, search, sort).await
 }
 
-pub(crate) async fn play_media_object(
+pub(crate) async fn resolve_media_object(
     client: &reqwest::Client,
     server: &UpnpDevice,
-    renderer: &UpnpDevice,
     object_id: &str,
-) -> Result<crate::DlnaPlaybackSelection> {
-    let object = content::metadata(client, server, object_id).await?;
-    media::play_object(client, renderer, object).await
+) -> Result<crate::DlnaObject> {
+    content::metadata(client, server, object_id).await
+}
+
+pub(crate) async fn play_media_object(
+    client: &reqwest::Client,
+    renderer: &UpnpDevice,
+    object: crate::DlnaObject,
+    previous: Option<DlnaConnection>,
+) -> Result<(crate::DlnaPlaybackSelection, Option<DlnaConnection>)> {
+    media::play_object(client, renderer, object, previous).await
+}
+
+pub(crate) async fn complete_media_connection(
+    client: &reqwest::Client,
+    renderer: &UpnpDevice,
+    connection: DlnaConnection,
+) -> Result<()> {
+    connection_lifecycle::complete(client, renderer, connection).await
 }
 
 pub async fn discover(config: &UpnpConfig) -> Result<Vec<UpnpDevice>> {
@@ -123,13 +141,14 @@ pub async fn observe(client: &reqwest::Client, device: &UpnpDevice) -> Vec<Obser
     observations
 }
 
-pub async fn command(
+pub(crate) async fn command(
     client: &reqwest::Client,
     device: &UpnpDevice,
     kind: &CapabilityKind,
     value: &CapabilityValue,
+    connection: Option<&DlnaConnection>,
 ) -> Result<()> {
-    media::command(client, device, kind, value).await
+    media::command(client, device, kind, value, connection).await
 }
 
 async fn add_connection_observations(

@@ -353,6 +353,7 @@ mod tests {
         let endpoint = format!("http://{}/control", listener.local_addr().expect("address"));
         let service = Service {
             service_type: "urn:schemas-upnp-org:service:WANIPConnection:2".into(),
+            scpd_url: None,
             control_url: reqwest::Url::parse(&endpoint).expect("url"),
             event_sub_url: None,
         };

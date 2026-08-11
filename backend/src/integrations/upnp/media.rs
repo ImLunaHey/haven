@@ -1,4 +1,4 @@
-use super::{UpnpDevice, connection, didl, soap};
+use super::{DlnaConnection, UpnpDevice, connection, connection_lifecycle, didl, soap};
 use crate::{
     DlnaObject, DlnaPlaybackSelection,
     domain::{CapabilityKind, CapabilityValue},
@@ -10,14 +10,18 @@ pub(super) async fn command(
     device: &UpnpDevice,
     kind: &CapabilityKind,
     value: &CapabilityValue,
+    connection: Option<&DlnaConnection>,
 ) -> Result<()> {
     match kind {
-        CapabilityKind::MediaState => command_transport(client, device, text(value)?).await,
+        CapabilityKind::MediaState => {
+            command_transport(client, device, text(value)?, transport_id(connection)).await
+        }
         CapabilityKind::MediaVolume => {
             let volume = number(value)?.round().clamp(0.0, 100.0).to_string();
             command_rendering(
                 client,
                 device,
+                rendering_id(connection),
                 "SetVolume",
                 &[("DesiredVolume", volume.as_str())],
             )
@@ -25,7 +29,14 @@ pub(super) async fn command(
         }
         CapabilityKind::MediaMuted => {
             let muted = if boolean(value)? { "1" } else { "0" };
-            command_rendering(client, device, "SetMute", &[("DesiredMute", muted)]).await
+            command_rendering(
+                client,
+                device,
+                rendering_id(connection),
+                "SetMute",
+                &[("DesiredMute", muted)],
+            )
+            .await
         }
         CapabilityKind::MediaSource => {
             let uri = text(value)?;
@@ -38,6 +49,7 @@ pub(super) async fn command(
             command_av(
                 client,
                 device,
+                transport_id(connection),
                 "SetAVTransportURI",
                 &[("CurrentURI", uri), ("CurrentURIMetaData", "")],
             )
@@ -51,40 +63,69 @@ pub(super) async fn play_object(
     client: &reqwest::Client,
     renderer: &UpnpDevice,
     object: DlnaObject,
-) -> Result<DlnaPlaybackSelection> {
+    previous: Option<DlnaConnection>,
+) -> Result<(DlnaPlaybackSelection, Option<DlnaConnection>)> {
     let selected = connection::select_resource(client, renderer, &object.resources).await?;
     let metadata = didl::metadata(&object, &selected.resource, &selected.protocol_info)?;
-    command_av(
-        client,
-        renderer,
-        "SetAVTransportURI",
-        &[
-            ("CurrentURI", selected.resource.url.as_str()),
-            ("CurrentURIMetaData", metadata.as_str()),
-        ],
-    )
-    .await?;
-    command_av(client, renderer, "Play", &[("Speed", "1")]).await?;
-    Ok(DlnaPlaybackSelection {
-        title: object.title,
-        resource: selected.resource,
-        protocol_info: selected.protocol_info,
-    })
+    if let Some(previous) = previous
+        && let Err(error) = connection_lifecycle::complete(client, renderer, previous).await
+    {
+        tracing::debug!(%error, renderer = %renderer.name, "stale DLNA connection cleanup failed");
+    }
+    let connection =
+        connection_lifecycle::prepare(client, renderer, &selected.protocol_info).await?;
+    let playback = async {
+        command_av(
+            client,
+            renderer,
+            transport_id(connection.as_ref()),
+            "SetAVTransportURI",
+            &[
+                ("CurrentURI", selected.resource.url.as_str()),
+                ("CurrentURIMetaData", metadata.as_str()),
+            ],
+        )
+        .await?;
+        command_av(
+            client,
+            renderer,
+            transport_id(connection.as_ref()),
+            "Play",
+            &[("Speed", "1")],
+        )
+        .await
+    }
+    .await;
+    if let Err(error) = playback {
+        if let Some(connection) = connection {
+            let _ = connection_lifecycle::complete(client, renderer, connection).await;
+        }
+        return Err(error);
+    }
+    Ok((
+        DlnaPlaybackSelection {
+            title: object.title,
+            resource: selected.resource,
+            protocol_info: selected.protocol_info,
+        },
+        connection,
+    ))
 }
 
 async fn command_transport(
     client: &reqwest::Client,
     device: &UpnpDevice,
     command: &str,
+    instance_id: u32,
 ) -> Result<()> {
     match command {
         "play" | "playing" | "resume" => {
-            command_av(client, device, "Play", &[("Speed", "1")]).await
+            command_av(client, device, instance_id, "Play", &[("Speed", "1")]).await
         }
-        "pause" | "paused" => command_av(client, device, "Pause", &[]).await,
-        "stop" | "stopped" | "idle" => command_av(client, device, "Stop", &[]).await,
-        "next" => command_av(client, device, "Next", &[]).await,
-        "previous" => command_av(client, device, "Previous", &[]).await,
+        "pause" | "paused" => command_av(client, device, instance_id, "Pause", &[]).await,
+        "stop" | "stopped" | "idle" => command_av(client, device, instance_id, "Stop", &[]).await,
+        "next" => command_av(client, device, instance_id, "Next", &[]).await,
+        "previous" => command_av(client, device, instance_id, "Previous", &[]).await,
         _ => anyhow::bail!("unsupported media transport command"),
     }
 }
@@ -92,13 +133,15 @@ async fn command_transport(
 async fn command_av(
     client: &reqwest::Client,
     device: &UpnpDevice,
+    instance_id: u32,
     action: &str,
     arguments: &[(&str, &str)],
 ) -> Result<()> {
     let service = device
         .av_transport_service()
         .ok_or_else(|| anyhow::anyhow!("renderer has no AVTransport service"))?;
-    let mut all = vec![("InstanceID", "0")];
+    let instance_id = instance_id.to_string();
+    let mut all = vec![("InstanceID", instance_id.as_str())];
     all.extend_from_slice(arguments);
     soap::action(client, service, action, &all)
         .await
@@ -108,17 +151,27 @@ async fn command_av(
 async fn command_rendering(
     client: &reqwest::Client,
     device: &UpnpDevice,
+    instance_id: u32,
     action: &str,
     arguments: &[(&str, &str)],
 ) -> Result<()> {
     let service = device
         .rendering_control_service()
         .ok_or_else(|| anyhow::anyhow!("renderer has no RenderingControl service"))?;
-    let mut all = vec![("InstanceID", "0"), ("Channel", "Master")];
+    let instance_id = instance_id.to_string();
+    let mut all = vec![("InstanceID", instance_id.as_str()), ("Channel", "Master")];
     all.extend_from_slice(arguments);
     soap::action(client, service, action, &all)
         .await
         .map(|_| ())
+}
+
+fn transport_id(connection: Option<&DlnaConnection>) -> u32 {
+    connection.map_or(0, |connection| connection.av_transport_id)
+}
+
+fn rendering_id(connection: Option<&DlnaConnection>) -> u32 {
+    connection.map_or(0, |connection| connection.rendering_control_id)
 }
 
 fn text(value: &CapabilityValue) -> Result<&str> {
@@ -144,15 +197,9 @@ mod tests {
     use super::*;
     use crate::integrations::upnp::Service;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    #[tokio::test]
-    async fn sends_standard_play_action_to_renderer() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("listener");
-        let address = listener.local_addr().expect("address");
-        let control_url =
-            reqwest::Url::parse(&format!("http://{address}/avtransport")).expect("url");
-        let device = UpnpDevice {
+
+    fn renderer(control_url: reqwest::Url) -> UpnpDevice {
+        UpnpDevice {
             udn: "uuid:renderer".into(),
             name: "Renderer".into(),
             manufacturer: None,
@@ -161,10 +208,43 @@ mod tests {
             device_type: "urn:schemas-upnp-org:device:MediaRenderer:2".into(),
             services: vec![Service {
                 service_type: "urn:schemas-upnp-org:service:AVTransport:2".into(),
+                scpd_url: None,
                 control_url,
                 event_sub_url: None,
             }],
-        };
+        }
+    }
+
+    fn audio_object() -> crate::DlnaObject {
+        crate::DlnaObject {
+            id: "track&1".into(),
+            parent_id: "music".into(),
+            title: "Night <Drive>".into(),
+            kind: crate::DlnaObjectKind::Audio,
+            child_count: None,
+            album_art_url: None,
+            creator: None,
+            artist: Some("Luna".into()),
+            album: None,
+            resources: vec![crate::DlnaResource {
+                url: "http://10.0.0.20/track.flac".into(),
+                protocol_info: Some("http-get:*:audio/flac:*".into()),
+                mime_type: Some("audio/flac".into()),
+                duration_seconds: Some(222.5),
+                size_bytes: Some(1234),
+            }],
+        }
+    }
+
+    #[tokio::test]
+    async fn sends_standard_play_action_to_renderer() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener");
+        let address = listener.local_addr().expect("address");
+        let control_url =
+            reqwest::Url::parse(&format!("http://{address}/avtransport")).expect("url");
+        let device = renderer(control_url);
         let exchange = tokio::spawn(async move {
             let (mut stream, _) = listener.accept().await.expect("accept");
             let mut request = Vec::new();
@@ -191,11 +271,17 @@ mod tests {
             stream.write_all(body).await.expect("body");
             String::from_utf8(request).expect("request")
         });
+        let connection = DlnaConnection {
+            connection_id: 7,
+            av_transport_id: 2,
+            rendering_control_id: 3,
+        };
         command(
             &reqwest::Client::new(),
             &device,
             &CapabilityKind::MediaState,
             &CapabilityValue::Text("play".into()),
+            Some(&connection),
         )
         .await
         .expect("command");
@@ -206,6 +292,7 @@ mod tests {
                 .contains("soapaction: \"urn:schemas-upnp-org:service:avtransport:2#play\"")
         );
         assert!(request.contains("<Speed>1</Speed>"));
+        assert!(request.contains("<InstanceID>2</InstanceID>"));
     }
 
     #[tokio::test]
@@ -216,19 +303,7 @@ mod tests {
         let address = listener.local_addr().expect("address");
         let control_url =
             reqwest::Url::parse(&format!("http://{address}/avtransport")).expect("control URL");
-        let device = UpnpDevice {
-            udn: "uuid:renderer".into(),
-            name: "Renderer".into(),
-            manufacturer: None,
-            model: None,
-            location: control_url.clone(),
-            device_type: "urn:schemas-upnp-org:device:MediaRenderer:2".into(),
-            services: vec![Service {
-                service_type: "urn:schemas-upnp-org:service:AVTransport:2".into(),
-                control_url,
-                event_sub_url: None,
-            }],
-        };
+        let device = renderer(control_url);
         let exchange = tokio::spawn(async move {
             let mut requests = Vec::new();
             for action in ["SetAVTransportURI", "Play"] {
@@ -260,28 +335,12 @@ mod tests {
             }
             requests
         });
-        let object = crate::DlnaObject {
-            id: "track&1".into(),
-            parent_id: "music".into(),
-            title: "Night <Drive>".into(),
-            kind: crate::DlnaObjectKind::Audio,
-            child_count: None,
-            album_art_url: None,
-            creator: None,
-            artist: Some("Luna".into()),
-            album: None,
-            resources: vec![crate::DlnaResource {
-                url: "http://10.0.0.20/track.flac".into(),
-                protocol_info: Some("http-get:*:audio/flac:*".into()),
-                mime_type: Some("audio/flac".into()),
-                duration_seconds: Some(222.5),
-                size_bytes: Some(1234),
-            }],
-        };
-        let selected = play_object(&reqwest::Client::new(), &device, object)
+        let object = audio_object();
+        let (selected, connection) = play_object(&reqwest::Client::new(), &device, object, None)
             .await
             .expect("play object");
         assert_eq!(selected.title, "Night <Drive>");
+        assert_eq!(connection, None);
         let requests = exchange.await.expect("exchange");
         assert!(requests[0].contains("SetAVTransportURI"));
         assert!(requests[0].contains("Night &amp;lt;Drive&amp;gt;"));

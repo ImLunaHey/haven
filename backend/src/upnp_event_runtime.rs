@@ -306,6 +306,7 @@ mod tests {
             device_type: "ZonePlayer".into(),
             services: vec![upnp::Service {
                 service_type: "AVTransport".into(),
+                scpd_url: None,
                 control_url: reqwest::Url::parse(&format!("http://{endpoint}/control"))
                     .expect("control"),
                 event_sub_url: Some(

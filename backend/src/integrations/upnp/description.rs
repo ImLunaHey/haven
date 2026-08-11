@@ -6,6 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Service {
     pub service_type: String,
+    pub scpd_url: Option<reqwest::Url>,
     pub control_url: reqwest::Url,
     pub event_sub_url: Option<reqwest::Url>,
 }
@@ -98,6 +99,8 @@ struct XmlServiceList {
 struct XmlService {
     #[serde(rename = "serviceType", default)]
     service_type: String,
+    #[serde(rename = "SCPDURL", default)]
+    scpd_url: String,
     #[serde(rename = "controlURL", default)]
     control_url: String,
     #[serde(rename = "eventSubURL", default)]
@@ -157,6 +160,7 @@ fn parse(body: &[u8], location: reqwest::Url) -> Result<UpnpDevice> {
             let control_url = base.join(&service.control_url).ok()?;
             (control_url.host_str() == location.host_str()).then(|| Service {
                 service_type: service.service_type.clone(),
+                scpd_url: service_url(&base, &location, &service.scpd_url),
                 event_sub_url: event_url(&base, &location, &service.event_sub_url),
                 control_url,
             })
@@ -173,12 +177,16 @@ fn parse(body: &[u8], location: reqwest::Url) -> Result<UpnpDevice> {
     })
 }
 
-fn event_url(base: &reqwest::Url, location: &reqwest::Url, value: &str) -> Option<reqwest::Url> {
+fn service_url(base: &reqwest::Url, location: &reqwest::Url, value: &str) -> Option<reqwest::Url> {
     let url = base.join(value.trim()).ok()?;
     (!value.trim().is_empty()
         && matches!(url.scheme(), "http" | "https")
         && url.host_str() == location.host_str())
     .then_some(url)
+}
+
+fn event_url(base: &reqwest::Url, location: &reqwest::Url, value: &str) -> Option<reqwest::Url> {
+    service_url(base, location, value)
 }
 
 fn collect_services<'a>(device: &'a XmlDevice, output: &mut Vec<&'a XmlService>) {
@@ -204,7 +212,7 @@ mod tests {
           <friendlyName>Fibre Gateway</friendlyName><manufacturer>Example</manufacturer>
           <modelName>Router 2</modelName><UDN>uuid:gateway</UDN><deviceList><device>
           <serviceList><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:2</serviceType>
-          <controlURL>/ctl/ip</controlURL><eventSubURL>/evt/ip</eventSubURL></service><service>
+          <SCPDURL>/service/ip.xml</SCPDURL><controlURL>/ctl/ip</controlURL><eventSubURL>/evt/ip</eventSubURL></service><service>
           <serviceType>urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1</serviceType>
           <controlURL>/ctl/common</controlURL></service></serviceList>
           </device></deviceList></device></root>"#;
@@ -225,6 +233,13 @@ mod tests {
         );
         assert!(device.common_interface_service().is_some());
         assert!(device.service("WANIPConnection").is_some());
+        assert_eq!(
+            device
+                .connection_service()
+                .and_then(|service| service.scpd_url.as_ref())
+                .map(reqwest::Url::as_str),
+            Some("http://10.0.0.1:5000/service/ip.xml")
+        );
         assert_eq!(
             device
                 .connection_service()

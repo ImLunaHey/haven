@@ -60,11 +60,13 @@ mod tests {
             services: vec![
                 upnp::Service {
                     service_type: "AVTransport".into(),
+                    scpd_url: None,
                     control_url: reqwest::Url::parse("http://10.0.0.2/control").expect("control"),
                     event_sub_url: Some(event_url.clone()),
                 },
                 upnp::Service {
                     service_type: "RenderingControl".into(),
+                    scpd_url: None,
                     control_url: reqwest::Url::parse("http://10.0.0.2/render").expect("control"),
                     event_sub_url: Some(event_url),
                 },

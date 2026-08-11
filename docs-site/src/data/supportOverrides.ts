@@ -866,7 +866,7 @@ const implementedClaims = {
   dlna_dmr: {
     level: "partial",
     summary:
-      "Native AVTransport, RenderingControl and GENA state plus tactile renderer controls are joined by end-to-end library playback: Haven negotiates ConnectionManager sink formats, selects the best resource, authors DIDL-Lite metadata, loads it and reconciles resulting state through the shared pipeline. Explicit PrepareForConnection lifecycles and physical certification remain.",
+      "Native AVTransport, RenderingControl and GENA state plus tactile renderer controls are joined by end-to-end library playback. Haven negotiates ConnectionManager sink formats and reads SCPD action catalogues; renderers advertising PrepareForConnection receive allocated transport/rendering instance IDs, single-owner lifecycle tracking and ConnectionComplete cleanup on replacement, failure or stop. Physical certification remains.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   dlna_dms: {
