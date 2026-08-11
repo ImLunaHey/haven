@@ -5,9 +5,10 @@ use crate::{
     LifxIntegrationSettings, MatterIntegrationSettings, OnvifCameraSettingsInput,
     OnvifIntegrationSettings, RokuIntegrationSettings, RpiPowerIntegrationSettings,
     ShellyDeviceSettingsInput, ShellyIntegrationSettings, SonosIntegrationSettings,
-    TasmotaDeviceSettingsInput, TasmotaIntegrationSettings, UpnpIntegrationSettings,
-    WizDeviceSettingsInput, WizIntegrationSettings, WledDeviceSettingsInput,
-    WledIntegrationSettings, ZWaveIntegrationSettings, ZigbeeIntegrationSettings,
+    TasmotaDeviceSettingsInput, TasmotaIntegrationSettings, ThreadIntegrationSettings,
+    UpnpIntegrationSettings, WizDeviceSettingsInput, WizIntegrationSettings,
+    WledDeviceSettingsInput, WledIntegrationSettings, ZWaveIntegrationSettings,
+    ZigbeeIntegrationSettings,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -19,6 +20,7 @@ pub struct IntegrationSettings {
     pub zigbee: ZigbeeIntegrationSettings,
     pub bluetooth: BluetoothIntegrationSettings,
     pub matter: MatterIntegrationSettings,
+    pub thread: ThreadIntegrationSettings,
     pub homekit: HomeKitIntegrationSettings,
     pub zwave: ZWaveIntegrationSettings,
     pub shelly: ShellyIntegrationSettings,
@@ -61,6 +63,13 @@ pub enum UpdateIntegrationSettingsInput {
         thread_dataset_hex: Option<String>,
         wifi_ssid: Option<String>,
         wifi_password: Option<String>,
+    },
+    Thread {
+        enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
     },
     Homekit {
         enabled: bool,

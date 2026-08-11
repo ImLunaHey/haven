@@ -564,6 +564,14 @@ thread_dataset_hex = ""
 wifi_ssid = ""
 wifi_password = ""
 
+[thread]
+# Discover standards-compliant Thread Border Agents through their required
+# local MeshCoP DNS-SD service. Apple routers expose presence and network
+# identity but deliberately do not export their operational dataset.
+enabled = true
+scan_seconds = 60
+search_seconds = 5
+
 [homekit]
 # Native controller for HomeKit-over-IP and HomeKit-over-Bluetooth accessories.
 # Pairing identities and keys stay local in this owner-readable file. Changes

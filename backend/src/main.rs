@@ -27,6 +27,7 @@ mod config;
 mod config_runtime;
 mod controller_api;
 mod controller_status_lan;
+mod controller_status_thread;
 mod core_api;
 mod device_api;
 mod device_command;
@@ -68,6 +69,7 @@ mod integration_settings_roku;
 mod integration_settings_rpi_power;
 mod integration_settings_snapshot;
 mod integration_settings_sonos;
+mod integration_settings_thread;
 mod integration_settings_upnp;
 mod integration_settings_wiz;
 pub mod integrations;
@@ -112,6 +114,8 @@ mod sun_models;
 mod sun_runtime;
 mod system_monitor_runtime;
 mod tasmota_runtime;
+mod thread;
+mod thread_api;
 mod tts_api;
 mod tts_models;
 mod tts_service;
@@ -166,6 +170,7 @@ pub(crate) use integration_settings_onvif::*;
 pub(crate) use integration_settings_roku::*;
 pub(crate) use integration_settings_rpi_power::*;
 pub(crate) use integration_settings_sonos::*;
+pub(crate) use integration_settings_thread::*;
 pub(crate) use integration_settings_upnp::*;
 pub(crate) use radio_models::*;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
@@ -197,6 +202,7 @@ async fn main() -> anyhow::Result<()> {
     let (zigbee_observation_tx, zigbee_observation_rx) = mpsc::unbounded_channel();
     let (matter_observation_tx, matter_observation_rx) = mpsc::unbounded_channel();
     let matter = matter::MatterService::new(&bootstrap.config.matter, matter_observation_tx);
+    let thread = thread::ThreadService::new(&bootstrap.config.thread, tx.clone());
     let (homekit_observation_tx, homekit_observation_rx) = mpsc::unbounded_channel();
     let homekit = homekit::HomeKitService::new(&bootstrap.config.homekit, homekit_observation_tx);
     let (zwave_observation_tx, zwave_observation_rx) = mpsc::unbounded_channel();
@@ -211,6 +217,7 @@ async fn main() -> anyhow::Result<()> {
             adapter: adapter_tx,
             zigbee,
             matter,
+            thread,
             homekit,
             zwave,
         },

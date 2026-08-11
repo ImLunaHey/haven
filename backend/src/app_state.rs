@@ -3,7 +3,7 @@ use crate::{
     automation_trigger_policy::AutomationTriggerMemory, bootstrap::Bootstrap, config, domain::*,
     energy::PoeEnergyLoad, history::HistoryPoint, homekit, integrations, matter,
     onvif_state::OnvifState, sonos_state::SonosState, state_engine::ControllerCommand, storage,
-    upnp_state::UpnpState, zigbee, zwave,
+    thread, upnp_state::UpnpState, zigbee, zwave,
 };
 use arc_swap::ArcSwap;
 use btleplug::{api::Characteristic, platform::Peripheral};
@@ -25,6 +25,7 @@ pub(crate) struct AppServices {
     pub(crate) adapter: broadcast::Sender<integrations::AdapterCommand>,
     pub(crate) zigbee: zigbee::ZigbeeService,
     pub(crate) matter: matter::MatterService,
+    pub(crate) thread: thread::ThreadService,
     pub(crate) homekit: homekit::HomeKitService,
     pub(crate) zwave: zwave::ZWaveService,
 }
@@ -111,6 +112,7 @@ pub(crate) struct AppState {
     pub(crate) pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
     pub(crate) zigbee: zigbee::ZigbeeService,
     pub(crate) matter: matter::MatterService,
+    pub(crate) thread: thread::ThreadService,
     pub(crate) homekit: homekit::HomeKitService,
     pub(crate) zwave: zwave::ZWaveService,
     pub(crate) esphome: integrations::esphome::EspHomeService,
@@ -198,6 +200,7 @@ impl AppState {
             pending_automations: Arc::new(RwLock::new(bootstrap.snapshot.pending_automations)),
             zigbee: services.zigbee,
             matter: services.matter,
+            thread: services.thread,
             homekit: services.homekit,
             zwave: services.zwave,
             esphome: integrations::esphome::EspHomeService::default(),

@@ -5,6 +5,7 @@ pub(crate) async fn integration_controllers(
     State(s): State<AppState>,
 ) -> Json<Vec<IntegrationControllerStatus>> {
     let lan_statuses = crate::controller_status_lan::statuses(&s).await;
+    let thread_status = crate::controller_status_thread::status(&s).await;
     let config = s.config.load();
     let bluetooth_enabled = config.bluetooth.enabled;
     let shelly_enabled = config.shelly.enabled;
@@ -123,6 +124,7 @@ pub(crate) async fn integration_controllers(
         },
     ];
     statuses.extend(lan_statuses);
+    statuses.push(thread_status);
     Json(statuses)
 }
 

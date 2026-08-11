@@ -28,6 +28,7 @@ mod shelly;
 mod sonos;
 mod system_monitor;
 mod tasmota;
+mod thread;
 mod unifi;
 mod upnp;
 mod wake_on_lan;
@@ -62,6 +63,7 @@ pub use shelly::*;
 pub use sonos::*;
 pub use system_monitor::*;
 pub use tasmota::*;
+pub use thread::*;
 pub use unifi::*;
 pub use upnp::*;
 pub use wake_on_lan::*;
@@ -110,6 +112,7 @@ pub struct Config {
     pub upnp: UpnpConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
+    pub thread: ThreadConfig,
     pub homekit: HomeKitConfig,
     pub zwave: ZWaveConfig,
     pub bluetooth: BluetoothConfig,
@@ -328,6 +331,7 @@ impl Config {
         household::validate(&self.household, path)?;
         zigbee::validate(&self.zigbee, path)?;
         matter::validate(&self.matter, path)?;
+        thread::validate(&self.thread, path)?;
         homekit::validate(&self.homekit, path)?;
         zwave::validate(&self.zwave, path)?;
         anyhow::ensure!(

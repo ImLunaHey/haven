@@ -1,4 +1,4 @@
-use crate::{AppState, controller_api::*, integration_settings_api::*};
+use crate::{AppState, controller_api::*, integration_settings_api::*, thread_api::*};
 use axum::{
     Router,
     routing::{get, post},
@@ -28,6 +28,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/integrations/matter/discovery",
             get(discover_matter_devices),
         )
+        .route("/api/integrations/thread", get(thread_status))
         .route(
             "/api/integrations/homekit",
             get(homekit_status).post(discover_homekit),

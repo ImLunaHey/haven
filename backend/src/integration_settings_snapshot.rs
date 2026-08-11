@@ -16,6 +16,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             gatt_device_count: config.bluetooth.gatt_devices.len(),
         },
         matter: crate::integration_settings_matter::snapshot(&config.matter),
+        thread: crate::integration_settings_thread::snapshot(&config.thread),
         homekit: HomeKitIntegrationSettings {
             enabled: config.homekit.enabled,
             pairing_storage: config.homekit.pairing_storage.clone(),

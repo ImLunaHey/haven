@@ -37,6 +37,7 @@ use crate::{
     sun_runtime::sun_adapter,
     system_monitor_runtime::system_monitor_adapter,
     tasmota_runtime::tasmota_adapter,
+    thread,
     unifi_runtime::unifi_adapter,
     upnp_runtime::upnp_adapter,
     virtual_runtime::virtual_device_engine,
@@ -116,6 +117,10 @@ fn spawn_protocol_tasks(
     ));
     tokio::spawn(matter::supervise(
         state.matter.clone(),
+        state.config.clone(),
+    ));
+    tokio::spawn(thread::supervise(
+        state.thread.clone(),
         state.config.clone(),
     ));
     tokio::spawn(homekit::supervise(
