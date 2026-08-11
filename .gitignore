@@ -10,6 +10,8 @@ docs-site/dist/
 zwave-driver/node_modules/
 .DS_Store
 *.log
+__pycache__/
+*.py[cod]
 data/zigbee-network.json
 data/zigbee-ota/
 data/matter/
