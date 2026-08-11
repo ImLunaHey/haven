@@ -107,6 +107,7 @@ export type { MatterControllerState } from "../../shared/generated/MatterControl
 export type { MatterNodeSummary } from "../../shared/generated/MatterNodeSummary";
 export type { MatterCommissionInput } from "../../shared/generated/MatterCommissionInput";
 export type { MatterCommissionTransport } from "../../shared/generated/MatterCommissionTransport";
+export type { MatterCommissionableNode } from "../../shared/generated/MatterCommissionableNode";
 export type { ZWaveIntegrationSettings } from "../../shared/generated/ZWaveIntegrationSettings";
 export type { ZWaveControllerState } from "../../shared/generated/ZWaveControllerState";
 export type { ZWaveControllerStatus } from "../../shared/generated/ZWaveControllerStatus";

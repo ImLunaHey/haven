@@ -9,6 +9,7 @@ export function useCommissionMatterDevice() {
     mutationFn: (input: MatterCommissionInput) => api.commissionMatterDevice(input),
     onSuccess: (status) => {
       client.setQueryData(queryKeys.matterCommissioning, status);
+      client.setQueryData(queryKeys.matterDiscovery, []);
       void client.invalidateQueries({ queryKey: queryKeys.integrationControllers });
       void client.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
     },

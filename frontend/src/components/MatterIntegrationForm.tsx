@@ -16,6 +16,7 @@ export default function MatterIntegrationForm({
 }) {
   const update = useUpdateIntegrationSettings();
   const [enabled, setEnabled] = useState(settings.enabled);
+  const [discoverySeconds, setDiscoverySeconds] = useState(settings.discovery_seconds);
   const [allowTestRoots, setAllowTestRoots] = useState(settings.allow_test_roots);
   const [paaRoots, setPaaRoots] = useState(settings.paa_roots);
   const [cdRoots, setCdRoots] = useState(settings.cd_roots);
@@ -34,6 +35,7 @@ export default function MatterIntegrationForm({
     update.mutate({
       integration: "matter",
       enabled,
+      discovery_seconds: discoverySeconds,
       allow_test_roots: allowTestRoots,
       paa_roots: paaRoots.trim() === settings.paa_roots ? null : paaRoots.trim(),
       cd_roots: cdRoots.trim() === settings.cd_roots ? null : cdRoots.trim(),
@@ -69,13 +71,14 @@ export default function MatterIntegrationForm({
         <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Network path<select className={fieldClass} value={networkPath} onChange={(event) => setNetworkPath(event.target.value as NetworkPath)}><option value="multi_admin">Apple Home multi-admin / existing network</option><option value="thread">Provision a new Thread device</option><option value="wifi">Provision a new Wi-Fi device</option></select></label>
         {networkPath === "thread" && <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Thread operational dataset<input className={fieldClass} type="password" value={threadDataset} onChange={(event) => setThreadDataset(event.target.value)} placeholder={settings.thread_credentials_configured ? "Configured — leave blank to keep" : "Hex-encoded operational dataset"} autoComplete="off" /></label>}
         {networkPath === "wifi" && <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1"><label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Wi-Fi name<input className={fieldClass} value={wifiSsid} onChange={(event) => setWifiSsid(event.target.value)} placeholder={settings.wifi_credentials_configured ? "Configured — enter to replace" : "SSID"} autoComplete="off" /></label><label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Wi-Fi password<input className={fieldClass} type="password" value={wifiPassword} onChange={(event) => setWifiPassword(event.target.value)} placeholder={settings.wifi_credentials_configured ? "Configured — leave blank to keep" : "Password"} autoComplete="new-password" /></label></div>}
+        <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Local discovery window<input className={fieldClass} type="number" min={1} max={30} value={discoverySeconds} onChange={(event) => setDiscoverySeconds(Number(event.target.value))} /><small className="font-normal text-[8px] leading-relaxed">Seconds spent listening for open Matter pairing windows. Changes hot-reload from the config file.</small></label>
       </section>
 
       {!attestationReady && enabled && <p role="alert" className="m-0 flex gap-2 rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-[10px] text-[var(--danger)]"><TriangleAlert className="size-4 shrink-0" />Production PAA and CD roots are required before Matter can be enabled.</p>}
       {update.isError && <p role="alert" className="m-0 rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-[10px] text-[var(--danger)]">{update.error.message}</p>}
       <div className="flex justify-end gap-2 border-t border-[var(--separator)] pt-4">
         <button className="min-h-10 rounded-lg border border-[var(--separator)] px-4 text-xs font-medium" onClick={onCancel} type="button">Cancel</button>
-        <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-xs font-semibold text-white disabled:opacity-50" disabled={update.isPending || (enabled && (!attestationReady || !networkReady))} type="submit">
+        <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-xs font-semibold text-white disabled:opacity-50" disabled={update.isPending || discoverySeconds < 1 || discoverySeconds > 30 || (enabled && (!attestationReady || !networkReady))} type="submit">
           {update.isPending && <LoaderCircle className="size-4 animate-spin" />}{update.isPending ? "Applying…" : "Save Matter setup"}
         </button>
       </div>

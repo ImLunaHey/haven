@@ -57,6 +57,7 @@ import type {
   CreateVirtualDeviceInput,
   MatterCommissioningStatus,
   MatterCommissionInput,
+  MatterCommissionableNode,
   HomeKitControllerStatus,
   HomeKitPairInput,
   ZWaveControllerStatus,
@@ -302,6 +303,8 @@ export const api = {
   discoverShellyDevices: () => request<ShellyCandidate[]>("/api/integrations/shelly/discover"),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
+  discoverMatterDevices: () =>
+    request<MatterCommissionableNode[]>("/api/integrations/matter/discovery"),
   commissionMatterDevice: (input: MatterCommissionInput) =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning", {
       method: "POST",

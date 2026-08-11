@@ -47,6 +47,7 @@ const settings: IntegrationSettings = {
   },
   matter: {
     enabled: false,
+    discovery_seconds: 5,
     production_attestation: false,
     allow_test_roots: false,
     paa_roots: "",
@@ -284,6 +285,7 @@ describe("native integration onboarding", () => {
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
       integration: "matter",
       enabled: true,
+      discovery_seconds: 5,
       allow_test_roots: false,
       paa_roots: "data/matter/paa-roots",
       cd_roots: "data/matter/cd-roots",

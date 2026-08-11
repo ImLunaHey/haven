@@ -9,6 +9,7 @@ import type { MatterCommissioningStatus } from "../types";
 vi.mock("../api", () => ({
   api: {
     matterCommissioning: vi.fn(),
+    discoverMatterDevices: vi.fn(),
     commissionMatterDevice: vi.fn(),
   },
 }));
@@ -41,6 +42,7 @@ describe("MatterCommissioningPanel", () => {
 
   beforeEach(() => {
     vi.mocked(api.matterCommissioning).mockReset().mockResolvedValue(ready);
+    vi.mocked(api.discoverMatterDevices).mockReset().mockResolvedValue([]);
     vi.mocked(api.commissionMatterDevice).mockReset().mockResolvedValue({
       ...ready,
       commissioned_nodes: [
