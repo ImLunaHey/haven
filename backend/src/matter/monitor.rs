@@ -49,7 +49,15 @@ async fn monitor_node(
     let address = format!("matter:{:016X}", info.node_id);
     let mut identity = DeviceIdentity::default();
     tracing::info!(node = %address, "starting Matter attribute monitor");
-    match timeout(Duration::from_secs(30), node.read(&[ReadPath::all()])).await {
+    let initial_read = async {
+        let report = node.read(&[ReadPath::all()]).await?;
+        if report.is_empty() {
+            node.read(&super::read_plan::initial_paths()).await
+        } else {
+            Ok(report)
+        }
+    };
+    match timeout(Duration::from_secs(30), initial_read).await {
         Ok(Ok(report)) => {
             publish_reports(
                 &sender,

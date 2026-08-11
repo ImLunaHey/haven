@@ -152,6 +152,7 @@ mod commands;
 mod metadata;
 mod models;
 pub(crate) use models::*;
+mod read_plan;
 mod subscription;
 use commands::command_key;
 mod commissioning;
