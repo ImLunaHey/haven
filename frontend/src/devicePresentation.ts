@@ -11,6 +11,7 @@ import {
   Plug,
   Printer,
   Radio,
+  RotateCw,
   ShieldAlert,
   Sun,
   Thermometer,
@@ -104,6 +105,7 @@ export function deviceIcon(device: Device): LucideIcon {
   if (device.capabilities.some((capability) => capability.name.toLowerCase() === "under-voltage detected")) return ShieldAlert;
   if (device.capabilities.some((capability) => capability.name.toLowerCase() === "printer state")) return Printer;
   if (kinds.has("vacuum_state") || kinds.has("lawn_mower_state")) return Bot;
+  if (kinds.has("dimmer_event")) return RotateCw;
   if (kinds.has("camera_stream") || kinds.has("snapshot")) return Camera;
   if (kinds.has("lock")) return LockKeyhole;
   if (kinds.has("cover_position") || kinds.has("cover_tilt")) return Blinds;

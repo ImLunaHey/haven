@@ -11,6 +11,11 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
       && supportsInlineCapabilityControl(capability),
   );
   const control = controls[0];
+  const rotaryChannelCount = new Set(device.capabilities
+    .filter((capability) => capability.kind === "dimmer_event")
+    .map((capability) => /^Channel (\d+) dial$/.exec(capability.name)?.[1])
+    .filter(Boolean)).size;
+  const battery = device.capabilities.find((capability) => capability.kind === "battery");
   const reading = [
     "vacuum_state",
     "lawn_mower_state",
@@ -44,7 +49,10 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
         ? formatCapabilityValue(control)
         : active ? "On" : "Off"
     : formatCapabilityValue(reading);
-  const status = !device.available ? "Unavailable" : combinedSensorStatus ?? defaultStatus;
+  const rotaryStatus = rotaryChannelCount
+    ? `${rotaryChannelCount} automation channels${battery ? ` · ${formatCapabilityValue(battery)}` : ""}`
+    : null;
+  const status = !device.available ? "Unavailable" : combinedSensorStatus ?? rotaryStatus ?? defaultStatus;
   const Icon = deviceIcon(device);
   const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
