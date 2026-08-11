@@ -13,6 +13,8 @@ interface AutomationActionsFieldsProps {
   numericSensors: AutomationSensor[];
   scenes: Scene[];
   mediaSessions: MediaSession[];
+  speechDevices: Array<{ id: string; name: string; roomName: string }>;
+  speechLanguages: string[];
   onAdd: () => void;
   onRemove: (index: number) => void;
   onUpdate: (index: number, patch: Partial<AutomationActionDraft>) => void;
@@ -24,6 +26,8 @@ export default function AutomationActionsFields({
   numericSensors,
   scenes,
   mediaSessions,
+  speechDevices,
+  speechLanguages,
   onAdd,
   onRemove,
   onUpdate,
@@ -46,6 +50,7 @@ export default function AutomationActionsFields({
               <option value="activate_scene_with_restore">activate a scene and remember the room</option>
               <option value="restore_scene">restore the remembered room</option>
               <option value="control_media">control media playback</option>
+              <option value="speak_announcement">speak an announcement</option>
               <option value="create_notification">send a notification</option>
               <option value="delay">wait</option>
               <option value="wait_until">wait until a condition is true</option>
@@ -132,9 +137,31 @@ export default function AutomationActionsFields({
                 </select>
               </>
             )}
-            {(action.type === "create_notification" || action.type === "log_event") && (
+            {action.type === "speak_announcement" && (
+              <>
+                <select
+                  aria-label={`Action ${index + 1} speech device`}
+                  value={action.speechDeviceId}
+                  onChange={(event) => onUpdate(index, { speechDeviceId: event.target.value })}
+                >
+                  {speechDevices.map((device) => (
+                    <option value={device.id} key={device.id}>{device.roomName} · {device.name}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label={`Action ${index + 1} speech language`}
+                  value={action.speechLanguage}
+                  onChange={(event) => onUpdate(index, { speechLanguage: event.target.value })}
+                >
+                  {speechLanguages.map((language) => <option value={language} key={language}>{language}</option>)}
+                </select>
+                <label className="inline-check"><input checked={action.speechSlow} onChange={(event) => onUpdate(index, { speechSlow: event.target.checked })} type="checkbox" />Speak slowly</label>
+              </>
+            )}
+            {(action.type === "create_notification" || action.type === "log_event" || action.type === "speak_announcement") && (
               <input
                 aria-label={`Action ${index + 1} message`}
+                maxLength={action.type === "speak_announcement" ? 1000 : undefined}
                 value={action.message}
                 onChange={(event) => onUpdate(index, { message: event.target.value })}
               />

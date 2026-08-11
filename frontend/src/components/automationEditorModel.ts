@@ -19,6 +19,9 @@ export type AutomationActionDraft = {
   restoreKey: string;
   mediaDevice: string;
   mediaCommand: MediaControlAction;
+  speechDeviceId: string;
+  speechLanguage: string;
+  speechSlow: boolean;
   seconds: number;
   value: Value;
   conditionCapabilityId: string;

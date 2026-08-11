@@ -1,5 +1,6 @@
 use crate::{
     AppState, GoogleTtsInfo, TtsSynthesis, TtsSynthesisInput, integrations::google_translate,
+    tts_service::generate_speech,
 };
 use axum::{
     Json,
@@ -8,7 +9,6 @@ use axum::{
     http::{StatusCode, header},
     response::Response,
 };
-use std::time::Duration;
 use uuid::Uuid;
 
 pub(crate) async fn google_tts_info(State(state): State<AppState>) -> Json<GoogleTtsInfo> {
@@ -33,36 +33,9 @@ pub(crate) async fn synthesize_speech(
     State(state): State<AppState>,
     Json(input): Json<TtsSynthesisInput>,
 ) -> Result<(StatusCode, Json<TtsSynthesis>), StatusCode> {
-    let config = state.config.load().google_translate.clone();
-    if !config.enabled {
-        return Err(StatusCode::SERVICE_UNAVAILABLE);
-    }
-    let language = input.language.as_deref().unwrap_or(&config.language);
-    let tld = input.tld.as_deref().unwrap_or(&config.tld);
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .build()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let bytes = google_translate::synthesize(&client, &input.text, language, tld, input.slow)
+    generate_speech(&state, &input)
         .await
-        .map_err(|error| {
-            tracing::warn!(%error, "Google Translate speech synthesis failed");
-            StatusCode::BAD_GATEWAY
-        })?;
-    let (id, expires_at) = state.google_tts.insert(bytes, config.cache_entries).await;
-    let path = format!("/api/media/tts/audio/{id}");
-    let audio_url = config
-        .public_url
-        .map_or(path.clone(), |base| format!("{base}{path}"));
-    Ok((
-        StatusCode::CREATED,
-        Json(TtsSynthesis {
-            id,
-            audio_url,
-            mime_type: "audio/mpeg".into(),
-            expires_at,
-        }),
-    ))
+        .map(|synthesis| (StatusCode::CREATED, Json(synthesis)))
 }
 
 pub(crate) async fn tts_audio(

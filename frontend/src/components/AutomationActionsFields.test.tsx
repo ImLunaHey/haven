@@ -14,6 +14,9 @@ function action(overrides: Partial<AutomationActionDraft> = {}): AutomationActio
     restoreKey: "",
     mediaDevice: "",
     mediaCommand: "pause",
+    speechDeviceId: "",
+    speechLanguage: "en-gb",
+    speechSlow: false,
     seconds: 1,
     value: true,
     conditionCapabilityId: "",
@@ -36,6 +39,8 @@ describe("AutomationActionsFields", () => {
         numericSensors={[]}
         scenes={[]}
         mediaSessions={[]}
+        speechDevices={[]}
+        speechLanguages={["en-gb"]}
         onAdd={onAdd}
         onRemove={vi.fn()}
         onUpdate={vi.fn()}
@@ -56,6 +61,8 @@ describe("AutomationActionsFields", () => {
         numericSensors={[]}
         scenes={[]}
         mediaSessions={[]}
+        speechDevices={[]}
+        speechLanguages={["en-gb"]}
         onAdd={vi.fn()}
         onRemove={onRemove}
         onUpdate={onUpdate}
@@ -69,5 +76,29 @@ describe("AutomationActionsFields", () => {
 
     expect(onUpdate).toHaveBeenCalledWith(0, { message: "Updated" });
     expect(onRemove).toHaveBeenCalledWith(1);
+  });
+
+  it("edits a spoken announcement with an explicit renderer and language", () => {
+    const onUpdate = vi.fn();
+    render(
+      <AutomationActionsFields
+        actions={[action({ type: "speak_announcement", speechDeviceId: "speaker" })]}
+        controls={[]}
+        numericSensors={[]}
+        scenes={[]}
+        mediaSessions={[]}
+        speechDevices={[{ id: "speaker", name: "Kitchen speaker", roomName: "Kitchen" }]}
+        speechLanguages={["en-gb", "fr-ca"]}
+        onAdd={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdate={onUpdate}
+      />,
+    );
+
+    expect(screen.getByRole("option", { name: "Kitchen · Kitchen speaker" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Action 1 speech language"), { target: { value: "fr-ca" } });
+    fireEvent.click(screen.getByLabelText("Speak slowly"));
+    expect(onUpdate).toHaveBeenCalledWith(0, { speechLanguage: "fr-ca" });
+    expect(onUpdate).toHaveBeenCalledWith(0, { speechSlow: true });
   });
 });

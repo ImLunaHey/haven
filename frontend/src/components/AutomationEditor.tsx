@@ -16,6 +16,7 @@ import { useCreateAutomation } from "../queries/useCreateAutomation";
 import { useUpdateAutomation } from "../queries/useUpdateAutomation";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
 import { useMediaQuery } from "../queries/useMediaQuery";
+import { useGoogleTtsQuery } from "../queries/useGoogleTtsQuery";
 import AutomationActionsFields from "./AutomationActionsFields";
 import AutomationConditionFields, {
   type ConditionOperator,
@@ -42,6 +43,7 @@ export default function AutomationEditor({
   const update = useUpdateAutomation();
   const cameras = useCamerasQuery();
   const media = useMediaQuery();
+  const tts = useGoogleTtsQuery();
   const sensors = useMemo(
     () =>
       data.home.rooms.flatMap((room) =>
@@ -61,6 +63,13 @@ export default function AutomationEditor({
     capability.kind === "button_event" || capability.kind === "dimmer_event",
   );
   const controls = sensors.filter(({ capability }) => capability.writable);
+  const speechDevices = data.home.rooms.flatMap((room) => room.devices
+    .filter((device) =>
+      device.available
+      && device.capabilities.some((capability) => capability.writable && capability.kind === "media_source")
+      && device.capabilities.some((capability) => capability.writable && capability.kind === "media_state"),
+    )
+    .map((device) => ({ id: device.id, name: device.name, roomName: room.name })));
   const existingTrigger = automation?.trigger;
   const [name, setName] = useState(automation?.name ?? "Comfort automation");
   const [triggerType, setTriggerType] = useState<AutomationTrigger["type"]>(
@@ -209,6 +218,9 @@ export default function AutomationEditor({
           : "media_lounge",
       mediaDevice: action.type === "control_media" ? action.device_name ?? "" : "",
       mediaCommand: action.type === "control_media" ? action.command : "pause",
+      speechDeviceId: action.type === "speak_announcement" ? action.device_id : speechDevices[0]?.id ?? "",
+      speechLanguage: action.type === "speak_announcement" ? action.language ?? tts.data?.default_language ?? "en-gb" : tts.data?.default_language ?? "en-gb",
+      speechSlow: action.type === "speak_announcement" ? action.slow : false,
       seconds: action.type === "delay" ? action.seconds : 30,
       value: action.type === "set_capability" ? action.value : true,
       conditionCapabilityId:
@@ -229,6 +241,9 @@ export default function AutomationEditor({
     restoreKey: "media_lounge",
     mediaDevice: media.data?.sessions[0]?.device_name ?? "",
     mediaCommand: "pause",
+    speechDeviceId: speechDevices[0]?.id ?? "",
+    speechLanguage: tts.data?.default_language ?? "en-gb",
+    speechSlow: false,
     seconds: 30,
     value: initialControlValue(controls[0]?.capability),
     conditionCapabilityId: numericSensors[0]?.capability.id ?? "",
@@ -333,6 +348,8 @@ export default function AutomationEditor({
         return [{ type: "restore_scene", restore_key: action.restoreKey }];
       if (action.type === "control_media")
         return [{ type: "control_media", device_name: action.mediaDevice || null, command: action.mediaCommand }];
+      if (action.type === "speak_announcement")
+        return [{ type: "speak_announcement", device_id: action.speechDeviceId, message: action.message, language: action.speechLanguage || null, slow: action.speechSlow }];
       if (action.type === "delay") return [{ type: "delay", seconds: action.seconds }];
       const actionCondition: AutomationCondition = {
         type: "comparison",
@@ -487,6 +504,8 @@ export default function AutomationEditor({
         actions={actions}
         controls={controls}
         mediaSessions={media.data?.sessions ?? []}
+        speechDevices={speechDevices}
+        speechLanguages={tts.data?.supported_languages ?? ["en-gb"]}
         numericSensors={numericSensors}
         onAdd={() => setActions((current) => [...current, newActionDraft()])}
         onRemove={(index) =>

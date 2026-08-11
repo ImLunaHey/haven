@@ -95,6 +95,7 @@ mod system_monitor_runtime;
 mod tasmota_runtime;
 mod tts_api;
 mod tts_models;
+mod tts_service;
 mod unifi_client;
 mod unifi_runtime;
 mod unifi_snapshot;

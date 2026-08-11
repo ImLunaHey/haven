@@ -1596,6 +1596,13 @@ pub enum AutomationAction {
         device_name: Option<String>,
         command: MediaControlAction,
     },
+    SpeakAnnouncement {
+        device_id: Uuid,
+        message: String,
+        language: Option<String>,
+        #[serde(default)]
+        slow: bool,
+    },
     CreateNotification {
         message: String,
     },

@@ -114,6 +114,13 @@ pub(crate) async fn validate_automation(
         .iter()
         .map(|room| room.id)
         .collect::<HashSet<_>>();
+    let speech_device_ids = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter(|device| crate::tts_service::is_speech_renderer(device))
+        .map(|device| device.id)
+        .collect::<HashSet<_>>();
     let trigger_valid = match &input.trigger {
         AutomationTrigger::CapabilityChanged { capability_id } => {
             capability_ids.contains(capability_id)
@@ -177,10 +184,16 @@ pub(crate) async fn validate_automation(
         .iter()
         .map(|scene| scene.id)
         .collect::<HashSet<_>>();
-    let actions_valid = input
-        .actions
-        .iter()
-        .all(|action| automation_action_is_valid(action, &capabilities, &room_ids, &scene_ids, 0));
+    let actions_valid = input.actions.iter().all(|action| {
+        automation_action_is_valid(
+            action,
+            &capabilities,
+            &room_ids,
+            &scene_ids,
+            &speech_device_ids,
+            0,
+        )
+    });
     if !trigger_valid || !conditions_valid || !actions_valid {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
@@ -231,6 +244,7 @@ fn automation_action_is_valid(
     capabilities: &HashMap<Uuid, Capability>,
     room_ids: &HashSet<Uuid>,
     scene_ids: &HashSet<Uuid>,
+    speech_device_ids: &HashSet<Uuid>,
     depth: usize,
 ) -> bool {
     if depth > 4 {
@@ -253,6 +267,18 @@ fn automation_action_is_valid(
         AutomationAction::ControlMedia { device_name, .. } => device_name
             .as_ref()
             .is_none_or(|name| !name.trim().is_empty()),
+        AutomationAction::SpeakAnnouncement {
+            device_id,
+            message,
+            language,
+            ..
+        } => {
+            speech_device_ids.contains(device_id)
+                && (1..=1_000).contains(&message.chars().count())
+                && language
+                    .as_deref()
+                    .is_none_or(crate::integrations::google_translate::supported_language)
+        }
         AutomationAction::CreateNotification { message }
         | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
         AutomationAction::Delay { seconds } => *seconds <= 86_400,
@@ -272,7 +298,14 @@ fn automation_action_is_valid(
                 && !then_actions.is_empty()
                 && then_actions.len() + else_actions.len() <= 128
                 && then_actions.iter().chain(else_actions).all(|nested| {
-                    automation_action_is_valid(nested, capabilities, room_ids, scene_ids, depth + 1)
+                    automation_action_is_valid(
+                        nested,
+                        capabilities,
+                        room_ids,
+                        scene_ids,
+                        speech_device_ids,
+                        depth + 1,
+                    )
                 })
         }
     }
