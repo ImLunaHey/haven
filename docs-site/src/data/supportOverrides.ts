@@ -785,9 +785,9 @@ const implementedClaims = {
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   tasmota: {
-    level: "protocol",
+    level: "partial",
     summary:
-      "Typed MQTT discovery/state/command support can carry Tasmota devices; there is no separate native Tasmota integration.",
+      "Native local HTTP state and commands now cover relays, lights, shutters, fans, energy and broad environmental sensors with hot-reloaded setup; MQTT push is also available, while exhaustive firmware-module and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   generic: {
