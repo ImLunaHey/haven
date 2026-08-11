@@ -32,6 +32,12 @@ const implementedClaims = {
       "Native Apple manufacturer-data scanning uses stable UUID/major/minor identities and publishes presence, RSSI and calibrated distance through discovery, history, automations and realtime UI without a bridge.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  ipp: {
+    level: "supported",
+    summary:
+      "Native IPP/IPPS mDNS discovery and bounded binary requests publish printer state, jobs, uptime, notices, attention, and aligned supply levels through a rich live printer panel.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   homekit_controller: {
     level: "partial",
     summary:
