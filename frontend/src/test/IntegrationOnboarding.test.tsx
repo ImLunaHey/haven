@@ -135,7 +135,8 @@ describe("native integration onboarding", () => {
     await userEvent.type(screen.getByLabelText("SNMP device 1 community"), "private");
     await userEvent.clear(screen.getByLabelText("SNMP device 1 capability 1 name"));
     await userEvent.type(screen.getByLabelText("SNMP device 1 capability 1 name"), "Load");
-    await userEvent.selectOptions(screen.getByLabelText("SNMP device 1 capability 1 kind"), "load_percentage");
+    await userEvent.clear(screen.getByLabelText("SNMP device 1 capability 1 kind"));
+    await userEvent.type(screen.getByLabelText("SNMP device 1 capability 1 kind"), "load_percentage");
     await userEvent.type(screen.getByLabelText("SNMP device 1 capability 1 OID"), "1.3.6.1.2.1.33.1.4.4.1.5.1");
     await userEvent.click(screen.getByRole("button", { name: "Save SNMP setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith(expect.objectContaining({

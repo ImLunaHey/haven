@@ -4,11 +4,14 @@ use crate::{
         SnmpPrivacyProtocol, SnmpValueType, SnmpVersion, SnmpWriteType,
     },
     domain::CapabilityKind,
-    integration_settings_snmp_tracker::{self, SnmpTrackerSettings},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use ts_rs::TS;
+
+#[path = "integration_settings_snmp_tracker.rs"]
+mod integration_settings_snmp_tracker;
+use integration_settings_snmp_tracker::SnmpTrackerSettings;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export)]
@@ -148,64 +151,67 @@ pub(crate) fn apply(
         .into_iter()
         .map(|device| {
             let previous = secrets.get(&device.id);
-            let is_v3 = device.version == SnmpVersion::V3;
-            let community = if is_v3 {
-                String::new()
-            } else {
-                device.community.unwrap_or_else(|| {
-                    previous
-                        .map(|secrets| secrets.0.clone())
-                        .unwrap_or_default()
-                })
-            };
-            let auth_password = if is_v3 && device.auth_protocol.is_some() {
-                device.auth_password.unwrap_or_else(|| {
-                    previous
-                        .map(|secrets| secrets.1.clone())
-                        .unwrap_or_default()
-                })
-            } else {
-                String::new()
-            };
-            let privacy_password = if is_v3 && device.privacy_protocol.is_some() {
-                device.privacy_password.unwrap_or_else(|| {
-                    previous
-                        .map(|secrets| secrets.2.clone())
-                        .unwrap_or_default()
-                })
-            } else {
-                String::new()
-            };
-            SnmpDeviceConfig {
-                id: device.id.trim().into(),
-                name: device.name.trim().into(),
-                host: device.host.trim().into(),
-                port: device.port,
-                version: device.version,
-                community,
-                username: is_v3
-                    .then(|| device.username.trim().into())
-                    .unwrap_or_default(),
-                auth_protocol: is_v3.then_some(device.auth_protocol).flatten(),
-                auth_password,
-                privacy_protocol: is_v3.then_some(device.privacy_protocol).flatten(),
-                privacy_password,
-                context_name: is_v3
-                    .then(|| device.context_name.trim().into())
-                    .unwrap_or_default(),
-                capabilities: device
-                    .capabilities
-                    .into_iter()
-                    .map(capability_config)
-                    .collect(),
-                trackers: device
-                    .trackers
-                    .into_iter()
-                    .map(integration_settings_snmp_tracker::config)
-                    .collect(),
-            }
+            device_config(device, previous)
         })
         .collect();
+}
+
+fn device_config(
+    device: SnmpDeviceSettingsInput,
+    previous: Option<&(String, String, String)>,
+) -> SnmpDeviceConfig {
+    let is_v3 = device.version == SnmpVersion::V3;
+    let community = if is_v3 {
+        String::new()
+    } else {
+        preserved_secret(device.community, previous.map(|secrets| &secrets.0))
+    };
+    let auth_password = if is_v3 && device.auth_protocol.is_some() {
+        preserved_secret(device.auth_password, previous.map(|secrets| &secrets.1))
+    } else {
+        String::new()
+    };
+    let privacy_password = if is_v3 && device.privacy_protocol.is_some() {
+        preserved_secret(device.privacy_password, previous.map(|secrets| &secrets.2))
+    } else {
+        String::new()
+    };
+    SnmpDeviceConfig {
+        id: device.id.trim().into(),
+        name: device.name.trim().into(),
+        host: device.host.trim().into(),
+        port: device.port,
+        version: device.version,
+        community,
+        username: if is_v3 {
+            device.username.trim().into()
+        } else {
+            String::new()
+        },
+        auth_protocol: is_v3.then_some(device.auth_protocol).flatten(),
+        auth_password,
+        privacy_protocol: is_v3.then_some(device.privacy_protocol).flatten(),
+        privacy_password,
+        context_name: if is_v3 {
+            device.context_name.trim().into()
+        } else {
+            String::new()
+        },
+        capabilities: device
+            .capabilities
+            .into_iter()
+            .map(capability_config)
+            .collect(),
+        trackers: device
+            .trackers
+            .into_iter()
+            .map(integration_settings_snmp_tracker::config)
+            .collect(),
+    }
+}
+
+fn preserved_secret(current: Option<String>, previous: Option<&String>) -> String {
+    current.unwrap_or_else(|| previous.cloned().unwrap_or_default())
 }
 
 fn capability_snapshot(capability: &SnmpCapabilityConfig) -> SnmpCapabilitySettings {

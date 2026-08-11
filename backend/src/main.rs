@@ -72,7 +72,6 @@ mod integration_settings_roku;
 mod integration_settings_rpi_power;
 mod integration_settings_snapshot;
 mod integration_settings_snmp;
-mod integration_settings_snmp_tracker;
 mod integration_settings_sonos;
 mod integration_settings_thread;
 mod integration_settings_upnp;
@@ -163,7 +162,6 @@ use device_insights::{
     build_device_diagnostics, device_integration_status, load_device_timeline,
     related_automation_ids, related_scene_ids,
 };
-pub(crate) use dlna_models::*;
 use domain::*;
 use integration_ingest::ingest_observations;
 pub(crate) use integration_settings_domain::*;
@@ -178,22 +176,21 @@ pub(crate) use integration_settings_rpi_power::*;
 pub(crate) use integration_settings_sonos::*;
 pub(crate) use integration_settings_thread::*;
 pub(crate) use integration_settings_upnp::*;
-pub(crate) use radio_models::*;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
 use scene_engine::{activate_scene, valid_restore_key};
-pub(crate) use sonos_models::*;
 use state::reconcile_device_observations;
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, atomic::Ordering},
 };
 use structure_api::valid_structure_name;
-pub(crate) use sun_models::*;
 use tokio::sync::{Mutex, broadcast, mpsc};
-pub(crate) use tts_models::*;
-pub(crate) use upnp_igd_models::*;
 use uuid::Uuid;
+pub(crate) use {
+    dlna_models::*, radio_models::*, sonos_models::*, sun_models::*, tts_models::*,
+    upnp_igd_models::*,
+};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
