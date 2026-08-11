@@ -848,7 +848,7 @@ const implementedClaims = {
   lifx: {
     level: "partial",
     summary:
-      "Official tagged LAN discovery and the bundled firmware-aware product registry provide exact model identity, diagnostics, power, HSBK, infrared and complete legacy/extended linear-zone control. LIFX Clean adds live HEV state and controls, while LIFX Switch exposes independent local channels with automatic probing and a hot-reloadable count override; firmware effects, matrix tiles, physical button configuration and certification remain.",
+      "Official tagged LAN discovery and the bundled firmware-aware product registry provide exact model identity, diagnostics, power, HSBK, infrared and complete legacy/extended linear-zone control. Tile, Candle and Ceiling products expose complete device-chain geometry and typed pixel control, LIFX Clean adds live HEV state and controls, and LIFX Switch exposes independent local channels; firmware effects, physical button configuration and certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   cast: {

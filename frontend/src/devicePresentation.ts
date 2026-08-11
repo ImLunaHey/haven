@@ -17,8 +17,8 @@ import {
   Wind,
   type LucideIcon,
 } from "lucide-react";
-import type { Automation, Capability, Device, Scene } from "./types";
-import { isLightColors, isStringList } from "./capabilityValues";
+import type { Automation, Capability, Device, Scene, Value } from "./types";
+import { isLightColors, isLightMatrix, isStringList } from "./capabilityValues";
 
 const historicalKinds = new Set([
   "temperature",
@@ -58,13 +58,30 @@ export function formatCapabilityValue(capability?: Capability) {
     return capability.value ? "On" : "Off";
   }
   if (typeof capability.value === "number") {
-    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(capability.value)}${capability.unit ?? ""}`;
+    return formatCapabilityStateValue(capability.value, capability.unit);
   }
   if (Array.isArray(capability.value)) {
     if (isLightColors(capability.value)) return `${capability.value.length} zones`;
     if (isStringList(capability.value)) return capability.value.map((value) => value.replaceAll("_", " ")).join(", ");
   }
+  if (isLightMatrix(capability.value)) return `${capability.value.tiles.length} ${capability.value.tiles.length === 1 ? "panel" : "panels"}`;
+  if (typeof capability.value !== "string") return "Structured state";
   return capability.value.replaceAll("_", " ");
+}
+
+export function formatCapabilityStateValue(value: Value, unit?: string | null) {
+  if (typeof value === "boolean") return value ? "On" : "Off";
+  if (typeof value === "number") {
+    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)}${unit ?? ""}`;
+  }
+  if (typeof value === "string") return `${value.replaceAll("_", " ")}${unit ?? ""}`;
+  if (isLightColors(value)) return `${value.length} zones`;
+  if (isStringList(value)) return value.map((item) => item.replaceAll("_", " ")).join(", ");
+  if (isLightMatrix(value)) {
+    const pixelCount = value.tiles.reduce((total, tile) => total + tile.colors.length, 0);
+    return `${value.tiles.length} ${value.tiles.length === 1 ? "panel" : "panels"} · ${pixelCount} pixels`;
+  }
+  return "Structured state";
 }
 
 export function deviceIcon(device: Device): LucideIcon {

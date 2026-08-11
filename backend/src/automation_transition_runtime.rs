@@ -176,6 +176,7 @@ fn capability_value_label(value: &CapabilityValue) -> String {
         CapabilityValue::Text(value) => value.clone(),
         CapabilityValue::TextList(values) => values.join(", "),
         CapabilityValue::LightColors(colors) => format!("{} light zones", colors.len()),
+        CapabilityValue::LightMatrix(matrix) => format!("{} light tiles", matrix.tiles.len()),
     }
 }
 

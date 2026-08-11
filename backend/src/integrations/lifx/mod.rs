@@ -10,6 +10,7 @@ mod commands;
 mod device;
 mod discovery;
 mod hev;
+mod matrix;
 mod multizone;
 mod product_registry;
 mod relay;
@@ -81,6 +82,11 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
             .light_zones(profile.features.extended_multizone)
             .await?;
         batch.observations.push(multizone::observation(zones));
+    }
+    if profile.features.matrix {
+        batch
+            .observations
+            .push(matrix::observation(client.light_matrix().await?));
     }
     Ok(Observation { batch, profile })
 }

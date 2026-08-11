@@ -6,6 +6,14 @@ export type NumericControlSpec = {
   step: number;
 };
 
+export function supportsInlineCapabilityControl(capability: Capability) {
+  return (
+    typeof capability.value === "boolean"
+    || typeof capability.value === "number"
+    || typeof capability.value === "string"
+  );
+}
+
 const percentageKinds = new Set<Capability["kind"]>([
   "brightness",
   "infrared_brightness",

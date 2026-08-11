@@ -668,7 +668,8 @@ describe("shared components", () => {
     expect(dialog).toHaveTextContent("Automated behaviour");
     expect(dialog).toHaveTextContent("Lamp rule");
     expect(dialog).toHaveTextContent("Movie Night");
-    expect(dialog).toHaveTextContent("Manual override");
+    expect(dialog).toHaveTextContent("Lighting");
+    expect(dialog).not.toHaveTextContent("Manual override");
     expect(await screen.findByText("Working normally")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("Recent activity");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));

@@ -1,8 +1,8 @@
 use uuid::Uuid;
 
 use crate::domain::{
-    Capability, CapabilityKind, CapabilityValue, Device, DeviceMetadata, EnergyRole,
-    VirtualDeviceTemplate,
+    Capability, CapabilityKind, CapabilityValue, Device, DeviceMetadata, EnergyRole, LightColor,
+    LightMatrix, LightMatrixTile, VirtualDeviceTemplate,
 };
 
 use super::{cap, light, selectable_cap};
@@ -16,6 +16,7 @@ pub(super) fn build(
     use VirtualDeviceTemplate::*;
     Some(match template {
         Light => light(room_id, name),
+        MatrixLight => matrix_light(room_id, name),
         ClimateSensor => climate_sensor(room_id, name),
         PresenceSensor => presence_sensor(room_id, name),
         SmartPlug => smart_plug(room_id, name),
@@ -28,6 +29,56 @@ pub(super) fn build(
         EnergyMeter => energy_meter(room_id, name),
         _ => return None,
     })
+}
+
+fn matrix_light(room_id: Uuid, name: &str) -> Device {
+    let colors = (0..16)
+        .map(|index| LightColor {
+            hue: f64::from(index) * 22.5,
+            saturation: 75.0,
+            brightness: 55.0,
+            kelvin: 3_500,
+        })
+        .collect::<Vec<_>>();
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Switch,
+                "Power",
+                CapabilityValue::Boolean(true),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::LightMatrix,
+                "Light matrix",
+                CapabilityValue::LightMatrix(LightMatrix {
+                    tiles: vec![
+                        LightMatrixTile {
+                            index: 0,
+                            width: 4,
+                            height: 4,
+                            x: -0.5,
+                            y: 0.0,
+                            colors: colors.clone(),
+                        },
+                        LightMatrixTile {
+                            index: 1,
+                            width: 4,
+                            height: 4,
+                            x: 0.5,
+                            y: 0.0,
+                            colors,
+                        },
+                    ],
+                }),
+                None,
+                true,
+            ),
+        ],
+    )
 }
 
 fn device(room_id: Uuid, name: &str, capabilities: Vec<Capability>) -> Device {
@@ -345,6 +396,34 @@ fn energy_meter(room_id: Uuid, name: &str) -> Device {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn matrix_light_exercises_typed_panel_control() {
+        let device = build(
+            VirtualDeviceTemplate::MatrixLight,
+            Uuid::new_v4(),
+            &[],
+            "Panels",
+        )
+        .expect("device");
+        let matrix = device
+            .capabilities
+            .iter()
+            .find(|capability| capability.kind == CapabilityKind::LightMatrix)
+            .expect("matrix");
+        let CapabilityValue::LightMatrix(matrix) = &matrix.value else {
+            panic!("typed matrix")
+        };
+        assert_eq!(matrix.tiles.len(), 2);
+        assert_eq!(
+            matrix
+                .tiles
+                .iter()
+                .map(|tile| tile.colors.len())
+                .sum::<usize>(),
+            32
+        );
+    }
 
     #[test]
     fn vacuum_exposes_commands_and_configured_rooms() {

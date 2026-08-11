@@ -290,7 +290,7 @@ describe("native integration onboarding", () => {
   it("adds a native LIFX LAN light with device-side transitions", async () => {
     renderWithQuery(<LifxIntegrationForm settings={settings.lifx} onCancel={vi.fn()} onSaved={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Native LIFX LAN protocol" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add light" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add device" }));
     await userEvent.clear(screen.getByLabelText("LIFX light 1 name"));
     await userEvent.type(screen.getByLabelText("LIFX light 1 name"), "Desk glow");
     await userEvent.type(screen.getByLabelText("LIFX light 1 host"), "10.0.0.61");
@@ -298,7 +298,7 @@ describe("native integration onboarding", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save LIFX setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
       integration: "lifx", enabled: true, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, transition_ms: 300,
-      devices: [{ id: "lifx-1", name: "Desk glow", host: "10.0.0.61", port: 56_700, target: "d0:73:d5:12:34:56" }],
+      devices: [{ id: "lifx-1", name: "Desk glow", host: "10.0.0.61", port: 56_700, target: "d0:73:d5:12:34:56", relay_count: null }],
     }));
   });
 

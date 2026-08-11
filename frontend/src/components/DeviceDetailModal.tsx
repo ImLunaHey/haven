@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Automation, Device, Room, Scene } from "../types";
 import {
   deviceIcon,
+  formatCapabilityStateValue,
   formatCapabilityValue,
   historicalCapabilities,
   relatedAutomations,
@@ -22,6 +23,7 @@ import UpsStatusPanel from "./UpsStatusPanel";
 import SanitisingCyclePanel from "./SanitisingCyclePanel";
 import LightZonePanel from "./LightZonePanel";
 import SwitchChannelPanel from "./SwitchChannelPanel";
+import LightMatrixPanel from "./LightMatrixPanel";
 import { isLightingPanelCapability, supportsLightingDevicePanel } from "./lightingDevicePanelCapabilities";
 
 export default function DeviceDetailModal({
@@ -47,7 +49,7 @@ export default function DeviceDetailModal({
   const linkedScenes = detail.data
     ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
     : relatedScenes(device, scenes);
-  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones", "switch_channel"]);
+  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones", "light_matrix", "switch_channel"]);
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const hasLightingPanel = supportsLightingDevicePanel(device);
   const writable = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind) && (!hasLightingPanel || !isLightingPanelCapability(capability)));
@@ -111,6 +113,7 @@ export default function DeviceDetailModal({
           {device.capabilities.some((capability) => capability.kind === "sanitising_cycle") && <SanitisingCyclePanel device={device} />}
           {device.capabilities.some((capability) => capability.kind === "light_zones") && <LightZonePanel device={device} />}
           <SwitchChannelPanel device={device} />
+          <LightMatrixPanel device={device} />
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
             <div className="border-b border-[var(--separator)] px-4 py-3">
@@ -193,7 +196,7 @@ export default function DeviceDetailModal({
             <div className="max-h-64 overflow-y-auto">
               {detail.data?.events.map((event) => (
                 <div key={event.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-[var(--separator)] px-4 py-3 last:border-b-0">
-                  <div className="min-w-0"><strong className="block truncate text-[11px]">{event.capability_name ?? event.event_type.replaceAll("_", " ")}</strong><span className="mt-0.5 block truncate text-[9px] capitalize text-[var(--text-muted)]">{event.source.replaceAll("_", " ")}{event.value !== null ? ` · ${String(event.value)}` : ""}</span></div>
+                  <div className="min-w-0"><strong className="block truncate text-[11px]">{event.capability_name ?? event.event_type.replaceAll("_", " ")}</strong><span className="mt-0.5 block truncate text-[9px] capitalize text-[var(--text-muted)]">{event.source.replaceAll("_", " ")}{event.value !== null ? ` · ${formatCapabilityStateValue(event.value)}` : ""}</span></div>
                   <time className="text-[9px] text-[var(--text-muted)]" dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
                 </div>
               ))}

@@ -1,4 +1,4 @@
-use super::{LightState, hev::HevStatus, multizone};
+use super::{LightState, hev::HevStatus, matrix, multizone};
 use crate::domain::{CapabilityKind, CapabilityValue};
 use anyhow::{Context, Result};
 
@@ -9,6 +9,7 @@ pub(super) enum Command {
     HevCycle(Vec<u8>),
     HevConfiguration(Vec<u8>),
     Relay(Vec<u8>),
+    Matrix(Vec<Vec<u8>>),
     MultiZone {
         extended: bool,
         payloads: Vec<Vec<u8>>,
@@ -30,6 +31,12 @@ pub(super) fn encode(
         | CapabilityKind::SanitisingDuration
         | CapabilityKind::SanitisingIndicator => encode_hev(hev, kind, value),
         CapabilityKind::LightZones => encode_zones(value, extended_multizone, transition_ms),
+        CapabilityKind::LightMatrix => {
+            let CapabilityValue::LightMatrix(matrix) = value else {
+                anyhow::bail!("light matrix must be typed matrix data")
+            };
+            Ok(Command::Matrix(matrix::payloads(matrix, transition_ms)?))
+        }
         CapabilityKind::ColorHue
         | CapabilityKind::ColorSaturation
         | CapabilityKind::Brightness

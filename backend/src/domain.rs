@@ -37,6 +37,7 @@ pub enum CapabilityValue {
     Text(String),
     TextList(Vec<String>),
     LightColors(Vec<LightColor>),
+    LightMatrix(LightMatrix),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -46,6 +47,23 @@ pub struct LightColor {
     pub saturation: f64,
     pub brightness: f64,
     pub kelvin: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct LightMatrix {
+    pub tiles: Vec<LightMatrixTile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct LightMatrixTile {
+    pub index: u8,
+    pub width: u8,
+    pub height: u8,
+    pub x: f64,
+    pub y: f64,
+    pub colors: Vec<LightColor>,
 }
 
 impl CapabilityValue {
@@ -86,6 +104,7 @@ pub enum CapabilityKind {
     Illuminance,
     InfraredBrightness,
     LightZones,
+    LightMatrix,
     SanitisingCycle,
     SanitisingDuration,
     SanitisingIndicator,
@@ -306,6 +325,10 @@ impl Capability {
                     CapabilityValue::LightColors(_),
                     CapabilityValue::LightColors(_)
                 )
+                | (
+                    CapabilityValue::LightMatrix(_),
+                    CapabilityValue::LightMatrix(_)
+                )
         );
         if !same_type {
             return false;
@@ -393,9 +416,32 @@ impl Capability {
                             && (1_500..=9_000).contains(&color.kelvin)
                     })
             }
+            CapabilityValue::LightMatrix(matrix) => valid_light_matrix(matrix),
             _ => true,
         }
     }
+}
+
+pub(crate) fn valid_light_matrix(matrix: &LightMatrix) -> bool {
+    !matrix.tiles.is_empty()
+        && matrix.tiles.len() <= 16
+        && matrix.tiles.iter().enumerate().all(|(position, tile)| {
+            tile.index as usize == position
+                && (1..=8).contains(&tile.width)
+                && (1..=8).contains(&tile.height)
+                && tile.x.is_finite()
+                && tile.y.is_finite()
+                && tile.colors.len() == usize::from(tile.width) * usize::from(tile.height)
+                && tile.colors.iter().all(|color| {
+                    color.hue.is_finite()
+                        && (0.0..=360.0).contains(&color.hue)
+                        && color.saturation.is_finite()
+                        && (0.0..=100.0).contains(&color.saturation)
+                        && color.brightness.is_finite()
+                        && (0.0..=100.0).contains(&color.brightness)
+                        && (1_500..=9_000).contains(&color.kelvin)
+                })
+        })
 }
 
 pub(crate) fn valid_datetime_helper(value: &str, constraints: &CapabilityConstraints) -> bool {
@@ -501,6 +547,7 @@ pub struct Device {
 #[serde(rename_all = "snake_case")]
 pub enum VirtualDeviceTemplate {
     Light,
+    MatrixLight,
     ClimateSensor,
     PresenceSensor,
     SmartPlug,
@@ -1929,5 +1976,40 @@ mod tests {
                 ..color
             }]))
         );
+    }
+
+    #[test]
+    fn light_matrix_requires_complete_bounded_tile_geometry() {
+        let color = LightColor {
+            hue: 30.0,
+            saturation: 80.0,
+            brightness: 60.0,
+            kelvin: 3_500,
+        };
+        let matrix = LightMatrix {
+            tiles: vec![LightMatrixTile {
+                index: 0,
+                width: 2,
+                height: 2,
+                x: 0.0,
+                y: 0.0,
+                colors: vec![color; 4],
+            }],
+        };
+        let capability = Capability {
+            id: Uuid::new_v4(),
+            kind: CapabilityKind::LightMatrix,
+            name: "Light matrix".into(),
+            writable: true,
+            unit: None,
+            value: CapabilityValue::LightMatrix(matrix.clone()),
+            state_class: None,
+            options: Vec::new(),
+            constraints: None,
+        };
+        assert!(capability.accepts(&CapabilityValue::LightMatrix(matrix.clone())));
+        let mut incomplete = matrix;
+        incomplete.tiles[0].colors.pop();
+        assert!(!capability.accepts(&CapabilityValue::LightMatrix(incomplete)));
     }
 }

@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::domain::{CapabilityKind, CapabilityValue};
+use crate::domain::{CapabilityKind, CapabilityValue, valid_light_matrix};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeProtocol {
@@ -151,6 +151,7 @@ fn valid_observation(observation: &AdapterObservation) -> bool {
                             && (1_500..=9_000).contains(&color.kelvin)
                     })
             }
+            CapabilityValue::LightMatrix(matrix) => valid_light_matrix(matrix),
         }
 }
 

@@ -1,6 +1,8 @@
 export type { CapabilityValue as Value } from "../../shared/generated/CapabilityValue";
 export type { Capability } from "../../shared/generated/Capability";
 export type { LightColor } from "../../shared/generated/LightColor";
+export type { LightMatrix } from "../../shared/generated/LightMatrix";
+export type { LightMatrixTile } from "../../shared/generated/LightMatrixTile";
 export type { Device } from "../../shared/generated/Device";
 export type { DeviceDetail } from "../../shared/generated/DeviceDetail";
 export type { DeviceDiagnostic } from "../../shared/generated/DeviceDiagnostic";

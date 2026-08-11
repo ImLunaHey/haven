@@ -1,11 +1,15 @@
 import type { KeyboardEvent } from "react";
-import { displayValue } from "../domain";
-import { deviceIcon } from "../devicePresentation";
+import { deviceIcon, formatCapabilityValue } from "../devicePresentation";
 import type { Device } from "../types";
+import { supportsInlineCapabilityControl } from "./capabilityControlSpec";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
 export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?: () => void }) {
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
-  const controls = device.capabilities.filter((capability) => capability.writable && !isCleaner);
+  const controls = device.capabilities.filter(
+    (capability) => capability.writable
+      && !isCleaner
+      && supportsInlineCapabilityControl(capability),
+  );
   const control = controls[0];
   const reading = device.capabilities.find((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind)) ?? device.capabilities[0];
   const active =
@@ -16,9 +20,9 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
       ? control.kind === "lock"
         ? active ? "Locked" : "Unlocked"
         : typeof control.value === "number"
-          ? displayValue(control)
+          ? formatCapabilityValue(control)
           : active ? "On" : "Off"
-      : displayValue(reading);
+      : formatCapabilityValue(reading);
   const Icon = deviceIcon(device);
   const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {

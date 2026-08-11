@@ -133,6 +133,12 @@ impl LifxClient {
             Command::HevCycle(payload) => (143, payload),
             Command::HevConfiguration(payload) => (146, payload),
             Command::Relay(payload) => (817, payload),
+            Command::Matrix(payloads) => {
+                for payload in payloads {
+                    self.request(715, &payload, 45, true).await?;
+                }
+                return Ok(());
+            }
             Command::MultiZone { extended, payloads } => {
                 let message_type = if extended { 510 } else { 501 };
                 for payload in payloads {
@@ -144,7 +150,7 @@ impl LifxClient {
         self.request(message_type, &payload, 45, true).await?;
         Ok(())
     }
-    async fn request(
+    pub(super) async fn request(
         &self,
         message_type: u16,
         payload: &[u8],
@@ -175,7 +181,7 @@ impl LifxClient {
             .context("LIFX returned no response")
     }
 
-    async fn request_many_until<F>(
+    pub(super) async fn request_many_until<F>(
         &self,
         message_type: u16,
         payload: &[u8],

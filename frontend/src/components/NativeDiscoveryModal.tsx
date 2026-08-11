@@ -1,5 +1,6 @@
 import { Bluetooth, Check, Radio, Signal, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { formatCapabilityStateValue } from "../devicePresentation";
 import type { ClaimDeviceInput, DiscoveredDevice, Room } from "../types";
 import IBeaconDetails from "./IBeaconDetails";
 
@@ -61,7 +62,7 @@ export default function NativeDiscoveryModal({
             <div className="border-b border-[var(--separator)] px-4 py-3"><h3 className="m-0 text-xs font-semibold">Detected capabilities</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Every value becomes a typed, automation-ready capability</p></div>
             <div className="grid grid-cols-2 gap-px bg-[var(--separator)] max-sm:grid-cols-1">
               {device.observations.map((observation, index) => (
-                <div key={`${observation.kind}-${index}`} className="flex items-center justify-between gap-3 bg-[var(--surface)] px-4 py-3"><div className="min-w-0"><strong className="block truncate text-[11px] capitalize">{observation.kind.replaceAll("_", " ")}</strong><small className="text-[9px] text-[var(--text-muted)]">{observation.writable ? "Sensor and control" : "Sensor"}</small></div><span className="shrink-0 text-xs font-semibold">{String(observation.value)}{observation.unit ?? ""}</span></div>
+                <div key={`${observation.kind}-${index}`} className="flex items-center justify-between gap-3 bg-[var(--surface)] px-4 py-3"><div className="min-w-0"><strong className="block truncate text-[11px] capitalize">{observation.kind.replaceAll("_", " ")}</strong><small className="text-[9px] text-[var(--text-muted)]">{observation.writable ? "Sensor and control" : "Sensor"}</small></div><span className="shrink-0 text-xs font-semibold">{formatCapabilityStateValue(observation.value, observation.unit)}</span></div>
               ))}
             </div>
           </section>

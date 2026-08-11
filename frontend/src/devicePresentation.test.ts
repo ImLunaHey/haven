@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Automation, Device, Scene } from "./types";
 import {
   formatCapabilityValue,
+  formatCapabilityStateValue,
   historicalCapabilities,
   relatedAutomations,
   relatedScenes,
@@ -31,6 +32,19 @@ describe("device presentation", () => {
   it("formats typed capability values", () => {
     expect(formatCapabilityValue(device.capabilities[0])).toBe("On");
     expect(formatCapabilityValue(device.capabilities[1])).toBe("4.3W");
+    expect(formatCapabilityStateValue({
+      tiles: [{
+        index: 0,
+        width: 2,
+        height: 1,
+        x: 0,
+        y: 0,
+        colors: [
+          { hue: 20, saturation: 50, brightness: 60, kelvin: 3_500 },
+          { hue: 30, saturation: 50, brightness: 60, kelvin: 3_500 },
+        ],
+      }],
+    })).toBe("1 panel · 2 pixels");
   });
 
   it("selects numeric history capabilities", () => {

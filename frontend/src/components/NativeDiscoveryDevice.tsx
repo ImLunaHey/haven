@@ -1,4 +1,5 @@
 import { Bluetooth, ChevronRight, Signal } from "lucide-react";
+import { formatCapabilityStateValue } from "../devicePresentation";
 import type { DiscoveredDevice } from "../types";
 
 export default function NativeDiscoveryDevice({
@@ -26,8 +27,7 @@ export default function NativeDiscoveryDevice({
               (observation) =>
                 observation.kind.replaceAll("_", " ") +
                 " " +
-                String(observation.value) +
-                (observation.unit ?? ""),
+                formatCapabilityStateValue(observation.value, observation.unit),
             )
             .join(" · ")}
         </small>

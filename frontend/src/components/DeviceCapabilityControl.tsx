@@ -6,7 +6,10 @@ import CapabilityRangeControl from "./CapabilityRangeControl";
 import CapabilitySelectControl from "./CapabilitySelectControl";
 import CapabilityTextControl from "./CapabilityTextControl";
 import CapabilityToggleControl from "./CapabilityToggleControl";
-import { numericControlSpec } from "./capabilityControlSpec";
+import {
+  numericControlSpec,
+  supportsInlineCapabilityControl,
+} from "./capabilityControlSpec";
 import MediaPlaybackControl from "./MediaPlaybackControl";
 
 export default function DeviceCapabilityControl({
@@ -24,6 +27,10 @@ export default function DeviceCapabilityControl({
       value,
     });
   const disabled = command.isPending || !device.available;
+
+  if (!supportsInlineCapabilityControl(capability)) {
+    return null;
+  }
 
   if (capability.kind === "media_state") {
     return <MediaPlaybackControl capability={capability} deviceName={device.name} disabled={disabled} onChange={send} />;
