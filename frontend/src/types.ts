@@ -123,6 +123,10 @@ export type { DlnaObject } from "../../shared/generated/DlnaObject";
 export type { DlnaObjectKind } from "../../shared/generated/DlnaObjectKind";
 export type { DlnaResource } from "../../shared/generated/DlnaResource";
 export type { DlnaBrowseResult } from "../../shared/generated/DlnaBrowseResult";
+export type { RadioStation } from "../../shared/generated/RadioStation";
+export type { RadioFacet } from "../../shared/generated/RadioFacet";
+export type { RadioFacets } from "../../shared/generated/RadioFacets";
+export type { RadioPlayback } from "../../shared/generated/RadioPlayback";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";
@@ -183,4 +187,12 @@ export type BackupSummary = {
   automations: number;
   scenes: number;
   history_points: number;
+};
+export type RadioStationFilter = {
+  query?: string;
+  tag?: string;
+  language?: string;
+  country?: string;
+  local?: boolean;
+  limit?: number;
 };

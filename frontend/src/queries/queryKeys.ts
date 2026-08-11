@@ -1,3 +1,5 @@
+import type { RadioStationFilter } from "../types";
+
 export const queryKeys = {
   authStatus: ["auth-status"] as const,
   homeShell: ["home-shell"] as const,
@@ -12,6 +14,8 @@ export const queryKeys = {
   mediaLibrary: ["media-library"] as const,
   dlnaServers: ["dlna-servers"] as const,
   dlnaBrowse: (serverId?: string, objectId = "0") => ["dlna-servers", serverId, "browse", objectId] as const,
+  radioStations: (filter: RadioStationFilter) => ["radio-stations", filter] as const,
+  radioFacets: ["radio-facets"] as const,
   mediaAutomationReadiness: ["media-automation-readiness"] as const,
   integrationControllers: ["integration-controllers"] as const,
   integrationSettings: ["integration-settings"] as const,

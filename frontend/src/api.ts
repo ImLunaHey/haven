@@ -68,6 +68,10 @@ import type {
   HueRegistrationResult,
   DlnaServer,
   DlnaBrowseResult,
+  RadioStation,
+  RadioFacets,
+  RadioPlayback,
+  RadioStationFilter,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -152,6 +156,17 @@ export const api = {
     const params = new URLSearchParams({ object_id: objectId, start: String(start), count: String(count) });
     return request<DlnaBrowseResult>(`/api/media/dlna/servers/${encodeURIComponent(serverId)}/browse?${params}`);
   },
+  radioStations: (filter: RadioStationFilter = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filter).forEach(([key, value]) => {
+      if (value !== undefined && value !== false && value !== "") params.set(key, String(value));
+    });
+    const query = params.toString();
+    return request<RadioStation[]>(`/api/media/radio/stations${query ? `?${query}` : ""}`);
+  },
+  radioFacets: () => request<RadioFacets>("/api/media/radio/facets"),
+  radioPlayback: (stationId: string) =>
+    request<RadioPlayback>(`/api/media/radio/stations/${encodeURIComponent(stationId)}/playback`, { method: "POST" }),
   mediaCommand: (sessionId: string, command: MediaCommand) =>
     requestStatus(`/api/media/sessions/${sessionId}/command`, {
       method: "POST",

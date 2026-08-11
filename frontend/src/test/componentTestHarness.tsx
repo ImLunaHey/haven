@@ -35,6 +35,9 @@ vi.mock("../api", () => ({
     mediaLibrary: vi.fn(),
     dlnaServers: vi.fn(),
     dlnaBrowse: vi.fn(),
+    radioStations: vi.fn(),
+    radioFacets: vi.fn(),
+    radioPlayback: vi.fn(),
     mediaCommand: vi.fn(),
     mediaAutomationReadiness: vi.fn(),
     createMediaAutomationPreset: vi.fn(),
@@ -467,6 +470,13 @@ beforeEach(() => {
   vi.mocked(api.mediaLibrary).mockResolvedValue(mediaLibrary);
   vi.mocked(api.dlnaServers).mockResolvedValue([]);
   vi.mocked(api.dlnaBrowse).mockResolvedValue({ server_id: "server", object_id: "0", number_returned: 0, total_matches: 0, items: [] });
+  vi.mocked(api.radioStations).mockResolvedValue([]);
+  vi.mocked(api.radioFacets).mockResolvedValue({
+    tags: [{ value: "pop", label: "Pop", station_count: 100 }],
+    languages: [{ value: "english", label: "English", station_count: 200 }],
+    countries: [{ value: "GB", label: "United Kingdom", station_count: 80 }],
+  });
+  vi.mocked(api.radioPlayback).mockResolvedValue({ url: "https://radio.example/live.mp3", mime_type: "audio/mpeg" });
   vi.mocked(api.mediaCommand).mockResolvedValue();
   vi.mocked(api.mediaAutomationReadiness).mockResolvedValue({ location_configured: true, scenes_available: true, players_available: true, cameras_available: true });
   vi.mocked(api.createMediaAutomationPreset).mockResolvedValue([]);

@@ -9,6 +9,7 @@ use crate::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
     },
+    radio_api::{radio_facets, radio_playback, radio_stations},
 };
 use axum::{
     Router,
@@ -34,6 +35,12 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/media/library", get(media_library))
         .route("/api/media/dlna/servers", get(dlna_servers))
         .route("/api/media/dlna/servers/{id}/browse", get(dlna_browse))
+        .route("/api/media/radio/stations", get(radio_stations))
+        .route("/api/media/radio/facets", get(radio_facets))
+        .route(
+            "/api/media/radio/stations/{id}/playback",
+            post(radio_playback),
+        )
         .route(
             "/api/media/sessions/{id}/command",
             post(media_session_command),
