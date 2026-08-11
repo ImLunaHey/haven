@@ -1,7 +1,7 @@
 use std::{collections::HashSet, sync::Arc, sync::atomic::Ordering};
 
 use matter_controller::{
-    AttributePath, EventPath, EventReport, MatterController, Node, NodeInfo, ReadPath, Value,
+    AttributePath, EventPath, EventReport, MatterController, Node, NodeInfo, Value,
 };
 use tokio::sync::{RwLock, mpsc};
 use tokio::time::{Duration, sleep, timeout};
@@ -50,6 +50,7 @@ async fn monitor_node(
     let address = format!("matter:{:016X}", info.node_id);
     tracing::info!(node = %address, "starting Matter attribute monitor");
     let mut attempt = 0;
+    let mut identity = DeviceIdentity::default();
     while generation.load(Ordering::SeqCst) == expected_generation {
         let node = controller.node(info.node_id);
         let had_subscription = monitor_session(MonitorSession {
@@ -61,6 +62,7 @@ async fn monitor_node(
             generation: &generation,
             expected_generation,
             announce_failures: attempt == 0,
+            identity: &mut identity,
         })
         .await;
         if generation.load(Ordering::SeqCst) != expected_generation {
@@ -91,6 +93,7 @@ struct MonitorSession<'a> {
     generation: &'a std::sync::atomic::AtomicU64,
     expected_generation: u64,
     announce_failures: bool,
+    identity: &'a mut DeviceIdentity,
 }
 
 async fn monitor_session(context: MonitorSession<'_>) -> bool {
@@ -103,27 +106,13 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
         generation,
         expected_generation,
         announce_failures,
+        identity,
     } = context;
-    let mut identity = DeviceIdentity::default();
-    let initial_read = async {
-        let report = node.read(&[ReadPath::all()]).await?;
-        if report.is_empty() {
-            node.read(&super::read_plan::capability_paths()).await
-        } else {
-            Ok(report)
-        }
-    };
-    match timeout(Duration::from_secs(30), initial_read).await {
-        Ok(Ok(report)) => {
-            publish_reports(sender, command_paths, address, info, &mut identity, report).await;
-        }
-        Ok(Err(error)) => {
-            log_attempt_failure(address, "initial attribute read", &error, announce_failures);
-        }
-        Err(_) => {
-            log_attempt_timeout(address, "initial attribute read", announce_failures);
-        }
-    }
+    // A subscription includes priming attribute reports, so a separate read is
+    // redundant. More importantly, sleepy battery devices only offer a short
+    // interaction window after input. Subscribing first lets a dial turn or
+    // button press establish the durable stream instead of spending that wake
+    // window on a full wildcard read and missing the event subscription.
     let subscription = match timeout(
         Duration::from_secs(30),
         node.subscribe(
@@ -159,7 +148,7 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
             command_paths,
             address,
             info,
-            identity: &mut identity,
+            identity,
             generation,
             expected_generation,
         },
@@ -301,6 +290,13 @@ pub(super) async fn publish_event(
     else {
         return;
     };
+    tracing::info!(
+        node = %address,
+        endpoint,
+        cluster = format_args!("{cluster:#06X}"),
+        event = format_args!("{event:#06X}"),
+        "received Matter device event"
+    );
     let observation = integrations::matter_profile_observation(
         info.vendor_id,
         info.product_id,
