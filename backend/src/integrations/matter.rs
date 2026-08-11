@@ -3,6 +3,7 @@ use crate::domain::{CapabilityKind, CapabilityValue};
 use super::ObservedCapability;
 
 mod bilresa;
+mod bilresa_dual;
 mod energy;
 mod profiles;
 mod switch;

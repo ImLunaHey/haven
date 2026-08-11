@@ -25,6 +25,7 @@ pub(super) fn apply(
     }
     if vendor_id == Some(IKEA_VENDOR_ID) {
         observation = super::bilresa::apply(product_id, endpoint, observation);
+        observation = super::bilresa_dual::apply(product_id, endpoint, observation);
     }
     observation
 }

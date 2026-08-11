@@ -60,9 +60,13 @@ pub(super) async fn run(mut subscription: Subscription, context: Context<'_>) {
                 }
                 Some(SubscriptionEvent::Lagged { dropped }) => {
                     tracing::warn!(node = %context.address, dropped, "Matter reports were dropped; refreshing state");
+                    let capability_paths = super::read_plan::capability_paths_for(
+                        context.info.vendor_id,
+                        context.info.product_id,
+                    );
                     if let Ok(Ok(report)) = timeout(
                         REFRESH_TIMEOUT,
-                        context.node.read(&super::read_plan::capability_paths()),
+                        context.node.read(&capability_paths),
                     ).await {
                         publish_reports(
                             context.sender,

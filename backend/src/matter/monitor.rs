@@ -113,14 +113,10 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
     // interaction window after input. Subscribing first lets a dial turn or
     // button press establish the durable stream instead of spending that wake
     // window on a full wildcard read and missing the event subscription.
+    let capability_paths = super::read_plan::capability_paths_for(info.vendor_id, info.product_id);
     let subscription = match timeout(
         Duration::from_secs(30),
-        node.subscribe(
-            &super::read_plan::capability_paths(),
-            &[switch_event_path()],
-            1,
-            60,
-        ),
+        node.subscribe(&capability_paths, &[switch_event_path()], 1, 60),
     )
     .await
     {
