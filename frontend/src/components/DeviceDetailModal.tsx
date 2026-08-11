@@ -89,7 +89,7 @@ export default function DeviceDetailModal({
           <button className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
         </header>
 
-        <div className="p-4">
+        <div className="min-w-0 p-4">
           <div className="grid grid-cols-4 overflow-hidden rounded-lg border border-[var(--separator)] max-sm:grid-cols-2">
             {[
               [Radio, "Status", device.available ? "Online" : "Unavailable"],
@@ -180,10 +180,10 @@ export default function DeviceDetailModal({
           </section>
 
           {historyCapability && (
-            <section className="mt-5 min-w-0 overflow-hidden rounded-lg border border-[var(--separator)] p-4">
+            <section className="mt-5 w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-[var(--separator)] p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div><h3 className="m-0 text-xs font-semibold">History</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Last 24 hours from Haven’s local history</p></div>
-                <div className="flex max-w-full flex-wrap rounded-md bg-[var(--surface-muted)] p-1">
+                <div className="min-w-0"><h3 className="m-0 text-xs font-semibold">History</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Last 24 hours from Haven’s local history</p></div>
+                <div className="flex w-fit min-w-0 max-w-full flex-wrap rounded-md bg-[var(--surface-muted)] p-1">
                   {historyCapabilities.map((capability) => (
                     <button key={capability.id} type="button" aria-pressed={historyCapability.id === capability.id} onClick={() => setHistoryCapabilityId(capability.id)} className={`rounded px-2.5 py-1 text-[9px] capitalize ${historyCapability.id === capability.id ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)]"}`}>{capability.name.replaceAll("_", " ")}</button>
                   ))}

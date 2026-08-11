@@ -29,6 +29,8 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
   const latest = points.at(-1)?.value;
   const minimum = values.length > 0 ? Math.min(...values) : undefined;
   const maximum = values.length > 0 ? Math.max(...values) : undefined;
+  const firstTimestamp = points.at(0)?.timestamp;
+  const latestTimestamp = points.at(-1)?.timestamp;
   const axisLabel = capability.unit
     ? `${capability.name} (${capability.unit})`
     : capability.name;
@@ -52,17 +54,24 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
         <CapabilityHistoryStatistic label="Minimum" value={minimum} unit={capability.unit} />
         <CapabilityHistoryStatistic label="Maximum" value={maximum} unit={capability.unit} />
       </dl>
-      <div className="flex items-center justify-between gap-3 text-[9px] font-medium text-[var(--text-muted)]">
-        <span>{axisLabel}</span>
-        <span>Time</span>
+      <div className="flex min-w-0 items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="m-0 truncate text-[11px] font-semibold capitalize">{capability.name} trend</h4>
+          <p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">{points.length} local {points.length === 1 ? "reading" : "readings"}</p>
+        </div>
+        <time className="shrink-0 text-right text-[9px] text-[var(--text-muted)]" dateTime={latestTimestamp}>
+          Updated {latestTimestamp ? formatCapabilityHistoryAxisTime(latestTimestamp) : "—"}
+        </time>
       </div>
       <div
         aria-label={`${capability.name} history chart for the last 24 hours`}
-        className="h-64 min-w-0 max-w-full overflow-hidden max-sm:h-56"
+        className="h-72 min-w-0 max-w-full overflow-hidden rounded-md bg-[var(--surface-muted)]/35 pt-2 max-sm:h-64"
         role="img"
       >
+        <span className="sr-only">Vertical axis: {axisLabel}</span>
+        <span className="sr-only">Horizontal axis: Time</span>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 2, left: 4 }}>
+          <AreaChart data={points} margin={{ top: 8, right: 10, bottom: 8, left: 8 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.24} />
@@ -73,7 +82,14 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
             <XAxis
               axisLine={false}
               dataKey="timestamp"
-              height={28}
+              height={42}
+              label={{
+                value: "Time",
+                position: "insideBottom",
+                offset: -2,
+                fill: "var(--text-muted)",
+                fontSize: 9,
+              }}
               minTickGap={30}
               tick={{ fill: "var(--text-muted)", fontSize: 9 }}
               tickFormatter={formatCapabilityHistoryAxisTime}
@@ -82,12 +98,20 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
             <YAxis
               axisLine={false}
               domain={["auto", "auto"]}
+              label={{
+                value: axisLabel,
+                angle: -90,
+                position: "insideLeft",
+                fill: "var(--text-muted)",
+                fontSize: 9,
+              }}
               tick={{ fill: "var(--text-muted)", fontSize: 9 }}
               tickFormatter={formatCapabilityHistoryAxisNumber}
               tickLine={false}
-              width={46}
+              width={58}
             />
             <Tooltip
+              allowEscapeViewBox={{ x: false, y: false }}
               contentStyle={{
                 background: "var(--surface-elevated)",
                 border: "1px solid var(--separator)",
@@ -101,6 +125,8 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
             />
             <Area
               dataKey="value"
+              activeDot={{ fill: "var(--surface)", r: 4, stroke: "var(--accent)", strokeWidth: 2 }}
+              connectNulls
               dot={points.length < 12 ? { fill: "var(--surface)", r: 2.5, strokeWidth: 2 } : false}
               fill={`url(#${gradientId})`}
               isAnimationActive={false}
@@ -110,6 +136,11 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
             />
           </AreaChart>
         </ResponsiveContainer>
+      </div>
+      <div className="flex min-w-0 justify-between gap-3 text-[8px] text-[var(--text-muted)]">
+        <time className="truncate" dateTime={firstTimestamp}>{firstTimestamp ? formatCapabilityHistoryTooltipTime(firstTimestamp) : "—"}</time>
+        <span className="shrink-0">24 hour history</span>
+        <time className="truncate text-right" dateTime={latestTimestamp}>{latestTimestamp ? formatCapabilityHistoryTooltipTime(latestTimestamp) : "—"}</time>
       </div>
     </div>
   );

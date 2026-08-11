@@ -51,8 +51,11 @@ describe("CapabilityHistoryChart", () => {
 
     const chart = await screen.findByRole("img", { name: "Power history chart for the last 24 hours" });
     expect(chart).toHaveClass("overflow-hidden", "max-w-full", "min-w-0");
-    expect(screen.getByText("Power (W)")).toBeInTheDocument();
-    expect(screen.getByText("Time")).toBeInTheDocument();
+    expect(screen.getByText("Vertical axis: Power (W)")).toBeInTheDocument();
+    expect(screen.getByText("Horizontal axis: Time")).toBeInTheDocument();
+    expect(screen.getByText("Power trend")).toBeInTheDocument();
+    expect(screen.getByText("3 local readings")).toBeInTheDocument();
+    expect(screen.getByText("24 hour history")).toBeInTheDocument();
     expect(screen.getAllByText("74.95W")).toHaveLength(2);
     expect(screen.getByText("0W")).toBeInTheDocument();
   });
