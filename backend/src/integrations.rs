@@ -25,6 +25,7 @@ pub mod roku;
 pub mod rpi_power;
 pub mod service_monitor;
 pub mod shelly;
+pub mod snmp;
 pub mod sonos;
 pub mod sun;
 pub mod system_monitor;

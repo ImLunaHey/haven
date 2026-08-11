@@ -32,6 +32,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "google_cast": state.google_cast_status.read().await.clone(),
             "google_translate": if google_tts_enabled { "configured" } else { "disabled" },
             "rest": state.rest_status.read().await.clone(),
+            "snmp": state.snmp_status.read().await.clone(),
             "shelly": state.shelly_status.read().await.clone(),
             "tasmota": state.tasmota_status.read().await.clone(),
             "esphome": state.esphome_status.read().await.clone(),

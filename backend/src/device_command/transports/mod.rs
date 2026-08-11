@@ -16,6 +16,7 @@ mod onvif;
 mod recipe;
 mod roku;
 mod shelly;
+mod snmp;
 mod sonos;
 mod tasmota;
 mod upnp;
@@ -37,6 +38,7 @@ pub(super) async fn dispatch(
         || nut::dispatch(state, target, value).await?
         || onvif::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
+        || snmp::dispatch(state, target, value).await?
         || sonos::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?
         || upnp::dispatch(state, target, value).await?

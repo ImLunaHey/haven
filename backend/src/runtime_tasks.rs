@@ -32,6 +32,7 @@ use crate::{
     schedule_runtime::schedule_engine,
     service_monitor_runtime::service_monitor_adapter,
     shelly_runtime::shelly_adapter,
+    snmp_runtime::snmp_adapter,
     sonos_runtime::sonos_adapter,
     state_engine::{ControllerCommand, controller_command_engine},
     sun_runtime::sun_adapter,
@@ -157,6 +158,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(generic_camera_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));
     tokio::spawn(rest_adapter(state.clone()));
+    tokio::spawn(snmp_adapter(state.clone()));
     tokio::spawn(nut_adapter(state.clone()));
     tokio::spawn(moon_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));

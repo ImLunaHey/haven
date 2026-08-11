@@ -104,6 +104,7 @@ mod schedule_runtime;
 mod seed;
 mod service_monitor_runtime;
 mod shelly_runtime;
+mod snmp_runtime;
 mod sonos_api;
 mod sonos_models;
 mod sonos_runtime;
