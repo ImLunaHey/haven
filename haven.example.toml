@@ -45,6 +45,17 @@ scan_seconds = 30
 search_seconds = 3
 timeout_seconds = 5
 
+# Native local Apple TV and HomePod controller. The pinned helper implements
+# Apple's Companion, AirPlay and RAOP protocols while all state, commands,
+# history, automations and realtime presentation remain owned by Rust/Haven.
+[apple_tv]
+enabled = false
+python_command = ".venv-apple-tv/bin/python"
+helper_script = "helpers/apple_tv/main.py"
+storage_path = "data/apple-tv.json"
+scan_seconds = 30
+search_seconds = 5
+
 [google_translate]
 # Optional cloud speech generation. Audio is requested only when a person or
 # automation asks Haven to speak; generated clips expire after one hour.

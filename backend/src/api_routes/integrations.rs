@@ -1,4 +1,6 @@
-use crate::{AppState, controller_api::*, integration_settings_api::*, thread_api::*};
+use crate::{
+    AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, thread_api::*,
+};
 use axum::{
     Router,
     routing::{get, post},
@@ -29,6 +31,16 @@ pub(crate) fn routes() -> Router<AppState> {
             get(discover_matter_devices),
         )
         .route("/api/integrations/thread", get(thread_status))
+        .route("/api/integrations/apple-tv", get(apple_tv_status))
+        .route(
+            "/api/integrations/apple-tv/pair/start",
+            post(start_apple_tv_pairing),
+        )
+        .route(
+            "/api/integrations/apple-tv/pair/finish",
+            post(finish_apple_tv_pairing),
+        )
+        .route("/api/integrations/apple-tv/forget", post(forget_apple_tv))
         .route(
             "/api/integrations/homekit",
             get(homekit_status).post(discover_homekit),

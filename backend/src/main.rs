@@ -4,6 +4,8 @@ mod api;
 mod api_models;
 mod api_routes;
 mod app_state;
+mod apple_tv;
+mod apple_tv_api;
 mod auth_api;
 mod automation_actions;
 mod automation_api;
@@ -55,6 +57,7 @@ mod integration_discovery_api;
 mod integration_ingest;
 mod integration_recipes;
 mod integration_settings_api;
+mod integration_settings_apple_tv;
 mod integration_settings_apply;
 mod integration_settings_domain;
 mod integration_settings_google_cast;
@@ -203,6 +206,8 @@ async fn main() -> anyhow::Result<()> {
     let (matter_observation_tx, matter_observation_rx) = mpsc::unbounded_channel();
     let matter = matter::MatterService::new(&bootstrap.config.matter, matter_observation_tx);
     let thread = thread::ThreadService::new(&bootstrap.config.thread, tx.clone());
+    let (apple_tv, apple_tv_requests) =
+        apple_tv::AppleTvService::new(&bootstrap.config.apple_tv, tx.clone());
     let (homekit_observation_tx, homekit_observation_rx) = mpsc::unbounded_channel();
     let homekit = homekit::HomeKitService::new(&bootstrap.config.homekit, homekit_observation_tx);
     let (zwave_observation_tx, zwave_observation_rx) = mpsc::unbounded_channel();
@@ -218,6 +223,7 @@ async fn main() -> anyhow::Result<()> {
             zigbee,
             matter,
             thread,
+            apple_tv,
             homekit,
             zwave,
         },
@@ -233,6 +239,7 @@ async fn main() -> anyhow::Result<()> {
             matter: matter_observation_rx,
             homekit: homekit_observation_rx,
             zwave: zwave_observation_rx,
+            apple_tv: apple_tv_requests,
         },
     );
     let app = api::router(state.clone());

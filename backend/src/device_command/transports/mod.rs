@@ -3,6 +3,7 @@ use crate::*;
 use super::CapabilityCommandTarget;
 
 mod adapter;
+mod apple_tv;
 mod esphome;
 mod google_cast;
 mod hue;
@@ -27,6 +28,7 @@ pub(super) async fn dispatch(
     value: &CapabilityValue,
 ) -> Result<bool, StatusCode> {
     if native::dispatch(state, target, value).await?
+        || apple_tv::dispatch(state, target, value).await?
         || esphome::dispatch(state, target, value).await?
         || google_cast::dispatch(state, target, value).await?
         || hue::dispatch(state, target, value).await?

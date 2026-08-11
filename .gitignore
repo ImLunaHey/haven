@@ -2,6 +2,7 @@ haven.toml
 target/
 backend/target/
 backend/bindings/
+backend/.venv-apple-tv/
 frontend/node_modules/
 frontend/dist/
 docs-site/node_modules/
@@ -14,3 +15,5 @@ data/zigbee-ota/
 data/matter/
 backend/data/matter/
 data/zwave/
+data/apple-tv.json
+backend/data/apple-tv.json

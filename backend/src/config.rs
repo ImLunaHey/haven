@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+mod apple_tv;
 mod authentication;
 mod bluetooth;
 mod esphome;
@@ -37,6 +38,7 @@ mod wiz;
 mod wled;
 mod zigbee;
 mod zwave;
+pub use apple_tv::*;
 pub use authentication::*;
 pub use bluetooth::*;
 pub use esphome::*;
@@ -81,6 +83,7 @@ pub struct Config {
     pub database: DatabaseConfig,
     pub logging: LoggingConfig,
     pub notifications: NotificationConfig,
+    pub apple_tv: AppleTvConfig,
     pub household: HouseholdConfig,
     pub mqtt: MqttConfig,
     pub unifi: UnifiConfig,
@@ -347,6 +350,7 @@ impl Config {
         rest::validate(&self.rest, path)?;
         rpi_power::validate(&self.rpi_power, path)?;
         roku::validate(&self.roku, path)?;
+        apple_tv::validate(&self.apple_tv, path)?;
         nut::validate(&self.nut, path)?;
         moon::validate(&self.moon, path)?;
         local_sensors::validate(&self.local_sensors, path)?;

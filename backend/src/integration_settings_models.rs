@@ -1,3 +1,4 @@
+use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
 use crate::{
     BluetoothIntegrationSettings, EspHomeDeviceSettingsInput, EspHomeIntegrationSettings,
     GoogleCastIntegrationSettings, HomeKitIntegrationSettings, HueBridgeSettingsInput,
@@ -17,6 +18,7 @@ use ts_rs::TS;
 #[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
+    pub apple_tv: AppleTvIntegrationSettings,
     pub zigbee: ZigbeeIntegrationSettings,
     pub bluetooth: BluetoothIntegrationSettings,
     pub matter: MatterIntegrationSettings,
@@ -43,6 +45,16 @@ pub struct IntegrationSettings {
 #[ts(export)]
 #[serde(tag = "integration", rename_all = "snake_case")]
 pub enum UpdateIntegrationSettingsInput {
+    AppleTv {
+        enabled: bool,
+        python_command: String,
+        helper_script: String,
+        storage_path: String,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+    },
     Zigbee {
         enabled: bool,
         transport: String,

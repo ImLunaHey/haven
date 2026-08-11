@@ -16,6 +16,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
     let local_status = state.local_sensors_status.read().await.clone();
     let matter = state.matter.status().await;
     let thread = state.thread.status().await;
+    let apple_tv = state.apple_tv.status().await;
     let homekit = state.homekit.status().await;
     let zwave = state.zwave.status().await;
     let (moon_status, sun_status) = {
@@ -66,6 +67,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "zigbee": state.zigbee.integration_status().await,
             "matter": serialized_state(matter.state),
             "thread": serialized_state(thread.state),
+            "apple_tv": serialized_state(apple_tv.status),
             "homekit": serialized_state(homekit.state),
             "zwave": serialized_state(zwave.state),
             "bluetooth": state.bluetooth_status.read().await.clone(),

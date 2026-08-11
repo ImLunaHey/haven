@@ -8,6 +8,7 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
         sonos_enabled,
         cast_enabled,
         roku_enabled,
+        apple_tv_enabled,
         rpi_power_enabled,
         onvif_enabled,
         onvif_cameras,
@@ -20,6 +21,7 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
             config.sonos.enabled,
             config.google_cast.enabled,
             config.roku.enabled,
+            config.apple_tv.enabled,
             config.rpi_power.enabled,
             config.onvif.enabled,
             config.onvif.cameras.len(),
@@ -76,6 +78,16 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
             status: state.roku_status.read().await.clone(),
             detail: "Automatic local players, TVs, installed applications and remote control."
                 .into(),
+        },
+        IntegrationControllerStatus {
+            id: "apple_tv".into(),
+            name: "Apple TV".into(),
+            enabled: apple_tv_enabled,
+            status: serde_json::to_value(state.apple_tv.status().await.status)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "error".into()),
+            detail: "Automatic local Apple TV and HomePod discovery, pairing, push state and remote control.".into(),
         },
         IntegrationControllerStatus {
             id: "rpi_power".into(),

@@ -72,6 +72,7 @@ pub enum RealtimeEvent {
     ZigbeeChanged,
     MatterChanged,
     ThreadChanged,
+    AppleTvChanged,
     NativeDiscoveryChanged,
     PlatformRestored {
         timestamp: DateTime<Utc>,

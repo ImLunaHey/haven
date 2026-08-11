@@ -3,6 +3,7 @@ use crate::*;
 pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSettings {
     IntegrationSettings {
         config_writable,
+        apple_tv: crate::integration_settings_apple_tv::snapshot(&config.apple_tv),
         zigbee: ZigbeeIntegrationSettings {
             enabled: config.zigbee.enabled,
             transport: config.zigbee.transport.clone(),

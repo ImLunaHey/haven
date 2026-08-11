@@ -1,5 +1,5 @@
 use crate::{
-    AppState,
+    AppState, apple_tv,
     automation_recovery::resume_pending_automations,
     automation_transition_runtime::{StateTransition, automation_engine},
     availability_runtime::availability_monitor,
@@ -58,6 +58,7 @@ pub(crate) struct RuntimeReceivers {
     pub(crate) matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitRuntimeEvent>,
     pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
+    pub(crate) apple_tv: mpsc::UnboundedReceiver<apple_tv::HelperRequest>,
 }
 
 pub(crate) fn spawn_runtime_tasks(
@@ -73,9 +74,18 @@ pub(crate) fn spawn_runtime_tasks(
         matter,
         homekit,
         zwave,
+        apple_tv,
     } = receivers;
     spawn_core_tasks(&state, config_path, automation, controller);
-    spawn_protocol_tasks(&state, zigbee_sender, zigbee, matter, homekit, zwave);
+    spawn_protocol_tasks(
+        &state,
+        zigbee_sender,
+        zigbee,
+        matter,
+        homekit,
+        zwave,
+        apple_tv,
+    );
     spawn_integration_tasks(&state);
 }
 
@@ -106,6 +116,7 @@ fn spawn_protocol_tasks(
     matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     homekit: mpsc::UnboundedReceiver<HomeKitRuntimeEvent>,
     zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
+    apple_tv_requests: mpsc::UnboundedReceiver<apple_tv::HelperRequest>,
 ) {
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(bluetooth_gatt_supervisor(state.clone()));
@@ -128,6 +139,12 @@ fn spawn_protocol_tasks(
         state.config.clone(),
     ));
     tokio::spawn(zwave::supervise(state.zwave.clone(), state.config.clone()));
+    tokio::spawn(apple_tv::supervise(
+        state.clone(),
+        state.apple_tv.clone(),
+        state.config.clone(),
+        apple_tv_requests,
+    ));
     tokio::spawn(zigbee_observation_engine(state.clone(), zigbee));
     tokio::spawn(matter_observation_engine(state.clone(), matter));
     tokio::spawn(homekit_observation_engine(state.clone(), homekit));

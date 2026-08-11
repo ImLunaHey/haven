@@ -1,5 +1,5 @@
 use crate::{
-    SunOverview, automation_transition_runtime::StateTransition,
+    SunOverview, apple_tv, automation_transition_runtime::StateTransition,
     automation_trigger_policy::AutomationTriggerMemory, bootstrap::Bootstrap, config, domain::*,
     energy::PoeEnergyLoad, history::HistoryPoint, homekit, integrations, matter,
     onvif_state::OnvifState, sonos_state::SonosState, state_engine::ControllerCommand, storage,
@@ -26,6 +26,7 @@ pub(crate) struct AppServices {
     pub(crate) zigbee: zigbee::ZigbeeService,
     pub(crate) matter: matter::MatterService,
     pub(crate) thread: thread::ThreadService,
+    pub(crate) apple_tv: apple_tv::AppleTvService,
     pub(crate) homekit: homekit::HomeKitService,
     pub(crate) zwave: zwave::ZWaveService,
 }
@@ -113,6 +114,7 @@ pub(crate) struct AppState {
     pub(crate) zigbee: zigbee::ZigbeeService,
     pub(crate) matter: matter::MatterService,
     pub(crate) thread: thread::ThreadService,
+    pub(crate) apple_tv: apple_tv::AppleTvService,
     pub(crate) homekit: homekit::HomeKitService,
     pub(crate) zwave: zwave::ZWaveService,
     pub(crate) esphome: integrations::esphome::EspHomeService,
@@ -201,6 +203,7 @@ impl AppState {
             zigbee: services.zigbee,
             matter: services.matter,
             thread: services.thread,
+            apple_tv: services.apple_tv,
             homekit: services.homekit,
             zwave: services.zwave,
             esphome: integrations::esphome::EspHomeService::default(),

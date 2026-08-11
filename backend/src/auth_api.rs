@@ -199,6 +199,7 @@ pub(crate) fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool 
                 && !(method == Method::POST && path == "/api/integrations/matter/commissioning")
                 && !(method == Method::POST && path == "/api/integrations/zigbee/backup")
                 && !(method != Method::GET && path.starts_with("/api/integrations/zwave"))
+                && !(method != Method::GET && path.starts_with("/api/integrations/apple-tv"))
                 && path != "/api/integrations/zwave/backup/export"
                 && !(method == Method::POST && path.ends_with("/firmware"))
                 && !path.ends_with("/recording")
@@ -297,6 +298,16 @@ mod tests {
             &UserRole::Member,
             &Method::POST,
             "/api/network/upnp-gateways/upnp:gateway/port-mappings"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/integrations/apple-tv/pair/start"
+        ));
+        assert!(role_allows(
+            &UserRole::Member,
+            &Method::GET,
+            "/api/integrations/apple-tv"
         ));
         assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
         assert!(!role_allows(
