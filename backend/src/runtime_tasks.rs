@@ -26,6 +26,7 @@ use crate::{
     network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
     nut_runtime::nut_adapter,
     rest_runtime::rest_adapter,
+    roku_runtime::roku_adapter,
     rpi_power_runtime::rpi_power_adapter,
     schedule_runtime::schedule_engine,
     service_monitor_runtime::service_monitor_adapter,
@@ -149,6 +150,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(hue_adapter(state.clone()));
     tokio::spawn(ipp_adapter(state.clone()));
     tokio::spawn(rpi_power_adapter(state.clone()));
+    tokio::spawn(roku_adapter(state.clone()));
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));
     tokio::spawn(upnp_adapter(state.clone()));

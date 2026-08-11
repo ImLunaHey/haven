@@ -62,6 +62,12 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             enabled: config.rpi_power.enabled,
             poll_seconds: config.rpi_power.poll_seconds,
         },
+        roku: RokuIntegrationSettings {
+            enabled: config.roku.enabled,
+            scan_seconds: config.roku.scan_seconds,
+            search_seconds: config.roku.search_seconds,
+            timeout_seconds: config.roku.timeout_seconds,
+        },
         upnp: UpnpIntegrationSettings {
             enabled: config.upnp.enabled,
             scan_seconds: config.upnp.scan_seconds,

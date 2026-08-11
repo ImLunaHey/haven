@@ -1,4 +1,4 @@
-import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Unplug, Wifi, X, Zap } from "lucide-react";
+import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -18,8 +18,9 @@ import UpnpIntegrationForm from "./UpnpIntegrationForm";
 import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
 import IppIntegrationForm from "./IppIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
+import RokuIntegrationForm from "./RokuIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "upnp";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome, iBeacon, and local GATT devices", icon: Bluetooth },
@@ -37,6 +38,7 @@ const integrations = [
   { id: "google_cast" as const, name: "Google Cast", summary: "Automatic local speakers, displays and media control", icon: Cast },
   { id: "ipp" as const, name: "Printers", summary: "Automatic local IPP status, jobs, and supplies", icon: Printer },
   { id: "rpi_power" as const, name: "Raspberry Pi power", summary: "Native under-voltage, throttling and thermal diagnostics", icon: Cpu },
+  { id: "roku" as const, name: "Roku", summary: "Automatic local players, TVs, apps and full remote control", icon: Tv },
   { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health, rates and traffic counters", icon: Router },
 ];
 
@@ -131,6 +133,7 @@ export default function IntegrationOnboarding() {
             {selected === "google_cast" && <GoogleCastIntegrationForm settings={settings.google_cast} onCancel={close} onSaved={close} />}
             {selected === "ipp" && <IppIntegrationForm settings={settings.ipp} onCancel={close} onSaved={close} />}
             {selected === "rpi_power" && <RpiPowerIntegrationForm settings={settings.rpi_power} onCancel={close} onSaved={close} />}
+            {selected === "roku" && <RokuIntegrationForm settings={settings.roku} onCancel={close} onSaved={close} />}
             {selected === "upnp" && <UpnpIntegrationForm settings={settings.upnp} onCancel={close} onSaved={close} />}
           </section>
         </div>

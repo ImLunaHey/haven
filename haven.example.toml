@@ -26,6 +26,15 @@ verify_tls = false
 enabled = false
 poll_seconds = 30
 
+# Native Roku External Control Protocol. Devices are discovered automatically;
+# no Roku account or cloud credential is used. Local mobile-app control must be
+# enabled on each Roku player or TV.
+[roku]
+enabled = false
+scan_seconds = 30
+search_seconds = 3
+timeout_seconds = 5
+
 [google_translate]
 # Optional cloud speech generation. Audio is requested only when a person or
 # automation asks Haven to speak; generated clips expire after one hour.

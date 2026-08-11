@@ -1,13 +1,15 @@
 use crate::{AppState, IntegrationControllerStatus};
 
 pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatus> {
-    let (lifx_enabled, lifx_devices, upnp_enabled, cast_enabled) = {
+    let (lifx_enabled, lifx_devices, upnp_enabled, cast_enabled, roku_enabled, rpi_power_enabled) = {
         let config = state.config.load();
         (
             config.lifx.enabled,
             config.lifx.devices.len(),
             config.upnp.enabled,
             config.google_cast.enabled,
+            config.roku.enabled,
+            config.rpi_power.enabled,
         )
     };
     vec![
@@ -31,6 +33,21 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
             enabled: cast_enabled,
             status: state.google_cast_status.read().await.clone(),
             detail: "Automatic local speakers, displays, receiver state and media control.".into(),
+        },
+        IntegrationControllerStatus {
+            id: "roku".into(),
+            name: "Roku ECP".into(),
+            enabled: roku_enabled,
+            status: state.roku_status.read().await.clone(),
+            detail: "Automatic local players, TVs, installed applications and remote control."
+                .into(),
+        },
+        IntegrationControllerStatus {
+            id: "rpi_power".into(),
+            name: "Raspberry Pi power".into(),
+            enabled: rpi_power_enabled,
+            status: state.rpi_power_status.read().await.clone(),
+            detail: "Native host voltage, throttling and thermal diagnostics.".into(),
         },
     ]
 }

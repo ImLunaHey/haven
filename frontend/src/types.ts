@@ -119,6 +119,7 @@ export type { LifxIntegrationSettings } from "../../shared/generated/LifxIntegra
 export type { LifxDeviceSettings } from "../../shared/generated/LifxDeviceSettings";
 export type { UpnpIntegrationSettings } from "../../shared/generated/UpnpIntegrationSettings";
 export type { RpiPowerIntegrationSettings } from "../../shared/generated/RpiPowerIntegrationSettings";
+export type { RokuIntegrationSettings } from "../../shared/generated/RokuIntegrationSettings";
 export type { DlnaServer } from "../../shared/generated/DlnaServer";
 export type { DlnaObject } from "../../shared/generated/DlnaObject";
 export type { DlnaObjectKind } from "../../shared/generated/DlnaObjectKind";

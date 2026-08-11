@@ -20,6 +20,7 @@ mod notifications;
 mod nut;
 mod ping;
 mod rest;
+mod roku;
 mod rpi_power;
 mod services;
 mod shelly;
@@ -51,6 +52,7 @@ pub use notifications::*;
 pub use nut::*;
 pub use ping::*;
 pub use rest::*;
+pub use roku::*;
 pub use rpi_power::*;
 pub use services::*;
 pub use shelly::*;
@@ -86,6 +88,7 @@ pub struct Config {
     pub google_translate: GoogleTranslateConfig,
     pub rest: RestConfig,
     pub rpi_power: RpiPowerConfig,
+    pub roku: RokuConfig,
     pub nut: NutConfig,
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
@@ -331,6 +334,7 @@ impl Config {
         generic_camera::validate(&self.generic_camera, path)?;
         rest::validate(&self.rest, path)?;
         rpi_power::validate(&self.rpi_power, path)?;
+        roku::validate(&self.roku, path)?;
         nut::validate(&self.nut, path)?;
         moon::validate(&self.moon, path)?;
         local_sensors::validate(&self.local_sensors, path)?;

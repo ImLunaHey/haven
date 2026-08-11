@@ -7,6 +7,7 @@ import type { HueIntegrationSettings } from "./HueIntegrationSettings";
 import type { IppIntegrationSettings } from "./IppIntegrationSettings";
 import type { LifxIntegrationSettings } from "./LifxIntegrationSettings";
 import type { MatterIntegrationSettings } from "./MatterIntegrationSettings";
+import type { RokuIntegrationSettings } from "./RokuIntegrationSettings";
 import type { RpiPowerIntegrationSettings } from "./RpiPowerIntegrationSettings";
 import type { ShellyIntegrationSettings } from "./ShellyIntegrationSettings";
 import type { TasmotaIntegrationSettings } from "./TasmotaIntegrationSettings";
@@ -16,4 +17,4 @@ import type { WledIntegrationSettings } from "./WledIntegrationSettings";
 import type { ZWaveIntegrationSettings } from "./ZWaveIntegrationSettings";
 import type { ZigbeeIntegrationSettings } from "./ZigbeeIntegrationSettings";
 
-export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, rpi_power: RpiPowerIntegrationSettings, upnp: UpnpIntegrationSettings, };
+export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, rpi_power: RpiPowerIntegrationSettings, roku: RokuIntegrationSettings, upnp: UpnpIntegrationSettings, };

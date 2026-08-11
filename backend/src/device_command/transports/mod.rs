@@ -11,6 +11,7 @@ mod local_network;
 mod mqtt;
 mod native;
 mod recipe;
+mod roku;
 mod shelly;
 mod tasmota;
 mod upnp;
@@ -34,6 +35,7 @@ pub(super) async fn dispatch(
         || wled::dispatch(state, target, value).await?
         || wiz::dispatch(state, target, value).await?
         || recipe::dispatch(state, target, value).await?
+        || roku::dispatch(state, target, value).await?
         || mqtt::dispatch(state, target, value).await?
     {
         return Ok(true);

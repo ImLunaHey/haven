@@ -66,6 +66,7 @@ const settings: IntegrationSettings = {
   google_cast: { enabled: false, scan_seconds: 30, search_seconds: 3 },
   ipp: { enabled: false, discovery_seconds: 300, search_seconds: 4, timeout_seconds: 8, verify_tls: false },
   rpi_power: { enabled: false, poll_seconds: 30 },
+  roku: { enabled: false, scan_seconds: 30, search_seconds: 3, timeout_seconds: 5 },
   upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
 };
 
@@ -104,7 +105,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 16 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 17 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
