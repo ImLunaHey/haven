@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { Droplets } from "lucide-react";
 import type { Automation, Device, Scene } from "./types";
 import {
   formatCapabilityValue,
   formatCapabilityStateValue,
+  deviceIcon,
   historicalCapabilities,
   relatedAutomations,
   relatedScenes,
@@ -54,6 +56,16 @@ describe("device presentation", () => {
 
   it("selects numeric history capabilities", () => {
     expect(historicalCapabilities(device).map((capability) => capability.id)).toEqual(["lamp-power"]);
+  });
+
+  it("presents a battery-powered leak sensor by its safety purpose", () => {
+    expect(deviceIcon({
+      ...device,
+      capabilities: [
+        { ...device.capabilities[1], id: "battery", kind: "battery", name: "Battery", unit: "%", value: 82 },
+        { ...device.capabilities[0], id: "leak", kind: "moisture_detected", name: "Water leak", writable: false, value: false },
+      ],
+    })).toBe(Droplets);
   });
 
   it("finds automations and scenes that use the device", () => {
