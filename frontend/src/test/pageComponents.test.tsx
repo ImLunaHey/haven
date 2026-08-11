@@ -401,9 +401,13 @@ describe("page components", () => {
   });
   it("changes HistoryPage range", async () => {
     wrap(<HistoryPage rooms={[lounge]} />);
-    await userEvent.click(screen.getByRole("button", { name: "7D" }));
+    await userEvent.click(screen.getByRole("button", { name: "7 days" }));
     await waitFor(() =>
       expect(api.history).toHaveBeenCalledWith("temperature", "7d"),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Lifetime" }));
+    await waitFor(() =>
+      expect(api.history).toHaveBeenCalledWith("temperature", "lifetime"),
     );
   });
   it("renders SettingsPage health", async () => {

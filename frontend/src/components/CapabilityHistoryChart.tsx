@@ -21,7 +21,7 @@ import {
   capabilityHistoryRangeLabel,
 } from "./capabilityHistoryFormat";
 
-const MAX_POINTS = 240;
+const MAX_POINTS = 400;
 
 export default function CapabilityHistoryChart({ capability, range = "24h" }: { capability: Capability; range?: string }) {
   const history = useHistoryQuery(capability.id, range);
@@ -70,7 +70,7 @@ export default function CapabilityHistoryChart({ capability, range = "24h" }: { 
         </time>
       </div>
       <div
-        aria-label={`${capability.name} history chart for the last ${capabilityHistoryRangeDescription(range)}`}
+        aria-label={`${capability.name} history chart for ${capabilityHistoryRangeDescription(range)}`}
         className="h-72 min-w-0 max-w-full overflow-hidden rounded-md bg-[var(--surface-muted)]/35 pt-2 max-sm:h-64"
         role="img"
       >

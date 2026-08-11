@@ -4,6 +4,7 @@ import { capability, displayValue, numericValue, roomCapability } from "../domai
 import { formatCapabilityValue } from "../devicePresentation";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import type { Capability, Room } from "../types";
+import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
 import CapabilityHistoryChart from "./CapabilityHistoryChart";
 import AirQualityDetailModal from "./AirQualityDetailModal";
 import { airQualityLevel } from "./airQualityLevels";
@@ -16,15 +17,13 @@ const metricKinds: Array<{ kind: Capability["kind"]; label: string; icon: typeof
   { kind: "illuminance", label: "Light", icon: Sun },
 ];
 
-const ranges = [["24h", "24H"], ["7d", "7D"], ["30d", "30D"], ["12m", "12M"]] as const;
-
 export default function RoomEnvironmentPanel({ room }: { room: Room }) {
   const command = useDeviceCommand();
   const availableMetrics = metricKinds
     .map((metric) => ({ ...metric, capability: roomCapability(room, metric.kind) }))
     .filter((metric): metric is typeof metric & { capability: Capability } => Boolean(metric.capability));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [range, setRange] = useState("24h");
+  const [range, setRange] = useState<HistoryRange>("24h");
   const [qualityOpen, setQualityOpen] = useState(false);
   const selected = availableMetrics.find((metric) => metric.capability.id === selectedId)
     ?? availableMetrics[0];
@@ -91,15 +90,17 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
         <>
           <div className="mb-3 flex justify-end">
             <div className="flex rounded-md bg-[var(--surface-muted)] p-0.5" aria-label="History range">
-              {ranges.map(([value, label]) => (
+              {HISTORY_RANGES.map(({ value, shortLabel, label }) => (
                 <button
+                  aria-label={label}
                   aria-pressed={range === value}
                   className={`rounded px-2.5 py-1.5 text-[9px] font-semibold ${range === value ? "bg-[var(--surface)] text-[var(--accent)] shadow-sm" : "text-[var(--text-muted)]"}`}
                   key={value}
                   onClick={() => setRange(value)}
+                  title={label}
                   type="button"
                 >
-                  {label}
+                  {shortLabel}
                 </button>
               ))}
             </div>

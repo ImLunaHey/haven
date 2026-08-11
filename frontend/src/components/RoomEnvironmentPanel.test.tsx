@@ -39,8 +39,10 @@ it("exposes every room air-quality reading and switches chart ranges", async () 
   expect(screen.getByRole("button", { name: "CO₂: 405.0ppm" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "PM2.5: 9.0µg/m³" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Light: 18.0lx" })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "7D" }));
+  await userEvent.click(screen.getByRole("button", { name: "7 days" }));
   expect(await screen.findByText("7 day history")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Lifetime" }));
+  expect(await screen.findByText("Lifetime history")).toBeInTheDocument();
 });
 
 it("opens the air-quality scale at the sensor-reported level", async () => {

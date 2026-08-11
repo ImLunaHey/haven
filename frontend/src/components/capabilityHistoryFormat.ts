@@ -1,5 +1,8 @@
+import { isLifetimeHistoryRange } from "../historyRanges";
+
 export function formatCapabilityHistoryAxisTime(timestamp: string, range = "24h") {
   const date = new Date(timestamp);
+  if (isLifetimeHistoryRange(range)) return date.toLocaleDateString([], { month: "short", year: "2-digit" });
   if (range === "12m") return date.toLocaleDateString([], { month: "short" });
   if (range === "30d") return date.toLocaleDateString([], { day: "numeric", month: "short" });
   if (range === "7d") return date.toLocaleDateString([], { weekday: "short", hour: "2-digit" });
@@ -7,11 +10,11 @@ export function formatCapabilityHistoryAxisTime(timestamp: string, range = "24h"
 }
 
 export function capabilityHistoryRangeLabel(range: string) {
-  return ({ "24h": "24 hour", "7d": "7 day", "30d": "30 day", "12m": "12 month" } as Record<string, string>)[range] ?? range;
+  return ({ "24h": "24 hour", "7d": "7 day", "30d": "30 day", "12m": "12 month", lifetime: "Lifetime" } as Record<string, string>)[range] ?? range;
 }
 
 export function capabilityHistoryRangeDescription(range: string) {
-  return ({ "24h": "24 hours", "7d": "7 days", "30d": "30 days", "12m": "12 months" } as Record<string, string>)[range] ?? range;
+  return ({ "24h": "the last 24 hours", "7d": "the last 7 days", "30d": "the last 30 days", "12m": "the last 12 months", lifetime: "all recorded history" } as Record<string, string>)[range] ?? range;
 }
 
 export function formatCapabilityHistoryTooltipTime(timestamp: string) {

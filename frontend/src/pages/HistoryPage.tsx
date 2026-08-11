@@ -3,10 +3,11 @@ import { comfortLabel, displayValue, numericValue, roomCapability } from "../dom
 import type { HistoryPoint, Room } from "../types";
 import MiniChart from "../components/MiniChart";
 import Page from "../components/Page";
+import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
 export default function HistoryPage({ rooms }: { rooms: Room[] }) {
   const lounge = rooms.find((r) => r.name === "Lounge")!;
   const t = roomCapability(lounge, "temperature");
-  const [range, setRange] = useState("24h");
+  const [range, setRange] = useState<HistoryRange>("24h");
   const [points, setPoints] = useState<HistoryPoint[]>([]);
   const capture = useCallback((items: HistoryPoint[]) => setPoints(items), []);
   const values = points.map((p) => p.value);
@@ -25,18 +26,17 @@ export default function HistoryPage({ rooms }: { rooms: Room[] }) {
             <p>Now · {comfortLabel(t)}</p>
           </div>
           <div className="ranges">
-            {[
-              ["24h", "24H"],
-              ["7d", "7D"],
-              ["30d", "30D"],
-              ["12m", "12M"],
-            ].map(([value, label]) => (
+            {HISTORY_RANGES.map(({ value, shortLabel, label }) => (
               <button
+                aria-label={label}
+                aria-pressed={range === value}
                 key={value}
                 className={range === value ? "active" : ""}
                 onClick={() => setRange(value)}
+                title={label}
+                type="button"
               >
-                {label}
+                {shortLabel}
               </button>
             ))}
           </div>

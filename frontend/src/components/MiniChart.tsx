@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { Capability, HistoryPoint } from "../types";
 import { useHistoryQuery } from "../queries/useHistoryQuery";
+import { formatCapabilityHistoryAxisTime } from "./capabilityHistoryFormat";
 const EMPTY_POINTS: HistoryPoint[] = [];
 export default function MiniChart({
   capability,
@@ -14,11 +15,8 @@ export default function MiniChart({
 }) {
   const { data: points = EMPTY_POINTS } = useHistoryQuery(capability?.id, range);
   useEffect(() => onData?.(points), [points, onData]);
-  const data = points.slice(-180).map((p) => ({
-    time: new Date(p.timestamp).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+  const data = points.slice(-400).map((p) => ({
+    time: formatCapabilityHistoryAxisTime(p.timestamp, range),
     value: p.value,
   }));
   return (
