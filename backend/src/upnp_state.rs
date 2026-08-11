@@ -98,11 +98,6 @@ impl UpnpState {
         self.callbacks.lock().await.remove(token);
     }
 
-    pub(crate) async fn clear_callbacks(&self) {
-        self.callbacks.lock().await.clear();
-        self.subscription_count.store(0, Ordering::Relaxed);
-    }
-
     pub(crate) async fn accept_event(
         &self,
         token: &str,

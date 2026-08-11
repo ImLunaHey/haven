@@ -3,4 +3,4 @@ import type { SonosAlarmSummary } from "./SonosAlarmSummary";
 import type { SonosGroupSummary } from "./SonosGroupSummary";
 import type { SonosPlayerSummary } from "./SonosPlayerSummary";
 
-export type SonosOverview = { status: string, groups: Array<SonosGroupSummary>, players: Array<SonosPlayerSummary>, alarms: Array<SonosAlarmSummary>, };
+export type SonosOverview = { status: string, event_subscriptions: number, groups: Array<SonosGroupSummary>, players: Array<SonosPlayerSummary>, alarms: Array<SonosAlarmSummary>, };

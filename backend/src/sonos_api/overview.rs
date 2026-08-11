@@ -63,6 +63,7 @@ pub(crate) async fn overview(
     groups.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(Json(SonosOverview {
         status,
+        event_subscriptions: state.sonos.subscription_count(),
         groups,
         players,
         alarms: alarms

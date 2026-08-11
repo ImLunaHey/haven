@@ -1,4 +1,5 @@
 use crate::integrations::{sonos, upnp::UpnpDevice};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::RwLock;
 
@@ -14,6 +15,7 @@ struct Inner {
 #[derive(Clone, Default)]
 pub(crate) struct SonosState {
     inner: Arc<RwLock<Inner>>,
+    subscription_count: Arc<AtomicUsize>,
 }
 
 impl SonosState {
@@ -76,6 +78,14 @@ impl SonosState {
         inner.alarms.clear();
         inner.favorites.clear();
     }
+
+    pub(crate) fn set_subscription_count(&self, count: usize) {
+        self.subscription_count.store(count, Ordering::Relaxed);
+    }
+
+    pub(crate) fn subscription_count(&self) -> usize {
+        self.subscription_count.load(Ordering::Relaxed)
+    }
 }
 
 #[cfg(test)]
@@ -92,6 +102,7 @@ mod tests {
         assert!(state.topology().await.is_none());
         assert!(state.alarms().await.is_empty());
         assert!(state.favorites().await.is_empty());
+        assert_eq!(state.subscription_count(), 0);
     }
 
     #[tokio::test]

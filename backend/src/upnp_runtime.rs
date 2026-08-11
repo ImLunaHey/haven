@@ -30,6 +30,7 @@ pub(crate) async fn upnp_adapter(state: AppState) {
         if !config.enabled {
             if previous.as_ref().is_some_and(|config| config.enabled) {
                 subscriptions.clear(&state.upnp).await;
+                state.upnp.set_subscription_count(0);
                 clear_discoveries(&state).await;
                 state.upnp.clear_devices().await;
                 known.clear();
@@ -64,8 +65,12 @@ pub(crate) async fn upnp_adapter(state: AppState) {
                 &config,
                 &server_bind,
                 &state.upnp.devices().await,
+                |device| Some(upnp::address(&device.udn)),
             )
             .await;
+        state
+            .upnp
+            .set_subscription_count(subscriptions.active_count());
         tokio::select! {
             event = events.recv() => {
                 match event {

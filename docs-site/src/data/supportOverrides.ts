@@ -878,7 +878,7 @@ const implementedClaims = {
   sonos: {
     level: "partial",
     summary:
-      "Native local discovery, topology, availability, playback and metadata state, per-player sound controls, grouping, queues, favourites with private artwork, and persistent speaker alarms use Haven's normal event pipeline and a complete responsive Media surface. Native LAN event subscriptions, home-theatre bond authoring, music-service account setup and physical-player certification remain.",
+      "Native local discovery, topology, renewable LAN event subscriptions with poll recovery, availability, playback and metadata state, per-player sound controls, grouping, queues, favourites with private artwork, and persistent speaker alarms use Haven's normal event pipeline and a complete responsive Media surface. Home-theatre bond authoring, music-service account setup and physical-player certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   generic: {

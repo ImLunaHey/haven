@@ -1,15 +1,18 @@
+mod callback;
+mod desired;
+
 use crate::{config::UpnpConfig, integrations::upnp, upnp_state::UpnpState};
 use anyhow::{Context, Result};
 use std::{
-    collections::{HashMap, HashSet},
-    net::{IpAddr, SocketAddr},
+    collections::HashMap,
     time::{Duration, Instant},
 };
-use tokio::net::UdpSocket;
 use uuid::Uuid;
 
+use callback::callback_url;
+use desired::{DesiredSubscription, desired_subscriptions};
+
 const LEASE_SECONDS: u64 = 300;
-const MAX_SUBSCRIPTIONS: usize = 256;
 
 #[derive(Default)]
 pub(crate) struct SubscriptionManager {
@@ -27,13 +30,6 @@ struct ActiveSubscription {
     renewal_failures: u8,
 }
 
-#[derive(Clone)]
-struct DesiredSubscription {
-    key: String,
-    address: String,
-    event_url: reqwest::Url,
-}
-
 impl SubscriptionManager {
     pub(crate) async fn maintain(
         &mut self,
@@ -41,6 +37,7 @@ impl SubscriptionManager {
         config: &UpnpConfig,
         server_bind: &str,
         devices: &[upnp::UpnpDevice],
+        address_of: fn(&upnp::UpnpDevice) -> Option<String>,
     ) {
         let client = match self.client(config) {
             Ok(client) => client,
@@ -49,7 +46,7 @@ impl SubscriptionManager {
                 return;
             }
         };
-        let desired = desired_subscriptions(devices);
+        let desired = desired_subscriptions(devices, address_of);
         self.remove_stale(state, &client, &desired).await;
         self.renew_due(state, &client).await;
         for subscription in desired.values() {
@@ -78,7 +75,6 @@ impl SubscriptionManager {
                 self.retry_after.remove(&subscription.key);
             }
         }
-        state.set_subscription_count(self.active.len());
     }
 
     pub(crate) async fn clear(&mut self, state: &UpnpState) {
@@ -94,9 +90,14 @@ impl SubscriptionManager {
                         .await;
             }
         }
-        state.clear_callbacks().await;
-        state.set_subscription_count(0);
+        for subscription in &active {
+            state.remove_callback(&subscription.token).await;
+        }
         self.retry_after.clear();
+    }
+
+    pub(crate) fn active_count(&self) -> usize {
+        self.active.len()
     }
 
     fn client(&mut self, config: &UpnpConfig) -> Result<reqwest::Client> {
@@ -227,123 +228,116 @@ impl SubscriptionManager {
     }
 }
 
-fn desired_subscriptions(devices: &[upnp::UpnpDevice]) -> HashMap<String, DesiredSubscription> {
-    let mut seen = HashSet::new();
-    let mut subscriptions = HashMap::new();
-    for device in devices {
-        let address = upnp::address(&device.udn);
-        for service in &device.services {
-            let Some(event_url) = service.event_sub_url.clone() else {
-                continue;
-            };
-            let key = format!("{address}|{event_url}");
-            if seen.insert(key.clone()) {
-                subscriptions.insert(
-                    key.clone(),
-                    DesiredSubscription {
-                        key,
-                        address: address.clone(),
-                        event_url,
-                    },
-                );
-            }
-            if subscriptions.len() >= MAX_SUBSCRIPTIONS {
-                return subscriptions;
-            }
-        }
-    }
-    subscriptions
-}
-
-async fn callback_url(
-    event_url: &reqwest::Url,
-    server_bind: &str,
-    token: &str,
-) -> Result<reqwest::Url> {
-    let host = event_url
-        .host_str()
-        .and_then(|host| host.parse::<IpAddr>().ok())
-        .context("UPnP event host is not an IP address")?;
-    let endpoint = SocketAddr::new(
-        host,
-        event_url
-            .port_or_known_default()
-            .context("UPnP event URL has no port")?,
-    );
-    let bind = if endpoint.is_ipv4() {
-        "0.0.0.0:0"
-    } else {
-        "[::]:0"
-    };
-    let socket = UdpSocket::bind(bind)
-        .await
-        .context("could not select UPnP callback route")?;
-    socket
-        .connect(endpoint)
-        .await
-        .context("could not select UPnP callback address")?;
-    let local_ip = socket.local_addr()?.ip();
-    let callback_port = server_bind
-        .parse::<SocketAddr>()
-        .context("server bind must be a socket address for UPnP eventing")?
-        .port();
-    let host = match local_ip {
-        IpAddr::V4(address) => address.to_string(),
-        IpAddr::V6(address) => format!("[{address}]"),
-    };
-    reqwest::Url::parse(&format!(
-        "http://{host}:{callback_port}/api/integrations/upnp/events/{token}"
-    ))
-    .context("could not build UPnP callback URL")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
-    async fn callback_uses_the_route_to_the_device_and_public_server_port() {
-        let url = callback_url(
-            &reqwest::Url::parse("http://127.0.0.1:1400/events").expect("event URL"),
-            "0.0.0.0:8080",
-            "secret",
-        )
-        .await
-        .expect("callback URL");
-        assert_eq!(
-            url.as_str(),
-            "http://127.0.0.1:8080/api/integrations/upnp/events/secret"
+    async fn clearing_one_manager_preserves_other_protocol_callbacks() {
+        let state = UpnpState::default();
+        state
+            .register_callback("sonos-token".into(), "sonos:RINCON_A".into())
+            .await;
+        state
+            .register_callback("gateway-token".into(), "upnp:router".into())
+            .await;
+        assert!(state.activate_callback("sonos-token", "uuid:sonos").await);
+        assert!(
+            state
+                .activate_callback("gateway-token", "uuid:gateway")
+                .await
         );
+        let mut manager = SubscriptionManager::default();
+        manager.active.insert(
+            "sonos".into(),
+            ActiveSubscription {
+                address: "sonos:RINCON_A".into(),
+                event_url: reqwest::Url::parse("http://10.0.0.3/events").expect("event URL"),
+                token: "sonos-token".into(),
+                sid: "uuid:sonos".into(),
+                renew_at: Instant::now() + Duration::from_secs(60),
+                renewal_failures: 0,
+            },
+        );
+
+        manager.clear(&state).await;
+
+        let event = upnp::EventNotification {
+            sid: "uuid:gateway".into(),
+            sequence: 1,
+        };
+        assert_eq!(
+            state.accept_event("gateway-token", &event).await,
+            Ok(Some("upnp:router".into()))
+        );
+        assert_eq!(manager.active_count(), 0);
     }
 
-    #[test]
-    fn desired_services_are_bounded_and_deduplicated() {
-        let event_url = reqwest::Url::parse("http://10.0.0.2/events").expect("event URL");
+    #[tokio::test]
+    async fn manager_delivers_callbacks_using_the_owning_protocol_identity() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener");
+        let endpoint = listener.local_addr().expect("endpoint");
+        let exchange = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("accept");
+            let mut request = Vec::new();
+            let mut buffer = [0_u8; 2048];
+            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                let size = stream.read(&mut buffer).await.expect("read");
+                if size == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..size]);
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nSID: uuid:sonos-lease\r\nTIMEOUT: Second-120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await
+                .expect("response");
+        });
         let device = upnp::UpnpDevice {
-            udn: "uuid:renderer".into(),
-            name: "Renderer".into(),
-            manufacturer: None,
+            udn: "uuid:RINCON_A".into(),
+            name: "Lounge".into(),
+            manufacturer: Some("Sonos".into()),
             model: None,
-            location: reqwest::Url::parse("http://10.0.0.2/device.xml").expect("location"),
-            device_type: "MediaRenderer".into(),
-            services: vec![
-                upnp::Service {
-                    service_type: "AVTransport".into(),
-                    control_url: reqwest::Url::parse("http://10.0.0.2/control").expect("control"),
-                    event_sub_url: Some(event_url.clone()),
-                },
-                upnp::Service {
-                    service_type: "RenderingControl".into(),
-                    control_url: reqwest::Url::parse("http://10.0.0.2/render").expect("control"),
-                    event_sub_url: Some(event_url),
-                },
-            ],
+            location: reqwest::Url::parse(&format!("http://{endpoint}/device.xml"))
+                .expect("location"),
+            device_type: "ZonePlayer".into(),
+            services: vec![upnp::Service {
+                service_type: "AVTransport".into(),
+                control_url: reqwest::Url::parse(&format!("http://{endpoint}/control"))
+                    .expect("control"),
+                event_sub_url: Some(
+                    reqwest::Url::parse(&format!("http://{endpoint}/events")).expect("events"),
+                ),
+            }],
         };
-        let desired = desired_subscriptions(&[device]);
-        assert_eq!(desired.len(), 1);
+        let config = UpnpConfig {
+            enabled: true,
+            scan_seconds: 300,
+            search_seconds: 3,
+            timeout_seconds: 5,
+        };
+        let state = UpnpState::default();
+        let mut manager = SubscriptionManager::default();
+
+        manager
+            .maintain(&state, &config, "127.0.0.1:8080", &[device], |_| {
+                Some("sonos:RINCON_A".into())
+            })
+            .await;
+        exchange.await.expect("exchange");
+
+        let subscription = manager.active.values().next().expect("subscription");
+        let event = upnp::EventNotification {
+            sid: subscription.sid.clone(),
+            sequence: 0,
+        };
         assert_eq!(
-            desired.values().next().map(|item| item.address.as_str()),
-            Some("upnp:renderer")
+            state.accept_event(&subscription.token, &event).await,
+            Ok(Some("sonos:RINCON_A".into()))
         );
+        assert_eq!(manager.active_count(), 1);
     }
 }

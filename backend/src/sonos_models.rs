@@ -42,6 +42,7 @@ pub struct SonosAlarmSummary {
 #[ts(export)]
 pub struct SonosOverview {
     pub status: String,
+    pub event_subscriptions: usize,
     pub groups: Vec<SonosGroupSummary>,
     pub players: Vec<SonosPlayerSummary>,
     pub alarms: Vec<SonosAlarmSummary>,

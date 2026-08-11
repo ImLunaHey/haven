@@ -48,9 +48,10 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
             name: "Sonos".into(),
             enabled: sonos_enabled,
             status: state.sonos.status().await,
-            detail:
-                "Automatic local players, grouping, queues, favourites, alarms and sound controls."
-                    .into(),
+            detail: format!(
+                "Automatic local players, grouping, queues, favourites, alarms, sound controls and {} realtime event subscription(s).",
+                state.sonos.subscription_count()
+            ),
         },
         IntegrationControllerStatus {
             id: "onvif".into(),
