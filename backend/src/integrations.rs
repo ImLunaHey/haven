@@ -5,6 +5,7 @@ pub mod google_cast;
 pub mod google_translate;
 pub mod hue;
 pub mod ibeacon;
+pub mod ipp;
 pub mod jellyfin;
 pub mod lifx;
 pub mod local_sensors;

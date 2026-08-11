@@ -9,6 +9,7 @@ import {
   Lightbulb,
   LockKeyhole,
   Plug,
+  Printer,
   Radio,
   ShieldAlert,
   Thermometer,
@@ -66,6 +67,7 @@ export function formatCapabilityValue(capability?: Capability) {
 
 export function deviceIcon(device: Device): LucideIcon {
   const kinds = new Set(device.capabilities.map((capability) => capability.kind));
+  if (device.capabilities.some((capability) => capability.name.toLowerCase() === "printer state")) return Printer;
   if (kinds.has("vacuum_state") || kinds.has("lawn_mower_state")) return Bot;
   if (kinds.has("camera_stream") || kinds.has("snapshot")) return Camera;
   if (kinds.has("lock")) return LockKeyhole;

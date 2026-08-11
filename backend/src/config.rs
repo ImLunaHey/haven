@@ -11,6 +11,7 @@ mod google_translate;
 mod homekit;
 mod household;
 mod hue;
+mod ipp;
 mod lifx;
 mod local_sensors;
 mod matter;
@@ -40,6 +41,7 @@ pub use google_translate::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
+pub use ipp::*;
 pub use lifx::*;
 pub use local_sensors::*;
 pub use matter::*;
@@ -92,6 +94,7 @@ pub struct Config {
     pub hue: HueConfig,
     pub wiz: WizConfig,
     pub lifx: LifxConfig,
+    pub ipp: IppConfig,
     pub upnp: UpnpConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
@@ -279,6 +282,7 @@ impl Config {
         lifx::validate(&self.lifx, path)?;
         google_cast::validate(&self.google_cast, path)?;
         google_translate::validate(&self.google_translate, path)?;
+        ipp::validate(&self.ipp, path)?;
         upnp::validate(&self.upnp, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(

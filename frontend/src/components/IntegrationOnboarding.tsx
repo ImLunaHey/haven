@@ -1,4 +1,4 @@
-import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Gauge, HousePlug, Lightbulb, LoaderCircle, Radio, RadioTower, Router, Unplug, Wifi, X, Zap } from "lucide-react";
+import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -16,8 +16,9 @@ import WizIntegrationForm from "./WizIntegrationForm";
 import LifxIntegrationForm from "./LifxIntegrationForm";
 import UpnpIntegrationForm from "./UpnpIntegrationForm";
 import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
+import IppIntegrationForm from "./IppIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "upnp";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "upnp";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome, iBeacon, and local GATT devices", icon: Bluetooth },
@@ -33,6 +34,7 @@ const integrations = [
   { id: "wiz" as const, name: "WiZ", summary: "Direct UDP lights with colour, white temperature and scenes", icon: Lightbulb },
   { id: "lifx" as const, name: "LIFX", summary: "Native LAN lights with smooth HSBK transitions", icon: Lightbulb },
   { id: "google_cast" as const, name: "Google Cast", summary: "Automatic local speakers, displays and media control", icon: Cast },
+  { id: "ipp" as const, name: "Printers", summary: "Automatic local IPP status, jobs, and supplies", icon: Printer },
   { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health, rates and traffic counters", icon: Router },
 ];
 
@@ -125,6 +127,7 @@ export default function IntegrationOnboarding() {
             {selected === "wiz" && <WizIntegrationForm settings={settings.wiz} onCancel={close} onSaved={close} />}
             {selected === "lifx" && <LifxIntegrationForm settings={settings.lifx} onCancel={close} onSaved={close} />}
             {selected === "google_cast" && <GoogleCastIntegrationForm settings={settings.google_cast} onCancel={close} onSaved={close} />}
+            {selected === "ipp" && <IppIntegrationForm settings={settings.ipp} onCancel={close} onSaved={close} />}
             {selected === "upnp" && <UpnpIntegrationForm settings={settings.upnp} onCancel={close} onSaved={close} />}
           </section>
         </div>

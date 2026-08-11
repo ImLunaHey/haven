@@ -51,6 +51,13 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             scan_seconds: config.google_cast.scan_seconds,
             search_seconds: config.google_cast.search_seconds,
         },
+        ipp: IppIntegrationSettings {
+            enabled: config.ipp.enabled,
+            discovery_seconds: config.ipp.discovery_seconds,
+            search_seconds: config.ipp.search_seconds,
+            timeout_seconds: config.ipp.timeout_seconds,
+            verify_tls: config.ipp.verify_tls,
+        },
         upnp: UpnpIntegrationSettings {
             enabled: config.upnp.enabled,
             scan_seconds: config.upnp.scan_seconds,

@@ -35,6 +35,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "esphome": state.esphome_status.read().await.clone(),
             "wled": state.wled_status.read().await.clone(),
             "hue": state.hue_status.read().await.clone(),
+            "ipp": state.ipp_status.read().await.clone(),
             "wiz": state.wiz_status.read().await.clone(),
             "lifx": state.lifx_status.read().await.clone(),
             "upnp": state.upnp_status.read().await.clone(),

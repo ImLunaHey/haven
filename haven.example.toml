@@ -10,6 +10,16 @@ scan_seconds = 300
 search_seconds = 3
 timeout_seconds = 5
 
+# Local IPP/IPPS printers. Discovery and every setting hot-reload.
+[ipp]
+enabled = false
+discovery_seconds = 300
+search_seconds = 4
+timeout_seconds = 8
+# Most local IPPS printers use a self-signed certificate. Enable verification
+# when the printer presents a certificate trusted by the Haven host.
+verify_tls = false
+
 [google_translate]
 # Optional cloud speech generation. Audio is requested only when a person or
 # automation asks Haven to speak; generated clips expire after one hour.

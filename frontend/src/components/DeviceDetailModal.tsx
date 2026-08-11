@@ -14,6 +14,7 @@ import MiniChart from "./MiniChart";
 import { useDeviceDetailQuery } from "../queries/useDeviceDetailQuery";
 import DeviceFirmwareUpdate from "./DeviceFirmwareUpdate";
 import DeviceCertificationPanel from "./DeviceCertificationPanel";
+import PrinterStatusPanel from "./PrinterStatusPanel";
 
 export default function DeviceDetailModal({
   device,
@@ -92,6 +93,8 @@ export default function DeviceDetailModal({
               );
             })}
           </div>
+
+          {device.capabilities.some((capability) => capability.name.toLowerCase() === "printer state") && <PrinterStatusPanel device={device} />}
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
             <div className="border-b border-[var(--separator)] px-4 py-3">

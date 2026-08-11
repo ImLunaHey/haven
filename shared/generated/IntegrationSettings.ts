@@ -4,6 +4,7 @@ import type { EspHomeIntegrationSettings } from "./EspHomeIntegrationSettings";
 import type { GoogleCastIntegrationSettings } from "./GoogleCastIntegrationSettings";
 import type { HomeKitIntegrationSettings } from "./HomeKitIntegrationSettings";
 import type { HueIntegrationSettings } from "./HueIntegrationSettings";
+import type { IppIntegrationSettings } from "./IppIntegrationSettings";
 import type { LifxIntegrationSettings } from "./LifxIntegrationSettings";
 import type { MatterIntegrationSettings } from "./MatterIntegrationSettings";
 import type { ShellyIntegrationSettings } from "./ShellyIntegrationSettings";
@@ -14,4 +15,4 @@ import type { WledIntegrationSettings } from "./WledIntegrationSettings";
 import type { ZWaveIntegrationSettings } from "./ZWaveIntegrationSettings";
 import type { ZigbeeIntegrationSettings } from "./ZigbeeIntegrationSettings";
 
-export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, upnp: UpnpIntegrationSettings, };
+export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, upnp: UpnpIntegrationSettings, };

@@ -17,6 +17,7 @@ use crate::{
         homekit_observation_engine, matter_observation_engine, zigbee_observation_engine,
         zwave_observation_engine,
     },
+    ipp_runtime::ipp_adapter,
     jellyfin_runtime::jellyfin_adapter,
     lifx_runtime::lifx_adapter,
     local_sensors_runtime::local_sensors_adapter,
@@ -145,6 +146,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(esphome_adapter(state.clone()));
     tokio::spawn(wled_adapter(state.clone()));
     tokio::spawn(hue_adapter(state.clone()));
+    tokio::spawn(ipp_adapter(state.clone()));
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));
     tokio::spawn(upnp_adapter(state.clone()));
