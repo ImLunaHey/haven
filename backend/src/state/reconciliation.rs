@@ -58,6 +58,9 @@ pub(crate) fn reconcile_device_observations(
             if !observation.options.is_empty() {
                 capability.options = observation.options.clone();
             }
+            if is_transient_idle(observation) {
+                return None;
+            }
             integrations::convert_observation_unit(
                 &observation.value,
                 observation.unit.as_deref(),
@@ -67,6 +70,13 @@ pub(crate) fn reconcile_device_observations(
         })
         .collect();
     (structure_changed, targets)
+}
+
+fn is_transient_idle(observation: &ObservedCapability) -> bool {
+    matches!(
+        observation.kind,
+        CapabilityKind::ButtonEvent | CapabilityKind::DimmerEvent
+    ) && matches!(&observation.value, CapabilityValue::Text(value) if value == "idle")
 }
 
 fn matching_capability(
@@ -277,5 +287,46 @@ mod tests {
         let (changed, _) = reconcile_device_observations(&mut device, &observations);
         assert!(changed);
         assert_eq!(device.metadata.energy_role, Some(EnergyRole::Load));
+    }
+
+    #[test]
+    fn transient_idle_discovery_cannot_erase_the_last_controller_action() {
+        let mut device = Device {
+            id: Uuid::new_v4(),
+            room_id: Uuid::new_v4(),
+            name: "Rotary controller".into(),
+            available: true,
+            capabilities: Vec::new(),
+            metadata: DeviceMetadata::default(),
+        };
+        let observation = |value: &str| ObservedCapability {
+            name: Some("Channel 1 dial".into()),
+            kind: CapabilityKind::DimmerEvent,
+            value: CapabilityValue::Text(value.into()),
+            unit: None,
+            writable: false,
+            options: Vec::new(),
+        };
+
+        let (_, initial_targets) =
+            reconcile_device_observations(&mut device, &[observation("idle")]);
+        assert!(initial_targets.is_empty());
+        assert_eq!(
+            device.capabilities[0].value,
+            CapabilityValue::Text("idle".into())
+        );
+
+        let (_, action_targets) =
+            reconcile_device_observations(&mut device, &[observation("clockwise_18")]);
+        assert_eq!(action_targets.len(), 1);
+        device.capabilities[0].value = action_targets[0].2.clone();
+
+        let (_, trailing_idle_targets) =
+            reconcile_device_observations(&mut device, &[observation("idle")]);
+        assert!(trailing_idle_targets.is_empty());
+        assert_eq!(
+            device.capabilities[0].value,
+            CapabilityValue::Text("clockwise_18".into())
+        );
     }
 }
