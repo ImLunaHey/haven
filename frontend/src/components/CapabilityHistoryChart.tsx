@@ -1,0 +1,116 @@
+import { useId } from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { useHistoryQuery } from "../queries/useHistoryQuery";
+import type { Capability } from "../types";
+import CapabilityHistoryMessage from "./CapabilityHistoryMessage";
+import CapabilityHistoryStatistic from "./CapabilityHistoryStatistic";
+import {
+  formatCapabilityHistoryAxisNumber,
+  formatCapabilityHistoryAxisTime,
+  formatCapabilityHistoryTooltipTime,
+  formatCapabilityHistoryValue,
+} from "./capabilityHistoryFormat";
+
+const MAX_POINTS = 240;
+
+export default function CapabilityHistoryChart({ capability }: { capability: Capability }) {
+  const history = useHistoryQuery(capability.id, "24h");
+  const gradientId = `capability-history-${useId().replaceAll(":", "")}`;
+  const points = (history.data ?? []).slice(-MAX_POINTS);
+  const values = points.map((point) => point.value);
+  const latest = points.at(-1)?.value;
+  const minimum = values.length > 0 ? Math.min(...values) : undefined;
+  const maximum = values.length > 0 ? Math.max(...values) : undefined;
+  const axisLabel = capability.unit
+    ? `${capability.name} (${capability.unit})`
+    : capability.name;
+
+  if (history.isPending) {
+    return <CapabilityHistoryMessage message={`Loading ${capability.name.toLowerCase()} history…`} />;
+  }
+
+  if (history.isError) {
+    return <CapabilityHistoryMessage message="History will return when the backend reconnects." />;
+  }
+
+  if (points.length === 0) {
+    return <CapabilityHistoryMessage message="Collecting the first readings for this device." />;
+  }
+
+  return (
+    <div className="grid min-w-0 max-w-full gap-3">
+      <dl className="grid grid-cols-3 divide-x divide-[var(--separator)] rounded-lg bg-[var(--surface-muted)] py-2.5">
+        <CapabilityHistoryStatistic label="Current" value={latest} unit={capability.unit} />
+        <CapabilityHistoryStatistic label="Minimum" value={minimum} unit={capability.unit} />
+        <CapabilityHistoryStatistic label="Maximum" value={maximum} unit={capability.unit} />
+      </dl>
+      <div className="flex items-center justify-between gap-3 text-[9px] font-medium text-[var(--text-muted)]">
+        <span>{axisLabel}</span>
+        <span>Time</span>
+      </div>
+      <div
+        aria-label={`${capability.name} history chart for the last 24 hours`}
+        className="h-64 min-w-0 max-w-full overflow-hidden max-sm:h-56"
+        role="img"
+      >
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 2, left: 4 }}>
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.24} />
+                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="var(--separator)" strokeDasharray="3 5" vertical={false} />
+            <XAxis
+              axisLine={false}
+              dataKey="timestamp"
+              height={28}
+              minTickGap={30}
+              tick={{ fill: "var(--text-muted)", fontSize: 9 }}
+              tickFormatter={formatCapabilityHistoryAxisTime}
+              tickLine={false}
+            />
+            <YAxis
+              axisLine={false}
+              domain={["auto", "auto"]}
+              tick={{ fill: "var(--text-muted)", fontSize: 9 }}
+              tickFormatter={formatCapabilityHistoryAxisNumber}
+              tickLine={false}
+              width={46}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "var(--surface-elevated)",
+                border: "1px solid var(--separator)",
+                borderRadius: 10,
+                boxShadow: "0 12px 32px rgb(0 0 0 / 0.14)",
+                color: "var(--text)",
+                fontSize: 11,
+              }}
+              formatter={(value) => [formatCapabilityHistoryValue(Number(value), capability.unit), capability.name]}
+              labelFormatter={(label) => formatCapabilityHistoryTooltipTime(String(label))}
+            />
+            <Area
+              dataKey="value"
+              dot={points.length < 12 ? { fill: "var(--surface)", r: 2.5, strokeWidth: 2 } : false}
+              fill={`url(#${gradientId})`}
+              isAnimationActive={false}
+              stroke="var(--accent)"
+              strokeWidth={2.25}
+              type="monotone"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}

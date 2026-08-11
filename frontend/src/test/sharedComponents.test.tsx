@@ -665,6 +665,7 @@ describe("shared components", () => {
     };
     wrap(<DeviceDetailModal device={light} room={lounge} automations={data.automations} scenes={[linkedScene]} onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Floor Lamp" });
+    expect(dialog).toHaveClass("overflow-x-hidden");
     expect(dialog).toHaveTextContent("Automated behaviour");
     expect(dialog).toHaveTextContent("Lamp rule");
     expect(dialog).toHaveTextContent("Movie Night");

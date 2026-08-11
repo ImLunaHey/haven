@@ -11,7 +11,7 @@ import {
 } from "../devicePresentation";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
 import CleanerControls from "./CleanerControls";
-import MiniChart from "./MiniChart";
+import CapabilityHistoryChart from "./CapabilityHistoryChart";
 import { useDeviceDetailQuery } from "../queries/useDeviceDetailQuery";
 import DeviceFirmwareUpdate from "./DeviceFirmwareUpdate";
 import DeviceCertificationPanel from "./DeviceCertificationPanel";
@@ -43,7 +43,8 @@ export default function DeviceDetailModal({
 }) {
   const historyCapabilities = historicalCapabilities(device);
   const detail = useDeviceDetailQuery(device.id);
-  const [historyCapabilityId, setHistoryCapabilityId] = useState(historyCapabilities[0]?.id ?? null);
+  const preferredHistoryCapability = historyCapabilities.find((capability) => capability.kind === "power") ?? historyCapabilities[0];
+  const [historyCapabilityId, setHistoryCapabilityId] = useState(preferredHistoryCapability?.id ?? null);
   const historyCapability = historyCapabilities.find((capability) => capability.id === historyCapabilityId) ?? historyCapabilities[0];
   const linkedAutomations = detail.data
     ? automations.filter((automation) => detail.data.automation_ids.includes(automation.id))
@@ -78,7 +79,7 @@ export default function DeviceDetailModal({
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4 max-[720px]:items-end max-[720px]:p-0" role="presentation">
       <button className="absolute inset-0 border-0 bg-black/45 backdrop-blur-[2px]" aria-label="Close device details" onClick={onClose} />
-      <section className="relative z-1 max-h-[min(820px,92vh)] w-full max-w-3xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-[720px]:max-h-[90vh] max-[720px]:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="device-detail-title">
+      <section className="relative z-1 max-h-[min(820px,92vh)] w-full max-w-3xl overflow-x-hidden overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-[720px]:max-h-[90vh] max-[720px]:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="device-detail-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><DeviceIcon className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -179,16 +180,16 @@ export default function DeviceDetailModal({
           </section>
 
           {historyCapability && (
-            <section className="mt-5 rounded-lg border border-[var(--separator)] p-4">
+            <section className="mt-5 min-w-0 overflow-hidden rounded-lg border border-[var(--separator)] p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div><h3 className="m-0 text-xs font-semibold">History</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Last 24 hours from Haven’s local history</p></div>
-                <div className="flex flex-wrap rounded-md bg-[var(--surface-muted)] p-1">
+                <div className="flex max-w-full flex-wrap rounded-md bg-[var(--surface-muted)] p-1">
                   {historyCapabilities.map((capability) => (
                     <button key={capability.id} type="button" aria-pressed={historyCapability.id === capability.id} onClick={() => setHistoryCapabilityId(capability.id)} className={`rounded px-2.5 py-1 text-[9px] capitalize ${historyCapability.id === capability.id ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)]"}`}>{capability.name.replaceAll("_", " ")}</button>
                   ))}
                 </div>
               </div>
-              <div className="h-40"><MiniChart capability={historyCapability} /></div>
+              <CapabilityHistoryChart capability={historyCapability} />
             </section>
           )}
 
