@@ -17,6 +17,8 @@ pub fn cluster_capability(cluster: u32, attribute: u32) -> Option<CapabilityKind
         (0x0404, 0x0000) => Some(CapabilityKind::VolumeFlowRate),
         (0x0405, 0x0000) => Some(CapabilityKind::Humidity),
         (0x0406, 0x0000) => Some(CapabilityKind::Occupancy),
+        (0x040D, 0x0000) => Some(CapabilityKind::CarbonDioxide),
+        (0x042A, 0x0000) => Some(CapabilityKind::Pm25),
         (0x0400, 0x0000) => Some(CapabilityKind::Illuminance),
         (0x0006, 0x0000) => Some(CapabilityKind::Switch),
         (0x0008, 0x0000) => Some(CapabilityKind::Brightness),
@@ -133,6 +135,8 @@ fn numeric(kind: &CapabilityKind, value: &matter_codec::Value) -> Option<Decoded
             (number / 100.0, Some("°C"))
         }
         CapabilityKind::Humidity => (number / 100.0, Some("%")),
+        CapabilityKind::CarbonDioxide => (number, Some("ppm")),
+        CapabilityKind::Pm25 => (number, Some("µg/m³")),
         CapabilityKind::Battery => (number / 2.0, Some("%")),
         CapabilityKind::Brightness => ((number * 100.0 / 254.0).clamp(0.0, 100.0), Some("%")),
         CapabilityKind::Illuminance if number > 0.0 && number < 65_535.0 => {
@@ -208,6 +212,21 @@ mod tests {
             .expect("battery observation");
         assert_eq!(battery.kind, CapabilityKind::Battery);
         assert_eq!(battery.value, CapabilityValue::Number(75.0));
+    }
+
+    #[test]
+    fn maps_matter_air_quality_concentrations() {
+        let carbon_dioxide = attribute_observation(0x040D, 0, &matter_codec::Value::Float(742.5))
+            .expect("carbon dioxide observation");
+        assert_eq!(carbon_dioxide.kind, CapabilityKind::CarbonDioxide);
+        assert_eq!(carbon_dioxide.value, CapabilityValue::Number(742.5));
+        assert_eq!(carbon_dioxide.unit.as_deref(), Some("ppm"));
+
+        let pm25 = attribute_observation(0x042A, 0, &matter_codec::Value::Float(6.25))
+            .expect("PM2.5 observation");
+        assert_eq!(pm25.kind, CapabilityKind::Pm25);
+        assert_eq!(pm25.value, CapabilityValue::Number(6.25));
+        assert_eq!(pm25.unit.as_deref(), Some("µg/m³"));
     }
 
     #[test]
