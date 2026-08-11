@@ -26,9 +26,27 @@ const office = {
 it("exposes every room air-quality reading and switches chart ranges", async () => {
   wrap(<RoomEnvironmentPanel room={office} />);
 
-  expect(screen.getByText("good air")).toBeInTheDocument();
+  expect(screen.getByText("Good air")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "CO₂: 405.0ppm" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "PM2.5: 9.0µg/m³" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "7D" }));
   expect(await screen.findByText("7 day history")).toBeInTheDocument();
+});
+
+it("opens the air-quality scale at the sensor-reported level", async () => {
+  const poorOffice = {
+    ...office,
+    devices: [{
+      ...office.devices[0],
+      capabilities: office.devices[0].capabilities.map((capability) =>
+        capability.kind === "air_quality" ? { ...capability, value: "poor" } : capability),
+    }],
+  };
+  wrap(<RoomEnvironmentPanel room={poorOffice} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Open air quality details: Poor" }));
+
+  expect(screen.getByRole("dialog")).toHaveTextContent("Level 4 of 6");
+  expect(screen.getByRole("dialog")).toHaveTextContent("405.0ppm");
+  expect(screen.getByRole("dialog")).toHaveTextContent("9.0µg/m³");
 });

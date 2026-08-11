@@ -67,3 +67,20 @@ it("shows an air-quality reading without a misleading display power button", () 
   expect(screen.getByText("good")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Air Quality Sensor Display/ })).not.toBeInTheDocument();
 });
+
+it("prioritises a clear leak state over a sensor battery reading", () => {
+  const sensor: Device = {
+    ...device,
+    id: "leak",
+    name: "Leak Sensor",
+    capabilities: [
+      { ...capability, id: "battery", name: "Battery", kind: "battery", value: 82, unit: "%", writable: false },
+      { ...capability, id: "leak", name: "Water leak", kind: "moisture_detected", value: false, writable: false },
+    ],
+  };
+
+  wrap(<DeviceRow device={sensor} />);
+
+  expect(screen.getByText("Clear")).toBeInTheDocument();
+  expect(screen.queryByText("82.0%")).not.toBeInTheDocument();
+});

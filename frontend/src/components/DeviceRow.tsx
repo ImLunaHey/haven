@@ -14,6 +14,11 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
   const reading = [
     "vacuum_state",
     "lawn_mower_state",
+    "smoke",
+    "carbon_monoxide",
+    "moisture_detected",
+    "gas_detected",
+    "contact",
     "air_quality",
     "carbon_dioxide",
     "temperature",
