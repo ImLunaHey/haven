@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { AppData } from "../appTypes";
 import ActivityFeed from "../components/ActivityFeed";
 import HomeAutomationCard from "../components/HomeAutomationCard";
+import HomeCameraCard from "../components/HomeCameraCard";
+import HomeEnergyCard from "../components/HomeEnergyCard";
 import HomeRoomList from "../components/HomeRoomList";
 import HomeRoutineGrid from "../components/HomeRoutineGrid";
 import HomeStatusCard from "../components/HomeStatusCard";
@@ -70,6 +72,11 @@ export default function Dashboard({
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(260px,.75fr)]">
         <HomeStatusCard context={context} home={data.home} loading={contextLoading} notifications={notifications} />
         <HomeAutomationCard activity={activity} automations={data.automations} />
+      </div>
+
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <HomeCameraCard />
+        <HomeEnergyCard />
       </div>
 
       <MediaActivityCard />
