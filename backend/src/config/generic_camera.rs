@@ -34,6 +34,7 @@ pub struct GenericCameraTargetConfig {
     pub username: String,
     pub password: String,
     pub bearer_token: String,
+    pub digest_auth: bool,
     pub headers: HashMap<String, String>,
     pub verify_tls: bool,
     pub width: u32,
@@ -51,6 +52,7 @@ impl Default for GenericCameraTargetConfig {
             username: String::new(),
             password: String::new(),
             bearer_token: String::new(),
+            digest_auth: false,
             headers: HashMap::new(),
             verify_tls: true,
             width: 1280,
@@ -88,6 +90,7 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
                     })
                 && camera.username.is_empty() == camera.password.is_empty()
                 && (camera.bearer_token.is_empty() || camera.username.is_empty())
+                && (!camera.digest_auth || !camera.username.is_empty())
                 && (160..=7680).contains(&camera.width)
                 && (90..=4320).contains(&camera.height)
                 && (1..=60).contains(&camera.fps)
@@ -122,6 +125,7 @@ name = "Front Door"
 snapshot_url = "https://camera.local/snapshot.jpg"
 stream_url = "https://camera.local/live.mjpg"
 bearer_token = "secret"
+digest_auth = false
 width = 1920
 height = 1080
 fps = 15"#,
@@ -155,5 +159,18 @@ stream_url = "http://camera.local/live.mjpg""#,
         )
         .expect("valid TOML shape");
         assert!(config.validate(Path::new("test.toml")).is_ok());
+    }
+
+    #[test]
+    fn digest_auth_requires_username_and_password() {
+        let config: Config = toml::from_str(
+            r#"[[generic_camera.cameras]]
+id = "garage"
+name = "Garage"
+snapshot_url = "http://camera.local/snapshot.jpg"
+digest_auth = true"#,
+        )
+        .expect("valid TOML shape");
+        assert!(config.validate(Path::new("test.toml")).is_err());
     }
 }

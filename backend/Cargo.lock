@@ -422,6 +422,7 @@ dependencies = [
  "ccm",
  "chrono",
  "chrono-tz",
+ "digest_auth",
  "esphome-native-api",
  "ezsp",
  "futures",
@@ -1204,6 +1205,19 @@ dependencies = [
  "const-oid",
  "crypto-common",
  "subtle",
+]
+
+[[package]]
+name = "digest_auth"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3054f4e81d395e50822796c5e99ca522e6ba7be98947d6d4b0e5e61640bdb894"
+dependencies = [
+ "digest",
+ "hex",
+ "md-5",
+ "rand 0.8.7",
+ "sha2",
 ]
 
 [[package]]

@@ -322,6 +322,7 @@ poll_seconds = 15
 # stream_url = "http://10.0.0.30/live.mjpg" # optional continuous MJPEG feed
 # username = "camera-user"
 # password = "change-me"
+# digest_auth = false # use RFC 7616 Digest instead of Basic username/password
 # bearer_token = "" # use either bearer auth or username/password
 # headers = {} # optional vendor-specific request headers
 # verify_tls = true
