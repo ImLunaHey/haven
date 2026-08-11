@@ -17,8 +17,9 @@ import LifxIntegrationForm from "./LifxIntegrationForm";
 import UpnpIntegrationForm from "./UpnpIntegrationForm";
 import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
 import IppIntegrationForm from "./IppIntegrationForm";
+import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "upnp";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "upnp";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome, iBeacon, and local GATT devices", icon: Bluetooth },
@@ -35,6 +36,7 @@ const integrations = [
   { id: "lifx" as const, name: "LIFX", summary: "Native LAN lights with smooth HSBK transitions", icon: Lightbulb },
   { id: "google_cast" as const, name: "Google Cast", summary: "Automatic local speakers, displays and media control", icon: Cast },
   { id: "ipp" as const, name: "Printers", summary: "Automatic local IPP status, jobs, and supplies", icon: Printer },
+  { id: "rpi_power" as const, name: "Raspberry Pi power", summary: "Native under-voltage, throttling and thermal diagnostics", icon: Cpu },
   { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health, rates and traffic counters", icon: Router },
 ];
 
@@ -128,6 +130,7 @@ export default function IntegrationOnboarding() {
             {selected === "lifx" && <LifxIntegrationForm settings={settings.lifx} onCancel={close} onSaved={close} />}
             {selected === "google_cast" && <GoogleCastIntegrationForm settings={settings.google_cast} onCancel={close} onSaved={close} />}
             {selected === "ipp" && <IppIntegrationForm settings={settings.ipp} onCancel={close} onSaved={close} />}
+            {selected === "rpi_power" && <RpiPowerIntegrationForm settings={settings.rpi_power} onCancel={close} onSaved={close} />}
             {selected === "upnp" && <UpnpIntegrationForm settings={settings.upnp} onCancel={close} onSaved={close} />}
           </section>
         </div>

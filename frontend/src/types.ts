@@ -118,6 +118,7 @@ export type { WizDeviceSettings } from "../../shared/generated/WizDeviceSettings
 export type { LifxIntegrationSettings } from "../../shared/generated/LifxIntegrationSettings";
 export type { LifxDeviceSettings } from "../../shared/generated/LifxDeviceSettings";
 export type { UpnpIntegrationSettings } from "../../shared/generated/UpnpIntegrationSettings";
+export type { RpiPowerIntegrationSettings } from "../../shared/generated/RpiPowerIntegrationSettings";
 export type { DlnaServer } from "../../shared/generated/DlnaServer";
 export type { DlnaObject } from "../../shared/generated/DlnaObject";
 export type { DlnaObjectKind } from "../../shared/generated/DlnaObjectKind";

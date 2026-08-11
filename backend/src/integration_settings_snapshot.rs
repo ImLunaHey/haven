@@ -58,6 +58,10 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             timeout_seconds: config.ipp.timeout_seconds,
             verify_tls: config.ipp.verify_tls,
         },
+        rpi_power: RpiPowerIntegrationSettings {
+            enabled: config.rpi_power.enabled,
+            poll_seconds: config.rpi_power.poll_seconds,
+        },
         upnp: UpnpIntegrationSettings {
             enabled: config.upnp.enabled,
             scan_seconds: config.upnp.scan_seconds,

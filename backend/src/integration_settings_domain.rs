@@ -1,6 +1,6 @@
 use crate::{
     GoogleCastIntegrationSettings, IppIntegrationSettings, LifxDeviceSettingsInput,
-    LifxIntegrationSettings, UpnpIntegrationSettings,
+    LifxIntegrationSettings, RpiPowerIntegrationSettings, UpnpIntegrationSettings,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -278,6 +278,7 @@ pub struct IntegrationSettings {
     pub lifx: LifxIntegrationSettings,
     pub google_cast: GoogleCastIntegrationSettings,
     pub ipp: IppIntegrationSettings,
+    pub rpi_power: RpiPowerIntegrationSettings,
     pub upnp: UpnpIntegrationSettings,
 }
 
@@ -391,6 +392,11 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         timeout_seconds: u64,
         verify_tls: bool,
+    },
+    RpiPower {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
     },
     Upnp {
         enabled: bool,

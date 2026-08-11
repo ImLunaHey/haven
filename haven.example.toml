@@ -20,6 +20,12 @@ timeout_seconds = 8
 # when the printer presents a certificate trusted by the Haven host.
 verify_tls = false
 
+# Native Raspberry Pi power diagnostics. On supported Raspberry Pi hosts Haven
+# prefers the Linux rpi_volt alarm and falls back to firmware get_throttled.
+[rpi_power]
+enabled = false
+poll_seconds = 30
+
 [google_translate]
 # Optional cloud speech generation. Audio is requested only when a person or
 # automation asks Haven to speak; generated clips expire after one hour.
