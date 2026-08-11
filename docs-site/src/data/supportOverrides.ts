@@ -848,7 +848,7 @@ const implementedClaims = {
   lifx: {
     level: "partial",
     summary:
-      "Official tagged LAN discovery plus native packets provide direct power, HSBK and infrared state, acknowledged commands, smooth device-side transitions and availability; multizone/tile effects and physical certification remain.",
+      "Official tagged LAN discovery plus native packets provide power, HSBK and infrared control, while LIFX Clean devices add live HEV cycle state, timing, result, configuration and start/stop controls in a dedicated responsive panel; multizone/tile effects and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   cast: {

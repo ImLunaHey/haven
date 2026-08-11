@@ -1,4 +1,5 @@
 use super::address;
+use super::hev::{self, HevStatus};
 use crate::{
     domain::{CapabilityKind, CapabilityValue},
     integrations::ObservedCapability,
@@ -43,6 +44,7 @@ pub(super) fn map(
     configured_name: &str,
     state: &LightState,
     infrared: Option<f64>,
+    hev: Option<&HevStatus>,
 ) -> ComponentBatch {
     let name = if state.label.is_empty() {
         configured_name
@@ -96,6 +98,9 @@ pub(super) fn map(
             Some("%"),
             true,
         ));
+    }
+    if let Some(hev) = hev {
+        observations.extend(hev::observations(hev));
     }
     ComponentBatch {
         address: address(id),
@@ -155,13 +160,13 @@ mod tests {
             label: "Camera light".into(),
         };
         assert!(
-            map("camera", "Camera light", &state, Some(75.0))
+            map("camera", "Camera light", &state, Some(75.0), None)
                 .observations
                 .iter()
                 .any(|capability| capability.kind == CapabilityKind::InfraredBrightness)
         );
         assert!(
-            !map("plain", "Plain light", &state, None)
+            !map("plain", "Plain light", &state, None, None)
                 .observations
                 .iter()
                 .any(|capability| capability.kind == CapabilityKind::InfraredBrightness)

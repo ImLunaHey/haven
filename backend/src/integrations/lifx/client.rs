@@ -1,4 +1,8 @@
-use super::{LightState, codec, commands::Command};
+use super::{
+    LightState, codec,
+    commands::Command,
+    hev::{HevConfiguration, HevCycle, HevCycleResult, HevStatus},
+};
 use crate::{
     config::parse_target,
     config::{LifxConfig, LifxDeviceConfig},
@@ -51,11 +55,40 @@ impl LifxClient {
             }
         }
     }
+    pub(super) async fn hev_status(&self) -> Result<Option<HevStatus>> {
+        let packet = self.request_response(142, &[], false).await?;
+        let cycle = match packet.message_type {
+            144 => HevCycle::decode(&packet.payload)?,
+            223 => return Ok(None),
+            message_type => {
+                anyhow::bail!("LIFX returned unexpected HEV packet type {message_type}")
+            }
+        };
+        let (configuration, last_result) = tokio::join!(
+            self.request_response(145, &[], false),
+            self.request_response(148, &[], false)
+        );
+        let configuration = configuration
+            .ok()
+            .filter(|packet| packet.message_type == 147)
+            .and_then(|packet| HevConfiguration::decode(&packet.payload).ok());
+        let last_result = last_result
+            .ok()
+            .filter(|packet| packet.message_type == 149)
+            .and_then(|packet| HevCycleResult::decode(&packet.payload).ok());
+        Ok(Some(HevStatus {
+            cycle,
+            configuration,
+            last_result,
+        }))
+    }
     pub(super) async fn send_command(&self, command: Command) -> Result<()> {
         let (message_type, payload) = match command {
             Command::Power(payload) => (21, payload),
             Command::Color(payload) => (102, payload),
             Command::Infrared(payload) => (122, payload),
+            Command::HevCycle(payload) => (143, payload),
+            Command::HevConfiguration(payload) => (146, payload),
         };
         self.request(message_type, &payload, 45, true).await?;
         Ok(())
@@ -138,6 +171,65 @@ mod tests {
             .expect("state")
             .expect("supported");
         assert!((value - 50.0).abs() < 0.01);
+        task.await.expect("server");
+    }
+
+    #[tokio::test]
+    async fn reads_hev_cycle_configuration_and_last_result() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.expect("server");
+        let endpoint = server.local_addr().expect("endpoint");
+        let task = tokio::spawn(async move {
+            let mut received = Vec::new();
+            for _ in 0..3 {
+                let mut request = [0_u8; 1024];
+                let (size, peer) = server.recv_from(&mut request).await.expect("request");
+                let packet = codec::decode(&request[..size]).expect("packet");
+                received.push(packet.message_type);
+                let (message_type, payload) = match packet.message_type {
+                    142 => {
+                        let mut payload = 3_600_u32.to_le_bytes().to_vec();
+                        payload.extend_from_slice(&900_u32.to_le_bytes());
+                        payload.push(1);
+                        (144, payload)
+                    }
+                    145 => {
+                        let mut payload = vec![1];
+                        payload.extend_from_slice(&3_600_u32.to_le_bytes());
+                        (147, payload)
+                    }
+                    148 => (149, vec![0]),
+                    message_type => panic!("unexpected request {message_type}"),
+                };
+                let response = codec::encode(packet.target, 0, message_type, &payload, false)
+                    .expect("response");
+                server.send_to(&response, peer).await.expect("send");
+            }
+            received.sort_unstable();
+            assert_eq!(received, vec![142, 145, 148]);
+        });
+        let config = LifxConfig::default();
+        let device = LifxDeviceConfig {
+            id: "clean".into(),
+            name: "Clean".into(),
+            host: endpoint.ip().to_string(),
+            port: endpoint.port(),
+            target: "d0:73:d5:12:34:56".into(),
+        };
+        let status = LifxClient::new(&device, &config)
+            .expect("client")
+            .hev_status()
+            .await
+            .expect("state")
+            .expect("supported");
+        assert_eq!(status.cycle.remaining_seconds, 900);
+        assert_eq!(
+            status
+                .configuration
+                .expect("configuration")
+                .duration_seconds,
+            3_600
+        );
+        assert_eq!(status.last_result, Some(HevCycleResult::Success));
         task.await.expect("server");
     }
 }

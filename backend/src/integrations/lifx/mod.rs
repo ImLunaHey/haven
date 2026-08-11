@@ -8,6 +8,7 @@ mod client;
 mod codec;
 mod commands;
 mod discovery;
+mod hev;
 mod state;
 
 pub use client::LifxClient;
@@ -23,10 +24,20 @@ pub struct Observation {
 }
 
 pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<Observation> {
-    let (state, infrared) = tokio::join!(client.light_state(), client.infrared_state());
+    let (state, infrared, hev) = tokio::join!(
+        client.light_state(),
+        client.infrared_state(),
+        client.hev_status()
+    );
     let state = state?;
     Ok(Observation {
-        batch: state::map(&device.id, &device.name, &state, infrared.unwrap_or(None)),
+        batch: state::map(
+            &device.id,
+            &device.name,
+            &state,
+            infrared.unwrap_or(None),
+            hev.unwrap_or(None).as_ref(),
+        ),
         state,
     })
 }
@@ -37,7 +48,17 @@ pub async fn command(
     value: &CapabilityValue,
 ) -> Result<()> {
     let state = client.light_state().await?;
-    let command = commands::encode(&state, kind, value, client.transition_ms())?;
+    let hev = if matches!(
+        kind,
+        CapabilityKind::SanitisingCycle
+            | CapabilityKind::SanitisingDuration
+            | CapabilityKind::SanitisingIndicator
+    ) {
+        client.hev_status().await?
+    } else {
+        None
+    };
+    let command = commands::encode(&state, hev.as_ref(), kind, value, client.transition_ms())?;
     client.send_command(command).await
 }
 

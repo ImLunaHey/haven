@@ -1,4 +1,4 @@
-use super::LightState;
+use super::{LightState, hev::HevStatus};
 use crate::domain::{CapabilityKind, CapabilityValue};
 use anyhow::{Context, Result};
 
@@ -6,10 +6,13 @@ pub(super) enum Command {
     Power(Vec<u8>),
     Color(Vec<u8>),
     Infrared(Vec<u8>),
+    HevCycle(Vec<u8>),
+    HevConfiguration(Vec<u8>),
 }
 
 pub(super) fn encode(
     state: &LightState,
+    hev: Option<&HevStatus>,
     kind: &CapabilityKind,
     value: &CapabilityValue,
     transition_ms: u32,
@@ -30,6 +33,38 @@ pub(super) fn encode(
     if *kind == CapabilityKind::InfraredBrightness {
         let level = scaled(number(value, 0.0, 100.0, "infrared brightness")?, 100.0);
         return Ok(Command::Infrared(level.to_le_bytes().to_vec()));
+    }
+    if *kind == CapabilityKind::SanitisingCycle {
+        let mut payload = vec![u8::from(
+            value
+                .boolean()
+                .context("sanitising cycle must be boolean")?,
+        )];
+        payload.extend_from_slice(&0_u32.to_le_bytes());
+        return Ok(Command::HevCycle(payload));
+    }
+    if matches!(
+        kind,
+        CapabilityKind::SanitisingDuration | CapabilityKind::SanitisingIndicator
+    ) {
+        let configuration = hev
+            .and_then(|status| status.configuration.as_ref())
+            .context("LIFX device does not expose HEV cycle configuration")?;
+        let indication = if *kind == CapabilityKind::SanitisingIndicator {
+            value
+                .boolean()
+                .context("sanitising indication must be boolean")?
+        } else {
+            configuration.indication
+        };
+        let duration = if *kind == CapabilityKind::SanitisingDuration {
+            number(value, 1.0, f64::from(u32::MAX), "sanitising duration")?.round() as u32
+        } else {
+            configuration.duration_seconds
+        };
+        let mut payload = vec![u8::from(indication)];
+        payload.extend_from_slice(&duration.to_le_bytes());
+        return Ok(Command::HevConfiguration(payload));
     }
     let mut hue = state.hue;
     let mut saturation = state.saturation;
@@ -81,6 +116,7 @@ mod tests {
         };
         let Command::Color(payload) = encode(
             &state,
+            None,
             &CapabilityKind::Brightness,
             &CapabilityValue::Number(80.0),
             300,
@@ -104,6 +140,7 @@ mod tests {
         };
         let Command::Infrared(payload) = encode(
             &state,
+            None,
             &CapabilityKind::InfraredBrightness,
             &CapabilityValue::Number(50.0),
             300,
@@ -112,5 +149,56 @@ mod tests {
             panic!("infrared command")
         };
         assert_eq!(payload, 32_768_u16.to_le_bytes());
+    }
+
+    #[test]
+    fn hev_commands_preserve_the_other_configuration_value() {
+        let state = LightState {
+            hue: 0.0,
+            saturation: 0.0,
+            brightness: 100.0,
+            kelvin: 4_000,
+            power: true,
+            label: String::new(),
+        };
+        let hev = HevStatus {
+            cycle: super::super::hev::HevCycle {
+                duration_seconds: 3_600,
+                remaining_seconds: 0,
+                last_power: false,
+            },
+            configuration: Some(super::super::hev::HevConfiguration {
+                indication: true,
+                duration_seconds: 3_600,
+            }),
+            last_result: None,
+        };
+        let Command::HevConfiguration(payload) = encode(
+            &state,
+            Some(&hev),
+            &CapabilityKind::SanitisingDuration,
+            &CapabilityValue::Number(7_200.0),
+            300,
+        )
+        .expect("duration") else {
+            panic!("HEV configuration")
+        };
+        assert_eq!(payload[0], 1);
+        assert_eq!(
+            u32::from_le_bytes(payload[1..5].try_into().expect("duration")),
+            7_200
+        );
+
+        let Command::HevCycle(payload) = encode(
+            &state,
+            Some(&hev),
+            &CapabilityKind::SanitisingCycle,
+            &CapabilityValue::Boolean(true),
+            300,
+        )
+        .expect("cycle") else {
+            panic!("HEV cycle")
+        };
+        assert_eq!(payload, vec![1, 0, 0, 0, 0]);
     }
 }
