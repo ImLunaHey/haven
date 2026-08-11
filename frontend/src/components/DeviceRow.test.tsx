@@ -102,3 +102,21 @@ it("prioritises illuminance over battery for a light sensor", () => {
   expect(screen.getByText("1lx · Motion detected")).toBeInTheDocument();
   expect(screen.queryByText("85%")).not.toBeInTheDocument();
 });
+
+it("summarises a BILRESA dual button as an automation controller", () => {
+  const controller: Device = {
+    ...device,
+    id: "dual-buttons",
+    name: "Office Dual Buttons",
+    metadata: { ...device.metadata, protocol: "matter", integration: "matter", model: "BILRESA dual button" },
+    capabilities: [
+      { ...capability, id: "button-1", name: "Button 1", kind: "button_event", value: "press", writable: false },
+      { ...capability, id: "button-2", name: "Button 2", kind: "button_event", value: "double_press", writable: false },
+      { ...capability, id: "battery", name: "Battery", kind: "battery", value: 92, unit: "%", writable: false },
+    ],
+  };
+
+  wrap(<DeviceRow device={controller} />);
+
+  expect(screen.getByText("2 automation buttons · 92%")).toBeInTheDocument();
+});

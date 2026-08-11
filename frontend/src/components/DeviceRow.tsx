@@ -16,6 +16,10 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
     .map((capability) => /^Channel (\d+) dial$/.exec(capability.name)?.[1])
     .filter(Boolean)).size;
   const battery = device.capabilities.find((capability) => capability.kind === "battery");
+  const isDualButton = device.metadata.model?.toLowerCase() === "bilresa dual button";
+  const buttonCount = isDualButton
+    ? device.capabilities.filter((capability) => capability.kind === "button_event").length
+    : 0;
   const reading = [
     "vacuum_state",
     "lawn_mower_state",
@@ -52,7 +56,10 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
   const rotaryStatus = rotaryChannelCount
     ? `${rotaryChannelCount} automation channels${battery ? ` · ${formatCapabilityValue(battery)}` : ""}`
     : null;
-  const status = !device.available ? "Unavailable" : combinedSensorStatus ?? rotaryStatus ?? defaultStatus;
+  const dualButtonStatus = buttonCount
+    ? `${buttonCount} automation buttons${battery ? ` · ${formatCapabilityValue(battery)}` : ""}`
+    : null;
+  const status = !device.available ? "Unavailable" : combinedSensorStatus ?? rotaryStatus ?? dualButtonStatus ?? defaultStatus;
   const Icon = deviceIcon(device);
   const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {

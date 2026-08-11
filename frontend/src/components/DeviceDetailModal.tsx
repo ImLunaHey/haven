@@ -27,6 +27,7 @@ import LightMatrixPanel from "./LightMatrixPanel";
 import LightingEffectPanel from "./LightingEffectPanel";
 import ButtonConfigurationPanel from "./ButtonConfigurationPanel";
 import RotaryControllerPanel from "./RotaryControllerPanel";
+import DualButtonControllerPanel from "./DualButtonControllerPanel";
 import { isLightingPanelCapability, supportsLightingDevicePanel } from "./lightingDevicePanelCapabilities";
 
 export default function DeviceDetailModal({
@@ -121,6 +122,7 @@ export default function DeviceDetailModal({
           <LightingEffectPanel device={device} />
           <ButtonConfigurationPanel device={device} />
           <RotaryControllerPanel device={device} />
+          <DualButtonControllerPanel device={device} />
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
             <div className="border-b border-[var(--separator)] px-4 py-3">
