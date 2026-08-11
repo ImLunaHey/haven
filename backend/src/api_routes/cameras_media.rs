@@ -4,6 +4,7 @@ use crate::{
         camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, cameras,
         protect_diagnostics, update_camera_recording,
     },
+    dlna_api::{dlna_browse, dlna_servers},
     media_api::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
@@ -31,6 +32,8 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/camera-events/{id}/clip", get(camera_event_clip))
         .route("/api/media", get(media))
         .route("/api/media/library", get(media_library))
+        .route("/api/media/dlna/servers", get(dlna_servers))
+        .route("/api/media/dlna/servers/{id}/browse", get(dlna_browse))
         .route(
             "/api/media/sessions/{id}/command",
             post(media_session_command),

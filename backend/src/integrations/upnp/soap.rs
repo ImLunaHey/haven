@@ -56,7 +56,8 @@ fn parse_values(body: &[u8]) -> Result<HashMap<String, String>> {
             }
             Ok(Event::Text(text)) => {
                 if let Some(name) = field.take() {
-                    values.insert(name, text.decode()?.into_owned());
+                    let decoded = text.decode()?;
+                    values.insert(name, quick_xml::escape::unescape(&decoded)?.into_owned());
                 }
             }
             Ok(Event::Eof) => break,

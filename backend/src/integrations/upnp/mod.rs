@@ -6,6 +6,7 @@ use crate::{
 use anyhow::Result;
 use std::collections::HashMap;
 
+mod content;
 mod description;
 mod http;
 mod media;
@@ -13,6 +14,20 @@ mod soap;
 mod ssdp;
 
 pub use description::{Service, UpnpDevice};
+
+pub fn media_server(device: &UpnpDevice) -> Option<crate::DlnaServer> {
+    content::server(device)
+}
+
+pub async fn browse_media_server(
+    client: &reqwest::Client,
+    device: &UpnpDevice,
+    object_id: &str,
+    start: u32,
+    count: u32,
+) -> Result<crate::DlnaBrowseResult> {
+    content::browse(client, device, object_id, start, count).await
+}
 
 pub async fn discover(config: &UpnpConfig) -> Result<Vec<UpnpDevice>> {
     let responses = ssdp::search(config.search_seconds).await?;

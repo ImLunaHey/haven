@@ -31,6 +31,8 @@ mod device_api;
 mod device_command;
 mod device_insights;
 mod device_mutation_api;
+mod dlna_api;
+mod dlna_models;
 mod domain;
 mod energy;
 mod esphome_connection;
@@ -115,6 +117,7 @@ use device_insights::{
     build_device_diagnostics, device_integration_status, load_device_timeline,
     related_automation_ids, related_scene_ids,
 };
+pub(crate) use dlna_models::*;
 use domain::*;
 use integration_ingest::ingest_observations;
 pub(crate) use integration_settings_domain::*;

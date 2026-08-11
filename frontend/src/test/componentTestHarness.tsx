@@ -33,6 +33,8 @@ vi.mock("../api", () => ({
     cameraEvents: vi.fn(),
     media: vi.fn(),
     mediaLibrary: vi.fn(),
+    dlnaServers: vi.fn(),
+    dlnaBrowse: vi.fn(),
     mediaCommand: vi.fn(),
     mediaAutomationReadiness: vi.fn(),
     createMediaAutomationPreset: vi.fn(),
@@ -462,6 +464,8 @@ beforeEach(() => {
   vi.mocked(api.cameraEvents).mockResolvedValue([protectEvent]);
   vi.mocked(api.media).mockResolvedValue(mediaOverview);
   vi.mocked(api.mediaLibrary).mockResolvedValue(mediaLibrary);
+  vi.mocked(api.dlnaServers).mockResolvedValue([]);
+  vi.mocked(api.dlnaBrowse).mockResolvedValue({ server_id: "server", object_id: "0", number_returned: 0, total_matches: 0, items: [] });
   vi.mocked(api.mediaCommand).mockResolvedValue();
   vi.mocked(api.mediaAutomationReadiness).mockResolvedValue({ location_configured: true, scenes_available: true, players_available: true, cameras_available: true });
   vi.mocked(api.createMediaAutomationPreset).mockResolvedValue([]);

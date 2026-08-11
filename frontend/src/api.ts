@@ -65,6 +65,8 @@ import type {
   RestoreZWaveNetworkInput,
   HueRegistrationInput,
   HueRegistrationResult,
+  DlnaServer,
+  DlnaBrowseResult,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -144,6 +146,11 @@ export const api = {
   },
   media: () => request<MediaOverview>("/api/media"),
   mediaLibrary: () => request<MediaItem[]>("/api/media/library"),
+  dlnaServers: () => request<DlnaServer[]>("/api/media/dlna/servers"),
+  dlnaBrowse: (serverId: string, objectId = "0", start = 0, count = 100) => {
+    const params = new URLSearchParams({ object_id: objectId, start: String(start), count: String(count) });
+    return request<DlnaBrowseResult>(`/api/media/dlna/servers/${encodeURIComponent(serverId)}/browse?${params}`);
+  },
   mediaCommand: (sessionId: string, command: MediaCommand) =>
     requestStatus(`/api/media/sessions/${sessionId}/command`, {
       method: "POST",

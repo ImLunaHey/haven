@@ -10,6 +10,8 @@ export const queryKeys = {
     ["camera-events", cameraId ?? "all", limit] as const,
   media: ["media"] as const,
   mediaLibrary: ["media-library"] as const,
+  dlnaServers: ["dlna-servers"] as const,
+  dlnaBrowse: (serverId?: string, objectId = "0") => ["dlna-servers", serverId, "browse", objectId] as const,
   mediaAutomationReadiness: ["media-automation-readiness"] as const,
   integrationControllers: ["integration-controllers"] as const,
   integrationSettings: ["integration-settings"] as const,

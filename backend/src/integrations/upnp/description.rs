@@ -36,6 +36,10 @@ impl UpnpDevice {
     pub fn rendering_control_service(&self) -> Option<&Service> {
         service_matching(&self.services, &["RenderingControl"])
     }
+
+    pub fn content_directory_service(&self) -> Option<&Service> {
+        service_matching(&self.services, &["ContentDirectory"])
+    }
 }
 
 fn service_matching<'a>(services: &'a [Service], names: &[&str]) -> Option<&'a Service> {
