@@ -8,6 +8,7 @@ use serde::Deserialize;
 pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
     let mut cameras = s.cameras.read().await.clone();
     cameras.extend(s.generic_cameras.read().await.clone());
+    cameras.extend(s.onvif.cameras().await);
     let home = s.home.read().await;
     cameras.extend(virtual_cameras(&home));
     Json(cameras)
@@ -114,6 +115,13 @@ pub(crate) async fn update_camera_recording(
     Path(id): Path<String>,
     Json(input): Json<CameraRecordingInput>,
 ) -> Result<StatusCode, StatusCode> {
+    if id.starts_with("onvif:") {
+        return if s.onvif.camera(&id).await.is_some() {
+            Err(StatusCode::METHOD_NOT_ALLOWED)
+        } else {
+            Err(StatusCode::NOT_FOUND)
+        };
+    }
     if id.starts_with("generic:") {
         return if s
             .generic_cameras
@@ -279,6 +287,11 @@ pub(crate) async fn camera_event_thumbnail(
         .ok_or(StatusCode::NOT_FOUND)?;
     let width = query.width.unwrap_or(640).clamp(320, 1920);
     let height = query.height.unwrap_or(360).clamp(180, 1080);
+    if event.source_type == "onvif"
+        && let Some(camera_id) = event.camera_id.as_deref()
+    {
+        return crate::onvif_api::snapshot_for(&s, camera_id).await;
+    }
     proxy_protect_media(
         &s,
         format!(
@@ -370,6 +383,9 @@ pub(crate) async fn camera_snapshot(
     Path(id): Path<String>,
     Query(query): Query<CameraSnapshotQuery>,
 ) -> Result<Response, StatusCode> {
+    if id.starts_with("onvif:") {
+        return crate::onvif_api::snapshot_for(&s, &id).await;
+    }
     if let Some(target) = s
         .config
         .load()
@@ -493,6 +509,9 @@ pub(crate) async fn camera_stream(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Response, StatusCode> {
+    if id.starts_with("onvif:") {
+        return crate::onvif_api::stream(State(s), Path(id)).await;
+    }
     let config = s.config.load();
     if !config.generic_camera.enabled {
         return Err(StatusCode::SERVICE_UNAVAILABLE);

@@ -332,6 +332,32 @@ ffmpeg_path = "ffmpeg" # required only for RTSP cameras
 # height = 1080
 # fps = 1
 
+[onvif]
+# Native standards-based camera discovery, media, events and PTZ. Configuration
+# changes hot-reload; credentials and negotiated stream URLs never reach the
+# browser. FFmpeg is used only to proxy a selected RTSP profile as local MJPEG.
+enabled = false
+discovery_enabled = true
+scan_seconds = 300
+search_seconds = 3
+poll_seconds = 30
+event_pull_seconds = 10
+subscription_seconds = 300
+timeout_seconds = 15
+ffmpeg_path = "ffmpeg"
+
+# Cameras discovered in Settings can be added without copying the service URL.
+# Manual entries use the camera's ONVIF device-service endpoint.
+# [[onvif.cameras]]
+# id = "front-door"
+# name = "Front Door"
+# device_service = "http://10.0.0.31/onvif/device_service"
+# username = "haven"
+# password = "change-me"
+# verify_tls = false # prefer true when the camera has a trusted certificate
+# preferred_profile = "" # empty chooses the best advertised H.264 profile
+# events_enabled = true
+
 [rest]
 # Poll structured JSON resources into typed capabilities and optionally send
 # explicit JSON commands. JSON Pointer paths follow RFC 6901. Source URLs and

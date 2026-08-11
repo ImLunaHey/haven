@@ -127,6 +127,13 @@ export type { WizDeviceSettings } from "../../shared/generated/WizDeviceSettings
 export type { LifxIntegrationSettings } from "../../shared/generated/LifxIntegrationSettings";
 export type { LifxDeviceSettings } from "../../shared/generated/LifxDeviceSettings";
 export type { UpnpIntegrationSettings } from "../../shared/generated/UpnpIntegrationSettings";
+export type { OnvifIntegrationSettings } from "../../shared/generated/OnvifIntegrationSettings";
+export type { OnvifCameraSettings } from "../../shared/generated/OnvifCameraSettings";
+export type { OnvifCameraDetails } from "../../shared/generated/OnvifCameraDetails";
+export type { OnvifCameraCandidate } from "../../shared/generated/OnvifCameraCandidate";
+export type { OnvifMediaProfileInfo } from "../../shared/generated/OnvifMediaProfileInfo";
+export type { OnvifPtzInput } from "../../shared/generated/OnvifPtzInput";
+export type { OnvifPtzPresetInfo } from "../../shared/generated/OnvifPtzPresetInfo";
 export type { RpiPowerIntegrationSettings } from "../../shared/generated/RpiPowerIntegrationSettings";
 export type { RokuIntegrationSettings } from "../../shared/generated/RokuIntegrationSettings";
 export type { DlnaServer } from "../../shared/generated/DlnaServer";

@@ -1,7 +1,7 @@
 use crate::{
     GoogleCastIntegrationSettings, IppIntegrationSettings, LifxDeviceSettingsInput,
-    LifxIntegrationSettings, RokuIntegrationSettings, RpiPowerIntegrationSettings,
-    UpnpIntegrationSettings,
+    LifxIntegrationSettings, OnvifCameraSettingsInput, OnvifIntegrationSettings,
+    RokuIntegrationSettings, RpiPowerIntegrationSettings, UpnpIntegrationSettings,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -297,6 +297,7 @@ pub struct IntegrationSettings {
     pub rpi_power: RpiPowerIntegrationSettings,
     pub roku: RokuIntegrationSettings,
     pub upnp: UpnpIntegrationSettings,
+    pub onvif: OnvifIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -444,5 +445,23 @@ pub enum UpdateIntegrationSettingsInput {
         search_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
+    },
+    Onvif {
+        enabled: bool,
+        discovery_enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        event_pull_seconds: u64,
+        #[ts(type = "number")]
+        subscription_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        ffmpeg_path: String,
+        cameras: Vec<OnvifCameraSettingsInput>,
     },
 }

@@ -9,6 +9,7 @@ use crate::{
         create_media_automation_preset, media, media_automation_readiness, media_item_image,
         media_library, media_session_command,
     },
+    onvif_api,
     radio_api::{radio_facets, radio_playback, radio_stations},
     tts_api::{google_tts_info, synthesize_speech},
 };
@@ -20,6 +21,7 @@ use axum::{
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/cameras", get(cameras))
+        .route("/api/integrations/onvif/discover", get(onvif_api::discover))
         .route(
             "/api/integrations/unifi-protect/diagnostics",
             get(protect_diagnostics),
@@ -27,6 +29,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
         .route("/api/cameras/{id}/stream", get(camera_stream))
         .route("/api/cameras/{id}/recording", put(update_camera_recording))
+        .route("/api/cameras/{id}/onvif", get(onvif_api::details))
+        .route("/api/cameras/{id}/onvif/snapshot", get(onvif_api::snapshot))
+        .route("/api/cameras/{id}/onvif/stream", get(onvif_api::stream))
+        .route("/api/cameras/{id}/onvif/ptz", post(onvif_api::ptz))
         .route("/api/camera-events", get(camera_events))
         .route(
             "/api/camera-events/{id}/thumbnail",

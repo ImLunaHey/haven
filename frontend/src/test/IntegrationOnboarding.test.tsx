@@ -27,6 +27,7 @@ vi.mock("../api", () => ({
     registerHueBridge: vi.fn(),
     discoverHueBridges: vi.fn(),
     discoverShellyDevices: vi.fn(),
+    discoverOnvifCameras: vi.fn(),
   },
 }));
 
@@ -69,6 +70,7 @@ const settings: IntegrationSettings = {
   rpi_power: { enabled: false, poll_seconds: 30 },
   roku: { enabled: false, scan_seconds: 30, search_seconds: 3, timeout_seconds: 5 },
   upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
+  onvif: { enabled: false, discovery_enabled: true, scan_seconds: 300, search_seconds: 3, poll_seconds: 30, event_pull_seconds: 10, subscription_seconds: 300, timeout_seconds: 15, ffmpeg_path: "ffmpeg", cameras: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -87,6 +89,7 @@ describe("native integration onboarding", () => {
     vi.mocked(api.registerHueBridge).mockReset().mockResolvedValue({ app_key: "hue-app-key", client_key: "hue-client-key" });
     vi.mocked(api.discoverHueBridges).mockReset().mockResolvedValue([]);
     vi.mocked(api.discoverShellyDevices).mockReset().mockResolvedValue([]);
+    vi.mocked(api.discoverOnvifCameras).mockReset().mockResolvedValue([]);
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -102,13 +105,14 @@ describe("native integration onboarding", () => {
       { id: "lifx", name: "LIFX LAN", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "google_cast", name: "Google Cast", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "upnp", name: "UPnP / IGD", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "onvif", name: "ONVIF cameras", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 17 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 18 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();

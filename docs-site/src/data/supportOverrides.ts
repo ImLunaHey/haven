@@ -881,6 +881,12 @@ const implementedClaims = {
       "Hot-reloaded HTTP(S) snapshot, MJPEG and RTSP/RTSPS cameras support private same-origin proxying, Basic, bearer and RFC 7616 Digest authentication, supervised local transcoding, health and room discovery.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  onvif: {
+    level: "partial",
+    summary:
+      "Native WS-Discovery, WS-Security digest authentication, Device/Media v1 profile negotiation, private snapshots and RTSP proxying, renewable PullPoint motion/input events, availability, PTZ and presets run locally through Haven's normal history, automation and realtime paths. Media2-only cameras, imaging controls, recordings/search, talkback and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   roomba: {
     level: "protocol",
     summary:

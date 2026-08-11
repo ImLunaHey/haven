@@ -74,6 +74,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             search_seconds: config.upnp.search_seconds,
             timeout_seconds: config.upnp.timeout_seconds,
         },
+        onvif: crate::integration_settings_onvif::snapshot(&config.onvif),
     }
 }
 

@@ -17,7 +17,11 @@ pub struct MediaProfile {
     pub encoding: Option<String>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    pub frame_rate: Option<u16>,
     pub video_source_token: Option<String>,
+    pub audio_source_token: Option<String>,
+    pub audio_output_token: Option<String>,
+    pub audio_encoding: Option<String>,
     pub ptz_configuration_token: Option<String>,
 }
 
@@ -139,9 +143,15 @@ fn parse_profiles(xml: &str) -> Result<Vec<MediaProfile>> {
                         {
                             profile.name.push_str(&value)
                         }
+                        Some("Encoding")
+                            if path.iter().any(|name| name == "AudioEncoderConfiguration") =>
+                        {
+                            profile.audio_encoding = Some(value.trim().to_owned())
+                        }
                         Some("Encoding") => profile.encoding = Some(value.trim().to_owned()),
                         Some("Width") => profile.width = value.trim().parse().ok(),
                         Some("Height") => profile.height = value.trim().parse().ok(),
+                        Some("FrameRateLimit") => profile.frame_rate = value.trim().parse().ok(),
                         _ => {}
                     }
                 }
@@ -186,6 +196,8 @@ fn set_configuration_token(
         || -> Result<Option<String>> { Ok(attributes(start, decoder)?.get("token").cloned()) };
     match name {
         "VideoSourceConfiguration" => profile.video_source_token = token()?,
+        "AudioSourceConfiguration" => profile.audio_source_token = token()?,
+        "AudioOutputConfiguration" => profile.audio_output_token = token()?,
         "PTZConfiguration" => profile.ptz_configuration_token = token()?,
         _ => {}
     }
@@ -216,11 +228,15 @@ mod tests {
 
     #[test]
     fn parses_multiple_profiles_with_video_and_ptz_identity() {
-        let profiles = parse_profiles(r#"<Envelope><Body><GetProfilesResponse><Profiles token="main"><Name>Main</Name><VideoSourceConfiguration token="source-1" /><VideoEncoderConfiguration><Encoding>H264</Encoding><Resolution><Width>1920</Width><Height>1080</Height></Resolution></VideoEncoderConfiguration><PTZConfiguration token="ptz-1" /></Profiles><Profiles token="sub"><Name>Sub</Name><VideoEncoderConfiguration><Encoding>H264</Encoding><Resolution><Width>640</Width><Height>360</Height></Resolution></VideoEncoderConfiguration></Profiles></GetProfilesResponse></Body></Envelope>"#).expect("profiles");
+        let profiles = parse_profiles(r#"<Envelope><Body><GetProfilesResponse><Profiles token="main"><Name>Main</Name><VideoSourceConfiguration token="source-1" /><VideoEncoderConfiguration><Encoding>H264</Encoding><Resolution><Width>1920</Width><Height>1080</Height></Resolution><RateControl><FrameRateLimit>25</FrameRateLimit></RateControl></VideoEncoderConfiguration><AudioSourceConfiguration token="mic-1" /><AudioEncoderConfiguration><Encoding>AAC</Encoding></AudioEncoderConfiguration><AudioOutputConfiguration token="speaker-1" /><PTZConfiguration token="ptz-1" /></Profiles><Profiles token="sub"><Name>Sub</Name><VideoEncoderConfiguration><Encoding>H264</Encoding><Resolution><Width>640</Width><Height>360</Height></Resolution></VideoEncoderConfiguration></Profiles></GetProfilesResponse></Body></Envelope>"#).expect("profiles");
         assert_eq!(profiles.len(), 2);
         assert_eq!(profiles[0].name, "Main");
         assert_eq!(profiles[0].width, Some(1920));
         assert_eq!(profiles[0].video_source_token.as_deref(), Some("source-1"));
+        assert_eq!(profiles[0].frame_rate, Some(25));
+        assert_eq!(profiles[0].audio_source_token.as_deref(), Some("mic-1"));
+        assert_eq!(profiles[0].audio_encoding.as_deref(), Some("AAC"));
+        assert_eq!(profiles[0].audio_output_token.as_deref(), Some("speaker-1"));
         assert_eq!(
             profiles[0].ptz_configuration_token.as_deref(),
             Some("ptz-1")

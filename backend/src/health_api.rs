@@ -42,6 +42,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "lifx": state.lifx_status.read().await.clone(),
             "upnp": state.upnp.status().await,
             "nut": state.nut_status.read().await.clone(),
+            "onvif": state.onvif.status().await,
     });
     let integration_tail = serde_json::json!({
             "moon": moon_status,

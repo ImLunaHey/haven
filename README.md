@@ -54,7 +54,7 @@ The UI never branches on Zigbee, Matter, BLE, or MQTT. An adapter only needs to 
 
 ## API
 
-Implemented endpoints include health, authentication, versioned backup/restore, home/room/device reads, persisted virtual-device creation, whole-home energy flows, capability commands, range-filtered history, automations/manual runs, scenes/activation, notifications, UniFi Network inventory, Protect cameras/events/private media, Jellyfin playback sessions/private artwork, and `/api/realtime`. See `backend/src/main.rs` for the concise route table.
+Implemented endpoints include health, authentication, versioned backup/restore, home/room/device reads, persisted virtual-device creation, whole-home energy flows, capability commands, range-filtered history, automations/manual runs, scenes/activation, notifications, UniFi Network inventory, Protect and ONVIF cameras/events/private media, Jellyfin playback sessions/private artwork, and `/api/realtime`. See the focused route modules under `backend/src/api_routes/` for the contract.
 
 Automation inputs use a strict generated contract. Every rule explicitly defines its cooldown and reliability policy: sustained-trigger time, hysteresis, overlap mode (`single`, `restart`, or `queued`), maximum runtime and retry behavior. Delay and wait-until deadlines, action progress and queued runs are checkpointed to PostgreSQL; after a backend restart they continue under the same run ID without resetting their original deadline. Conditional branches execute in the backend through the normal scene/device event path. There are no runtime compatibility defaults or legacy-rule migrations for these fields.
 
@@ -67,3 +67,5 @@ Internal alerts are always persisted locally. Optional brrr delivery is configur
 On Raspberry Pi hosts, `[rpi_power]` enables direct kernel/firmware power diagnostics. It creates a normal claimable device only when the host exposes a supported voltage interface, and its current and historical fault flags can drive notifications and automations without a bridge.
 
 `[roku]` enables automatic local ECP discovery for Roku players and TVs. Haven reads installed/active apps and playback directly, then routes power, application, transport, navigation and TV volume commands through the same state/event path as every other device; no Roku account is involved.
+
+`[onvif]` enables native local camera discovery and explicit camera setup. Haven uses WS-Security digest authentication, negotiates Device/Media/PTZ/Event services, proxies selected snapshots and RTSP profiles without exposing credentials, converts PullPoint motion/input notifications into normal camera events, and sends bounded PTZ or preset commands from the camera detail view. Every setting hot-reloads; see `haven.example.toml` for the complete secret-safe shape.

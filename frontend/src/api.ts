@@ -79,6 +79,9 @@ import type {
   GoogleTtsInfo,
   TtsSynthesisInput,
   TtsSynthesis,
+  OnvifCameraDetails,
+  OnvifCameraCandidate,
+  OnvifPtzInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -144,6 +147,16 @@ export const api = {
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
   cameras: () => request<CameraDevice[]>("/api/cameras"),
+  onvifCameraDetails: (id: string) =>
+    request<OnvifCameraDetails>(`/api/cameras/${encodeURIComponent(id)}/onvif`),
+  onvifPtz: (id: string, input: OnvifPtzInput) =>
+    requestStatus(`/api/cameras/${encodeURIComponent(id)}/onvif/ptz`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  discoverOnvifCameras: () =>
+    request<OnvifCameraCandidate[]>("/api/integrations/onvif/discover"),
   protectDiagnostics: () => request<ProtectDiagnostics>("/api/integrations/unifi-protect/diagnostics"),
   updateCameraRecording: (id: string, input: CameraRecordingInput) =>
     requestStatus(`/api/cameras/${id}/recording`, {

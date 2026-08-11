@@ -6,6 +6,8 @@ export const queryKeys = {
   energyOverview: ["energy-overview"] as const,
   networkOverview: ["network-overview"] as const,
   cameras: ["cameras"] as const,
+  onvifCameraDetails: (cameraId?: string) => ["cameras", cameraId, "onvif"] as const,
+  onvifCameraDiscovery: ["onvif-camera-discovery"] as const,
   protectDiagnostics: ["protect-diagnostics"] as const,
   cameraEventsRoot: ["camera-events"] as const,
   cameraEvents: (cameraId?: string, limit = 100) =>

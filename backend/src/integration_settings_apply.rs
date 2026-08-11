@@ -4,8 +4,8 @@ use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
     UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_hue,
     integration_settings_ipp, integration_settings_lan, integration_settings_lifx,
-    integration_settings_roku, integration_settings_rpi_power, integration_settings_snapshot,
-    integration_settings_wiz,
+    integration_settings_onvif, integration_settings_roku, integration_settings_rpi_power,
+    integration_settings_snapshot, integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -95,6 +95,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             integration_settings_roku::apply(&mut config.roku, enabled, scan_seconds, search_seconds, timeout_seconds);
         }
         UpdateIntegrationSettingsInput::Upnp { .. } => {}
+        UpdateIntegrationSettingsInput::Onvif { enabled, discovery_enabled, scan_seconds, search_seconds, poll_seconds, event_pull_seconds, subscription_seconds, timeout_seconds, ffmpeg_path, cameras } => {
+            integration_settings_onvif::apply(&mut config.onvif, integration_settings_onvif::Update { enabled, discovery_enabled, scan_seconds, search_seconds, poll_seconds, event_pull_seconds, subscription_seconds, timeout_seconds, ffmpeg_path, cameras });
+        }
     }
 }
 

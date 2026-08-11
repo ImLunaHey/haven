@@ -18,6 +18,7 @@ mod matter;
 mod moon;
 mod notifications;
 mod nut;
+mod onvif;
 mod ping;
 mod rest;
 mod roku;
@@ -50,6 +51,7 @@ pub use matter::*;
 pub use moon::*;
 pub use notifications::*;
 pub use nut::*;
+pub use onvif::*;
 pub use ping::*;
 pub use rest::*;
 pub use roku::*;
@@ -90,6 +92,7 @@ pub struct Config {
     pub rpi_power: RpiPowerConfig,
     pub roku: RokuConfig,
     pub nut: NutConfig,
+    pub onvif: OnvifConfig,
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
@@ -290,6 +293,7 @@ impl Config {
         google_translate::validate(&self.google_translate, path)?;
         ipp::validate(&self.ipp, path)?;
         upnp::validate(&self.upnp, path)?;
+        onvif::validate(&self.onvif, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()
