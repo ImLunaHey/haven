@@ -77,6 +77,10 @@ pub(crate) async fn soap_action(
     soap::action(client, service, action, arguments).await
 }
 
+pub(crate) fn parse_didl(xml: &str) -> Result<Vec<crate::DlnaObject>> {
+    didl::parse(xml)
+}
+
 pub async fn observe(client: &reqwest::Client, device: &UpnpDevice) -> Vec<ObservedCapability> {
     let mut observations = vec![observation(
         "Available",

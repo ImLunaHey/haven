@@ -75,6 +75,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             timeout_seconds: config.upnp.timeout_seconds,
         },
         onvif: crate::integration_settings_onvif::snapshot(&config.onvif),
+        sonos: crate::integration_settings_sonos::snapshot(&config.sonos),
     }
 }
 

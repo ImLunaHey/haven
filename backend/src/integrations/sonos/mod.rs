@@ -2,10 +2,12 @@ use super::upnp::UpnpDevice;
 
 mod alarms;
 mod commands;
+mod state;
 mod topology;
 
 pub use alarms::{SonosAlarm, list_alarms};
 pub use commands::{SonosCommand, SonosPlayMode, execute};
+pub use state::observe;
 pub use topology::{SonosGroup, SonosMember, SonosTopology, topology};
 
 pub fn is_sonos(device: &UpnpDevice) -> bool {

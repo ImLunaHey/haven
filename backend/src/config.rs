@@ -25,6 +25,7 @@ mod roku;
 mod rpi_power;
 mod services;
 mod shelly;
+mod sonos;
 mod system_monitor;
 mod tasmota;
 mod unifi;
@@ -58,6 +59,7 @@ pub use roku::*;
 pub use rpi_power::*;
 pub use services::*;
 pub use shelly::*;
+pub use sonos::*;
 pub use system_monitor::*;
 pub use tasmota::*;
 pub use unifi::*;
@@ -93,6 +95,7 @@ pub struct Config {
     pub roku: RokuConfig,
     pub nut: NutConfig,
     pub onvif: OnvifConfig,
+    pub sonos: SonosConfig,
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
@@ -294,6 +297,7 @@ impl Config {
         ipp::validate(&self.ipp, path)?;
         upnp::validate(&self.upnp, path)?;
         onvif::validate(&self.onvif, path)?;
+        sonos::validate(&self.sonos, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()
