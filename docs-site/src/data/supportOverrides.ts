@@ -756,9 +756,9 @@ const implementedClaims = {
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   thread: {
-    level: "partial",
+    level: "supported",
     summary:
-      "Matter BLE commissioning can provision a configured Thread dataset; automatic border-router discovery and Apple dataset export are not available.",
+      "Native bounded discovery inventories live Thread border agents and mesh identity in realtime; Matter can join Apple-owned meshes through multi-admin or provision Haven-owned credentials over BLE.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   time_date: {

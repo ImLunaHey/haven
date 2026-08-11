@@ -43,7 +43,7 @@ IKEA currently lists INSPELNING at a low UK price and documents energy monitorin
 
 Haven now has a native Matter controller: persistent fabric state, production attestation roots, IP and BLE commissioning, Thread/Wi-Fi credential provisioning, typed attribute subscriptions and writable capability commands are implemented. This is still an acceptance purchase, not permission to replace the apartment with one unverified family. Add the plug to Apple Home first, place it in commissioning mode for another ecosystem, then enter the new pairing code in Haven. This reuses the Apple TV's Thread network without extracting Apple's operational dataset. Keep the Zigbee washing-machine monitor separate; the Matter plug is a controllable test load.
 
-If the exact Apple TV is not a Thread border router, run the SLZB-MR1's other radio as a standards-compliant OpenThread Border Router before testing a Thread device. Haven can provision a new Thread device directly when an operational dataset is configured, but multi-admin is the cleaner first test in this apartment.
+Haven's automatic Thread discovery currently sees three Apple border-router advertisements on the apartment's `MyHome632578172` mesh, so no additional border router is required for the current GRILLPLATS test. The Network page reports the live border-agent topology without a manual refresh. Haven can also provision a new Thread device directly when an operational dataset is configured, but multi-admin remains the correct route into the Apple-owned mesh because Apple does not export its dataset.
 
 ### Phase 4 — optional Z-Wave acceptance, not an apartment rollout
 
@@ -61,7 +61,7 @@ Attach the radio to the Haven host, enable Z-Wave in Settings, download an NVM b
 - Haven polls the apartment's UniFi Network console with a dedicated local account. Active PoE ports feed device and room energy using their reconciled client names; they remain implementation-level loads rather than cluttering Devices. Because `poe_power` is not in Ubiquiti's supported Integration API, expect compatibility checks after Network updates and never use your primary UniFi administrator account.
 - Map only personal mobile devices—not stationary computers—to household members under `[[household.members]]`. Haven now fuses the phone's live UniFi client identity with room sensors, tolerates normal Wi-Fi sleep, and pauses Away inference if the controller is unavailable. This is local presence evidence, not invasive location history.
 
-Your Apple TV may already be the Thread border router. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Check the exact model in Settings. Do not buy another Apple hub for Haven: use Apple Home multi-admin for the first Matter test, while the SLZB-MR1's second radio remains an independent future Thread path.
+The apartment's Apple Home installation is already advertising three standards-compliant Thread border agents, and Haven displays all three automatically in Network. Apple lists the Apple TV 4K 2nd generation and the 3rd-generation Wi-Fi + Ethernet model as [Thread-capable border routers](https://support.apple.com/en-ie/102078). Do not buy another Apple hub for Haven: use Apple Home multi-admin for the first Matter test, while the SLZB-MR1's second radio remains an independent future Thread path.
 
 ## Automations this kit should prove
 
