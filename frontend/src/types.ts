@@ -105,6 +105,8 @@ export type { ZWaveOperationInput } from "../../shared/generated/ZWaveOperationI
 export type { ZWaveBackupStatus } from "../../shared/generated/ZWaveBackupStatus";
 export type { ZWaveNetworkBackup } from "../../shared/generated/ZWaveNetworkBackup";
 export type { RestoreZWaveNetworkInput } from "../../shared/generated/RestoreZWaveNetworkInput";
+export type { WledIntegrationSettings } from "../../shared/generated/WledIntegrationSettings";
+export type { WledDeviceSettings } from "../../shared/generated/WledDeviceSettings";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

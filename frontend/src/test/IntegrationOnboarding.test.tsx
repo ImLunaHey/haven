@@ -13,6 +13,7 @@ import ZWaveIntegrationForm from "../components/ZWaveIntegrationForm";
 import ShellyIntegrationForm from "../components/ShellyIntegrationForm";
 import TasmotaIntegrationForm from "../components/TasmotaIntegrationForm";
 import EspHomeIntegrationForm from "../components/EspHomeIntegrationForm";
+import WledIntegrationForm from "../components/WledIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -53,6 +54,7 @@ const settings: IntegrationSettings = {
   shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
   tasmota: { enabled: false, poll_seconds: 10, timeout_seconds: 8, devices: [] },
   esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
+  wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -77,13 +79,14 @@ describe("native integration onboarding", () => {
       { id: "shelly", name: "Shelly", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "tasmota", name: "Tasmota", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "esphome", name: "ESPHome Native API", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "wled", name: "WLED JSON API", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 8 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 9 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -155,6 +158,25 @@ describe("native integration onboarding", () => {
       reconnect_seconds: 5,
       connect_timeout_seconds: 10,
       devices: [{ id: "esphome-1", name: "Laundry air", host: "laundry-air.local", port: 6053, encryption_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }],
+    }));
+  });
+
+  it("adds a live local WLED controller", async () => {
+    renderWithQuery(<WledIntegrationForm settings={settings.wled} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct WLED controllers" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add controller" }));
+    await userEvent.clear(screen.getByLabelText("WLED 1 name"));
+    await userEvent.type(screen.getByLabelText("WLED 1 name"), "TV backlight");
+    await userEvent.clear(screen.getByLabelText("WLED 1 URL"));
+    await userEvent.type(screen.getByLabelText("WLED 1 URL"), "http://wled-tv.local");
+    await userEvent.click(screen.getByRole("button", { name: "Save WLED setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "wled",
+      enabled: true,
+      poll_seconds: 30,
+      reconnect_seconds: 5,
+      timeout_seconds: 8,
+      devices: [{ id: "wled-1", name: "TV backlight", base_url: "http://wled-tv.local", verify_tls: true }],
     }));
   });
 

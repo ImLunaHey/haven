@@ -147,6 +147,37 @@ pub struct EspHomeDeviceSettingsInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
+pub struct WledDeviceSettings {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct WledIntegrationSettings {
+    pub enabled: bool,
+    #[ts(type = "number")]
+    pub poll_seconds: u64,
+    #[ts(type = "number")]
+    pub reconnect_seconds: u64,
+    #[ts(type = "number")]
+    pub timeout_seconds: u64,
+    pub devices: Vec<WledDeviceSettings>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct WledDeviceSettingsInput {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
     pub zigbee: ZigbeeIntegrationSettings,
@@ -157,6 +188,7 @@ pub struct IntegrationSettings {
     pub shelly: ShellyIntegrationSettings,
     pub tasmota: TasmotaIntegrationSettings,
     pub esphome: EspHomeIntegrationSettings,
+    pub wled: WledIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -215,5 +247,15 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         connect_timeout_seconds: u64,
         devices: Vec<EspHomeDeviceSettingsInput>,
+    },
+    Wled {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        reconnect_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        devices: Vec<WledDeviceSettingsInput>,
     },
 }

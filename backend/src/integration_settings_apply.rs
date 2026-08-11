@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
-    UpdateIntegrationSettingsInput, config, integration_settings_snapshot,
+    UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_snapshot,
 };
 
 #[rustfmt::skip]
@@ -68,6 +68,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
                 devices,
             );
         }
+        UpdateIntegrationSettingsInput::Wled { enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices } => {
+            apply_wled(&mut config.wled, enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices);
+        }
     }
 }
 
@@ -113,6 +116,29 @@ fn apply_esphome(
             name: device.name.trim().into(),
             host: device.host.trim().into(),
             port: device.port,
+        })
+        .collect();
+}
+
+fn apply_wled(
+    config: &mut config::WledConfig,
+    enabled: bool,
+    poll_seconds: u64,
+    reconnect_seconds: u64,
+    timeout_seconds: u64,
+    devices: Vec<WledDeviceSettingsInput>,
+) {
+    config.enabled = enabled;
+    config.poll_seconds = poll_seconds;
+    config.reconnect_seconds = reconnect_seconds;
+    config.timeout_seconds = timeout_seconds;
+    config.devices = devices
+        .into_iter()
+        .map(|device| config::WledDeviceConfig {
+            id: device.id.trim().into(),
+            name: device.name.trim().into(),
+            base_url: device.base_url.trim().trim_end_matches('/').into(),
+            verify_tls: device.verify_tls,
         })
         .collect();
 }
@@ -343,5 +369,25 @@ mod tests {
         );
         assert_eq!(config.devices[0].encryption_key, "secret-key");
         assert_eq!(config.devices[0].host, "laundry-air.local");
+    }
+
+    #[test]
+    fn wled_update_normalises_root_urls() {
+        let mut config = config::WledConfig::default();
+        apply_wled(
+            &mut config,
+            true,
+            30,
+            5,
+            8,
+            vec![WledDeviceSettingsInput {
+                id: " tv ".into(),
+                name: " TV backlight ".into(),
+                base_url: "http://wled-tv.local/".into(),
+                verify_tls: true,
+            }],
+        );
+        assert_eq!(config.devices[0].id, "tv");
+        assert_eq!(config.devices[0].base_url, "http://wled-tv.local");
     }
 }

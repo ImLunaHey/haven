@@ -42,6 +42,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         shelly: shelly_snapshot(&config.shelly),
         tasmota: tasmota_snapshot(&config.tasmota),
         esphome: esphome_snapshot(&config.esphome),
+        wled: wled_snapshot(&config.wled),
     }
 }
 
@@ -98,6 +99,25 @@ fn esphome_snapshot(config: &config::EspHomeConfig) -> EspHomeIntegrationSetting
                 host: device.host.clone(),
                 port: device.port,
                 encryption_key_configured: !device.encryption_key.is_empty(),
+            })
+            .collect(),
+    }
+}
+
+fn wled_snapshot(config: &config::WledConfig) -> WledIntegrationSettings {
+    WledIntegrationSettings {
+        enabled: config.enabled,
+        poll_seconds: config.poll_seconds,
+        reconnect_seconds: config.reconnect_seconds,
+        timeout_seconds: config.timeout_seconds,
+        devices: config
+            .devices
+            .iter()
+            .map(|device| WledDeviceSettings {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                base_url: device.base_url.clone(),
+                verify_tls: device.verify_tls,
             })
             .collect(),
     }

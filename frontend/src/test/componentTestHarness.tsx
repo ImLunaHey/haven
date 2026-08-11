@@ -479,6 +479,7 @@ beforeEach(() => {
     shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
     tasmota: { enabled: false, poll_seconds: 10, timeout_seconds: 8, devices: [] },
     esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
+    wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
   });
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,
