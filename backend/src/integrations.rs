@@ -21,6 +21,7 @@ pub mod tasmota;
 pub mod unifi;
 pub mod unifi_protect;
 mod units;
+pub mod upnp;
 pub mod wake_on_lan;
 pub mod wiz;
 pub mod wled;

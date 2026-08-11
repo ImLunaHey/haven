@@ -22,6 +22,7 @@ mod shelly;
 mod system_monitor;
 mod tasmota;
 mod unifi;
+mod upnp;
 mod wake_on_lan;
 mod weather;
 mod wiz;
@@ -48,6 +49,7 @@ pub use shelly::*;
 pub use system_monitor::*;
 pub use tasmota::*;
 pub use unifi::*;
+pub use upnp::*;
 pub use wake_on_lan::*;
 pub use weather::*;
 pub use wiz::*;
@@ -84,6 +86,7 @@ pub struct Config {
     pub hue: HueConfig,
     pub wiz: WizConfig,
     pub lifx: LifxConfig,
+    pub upnp: UpnpConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -268,6 +271,7 @@ impl Config {
         hue::validate(&self.hue, path)?;
         wiz::validate(&self.wiz, path)?;
         lifx::validate(&self.lifx, path)?;
+        upnp::validate(&self.upnp, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()

@@ -17,6 +17,7 @@ import WledIntegrationForm from "../components/WledIntegrationForm";
 import HueIntegrationForm from "../components/HueIntegrationForm";
 import WizIntegrationForm from "../components/WizIntegrationForm";
 import LifxIntegrationForm from "../components/LifxIntegrationForm";
+import UpnpIntegrationForm from "../components/UpnpIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -62,6 +63,7 @@ const settings: IntegrationSettings = {
   hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
   wiz: { enabled: false, poll_seconds: 5, timeout_seconds: 3, devices: [] },
   lifx: { enabled: false, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
+  upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -91,13 +93,14 @@ describe("native integration onboarding", () => {
       { id: "hue", name: "Philips Hue Bridge", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "wiz", name: "WiZ Local UDP", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "lifx", name: "LIFX LAN", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "upnp", name: "UPnP / IGD", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 12 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 13 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -271,6 +274,17 @@ describe("native integration onboarding", () => {
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
       integration: "lifx", enabled: true, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300,
       devices: [{ id: "lifx-1", name: "Desk glow", host: "10.0.0.61", port: 56_700, target: "d0:73:d5:12:34:56" }],
+    }));
+  });
+
+  it("enables automatic bounded UPnP gateway discovery", async () => {
+    renderWithQuery(<UpnpIntegrationForm settings={settings.upnp} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Automatic UPnP discovery" }));
+    await userEvent.clear(screen.getByLabelText("UPnP rescan interval"));
+    await userEvent.type(screen.getByLabelText("UPnP rescan interval"), "120");
+    await userEvent.click(screen.getByRole("button", { name: "Save UPnP setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "upnp", enabled: true, scan_seconds: 120, search_seconds: 3, timeout_seconds: 5,
     }));
   });
 });

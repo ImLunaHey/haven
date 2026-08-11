@@ -19,6 +19,7 @@ pub(crate) async fn integration_controllers(
     let wiz_devices = config.wiz.devices.len();
     let lifx_enabled = config.lifx.enabled;
     let lifx_devices = config.lifx.devices.len();
+    let upnp_enabled = config.upnp.enabled;
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -32,6 +33,7 @@ pub(crate) async fn integration_controllers(
     let hue_status = s.hue_status.read().await.clone();
     let wiz_status = s.wiz_status.read().await.clone();
     let lifx_status = s.lifx_status.read().await.clone();
+    let upnp_status = s.upnp_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -128,6 +130,13 @@ pub(crate) async fn integration_controllers(
             enabled: lifx_enabled,
             status: lifx_status,
             detail: format!("{lifx_devices} native LIFX light(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "upnp".into(),
+            name: "UPnP / IGD".into(),
+            enabled: upnp_enabled,
+            status: upnp_status,
+            detail: "Automatic local standards discovery and gateway telemetry.".into(),
         },
     ])
 }

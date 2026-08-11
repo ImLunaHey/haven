@@ -1,0 +1,214 @@
+use crate::{
+    config::UpnpConfig,
+    domain::{CapabilityKind, CapabilityValue},
+    integrations::ObservedCapability,
+};
+use anyhow::Result;
+use std::collections::HashMap;
+
+mod description;
+mod http;
+mod soap;
+mod ssdp;
+
+pub use description::{Service, UpnpDevice};
+
+pub async fn discover(config: &UpnpConfig) -> Result<Vec<UpnpDevice>> {
+    let responses = ssdp::search(config.search_seconds).await?;
+    let client = http::client(config.timeout_seconds)?;
+    let mut devices = HashMap::new();
+    for response in responses.into_iter().take(64) {
+        match description::fetch(&client, &response.location, response.source).await {
+            Ok(device) => {
+                devices.entry(device.udn.clone()).or_insert(device);
+            }
+            Err(error) => {
+                tracing::debug!(location = %response.location, %error, "UPnP description rejected")
+            }
+        }
+    }
+    Ok(devices.into_values().collect())
+}
+
+pub fn client(config: &UpnpConfig) -> Result<reqwest::Client> {
+    http::client(config.timeout_seconds)
+}
+
+pub async fn observe(client: &reqwest::Client, device: &UpnpDevice) -> Vec<ObservedCapability> {
+    let mut observations = vec![observation(
+        "Available",
+        CapabilityKind::Connectivity,
+        CapabilityValue::Boolean(true),
+        None,
+    )];
+    if !device.device_type.is_empty() {
+        observations.push(observation(
+            "Device type",
+            CapabilityKind::Text,
+            CapabilityValue::Text(device.device_type.clone()),
+            None,
+        ));
+    }
+    if let Some(service) = device.connection_service() {
+        add_connection_observations(client, service, &mut observations).await;
+    }
+    if let Some(service) = device.common_interface_service() {
+        add_interface_observations(client, service, &mut observations).await;
+    }
+    observations
+}
+
+async fn add_connection_observations(
+    client: &reqwest::Client,
+    service: &Service,
+    output: &mut Vec<ObservedCapability>,
+) {
+    if let Ok(values) = soap::action(client, service, "GetStatusInfo", &[]).await {
+        if let Some(status) = values.get("NewConnectionStatus") {
+            output.push(observation(
+                "WAN status",
+                CapabilityKind::Connectivity,
+                CapabilityValue::Boolean(status.eq_ignore_ascii_case("connected")),
+                None,
+            ));
+        }
+        push_number(
+            output,
+            &values,
+            "NewUptime",
+            "WAN uptime",
+            CapabilityKind::Uptime,
+            "s",
+        );
+    }
+    if let Ok(values) = soap::action(client, service, "GetExternalIPAddress", &[]).await
+        && let Some(address) = values.get("NewExternalIPAddress")
+        && !address.is_empty()
+    {
+        output.push(observation(
+            "External address",
+            CapabilityKind::Text,
+            CapabilityValue::Text(address.clone()),
+            None,
+        ));
+    }
+}
+
+async fn add_interface_observations(
+    client: &reqwest::Client,
+    service: &Service,
+    output: &mut Vec<ObservedCapability>,
+) {
+    if let Ok(values) = soap::action(client, service, "GetCommonLinkProperties", &[]).await {
+        push_number(
+            output,
+            &values,
+            "NewLayer1UpstreamMaxBitRate",
+            "Maximum upload rate",
+            CapabilityKind::DataRate,
+            "bit/s",
+        );
+        push_number(
+            output,
+            &values,
+            "NewLayer1DownstreamMaxBitRate",
+            "Maximum download rate",
+            CapabilityKind::DataRate,
+            "bit/s",
+        );
+        if let Some(access) = values.get("NewWANAccessType") {
+            output.push(observation(
+                "WAN access",
+                CapabilityKind::Text,
+                CapabilityValue::Text(access.clone()),
+                None,
+            ));
+        }
+    }
+    for (action, field, name, kind, unit) in [
+        (
+            "GetTotalBytesSent",
+            "NewTotalBytesSent",
+            "Bytes sent",
+            CapabilityKind::DataSize,
+            "B",
+        ),
+        (
+            "GetTotalBytesReceived",
+            "NewTotalBytesReceived",
+            "Bytes received",
+            CapabilityKind::DataSize,
+            "B",
+        ),
+        (
+            "GetTotalPacketsSent",
+            "NewTotalPacketsSent",
+            "Packets sent",
+            CapabilityKind::Count,
+            "packets",
+        ),
+        (
+            "GetTotalPacketsReceived",
+            "NewTotalPacketsReceived",
+            "Packets received",
+            CapabilityKind::Count,
+            "packets",
+        ),
+    ] {
+        if let Ok(values) = soap::action(client, service, action, &[]).await {
+            push_number(output, &values, field, name, kind, unit);
+        }
+    }
+}
+
+fn push_number(
+    output: &mut Vec<ObservedCapability>,
+    values: &HashMap<String, String>,
+    field: &str,
+    name: &str,
+    kind: CapabilityKind,
+    unit: &str,
+) {
+    if let Some(value) = values
+        .get(field)
+        .and_then(|value| value.parse::<f64>().ok())
+        && value.is_finite()
+    {
+        output.push(observation(
+            name,
+            kind,
+            CapabilityValue::Number(value),
+            Some(unit),
+        ));
+    }
+}
+
+fn observation(
+    name: &str,
+    kind: CapabilityKind,
+    value: CapabilityValue,
+    unit: Option<&str>,
+) -> ObservedCapability {
+    ObservedCapability {
+        name: Some(name.into()),
+        kind,
+        value,
+        unit: unit.map(str::to_owned),
+        writable: false,
+        options: Vec::new(),
+    }
+}
+
+pub fn address(udn: &str) -> String {
+    format!("upnp:{}", udn.trim().trim_start_matches("uuid:"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalises_uuid_addresses() {
+        assert_eq!(address("uuid:gateway-1"), "upnp:gateway-1");
+    }
+}

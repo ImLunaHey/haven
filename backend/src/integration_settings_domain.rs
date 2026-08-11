@@ -1,4 +1,4 @@
-use crate::{LifxDeviceSettingsInput, LifxIntegrationSettings};
+use crate::{LifxDeviceSettingsInput, LifxIntegrationSettings, UpnpIntegrationSettings};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -273,6 +273,7 @@ pub struct IntegrationSettings {
     pub hue: HueIntegrationSettings,
     pub wiz: WizIntegrationSettings,
     pub lifx: LifxIntegrationSettings,
+    pub upnp: UpnpIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -368,5 +369,14 @@ pub enum UpdateIntegrationSettingsInput {
         timeout_seconds: u64,
         transition_ms: u32,
         devices: Vec<LifxDeviceSettingsInput>,
+    },
+    Upnp {
+        enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
     },
 }

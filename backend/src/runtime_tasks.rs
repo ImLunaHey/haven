@@ -31,6 +31,7 @@ use crate::{
     system_monitor_runtime::system_monitor_adapter,
     tasmota_runtime::tasmota_adapter,
     unifi_runtime::unifi_adapter,
+    upnp_runtime::upnp_adapter,
     virtual_runtime::virtual_device_engine,
     weather_runtime::{moon_adapter, open_meteo_adapter},
     wiz_runtime::wiz_adapter,
@@ -142,4 +143,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(hue_adapter(state.clone()));
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));
+    tokio::spawn(upnp_adapter(state.clone()));
 }

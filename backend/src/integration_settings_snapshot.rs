@@ -46,6 +46,12 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         hue: hue_snapshot(&config.hue),
         wiz: wiz_snapshot(&config.wiz),
         lifx: lifx_snapshot(&config.lifx),
+        upnp: UpnpIntegrationSettings {
+            enabled: config.upnp.enabled,
+            scan_seconds: config.upnp.scan_seconds,
+            search_seconds: config.upnp.search_seconds,
+            timeout_seconds: config.upnp.timeout_seconds,
+        },
     }
 }
 

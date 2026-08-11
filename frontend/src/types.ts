@@ -115,6 +115,7 @@ export type { WizIntegrationSettings } from "../../shared/generated/WizIntegrati
 export type { WizDeviceSettings } from "../../shared/generated/WizDeviceSettings";
 export type { LifxIntegrationSettings } from "../../shared/generated/LifxIntegrationSettings";
 export type { LifxDeviceSettings } from "../../shared/generated/LifxDeviceSettings";
+export type { UpnpIntegrationSettings } from "../../shared/generated/UpnpIntegrationSettings";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

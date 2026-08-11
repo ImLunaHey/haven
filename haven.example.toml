@@ -1,6 +1,15 @@
 [server]
 bind = "0.0.0.0:8080"
 
+# Standards-based local discovery and Internet Gateway Device monitoring.
+# Haven sends bounded SSDP searches, reads device descriptions, and polls the
+# standard WAN status, public address, link-rate and traffic-counter actions.
+[upnp]
+enabled = false
+scan_seconds = 300
+search_seconds = 3
+timeout_seconds = 5
+
 [auth]
 # Authentication is opt-in for local development. Enable it before exposing
 # Haven to a shared LAN or tailnet, then add at least one owner below.
