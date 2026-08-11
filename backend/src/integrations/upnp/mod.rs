@@ -68,6 +68,15 @@ pub fn client(config: &UpnpConfig) -> Result<reqwest::Client> {
     http::client(config.timeout_seconds)
 }
 
+pub(crate) async fn soap_action(
+    client: &reqwest::Client,
+    service: &Service,
+    action: &str,
+    arguments: &[(&str, &str)],
+) -> Result<HashMap<String, String>> {
+    soap::action(client, service, action, arguments).await
+}
+
 pub async fn observe(client: &reqwest::Client, device: &UpnpDevice) -> Vec<ObservedCapability> {
     let mut observations = vec![observation(
         "Available",

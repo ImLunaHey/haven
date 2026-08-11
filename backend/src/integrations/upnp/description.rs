@@ -22,6 +22,10 @@ pub struct UpnpDevice {
 }
 
 impl UpnpDevice {
+    pub fn service(&self, name: &str) -> Option<&Service> {
+        service_matching(&self.services, &[name])
+    }
+
     pub fn connection_service(&self) -> Option<&Service> {
         service_matching(&self.services, &["WANIPConnection", "WANPPPConnection"])
     }
@@ -220,6 +224,7 @@ mod tests {
             "http://10.0.0.1:5000/ctl/ip"
         );
         assert!(device.common_interface_service().is_some());
+        assert!(device.service("WANIPConnection").is_some());
         assert_eq!(
             device
                 .connection_service()
