@@ -8,9 +8,11 @@ mod client;
 mod color;
 mod commands;
 mod discovery;
+mod push;
 mod state;
 
 pub use client::WizClient;
+pub use push::{PushListener, PushUpdate};
 pub use state::ComponentBatch;
 
 pub async fn discover(config: &WizConfig) -> Result<Vec<WizDeviceConfig>> {
@@ -22,21 +24,29 @@ pub struct Observation {
     pub version: Option<String>,
     pub batch: ComponentBatch,
     pub pilot: serde_json::Value,
+    pub system: Option<serde_json::Value>,
 }
 
 pub async fn observe(client: &WizClient, device: &WizDeviceConfig) -> Result<Observation> {
-    let pilot = client.get_pilot().await?;
+    let (pilot, system) = tokio::join!(client.get_pilot(), client.get_system_config());
+    let pilot = pilot?;
+    let system = system.ok();
     Ok(Observation {
-        model: pilot
-            .get("moduleName")
+        model: system
+            .as_ref()
+            .and_then(|value| value.get("moduleName"))
+            .or_else(|| pilot.get("moduleName"))
             .and_then(serde_json::Value::as_str)
             .map(str::to_owned),
-        version: pilot
-            .get("fwVersion")
+        version: system
+            .as_ref()
+            .and_then(|value| value.get("fwVersion"))
+            .or_else(|| pilot.get("fwVersion"))
             .and_then(serde_json::Value::as_str)
             .map(str::to_owned),
-        batch: state::map(&device.id, &device.name, &pilot),
+        batch: state::map(&device.id, &device.name, &pilot, system.as_ref()),
         pilot,
+        system,
     })
 }
 
@@ -45,9 +55,18 @@ pub async fn command(
     kind: &CapabilityKind,
     value: &CapabilityValue,
 ) -> Result<()> {
-    let pilot = client.get_pilot().await?;
-    let payload = commands::encode(&pilot, kind, value)?;
+    let (pilot, system) = tokio::join!(client.get_pilot(), client.get_system_config());
+    let pilot = pilot?;
+    let payload = commands::encode(&pilot, system.ok().as_ref(), kind, value)?;
     client.set_pilot(payload).await
+}
+
+pub fn map_state(
+    device: &WizDeviceConfig,
+    pilot: &serde_json::Value,
+    system: Option<&serde_json::Value>,
+) -> ComponentBatch {
+    state::map(&device.id, &device.name, pilot, system)
 }
 
 pub fn address(id: &str) -> String {

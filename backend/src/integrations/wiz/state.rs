@@ -12,33 +12,145 @@ pub struct ComponentBatch {
     pub observations: Vec<ObservedCapability>,
 }
 
-pub(super) fn map(id: &str, name: &str, pilot: &Value) -> ComponentBatch {
-    let mut observations = vec![
-        observation(
+pub(super) fn map(id: &str, name: &str, pilot: &Value, system: Option<&Value>) -> ComponentBatch {
+    let mut observations = Vec::new();
+    if let Some(state) = pilot.get("state").and_then(Value::as_bool) {
+        observations.push(observation(
             "Power",
             CapabilityKind::Switch,
-            CapabilityValue::Boolean(pilot.get("state").and_then(Value::as_bool).unwrap_or(false)),
+            CapabilityValue::Boolean(state),
             None,
             true,
             vec![],
-        ),
-        observation(
+        ));
+    }
+    if let Some(brightness) = pilot.get("dimming").and_then(Value::as_f64) {
+        observations.push(observation(
             "Brightness",
             CapabilityKind::Brightness,
-            CapabilityValue::Number(pilot.get("dimming").and_then(Value::as_f64).unwrap_or(0.0)),
+            CapabilityValue::Number(brightness),
             Some("%"),
             true,
             vec![],
-        ),
-    ];
+        ));
+    }
     add_temperature(pilot, &mut observations);
     add_color(pilot, &mut observations);
     add_scene(pilot, &mut observations);
+    add_power(pilot, &mut observations);
+    add_fan(pilot, system, &mut observations);
+    add_remote_event(pilot, &mut observations);
     add_signal(pilot, &mut observations);
     ComponentBatch {
         address: address(id),
         name: name.into(),
         observations,
+    }
+}
+
+fn add_power(pilot: &Value, observations: &mut Vec<ObservedCapability>) {
+    if let Some(milliwatts) = pilot.get("pc").and_then(Value::as_f64) {
+        observations.push(observation(
+            "Power use",
+            CapabilityKind::Power,
+            CapabilityValue::Number(milliwatts / 1_000.0),
+            Some("W"),
+            false,
+            vec![],
+        ));
+    }
+}
+
+fn add_fan(pilot: &Value, system: Option<&Value>, observations: &mut Vec<ObservedCapability>) {
+    if let Some(state) = pilot.get("fanState").and_then(Value::as_i64) {
+        observations.push(observation(
+            "Fan",
+            CapabilityKind::Fan,
+            CapabilityValue::Boolean(state > 0),
+            None,
+            true,
+            vec![],
+        ));
+    }
+    if let Some(speed) = pilot.get("fanSpeed").and_then(Value::as_f64) {
+        let range = fan_speed_range(system).unwrap_or(6.0);
+        observations.push(observation(
+            "Fan speed",
+            CapabilityKind::FanPercentage,
+            CapabilityValue::Number((speed / range * 100.0).clamp(0.0, 100.0)),
+            Some("%"),
+            true,
+            vec![],
+        ));
+    }
+    if let Some(mode) = pilot.get("fanMode").and_then(Value::as_i64) {
+        observations.push(observation(
+            "Fan mode",
+            CapabilityKind::FanPresetMode,
+            CapabilityValue::Text(if mode == 2 { "Breeze" } else { "Normal" }.into()),
+            None,
+            true,
+            vec!["Normal".into(), "Breeze".into()],
+        ));
+    }
+    if let Some(reverse) = pilot.get("fanRevrs").and_then(Value::as_i64) {
+        observations.push(observation(
+            "Fan direction",
+            CapabilityKind::FanDirection,
+            CapabilityValue::Text(if reverse == 1 { "Reverse" } else { "Forward" }.into()),
+            None,
+            true,
+            vec!["Forward".into(), "Reverse".into()],
+        ));
+    }
+}
+
+pub(super) fn fan_speed_range(system: Option<&Value>) -> Option<f64> {
+    system?
+        .get("fanSpeed")
+        .and_then(Value::as_f64)
+        .filter(|range| *range >= 1.0)
+}
+
+fn add_remote_event(pilot: &Value, observations: &mut Vec<ObservedCapability>) {
+    let Some(source) = pilot.get("src").and_then(Value::as_str) else {
+        return;
+    };
+    if source == "pir" {
+        if let Some(occupied) = pilot.get("state").and_then(Value::as_bool) {
+            observations.push(observation(
+                "Occupancy",
+                CapabilityKind::Occupancy,
+                CapabilityValue::Boolean(occupied),
+                None,
+                false,
+                vec![],
+            ));
+        }
+    } else if let Some(action) = remote_action(source) {
+        observations.push(observation(
+            "Remote action",
+            CapabilityKind::ButtonEvent,
+            CapabilityValue::Text(action.into()),
+            None,
+            false,
+            vec![],
+        ));
+    }
+}
+
+fn remote_action(source: &str) -> Option<&'static str> {
+    match source {
+        "wfa1" => Some("On"),
+        "wfa2" => Some("Off"),
+        "wfa3" => Some("Night"),
+        "wfa8" => Some("Brightness down"),
+        "wfa9" => Some("Brightness up"),
+        "wfa16" => Some("Scene 1"),
+        "wfa17" => Some("Scene 2"),
+        "wfa18" => Some("Scene 3"),
+        "wfa19" => Some("Scene 4"),
+        _ => None,
     }
 }
 
@@ -190,6 +302,7 @@ mod tests {
             "floor",
             "Floor lamp",
             &serde_json::json!({"state":true,"dimming":60,"temp":4000,"r":255,"g":0,"b":0,"sceneId":18,"rssi":-55}),
+            None,
         );
         assert!(
             batch
@@ -203,6 +316,43 @@ mod tests {
                 .iter()
                 .any(|value| value.kind == CapabilityKind::Effect
                     && value.value == CapabilityValue::Text("TV Time".into()))
+        );
+    }
+
+    #[test]
+    fn maps_plugs_fans_power_and_remote_events_without_fake_brightness() {
+        let batch = map(
+            "fan",
+            "Ceiling fan",
+            &serde_json::json!({"state":true,"pc":4250,"fanState":1,"fanSpeed":3,"fanMode":2,"fanRevrs":1,"src":"wfa9"}),
+            Some(&serde_json::json!({"fanSpeed":6})),
+        );
+        assert!(
+            !batch
+                .observations
+                .iter()
+                .any(|value| value.kind == CapabilityKind::Brightness)
+        );
+        assert!(
+            batch
+                .observations
+                .iter()
+                .any(|value| value.kind == CapabilityKind::Power
+                    && value.value == CapabilityValue::Number(4.25))
+        );
+        assert!(
+            batch
+                .observations
+                .iter()
+                .any(|value| value.kind == CapabilityKind::FanPercentage
+                    && value.value == CapabilityValue::Number(50.0))
+        );
+        assert!(
+            batch
+                .observations
+                .iter()
+                .any(|value| value.kind == CapabilityKind::ButtonEvent
+                    && value.value == CapabilityValue::Text("Brightness up".into()))
         );
     }
 }

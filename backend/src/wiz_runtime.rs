@@ -4,6 +4,7 @@ use crate::{
     integration_ingest::{ingest_availability, ingest_observations_with_metadata},
     integrations::wiz,
 };
+use serde_json::Value;
 use std::{
     collections::{HashMap, HashSet},
     time::Instant,
@@ -16,6 +17,10 @@ pub(crate) async fn wiz_adapter(state: AppState) {
     let mut discovered = Vec::new();
     let mut last_poll = None;
     let mut last_scan = None;
+    let mut push = None;
+    let mut last_push_attempt = None;
+    let mut last_registration = None;
+    let mut systems = HashMap::<String, Value>::new();
     loop {
         let config = state.config.load().wiz.clone();
         if previous.as_ref() != Some(&config) {
@@ -23,6 +28,10 @@ pub(crate) async fn wiz_adapter(state: AppState) {
             previous = Some(config.clone());
             last_poll = None;
             last_scan = None;
+            push = None;
+            last_push_attempt = None;
+            last_registration = None;
+            systems.clear();
         }
         if !config.enabled {
             *state.wiz_status.write().await = "disabled".into();
@@ -42,12 +51,46 @@ pub(crate) async fn wiz_adapter(state: AppState) {
             }
             let devices = merged_devices(&config.devices, &discovered);
             reconcile_active_devices(&state, &devices, &mut addresses).await;
+            if !devices.is_empty()
+                && push.is_none()
+                && last_push_attempt
+                    .is_none_or(|last: Instant| last.elapsed() >= Duration::from_secs(60))
+            {
+                last_push_attempt = Some(Instant::now());
+                match wiz::PushListener::bind().await {
+                    Ok(listener) => push = Some(listener),
+                    Err(error) => {
+                        tracing::warn!(%error, "WiZ push listener unavailable; polling remains active")
+                    }
+                }
+            }
+            if let Some(listener) = push.as_mut()
+                && last_registration
+                    .is_none_or(|last: Instant| last.elapsed() >= Duration::from_secs(20))
+            {
+                last_registration = Some(Instant::now());
+                if let Err(error) = listener.register(&devices).await {
+                    tracing::warn!(%error, "WiZ push registration failed; polling remains active");
+                }
+            }
             if last_poll.is_none_or(|last: Instant| {
                 last.elapsed() >= Duration::from_secs(config.poll_seconds)
             }) {
                 last_poll = Some(Instant::now());
-                let failures = poll_all(&state, &config, &devices, &mut addresses).await;
+                let failures =
+                    poll_all(&state, &config, &devices, &mut addresses, &mut systems).await;
                 *state.wiz_status.write().await = poll_status(failures, devices.len()).into();
+            }
+            if let Some(listener) = push.as_ref() {
+                match listener.receive(Duration::from_secs(1)).await {
+                    Ok(Some(update)) => {
+                        ingest_push(&state, &devices, &systems, update).await;
+                        *state.wiz_status.write().await = "connected".into();
+                    }
+                    Ok(None) => {}
+                    Err(error) => tracing::warn!(%error, "WiZ push receive failed"),
+                }
+                continue;
             }
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -59,6 +102,7 @@ async fn poll_all(
     config: &WizConfig,
     devices: &[crate::config::WizDeviceConfig],
     addresses: &mut HashMap<String, String>,
+    systems: &mut HashMap<String, Value>,
 ) -> usize {
     let mut failures = 0;
     for device in devices {
@@ -68,6 +112,9 @@ async fn poll_all(
         };
         match result {
             Ok(observation) => {
+                if let Some(system) = observation.system {
+                    systems.insert(device.id.clone(), system);
+                }
                 ingest_observations_with_metadata(
                     state,
                     &observation.batch.address,
@@ -91,6 +138,33 @@ async fn poll_all(
         }
     }
     failures
+}
+
+async fn ingest_push(
+    state: &AppState,
+    devices: &[crate::config::WizDeviceConfig],
+    systems: &HashMap<String, Value>,
+    update: wiz::PushUpdate,
+) {
+    let Some(device) = devices.iter().find(|device| device.id == update.device_id) else {
+        return;
+    };
+    let batch = wiz::map_state(device, &update.state, systems.get(&device.id));
+    ingest_observations_with_metadata(
+        state,
+        &batch.address,
+        &batch.name,
+        "wiz",
+        update
+            .state
+            .get("rssi")
+            .and_then(Value::as_i64)
+            .and_then(|value| i16::try_from(value).ok()),
+        Some("WiZ".into()),
+        None,
+        batch.observations,
+    )
+    .await;
 }
 
 fn merged_devices(

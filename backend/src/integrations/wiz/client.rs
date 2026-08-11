@@ -29,6 +29,16 @@ impl WizClient {
             .context("WiZ getPilot response omitted result")
     }
 
+    pub async fn get_system_config(&self) -> Result<Value> {
+        let response = self
+            .request(json!({"method":"getSystemConfig","params":{}}))
+            .await?;
+        response
+            .get("result")
+            .cloned()
+            .context("WiZ getSystemConfig response omitted result")
+    }
+
     pub async fn set_pilot(&self, params: Value) -> Result<()> {
         let response = self
             .request(json!({"method":"setPilot","params":params}))
@@ -87,6 +97,36 @@ mod tests {
             .await
             .expect("pilot");
         assert_eq!(pilot["state"], true);
+        task.await.expect("server");
+    }
+
+    #[tokio::test]
+    async fn requests_typed_system_metadata() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.expect("server");
+        let endpoint = server.local_addr().expect("address");
+        let task = tokio::spawn(async move {
+            let mut request = [0_u8; 1024];
+            let (size, peer) = server.recv_from(&mut request).await.expect("receive");
+            assert!(String::from_utf8_lossy(&request[..size]).contains("getSystemConfig"));
+            server
+                .send_to(
+                    br#"{"result":{"moduleName":"ESP20_SHRGB_31","fwVersion":"1.32.0"}}"#,
+                    peer,
+                )
+                .await
+                .expect("respond");
+        });
+        let device = WizDeviceConfig {
+            host: endpoint.ip().to_string(),
+            port: endpoint.port(),
+            ..WizDeviceConfig::default()
+        };
+        let system = WizClient::new(&device, &WizConfig::default())
+            .expect("client")
+            .get_system_config()
+            .await
+            .expect("system");
+        assert_eq!(system["moduleName"], "ESP20_SHRGB_31");
         task.await.expect("server");
     }
 }
