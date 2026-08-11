@@ -113,6 +113,7 @@ export type { HueIntegrationSettings } from "../../shared/generated/HueIntegrati
 export type { HueBridgeSettings } from "../../shared/generated/HueBridgeSettings";
 export type { HueRegistrationInput } from "../../shared/generated/HueRegistrationInput";
 export type { HueRegistrationResult } from "../../shared/generated/HueRegistrationResult";
+export type { HueBridgeCandidate } from "../../shared/generated/HueBridgeCandidate";
 export type { WizIntegrationSettings } from "../../shared/generated/WizIntegrationSettings";
 export type { WizDeviceSettings } from "../../shared/generated/WizDeviceSettings";
 export type { LifxIntegrationSettings } from "../../shared/generated/LifxIntegrationSettings";

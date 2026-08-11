@@ -66,6 +66,7 @@ import type {
   RestoreZWaveNetworkInput,
   HueRegistrationInput,
   HueRegistrationResult,
+  HueBridgeCandidate,
   DlnaServer,
   DlnaBrowseResult,
   RadioStation,
@@ -197,6 +198,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  discoverHueBridges: () => request<HueBridgeCandidate[]>("/api/integrations/hue/discover"),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
   commissionMatterDevice: (input: MatterCommissionInput) =>

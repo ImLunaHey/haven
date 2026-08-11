@@ -2,6 +2,7 @@ import { Check, KeyRound, Lightbulb, Link, LoaderCircle, Plus, RadioTower, Trash
 import { useState, type FormEvent } from "react";
 import { useRegisterHueBridge } from "../queries/useRegisterHueBridge";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
+import { useHueBridgeDiscoveryQuery } from "../queries/useHueBridgeDiscoveryQuery";
 import type { IntegrationSettings } from "../types";
 
 type BridgeDraft = IntegrationSettings["hue"]["bridges"][number] & { app_key: string; client_key: string };
@@ -9,6 +10,7 @@ type BridgeDraft = IntegrationSettings["hue"]["bridges"][number] & { app_key: st
 export default function HueIntegrationForm({ settings, onCancel, onSaved }: { settings: IntegrationSettings["hue"]; onCancel: () => void; onSaved: () => void }) {
   const update = useUpdateIntegrationSettings();
   const register = useRegisterHueBridge();
+  const discovery = useHueBridgeDiscoveryQuery();
   const [enabled, setEnabled] = useState(settings.enabled);
   const [bridges, setBridges] = useState<BridgeDraft[]>(settings.bridges.map((bridge) => ({ ...bridge, app_key: "", client_key: "" })));
   const [pollSeconds, setPollSeconds] = useState(settings.poll_seconds);
@@ -18,6 +20,9 @@ export default function HueIntegrationForm({ settings, onCancel, onSaved }: { se
   const add = () => {
     const number = bridges.length + 1;
     setBridges((current) => [...current, { id: `hue-${number}`, name: `Hue bridge ${number}`, base_url: "https://", app_key: "", client_key: "", app_key_configured: false, client_key_configured: false, verify_tls: false }]);
+  };
+  const addCandidate = (candidate: NonNullable<typeof discovery.data>[number]) => {
+    setBridges((current) => current.some((bridge) => bridge.id === candidate.id) ? current : [...current, { id: candidate.id, name: candidate.name, base_url: candidate.base_url, app_key: "", client_key: "", app_key_configured: false, client_key_configured: false, verify_tls: false }]);
   };
   const connect = async (index: number) => {
     const bridge = bridges[index];
@@ -39,6 +44,7 @@ export default function HueIntegrationForm({ settings, onCancel, onSaved }: { se
     </label>
 
     <div className="rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4"><div className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Link className="size-3.5" /></span><div><b className="block text-[11px]">Link-button registration</b><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">Add the bridge address, press the round button on top of the physical bridge, then select Connect. Haven stores the generated keys only in your local config.</p></div></div></div>
+    <section className="rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4"><div className="flex items-center gap-3"><RadioTower className={`size-4 text-[var(--accent)] ${discovery.isFetching ? "animate-pulse" : ""}`} /><div className="min-w-0 flex-1"><b className="block text-[11px]">Nearby bridges</b><small className="text-[9px] text-[var(--text-muted)]">Automatic local mDNS discovery · updates live</small></div><span className="text-[9px] font-semibold text-[var(--text-muted)]">{discovery.data?.length ?? 0} found</span></div>{discovery.isError && <p className="mb-0 mt-3 text-[9px] text-amber-600">Discovery is temporarily unavailable. You can still add a bridge manually.</p>}{discovery.data?.map((candidate) => <button className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-left" key={candidate.id} onClick={() => addCandidate(candidate)} type="button"><span className="grid size-7 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]"><RadioTower className="size-3.5" /></span><span className="min-w-0 flex-1"><b className="block truncate text-[10px]">{candidate.name}</b><small className="block truncate font-mono text-[8px] text-[var(--text-muted)]">{candidate.base_url}{candidate.model ? ` · ${candidate.model}` : ""}</small></span><span className="text-[9px] font-semibold text-[var(--accent)]">Use</span></button>)}</section>
     <div className="flex items-center justify-between gap-3"><div><h3 className="m-0 text-xs font-semibold">Hue bridges</h3><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Use a DHCP-reserved bridge address for dependable local events.</p></div><button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-[10px] font-semibold" onClick={add} type="button"><Plus className="size-3.5" />Add bridge</button></div>
     {bridges.length === 0 && <button className="grid min-h-28 place-items-center rounded-xl border border-dashed border-[var(--separator-strong)] bg-[var(--surface-muted)] text-center" onClick={add} type="button"><span><RadioTower className="mx-auto mb-2 size-5 text-[var(--text-muted)]" /><b className="block text-xs">Connect your Hue Bridge</b><small className="mt-1 block text-[9px] text-[var(--text-muted)]">The bridge remains the local Zigbee radio; Haven talks to it directly.</small></span></button>}
     <div className="grid gap-3">{bridges.map((bridge, index) => <fieldset className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4" key={`${bridge.id}-${index}`}><legend className="sr-only">Hue bridge {index + 1}</legend>

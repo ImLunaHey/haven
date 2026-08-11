@@ -40,6 +40,24 @@ pub(crate) async fn register_hue_bridge(
     }))
 }
 
+pub(crate) async fn discover_hue_bridges()
+-> Result<Json<Vec<HueBridgeCandidate>>, (StatusCode, String)> {
+    let bridges = integrations::hue::discover(3)
+        .await
+        .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))?;
+    Ok(Json(
+        bridges
+            .into_iter()
+            .map(|bridge| HueBridgeCandidate {
+                id: bridge.id,
+                name: bridge.name,
+                base_url: bridge.base_url,
+                model: bridge.model,
+            })
+            .collect(),
+    ))
+}
+
 fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusCode, String)> {
     state.config_path.as_ref().map(|path| path.as_ref().clone()).ok_or_else(|| {
         (

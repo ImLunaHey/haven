@@ -20,6 +20,7 @@ export const queryKeys = {
   mediaAutomationReadiness: ["media-automation-readiness"] as const,
   integrationControllers: ["integration-controllers"] as const,
   integrationSettings: ["integration-settings"] as const,
+  hueBridgeDiscovery: ["hue-bridge-discovery"] as const,
   matterCommissioning: ["matter-commissioning"] as const,
   homeKitController: ["homekit-controller"] as const,
   zWaveController: ["zwave-controller"] as const,

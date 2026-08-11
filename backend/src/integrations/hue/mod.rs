@@ -6,9 +6,11 @@ use anyhow::Result;
 
 mod client;
 mod commands;
+mod discovery;
 mod state;
 
 pub use client::{HueClient, HueRegistration};
+pub use discovery::{DiscoveredBridge, discover};
 pub use state::ComponentBatch;
 
 #[derive(Debug, Clone)]

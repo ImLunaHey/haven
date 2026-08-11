@@ -26,6 +26,7 @@ vi.mock("../api", () => ({
     integrationSettings: vi.fn(),
     updateIntegrationSettings: vi.fn(),
     registerHueBridge: vi.fn(),
+    discoverHueBridges: vi.fn(),
   },
 }));
 
@@ -84,6 +85,7 @@ describe("native integration onboarding", () => {
     vi.mocked(api.integrationSettings).mockReset().mockResolvedValue(settings);
     vi.mocked(api.updateIntegrationSettings).mockReset().mockImplementation(async () => settings);
     vi.mocked(api.registerHueBridge).mockReset().mockResolvedValue({ app_key: "hue-app-key", client_key: "hue-client-key" });
+    vi.mocked(api.discoverHueBridges).mockReset().mockResolvedValue([]);
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -214,6 +216,15 @@ describe("native integration onboarding", () => {
       integration: "hue", enabled: true, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10,
       bridges: [{ id: "hue-1", name: "Home bridge", base_url: "https://10.0.0.30", app_key: "hue-app-key", client_key: "hue-client-key", verify_tls: false }],
     }));
+  });
+
+  it("uses an automatically discovered Hue bridge without manual addressing", async () => {
+    vi.mocked(api.discoverHueBridges).mockResolvedValueOnce([{ id: "hue-001788fffe123456", name: "Home Hue", base_url: "https://10.0.0.30", model: "BSB002" }]);
+    renderWithQuery(<HueIntegrationForm settings={settings.hue} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Home Hue/ }));
+    expect(screen.getByLabelText("Hue bridge 1 URL")).toHaveValue("https://10.0.0.30");
+    await userEvent.click(screen.getByRole("button", { name: "Connect after pressing button" }));
+    await waitFor(() => expect(api.registerHueBridge).toHaveBeenCalledWith({ base_url: "https://10.0.0.30", verify_tls: false, timeout_seconds: 10 }));
   });
 
   it("adds a bridge-free local WiZ light", async () => {

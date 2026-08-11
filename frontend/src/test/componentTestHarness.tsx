@@ -47,6 +47,7 @@ vi.mock("../api", () => ({
     integrationSettings: vi.fn(),
     updateIntegrationSettings: vi.fn(),
     registerHueBridge: vi.fn(),
+    discoverHueBridges: vi.fn(),
     zigbeeCommissioning: vi.fn(),
     startZigbeeCommissioning: vi.fn(),
     stopZigbeeCommissioning: vi.fn(),
@@ -522,6 +523,7 @@ beforeEach(() => {
     upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
   });
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });
+  vi.mocked(api.discoverHueBridges).mockResolvedValue([]);
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,
     state: "ready",
