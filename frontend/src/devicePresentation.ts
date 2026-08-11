@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Automation, Capability, Device, Scene } from "./types";
+import { isLightColors, isStringList } from "./capabilityValues";
 
 const historicalKinds = new Set([
   "temperature",
@@ -60,7 +61,8 @@ export function formatCapabilityValue(capability?: Capability) {
     return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(capability.value)}${capability.unit ?? ""}`;
   }
   if (Array.isArray(capability.value)) {
-    return capability.value.map((value) => value.replaceAll("_", " ")).join(", ");
+    if (isLightColors(capability.value)) return `${capability.value.length} zones`;
+    if (isStringList(capability.value)) return capability.value.map((value) => value.replaceAll("_", " ")).join(", ");
   }
   return capability.value.replaceAll("_", " ");
 }

@@ -1,5 +1,7 @@
 import type { Value } from "../types";
+import { isLightColors, isStringList } from "../capabilityValues";
 import type { AutomationSensor } from "./automationEditorModel";
+import LightZoneValueEditor from "./LightZoneValueEditor";
 
 interface ActionCapabilityValueFieldProps {
   actionIndex: number;
@@ -41,12 +43,16 @@ export default function ActionCapabilityValueField({
     );
   }
 
-  if (Array.isArray(capability.value)) {
+  if (isLightColors(capability.value)) {
+    return <LightZoneValueEditor colors={isLightColors(value) ? value : capability.value} onChange={onChange} />;
+  }
+
+  if (isStringList(capability.value)) {
     return (
       <select
         multiple
         aria-label={label}
-        value={Array.isArray(value) ? value : []}
+        value={isStringList(value) ? value : []}
         onChange={(event) =>
           onChange(Array.from(event.target.selectedOptions, (option) => option.value))
         }

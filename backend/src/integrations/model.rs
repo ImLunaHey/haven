@@ -138,6 +138,19 @@ fn valid_observation(observation: &AdapterObservation) -> bool {
                     && values.iter().all(|value| value.len() <= 128)
             }
             CapabilityValue::Boolean(_) => true,
+            CapabilityValue::LightColors(colors) => {
+                !colors.is_empty()
+                    && colors.len() <= u16::MAX as usize
+                    && colors.iter().all(|color| {
+                        color.hue.is_finite()
+                            && (0.0..=360.0).contains(&color.hue)
+                            && color.saturation.is_finite()
+                            && (0.0..=100.0).contains(&color.saturation)
+                            && color.brightness.is_finite()
+                            && (0.0..=100.0).contains(&color.brightness)
+                            && (1_500..=9_000).contains(&color.kelvin)
+                    })
+            }
         }
 }
 

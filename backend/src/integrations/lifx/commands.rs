@@ -1,4 +1,4 @@
-use super::{LightState, hev::HevStatus};
+use super::{LightState, hev::HevStatus, multizone};
 use crate::domain::{CapabilityKind, CapabilityValue};
 use anyhow::{Context, Result};
 
@@ -8,32 +8,56 @@ pub(super) enum Command {
     Infrared(Vec<u8>),
     HevCycle(Vec<u8>),
     HevConfiguration(Vec<u8>),
+    MultiZone {
+        extended: bool,
+        payloads: Vec<Vec<u8>>,
+    },
 }
 
 pub(super) fn encode(
     state: &LightState,
     hev: Option<&HevStatus>,
+    extended_multizone: bool,
     kind: &CapabilityKind,
     value: &CapabilityValue,
     transition_ms: u32,
 ) -> Result<Command> {
-    if *kind == CapabilityKind::Switch {
-        let mut payload = Vec::with_capacity(6);
-        payload.extend_from_slice(
-            &(if value.boolean().context("power must be boolean")? {
-                u16::MAX
-            } else {
-                0_u16
-            })
-            .to_le_bytes(),
-        );
-        payload.extend_from_slice(&transition_ms.to_le_bytes());
-        return Ok(Command::Power(payload));
+    match kind {
+        CapabilityKind::Switch => encode_power(value, transition_ms),
+        CapabilityKind::InfraredBrightness => encode_infrared(value),
+        CapabilityKind::SanitisingCycle
+        | CapabilityKind::SanitisingDuration
+        | CapabilityKind::SanitisingIndicator => encode_hev(hev, kind, value),
+        CapabilityKind::LightZones => encode_zones(value, extended_multizone, transition_ms),
+        CapabilityKind::ColorHue
+        | CapabilityKind::ColorSaturation
+        | CapabilityKind::Brightness
+        | CapabilityKind::ColorTemperature => encode_color(state, kind, value, transition_ms),
+        _ => anyhow::bail!("unsupported LIFX command"),
     }
-    if *kind == CapabilityKind::InfraredBrightness {
-        let level = scaled(number(value, 0.0, 100.0, "infrared brightness")?, 100.0);
-        return Ok(Command::Infrared(level.to_le_bytes().to_vec()));
-    }
+}
+
+fn encode_power(value: &CapabilityValue, transition_ms: u32) -> Result<Command> {
+    let level = if value.boolean().context("power must be boolean")? {
+        u16::MAX
+    } else {
+        0
+    };
+    let mut payload = level.to_le_bytes().to_vec();
+    payload.extend_from_slice(&transition_ms.to_le_bytes());
+    Ok(Command::Power(payload))
+}
+
+fn encode_infrared(value: &CapabilityValue) -> Result<Command> {
+    let level = scaled(number(value, 0.0, 100.0, "infrared brightness")?, 100.0);
+    Ok(Command::Infrared(level.to_le_bytes().to_vec()))
+}
+
+fn encode_hev(
+    hev: Option<&HevStatus>,
+    kind: &CapabilityKind,
+    value: &CapabilityValue,
+) -> Result<Command> {
     if *kind == CapabilityKind::SanitisingCycle {
         let mut payload = vec![u8::from(
             value
@@ -43,29 +67,44 @@ pub(super) fn encode(
         payload.extend_from_slice(&0_u32.to_le_bytes());
         return Ok(Command::HevCycle(payload));
     }
-    if matches!(
-        kind,
-        CapabilityKind::SanitisingDuration | CapabilityKind::SanitisingIndicator
-    ) {
-        let configuration = hev
-            .and_then(|status| status.configuration.as_ref())
-            .context("LIFX device does not expose HEV cycle configuration")?;
-        let indication = if *kind == CapabilityKind::SanitisingIndicator {
-            value
-                .boolean()
-                .context("sanitising indication must be boolean")?
-        } else {
-            configuration.indication
-        };
-        let duration = if *kind == CapabilityKind::SanitisingDuration {
-            number(value, 1.0, f64::from(u32::MAX), "sanitising duration")?.round() as u32
-        } else {
-            configuration.duration_seconds
-        };
-        let mut payload = vec![u8::from(indication)];
-        payload.extend_from_slice(&duration.to_le_bytes());
-        return Ok(Command::HevConfiguration(payload));
-    }
+    let configuration = hev
+        .and_then(|status| status.configuration.as_ref())
+        .context("LIFX device does not expose HEV cycle configuration")?;
+    let indication = if *kind == CapabilityKind::SanitisingIndicator {
+        value
+            .boolean()
+            .context("sanitising indication must be boolean")?
+    } else {
+        configuration.indication
+    };
+    let duration = if *kind == CapabilityKind::SanitisingDuration {
+        number(value, 1.0, f64::from(u32::MAX), "sanitising duration")?.round() as u32
+    } else {
+        configuration.duration_seconds
+    };
+    let mut payload = vec![u8::from(indication)];
+    payload.extend_from_slice(&duration.to_le_bytes());
+    Ok(Command::HevConfiguration(payload))
+}
+
+fn encode_zones(value: &CapabilityValue, extended: bool, transition_ms: u32) -> Result<Command> {
+    let CapabilityValue::LightColors(colors) = value else {
+        anyhow::bail!("light zones must be a typed color list")
+    };
+    let payloads = if extended {
+        multizone::extended_payloads(colors, transition_ms)?
+    } else {
+        multizone::legacy_payloads(colors, transition_ms)?
+    };
+    Ok(Command::MultiZone { extended, payloads })
+}
+
+fn encode_color(
+    state: &LightState,
+    kind: &CapabilityKind,
+    value: &CapabilityValue,
+    transition_ms: u32,
+) -> Result<Command> {
     let mut hue = state.hue;
     let mut saturation = state.saturation;
     let mut brightness = state.brightness;
@@ -78,7 +117,7 @@ pub(super) fn encode(
             kelvin =
                 (1_000_000.0 / number(value, 153.0, 500.0, "colour temperature")?).round() as u16
         }
-        _ => anyhow::bail!("unsupported LIFX command"),
+        _ => anyhow::bail!("unsupported LIFX color command"),
     }
     let mut payload = vec![0_u8];
     payload.extend_from_slice(&scaled(hue, 360.0).to_le_bytes());
@@ -117,6 +156,7 @@ mod tests {
         let Command::Color(payload) = encode(
             &state,
             None,
+            false,
             &CapabilityKind::Brightness,
             &CapabilityValue::Number(80.0),
             300,
@@ -141,6 +181,7 @@ mod tests {
         let Command::Infrared(payload) = encode(
             &state,
             None,
+            false,
             &CapabilityKind::InfraredBrightness,
             &CapabilityValue::Number(50.0),
             300,
@@ -176,6 +217,7 @@ mod tests {
         let Command::HevConfiguration(payload) = encode(
             &state,
             Some(&hev),
+            false,
             &CapabilityKind::SanitisingDuration,
             &CapabilityValue::Number(7_200.0),
             300,
@@ -192,6 +234,7 @@ mod tests {
         let Command::HevCycle(payload) = encode(
             &state,
             Some(&hev),
+            false,
             &CapabilityKind::SanitisingCycle,
             &CapabilityValue::Boolean(true),
             300,
@@ -200,5 +243,40 @@ mod tests {
             panic!("HEV cycle")
         };
         assert_eq!(payload, vec![1, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn extended_zone_commands_are_chunked_without_untyped_json() {
+        let state = LightState {
+            hue: 0.0,
+            saturation: 0.0,
+            brightness: 100.0,
+            kelvin: 4_000,
+            power: true,
+            label: String::new(),
+        };
+        let colors = (0..90)
+            .map(|index| crate::domain::LightColor {
+                hue: f64::from(index),
+                saturation: 80.0,
+                brightness: 50.0,
+                kelvin: 3_500,
+            })
+            .collect();
+        let Command::MultiZone { extended, payloads } = encode(
+            &state,
+            None,
+            true,
+            &CapabilityKind::LightZones,
+            &CapabilityValue::LightColors(colors),
+            300,
+        )
+        .expect("zones") else {
+            panic!("multizone command")
+        };
+        assert!(extended);
+        assert_eq!(payloads.len(), 2);
+        assert_eq!(payloads[0][7], 82);
+        assert_eq!(payloads[1][7], 8);
     }
 }

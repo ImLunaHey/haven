@@ -20,6 +20,7 @@ import RokuRemotePanel from "./RokuRemotePanel";
 import LightingDevicePanel from "./LightingDevicePanel";
 import UpsStatusPanel from "./UpsStatusPanel";
 import SanitisingCyclePanel from "./SanitisingCyclePanel";
+import LightZonePanel from "./LightZonePanel";
 import { isLightingPanelCapability, supportsLightingDevicePanel } from "./lightingDevicePanelCapabilities";
 
 export default function DeviceDetailModal({
@@ -45,7 +46,7 @@ export default function DeviceDetailModal({
   const linkedScenes = detail.data
     ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
     : relatedScenes(device, scenes);
-  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator"]);
+  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones"]);
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const hasLightingPanel = supportsLightingDevicePanel(device);
   const writable = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind) && (!hasLightingPanel || !isLightingPanelCapability(capability)));
@@ -107,6 +108,7 @@ export default function DeviceDetailModal({
           {hasLightingPanel && <LightingDevicePanel device={device} />}
           {device.metadata.protocol === "nut" && <UpsStatusPanel device={device} />}
           {device.capabilities.some((capability) => capability.kind === "sanitising_cycle") && <SanitisingCyclePanel device={device} />}
+          {device.capabilities.some((capability) => capability.kind === "light_zones") && <LightZonePanel device={device} />}
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
             <div className="border-b border-[var(--separator)] px-4 py-3">

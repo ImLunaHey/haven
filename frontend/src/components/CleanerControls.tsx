@@ -1,6 +1,7 @@
 import { Crosshair, House, MapPinned, Pause, Play, Sparkles, Square, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
+import { isStringList } from "../capabilityValues";
 import type { Capability, Device } from "../types";
 
 const vacuumCommands = [
@@ -34,11 +35,11 @@ export default function CleanerControls({
   const fanSpeed = device.capabilities.find((capability) => capability.kind === "vacuum_fan_speed");
   const areas = device.capabilities.find((capability) => capability.kind === "vacuum_areas");
   const [selectedAreas, setSelectedAreas] = useState<string[]>(
-    areas && Array.isArray(areas.value) ? areas.value : [],
+    areas && isStringList(areas.value) ? areas.value : [],
   );
 
   useEffect(() => {
-    if (areas && Array.isArray(areas.value)) setSelectedAreas(areas.value);
+    if (areas && isStringList(areas.value)) setSelectedAreas(areas.value);
   }, [areas]);
 
   const send = (capability: Capability, value: Capability["value"]) => {

@@ -10,6 +10,7 @@ mod commands;
 mod device;
 mod discovery;
 mod hev;
+mod multizone;
 mod product_registry;
 mod state;
 
@@ -53,6 +54,12 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
         hev.unwrap_or(None).as_ref(),
     );
     batch.observations.extend(profile.observations());
+    if profile.features.multizone {
+        let zones = client
+            .light_zones(profile.features.extended_multizone)
+            .await?;
+        batch.observations.push(multizone::observation(zones));
+    }
     Ok(Observation { batch, profile })
 }
 
@@ -61,6 +68,7 @@ pub async fn command(
     kind: &CapabilityKind,
     value: &CapabilityValue,
 ) -> Result<()> {
+    let profile = client.device_profile().await?;
     let state = client.light_state().await?;
     let hev = if matches!(
         kind,
@@ -72,7 +80,14 @@ pub async fn command(
     } else {
         None
     };
-    let command = commands::encode(&state, hev.as_ref(), kind, value, client.transition_ms())?;
+    let command = commands::encode(
+        &state,
+        hev.as_ref(),
+        profile.features.extended_multizone,
+        kind,
+        value,
+        client.transition_ms(),
+    )?;
     client.send_command(command).await
 }
 

@@ -848,7 +848,7 @@ const implementedClaims = {
   lifx: {
     level: "partial",
     summary:
-      "Official tagged LAN discovery and the bundled firmware-aware product registry provide exact model identity, diagnostics, power, HSBK and infrared control, while LIFX Clean devices add live HEV cycle state, timing, result, configuration and dedicated controls; multizone/tile effects, relays and physical certification remain.",
+      "Official tagged LAN discovery and the bundled firmware-aware product registry provide exact model identity, diagnostics, power, HSBK, infrared and complete legacy/extended linear-zone control, while LIFX Clean adds live HEV state and controls; firmware effects, matrix tiles, relays and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   cast: {

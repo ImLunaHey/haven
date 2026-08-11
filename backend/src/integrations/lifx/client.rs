@@ -3,6 +3,7 @@ use super::{
     commands::Command,
     device::{self, DeviceProfile, Firmware, Version},
     hev::{HevConfiguration, HevCycle, HevCycleResult, HevStatus},
+    multizone,
 };
 use crate::{
     config::parse_target,
@@ -101,6 +102,20 @@ impl LifxClient {
             last_result,
         }))
     }
+    pub(super) async fn light_zones(
+        &self,
+        extended: bool,
+    ) -> Result<Vec<crate::domain::LightColor>> {
+        let (message_type, payload) = if extended {
+            (511, Vec::new())
+        } else {
+            (502, vec![0, u8::MAX])
+        };
+        let packets = self
+            .request_many_until(message_type, &payload, false, multizone::complete)
+            .await?;
+        multizone::decode(&packets)
+    }
     pub(super) async fn send_command(&self, command: Command) -> Result<()> {
         let (message_type, payload) = match command {
             Command::Power(payload) => (21, payload),
@@ -108,6 +123,13 @@ impl LifxClient {
             Command::Infrared(payload) => (122, payload),
             Command::HevCycle(payload) => (143, payload),
             Command::HevConfiguration(payload) => (146, payload),
+            Command::MultiZone { extended, payloads } => {
+                let message_type = if extended { 510 } else { 501 };
+                for payload in payloads {
+                    self.request(message_type, &payload, 45, true).await?;
+                }
+                return Ok(());
+            }
         };
         self.request(message_type, &payload, 45, true).await?;
         Ok(())
@@ -136,6 +158,23 @@ impl LifxClient {
         payload: &[u8],
         acknowledge: bool,
     ) -> Result<codec::Packet> {
+        self.request_many_until(message_type, payload, acknowledge, |_| true)
+            .await?
+            .into_iter()
+            .next()
+            .context("LIFX returned no response")
+    }
+
+    async fn request_many_until<F>(
+        &self,
+        message_type: u16,
+        payload: &[u8],
+        acknowledge: bool,
+        complete: F,
+    ) -> Result<Vec<codec::Packet>>
+    where
+        F: Fn(&[codec::Packet]) -> bool,
+    {
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let bytes = codec::encode(self.target, sequence, message_type, payload, acknowledge)?;
         let socket = UdpSocket::bind("0.0.0.0:0")
@@ -149,12 +188,23 @@ impl LifxClient {
             .send(&bytes)
             .await
             .context("could not send LIFX packet")?;
-        let mut response = [0_u8; 1024];
-        let size = tokio::time::timeout(self.timeout, socket.recv(&mut response))
-            .await
-            .context("LIFX request timed out")?
-            .context("could not receive LIFX packet")?;
-        codec::decode(&response[..size])
+        let mut packets = Vec::new();
+        while packets.len() < 32 {
+            let mut response = [0_u8; 1024];
+            let size = tokio::time::timeout(self.timeout, socket.recv(&mut response))
+                .await
+                .context("LIFX request timed out")?
+                .context("could not receive LIFX packet")?;
+            let packet = codec::decode(&response[..size])?;
+            if packet.target != self.target {
+                continue;
+            }
+            packets.push(packet);
+            if complete(&packets) {
+                return Ok(packets);
+            }
+        }
+        anyhow::bail!("LIFX response exceeded the 32 packet safety limit")
     }
 }
 
@@ -249,6 +299,49 @@ mod tests {
             3_600
         );
         assert_eq!(status.last_result, Some(HevCycleResult::Success));
+        task.await.expect("server");
+    }
+
+    #[tokio::test]
+    async fn collects_every_extended_light_zone_response() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.expect("server");
+        let endpoint = server.local_addr().expect("endpoint");
+        let task = tokio::spawn(async move {
+            let mut request = [0_u8; 1024];
+            let (size, peer) = server.recv_from(&mut request).await.expect("request");
+            let packet = codec::decode(&request[..size]).expect("packet");
+            assert_eq!(packet.message_type, 511);
+            for (start, count) in [(82_u16, 8_u8), (0, 82)] {
+                let mut payload = 90_u16.to_le_bytes().to_vec();
+                payload.extend_from_slice(&start.to_le_bytes());
+                payload.push(count);
+                for index in 0..count {
+                    let hue = start.saturating_add(u16::from(index));
+                    payload.extend_from_slice(&(hue.saturating_mul(500)).to_le_bytes());
+                    payload.extend_from_slice(&u16::MAX.to_le_bytes());
+                    payload.extend_from_slice(&u16::MAX.to_le_bytes());
+                    payload.extend_from_slice(&3_500_u16.to_le_bytes());
+                }
+                let response =
+                    codec::encode(packet.target, 0, 512, &payload, false).expect("response");
+                server.send_to(&response, peer).await.expect("send");
+            }
+        });
+        let config = LifxConfig::default();
+        let device = LifxDeviceConfig {
+            id: "beam".into(),
+            name: "Beam".into(),
+            host: endpoint.ip().to_string(),
+            port: endpoint.port(),
+            target: "d0:73:d5:12:34:56".into(),
+        };
+        let colors = LifxClient::new(&device, &config)
+            .expect("client")
+            .light_zones(true)
+            .await
+            .expect("zones");
+        assert_eq!(colors.len(), 90);
+        assert_eq!(colors[89].kelvin, 3_500);
         task.await.expect("server");
     }
 }

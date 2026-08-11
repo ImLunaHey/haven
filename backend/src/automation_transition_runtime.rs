@@ -175,6 +175,7 @@ fn capability_value_label(value: &CapabilityValue) -> String {
         CapabilityValue::Boolean(value) => value.to_string(),
         CapabilityValue::Text(value) => value.clone(),
         CapabilityValue::TextList(values) => values.join(", "),
+        CapabilityValue::LightColors(colors) => format!("{} light zones", colors.len()),
     }
 }
 

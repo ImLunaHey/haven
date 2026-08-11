@@ -36,6 +36,16 @@ pub enum CapabilityValue {
     Boolean(bool),
     Text(String),
     TextList(Vec<String>),
+    LightColors(Vec<LightColor>),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct LightColor {
+    pub hue: f64,
+    pub saturation: f64,
+    pub brightness: f64,
+    pub kelvin: u16,
 }
 
 impl CapabilityValue {
@@ -74,6 +84,7 @@ pub enum CapabilityKind {
     Motion,
     Illuminance,
     InfraredBrightness,
+    LightZones,
     SanitisingCycle,
     SanitisingDuration,
     SanitisingIndicator,
@@ -290,6 +301,10 @@ impl Capability {
                 | (CapabilityValue::Boolean(_), CapabilityValue::Boolean(_))
                 | (CapabilityValue::Text(_), CapabilityValue::Text(_))
                 | (CapabilityValue::TextList(_), CapabilityValue::TextList(_))
+                | (
+                    CapabilityValue::LightColors(_),
+                    CapabilityValue::LightColors(_)
+                )
         );
         if !same_type {
             return false;
@@ -363,6 +378,19 @@ impl Capability {
                         .iter()
                         .enumerate()
                         .all(|(index, value)| !values[..index].contains(value))
+            }
+            CapabilityValue::LightColors(colors) => {
+                !colors.is_empty()
+                    && colors.len() <= u16::MAX as usize
+                    && colors.iter().all(|color| {
+                        color.hue.is_finite()
+                            && (0.0..=360.0).contains(&color.hue)
+                            && color.saturation.is_finite()
+                            && (0.0..=100.0).contains(&color.saturation)
+                            && color.brightness.is_finite()
+                            && (0.0..=100.0).contains(&color.brightness)
+                            && (1_500..=9_000).contains(&color.kelvin)
+                    })
             }
             _ => true,
         }
@@ -1871,5 +1899,34 @@ mod tests {
             "Lounge".into(),
             "Lounge".into(),
         ])));
+    }
+
+    #[test]
+    fn light_zone_capability_rejects_invalid_typed_colors() {
+        let color = LightColor {
+            hue: 220.0,
+            saturation: 70.0,
+            brightness: 50.0,
+            kelvin: 3_500,
+        };
+        let capability = Capability {
+            id: Uuid::new_v4(),
+            kind: CapabilityKind::LightZones,
+            name: "Light zones".into(),
+            writable: true,
+            unit: None,
+            value: CapabilityValue::LightColors(vec![color.clone()]),
+            state_class: None,
+            options: Vec::new(),
+            constraints: None,
+        };
+        assert!(capability.accepts(&CapabilityValue::LightColors(vec![color.clone()])));
+        assert!(!capability.accepts(&CapabilityValue::LightColors(Vec::new())));
+        assert!(
+            !capability.accepts(&CapabilityValue::LightColors(vec![LightColor {
+                hue: f64::NAN,
+                ..color
+            }]))
+        );
     }
 }
