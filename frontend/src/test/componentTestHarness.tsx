@@ -353,6 +353,7 @@ export const genericCamera: CameraDevice = {
   has_smart_detect: false,
   connected_to: "Direct local HTTP",
   poe_power_w: null,
+  channels: [{ id: 0, name: "Live MJPEG", width: 1920, height: 1080, fps: 15 }],
 };
 export const protectEvent: CameraEvent = {
   id: "protect-event",

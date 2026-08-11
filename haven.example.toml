@@ -314,12 +314,14 @@ season_type = "meteorological" # or astronomical
 # Cameras page immediately and can also be claimed into a room from discovery.
 enabled = false
 poll_seconds = 15
+ffmpeg_path = "ffmpeg" # required only for RTSP cameras
 
 # [[generic_camera.cameras]]
 # id = "hallway"
 # name = "Hallway camera"
 # snapshot_url = "http://10.0.0.30/snapshot.jpg"
 # stream_url = "http://10.0.0.30/live.mjpg" # optional continuous MJPEG feed
+# rtsp_url = "rtsp://camera-user:change-me@10.0.0.30/live" # transcoded locally
 # username = "camera-user"
 # password = "change-me"
 # digest_auth = false # use RFC 7616 Digest instead of Basic username/password

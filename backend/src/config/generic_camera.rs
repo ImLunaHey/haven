@@ -11,6 +11,7 @@ use std::{collections::HashMap, collections::HashSet, path::Path};
 pub struct GenericCameraConfig {
     pub enabled: bool,
     pub poll_seconds: u64,
+    pub ffmpeg_path: String,
     pub cameras: Vec<GenericCameraTargetConfig>,
 }
 
@@ -19,6 +20,7 @@ impl Default for GenericCameraConfig {
         Self {
             enabled: false,
             poll_seconds: 30,
+            ffmpeg_path: "ffmpeg".into(),
             cameras: Vec::new(),
         }
     }
@@ -31,6 +33,7 @@ pub struct GenericCameraTargetConfig {
     pub name: String,
     pub snapshot_url: String,
     pub stream_url: String,
+    pub rtsp_url: String,
     pub username: String,
     pub password: String,
     pub bearer_token: String,
@@ -49,6 +52,7 @@ impl Default for GenericCameraTargetConfig {
             name: String::new(),
             snapshot_url: String::new(),
             stream_url: String::new(),
+            rtsp_url: String::new(),
             username: String::new(),
             password: String::new(),
             bearer_token: String::new(),
@@ -68,6 +72,13 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
         "{}: generic_camera poll_seconds must be between 5 and 3600",
         path.display()
     );
+    anyhow::ensure!(
+        !config.ffmpeg_path.trim().is_empty()
+            && config.ffmpeg_path.len() <= 4_096
+            && !config.ffmpeg_path.contains('\0'),
+        "{}: generic_camera ffmpeg_path must be a valid executable path",
+        path.display()
+    );
     let mut ids = HashSet::new();
     for camera in &config.cameras {
         let id_valid = !camera.id.is_empty()
@@ -80,7 +91,9 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
                 && ids.insert(camera.id.to_ascii_lowercase())
                 && !camera.name.trim().is_empty()
                 && camera.name.len() <= 100
-                && (!camera.snapshot_url.is_empty() || !camera.stream_url.is_empty())
+                && (!camera.snapshot_url.is_empty()
+                    || !camera.stream_url.is_empty()
+                    || !camera.rtsp_url.is_empty())
                 && [&camera.snapshot_url, &camera.stream_url]
                     .iter()
                     .all(|value| {
@@ -88,6 +101,9 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
                             || Url::parse(value)
                                 .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
                     })
+                && (camera.rtsp_url.is_empty()
+                    || Url::parse(&camera.rtsp_url)
+                        .is_ok_and(|url| matches!(url.scheme(), "rtsp" | "rtsps")))
                 && camera.username.is_empty() == camera.password.is_empty()
                 && (camera.bearer_token.is_empty() || camera.username.is_empty())
                 && (!camera.digest_auth || !camera.username.is_empty())
@@ -101,7 +117,7 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
                         && HeaderName::from_bytes(name.as_bytes()).is_ok()
                         && HeaderValue::from_str(value).is_ok()
                 }),
-            "{}: generic cameras require a unique safe id, name, at least one HTTP(S) snapshot or MJPEG URL, one authentication method, valid dimensions and safe headers",
+            "{}: generic cameras require a unique safe id, name, at least one HTTP(S) snapshot, MJPEG or RTSP URL, one authentication method, valid dimensions and safe headers",
             path.display()
         );
     }
@@ -124,6 +140,7 @@ id = "front-door"
 name = "Front Door"
 snapshot_url = "https://camera.local/snapshot.jpg"
 stream_url = "https://camera.local/live.mjpg"
+rtsp_url = ""
 bearer_token = "secret"
 digest_auth = false
 width = 1920
@@ -156,6 +173,18 @@ bearer_token = "also-secret""#,
 id = "garage"
 name = "Garage"
 stream_url = "http://camera.local/live.mjpg""#,
+        )
+        .expect("valid TOML shape");
+        assert!(config.validate(Path::new("test.toml")).is_ok());
+    }
+
+    #[test]
+    fn accepts_rtsp_only_camera() {
+        let config: Config = toml::from_str(
+            r#"[[generic_camera.cameras]]
+id = "driveway"
+name = "Driveway"
+rtsp_url = "rtsps://camera.local/live""#,
         )
         .expect("valid TOML shape");
         assert!(config.validate(Path::new("test.toml")).is_ok());

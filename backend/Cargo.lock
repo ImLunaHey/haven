@@ -449,6 +449,7 @@ dependencies = [
  "tokio",
  "tokio-serial",
  "tokio-tungstenite",
+ "tokio-util",
  "toml",
  "tower-http 0.7.0",
  "tracing",

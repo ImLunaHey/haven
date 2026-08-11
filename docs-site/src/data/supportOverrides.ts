@@ -876,9 +876,9 @@ const implementedClaims = {
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   generic: {
-    level: "partial",
+    level: "supported",
     summary:
-      "Hot-reloaded HTTP(S) snapshot and stream-only MJPEG cameras support private same-origin proxying, Basic, bearer and RFC 7616 Digest authentication, custom headers, health and room discovery; RTSP transcoding remains.",
+      "Hot-reloaded HTTP(S) snapshot, MJPEG and RTSP/RTSPS cameras support private same-origin proxying, Basic, bearer and RFC 7616 Digest authentication, supervised local transcoding, health and room discovery.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   roomba: {

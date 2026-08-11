@@ -60,7 +60,7 @@ async fn poll_cameras(state: &AppState, config: &GenericCameraConfig) {
     let mut cameras = Vec::with_capacity(config.cameras.len());
     let mut failures = 0;
     for target in &config.cameras {
-        let (camera, online) = poll_camera(target).await;
+        let (camera, online) = poll_camera(&config.ffmpeg_path, target).await;
         failures += usize::from(!online);
         ingest_camera(state, target, &camera.id, online).await;
         cameras.push(camera);
@@ -74,62 +74,96 @@ async fn poll_cameras(state: &AppState, config: &GenericCameraConfig) {
     }
 }
 
-async fn poll_camera(target: &GenericCameraTargetConfig) -> (CameraDevice, bool) {
+async fn poll_camera(
+    ffmpeg_path: &str,
+    target: &GenericCameraTargetConfig,
+) -> (CameraDevice, bool) {
+    let online = camera_online(ffmpeg_path, target).await;
+    (camera_device(target, online), online)
+}
+
+async fn camera_online(ffmpeg_path: &str, target: &GenericCameraTargetConfig) -> bool {
     let health = if target.snapshot_url.is_empty() {
-        generic_camera::request_stream(target).await
-    } else {
-        generic_camera::request_snapshot(target).await
-    };
-    let online = match health {
-        Ok(response) => {
-            drop(response);
-            true
+        if target.stream_url.is_empty() {
+            generic_camera::request_rtsp_snapshot(ffmpeg_path, target)
+                .await
+                .map(|_| ())
+        } else {
+            generic_camera::request_stream(target)
+                .await
+                .map(|response| {
+                    drop(response);
+                })
         }
+    } else {
+        generic_camera::request_snapshot(target)
+            .await
+            .map(|response| {
+                drop(response);
+            })
+    };
+    match health {
+        Ok(()) => true,
         Err(error) => {
             tracing::warn!(camera = %target.id, %error, "generic camera health check failed");
             false
         }
-    };
+    }
+}
+
+fn camera_device(target: &GenericCameraTargetConfig, online: bool) -> CameraDevice {
     let id = generic_camera::camera_id(&target.id);
-    let live_stream_url =
-        (!target.stream_url.is_empty()).then(|| format!("/api/cameras/{id}/stream"));
-    (
-        CameraDevice {
-            id,
-            name: target.name.clone(),
-            model: "Generic HTTP camera".into(),
-            integration: "generic_camera".into(),
-            live_stream_url,
-            online,
-            recording: false,
-            recording_mode: CameraRecordingMode::Never,
-            motion_detection: false,
-            firmware: None,
-            ip_address: None,
-            network_client_id: None,
-            connected_to: Some("Direct local HTTP".into()),
-            connected_to_id: None,
-            poe_power_w: None,
-            has_smart_detect: false,
-            has_package_camera: false,
-            has_speaker: false,
-            microphone_enabled: false,
-            last_seen: online.then(Utc::now),
-            channels: vec![CameraChannel {
-                id: 0,
-                name: if target.stream_url.is_empty() {
-                    "Snapshot"
-                } else {
-                    "Live MJPEG"
-                }
-                .into(),
-                width: target.width,
-                height: target.height,
-                fps: target.fps,
-            }],
-        },
+    let has_live_stream = !target.stream_url.is_empty() || !target.rtsp_url.is_empty();
+    let live_stream_url = has_live_stream.then(|| format!("/api/cameras/{id}/stream"));
+    let uses_rtsp = !target.rtsp_url.is_empty();
+    CameraDevice {
+        id,
+        name: target.name.clone(),
+        model: if uses_rtsp {
+            "Generic RTSP camera"
+        } else {
+            "Generic HTTP camera"
+        }
+        .into(),
+        integration: "generic_camera".into(),
+        live_stream_url,
         online,
-    )
+        recording: false,
+        recording_mode: CameraRecordingMode::Never,
+        motion_detection: false,
+        firmware: None,
+        ip_address: None,
+        network_client_id: None,
+        connected_to: Some(
+            if uses_rtsp {
+                "Local RTSP via Haven"
+            } else {
+                "Direct local HTTP"
+            }
+            .into(),
+        ),
+        connected_to_id: None,
+        poe_power_w: None,
+        has_smart_detect: false,
+        has_package_camera: false,
+        has_speaker: false,
+        microphone_enabled: false,
+        last_seen: online.then(Utc::now),
+        channels: vec![CameraChannel {
+            id: 0,
+            name: if uses_rtsp {
+                "Live RTSP"
+            } else if target.stream_url.is_empty() {
+                "Snapshot"
+            } else {
+                "Live MJPEG"
+            }
+            .into(),
+            width: target.width,
+            height: target.height,
+            fps: target.fps,
+        }],
+    }
 }
 
 async fn ingest_camera(
@@ -150,11 +184,13 @@ async fn ingest_camera(
             ObservedCapability {
                 name: None,
                 kind: CapabilityKind::CameraStream,
-                value: CapabilityValue::Text(if target.stream_url.is_empty() {
-                    format!("/api/cameras/{id}/snapshot")
-                } else {
-                    format!("/api/cameras/{id}/stream")
-                }),
+                value: CapabilityValue::Text(
+                    if target.stream_url.is_empty() && target.rtsp_url.is_empty() {
+                        format!("/api/cameras/{id}/snapshot")
+                    } else {
+                        format!("/api/cameras/{id}/stream")
+                    },
+                ),
                 unit: None,
                 writable: false,
                 options: vec![],
@@ -189,5 +225,28 @@ mod tests {
         assert_eq!(camera_status(0, 2), "connected");
         assert_eq!(camera_status(1, 2), "degraded");
         assert_eq!(camera_status(2, 2), "error");
+    }
+
+    #[test]
+    fn rtsp_camera_projects_a_private_live_view() {
+        let target = GenericCameraTargetConfig {
+            id: "driveway".into(),
+            name: "Driveway".into(),
+            rtsp_url: "rtsp://user:password@camera.local/live".into(),
+            ..GenericCameraTargetConfig::default()
+        };
+        let camera = camera_device(&target, true);
+        assert_eq!(camera.model, "Generic RTSP camera");
+        assert_eq!(
+            camera.live_stream_url.as_deref(),
+            Some("/api/cameras/generic:driveway/stream")
+        );
+        assert_eq!(camera.channels[0].name, "Live RTSP");
+        assert!(
+            !camera
+                .live_stream_url
+                .as_deref()
+                .is_some_and(|url| url.contains("password"))
+        );
     }
 }

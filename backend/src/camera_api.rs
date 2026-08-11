@@ -382,23 +382,41 @@ pub(crate) async fn camera_snapshot(
         if !s.config.load().generic_camera.enabled {
             return Err(StatusCode::SERVICE_UNAVAILABLE);
         }
-        let response = integrations::generic_camera::request_snapshot(&target)
+        if target.snapshot_url.is_empty() && !target.rtsp_url.is_empty() {
+            let bytes = integrations::generic_camera::request_rtsp_snapshot(
+                &s.config.load().generic_camera.ffmpeg_path,
+                &target,
+            )
             .await
             .map_err(|error| {
-                tracing::warn!(camera = %target.id, %error, "generic camera snapshot failed");
+                tracing::warn!(camera = %target.id, %error, "generic camera RTSP snapshot failed");
                 StatusCode::BAD_GATEWAY
             })?;
-        let content_type = response
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .cloned()
-            .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
-        return Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, content_type)
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(Body::from_stream(response.bytes_stream()))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "image/jpeg")
+                .header(header::CACHE_CONTROL, "no-store")
+                .body(Body::from(bytes))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+        } else {
+            let response = integrations::generic_camera::request_snapshot(&target)
+                .await
+                .map_err(|error| {
+                    tracing::warn!(camera = %target.id, %error, "generic camera snapshot failed");
+                    StatusCode::BAD_GATEWAY
+                })?;
+            let content_type = response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .cloned()
+                .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, content_type)
+                .header(header::CACHE_CONTROL, "no-store")
+                .body(Body::from_stream(response.bytes_stream()))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+        }
     }
     if let Ok(device_id) = Uuid::parse_str(&id) {
         let name = s
@@ -486,7 +504,24 @@ pub(crate) async fn camera_stream(
         .find(|target| integrations::generic_camera::camera_id(&target.id) == id)
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
+    let ffmpeg_path = config.generic_camera.ffmpeg_path.clone();
     drop(config);
+    if target.stream_url.is_empty() && !target.rtsp_url.is_empty() {
+        let stream = integrations::generic_camera::request_rtsp_stream(&ffmpeg_path, &target)
+            .map_err(|error| {
+                tracing::warn!(camera = %target.id, %error, "generic camera RTSP stream failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(
+                header::CONTENT_TYPE,
+                "multipart/x-mixed-replace; boundary=frame",
+            )
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from_stream(stream))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
     let response = integrations::generic_camera::request_stream(&target)
         .await
         .map_err(|error| {
