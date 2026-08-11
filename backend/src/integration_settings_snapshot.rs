@@ -178,6 +178,10 @@ fn hue_snapshot(config: &config::HueConfig) -> HueIntegrationSettings {
 fn wiz_snapshot(config: &config::WizConfig) -> WizIntegrationSettings {
     WizIntegrationSettings {
         enabled: config.enabled,
+        discovery_enabled: config.discovery_enabled,
+        scan_seconds: config.scan_seconds,
+        search_seconds: config.search_seconds,
+        broadcast_address: config.broadcast_address.to_string(),
         poll_seconds: config.poll_seconds,
         timeout_seconds: config.timeout_seconds,
         devices: config

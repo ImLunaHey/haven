@@ -78,8 +78,8 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Hue { enabled, poll_seconds, reconnect_seconds, timeout_seconds, bridges } => {
             integration_settings_hue::apply(&mut config.hue, enabled, poll_seconds, reconnect_seconds, timeout_seconds, bridges);
         }
-        UpdateIntegrationSettingsInput::Wiz { enabled, poll_seconds, timeout_seconds, devices } => {
-            integration_settings_wiz::apply(&mut config.wiz, enabled, poll_seconds, timeout_seconds, devices);
+        UpdateIntegrationSettingsInput::Wiz { enabled, discovery_enabled, scan_seconds, search_seconds, broadcast_address, poll_seconds, timeout_seconds, devices } => {
+            integration_settings_wiz::apply(&mut config.wiz, integration_settings_wiz::Update { enabled, discovery_enabled, scan_seconds, search_seconds, broadcast_address, poll_seconds, timeout_seconds, devices });
         }
         UpdateIntegrationSettingsInput::Lifx { enabled, poll_seconds, timeout_seconds, transition_ms, devices } => {
             integration_settings_lifx::apply(&mut config.lifx, enabled, poll_seconds, timeout_seconds, transition_ms, devices);

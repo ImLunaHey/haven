@@ -245,6 +245,12 @@ pub struct WizDeviceSettings {
 #[ts(export)]
 pub struct WizIntegrationSettings {
     pub enabled: bool,
+    pub discovery_enabled: bool,
+    #[ts(type = "number")]
+    pub scan_seconds: u64,
+    #[ts(type = "number")]
+    pub search_seconds: u64,
+    pub broadcast_address: String,
     #[ts(type = "number")]
     pub poll_seconds: u64,
     #[ts(type = "number")]
@@ -363,6 +369,12 @@ pub enum UpdateIntegrationSettingsInput {
     },
     Wiz {
         enabled: bool,
+        discovery_enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+        broadcast_address: String,
         #[ts(type = "number")]
         poll_seconds: u64,
         #[ts(type = "number")]

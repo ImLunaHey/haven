@@ -7,10 +7,15 @@ use anyhow::Result;
 mod client;
 mod color;
 mod commands;
+mod discovery;
 mod state;
 
 pub use client::WizClient;
 pub use state::ComponentBatch;
+
+pub async fn discover(config: &WizConfig) -> Result<Vec<WizDeviceConfig>> {
+    discovery::discover(config.broadcast_address, config.search_seconds).await
+}
 
 pub struct Observation {
     pub model: Option<String>,

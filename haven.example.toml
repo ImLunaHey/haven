@@ -435,9 +435,14 @@ timeout_seconds = 10
 # Direct local WiZ UDP control; give each light a DHCP reservation.
 [wiz]
 enabled = false
+discovery_enabled = true
+scan_seconds = 60
+search_seconds = 3
+broadcast_address = "255.255.255.255"
 poll_seconds = 5
 timeout_seconds = 3
 
+# Manual entries are optional overrides for segmented networks or custom names.
 # [[wiz.devices]]
 # id = "floor-lamp"
 # name = "Floor lamp"

@@ -1,11 +1,19 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, net::IpAddr, path::Path};
+use std::{
+    collections::HashSet,
+    net::{IpAddr, Ipv4Addr},
+    path::Path,
+};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct WizConfig {
     pub enabled: bool,
+    pub discovery_enabled: bool,
+    pub scan_seconds: u64,
+    pub search_seconds: u64,
+    pub broadcast_address: Ipv4Addr,
     pub poll_seconds: u64,
     pub timeout_seconds: u64,
     pub devices: Vec<WizDeviceConfig>,
@@ -15,6 +23,10 @@ impl Default for WizConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            discovery_enabled: true,
+            scan_seconds: 60,
+            search_seconds: 3,
+            broadcast_address: Ipv4Addr::BROADCAST,
             poll_seconds: 5,
             timeout_seconds: 3,
             devices: Vec::new(),
@@ -44,7 +56,12 @@ impl Default for WizDeviceConfig {
 
 pub(super) fn validate(config: &WizConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
-        (2..=3_600).contains(&config.poll_seconds) && (1..=30).contains(&config.timeout_seconds),
+        (2..=3_600).contains(&config.poll_seconds)
+            && (10..=86_400).contains(&config.scan_seconds)
+            && (1..=10).contains(&config.search_seconds)
+            && config.search_seconds < config.scan_seconds
+            && (1..=30).contains(&config.timeout_seconds)
+            && !config.broadcast_address.is_unspecified(),
         "{}: WiZ polling or timeout is out of range",
         path.display()
     );
