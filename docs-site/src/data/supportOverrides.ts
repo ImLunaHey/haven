@@ -826,6 +826,12 @@ const implementedClaims = {
       "Native AVTransport and RenderingControl state plus play, pause, stop, previous, next, volume, mute and HTTP(S) media-URI commands work with dedicated Media-page controls; DIDL-Lite metadata, GENA events, ConnectionManager negotiation and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  dlna_dms: {
+    level: "partial",
+    summary:
+      "Native ContentDirectory browsing decodes DIDL-Lite containers, media metadata, artwork and resources into a responsive TanStack-backed Network library that can play on claimed renderers; search, sorting, write operations, transcoding negotiation and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
