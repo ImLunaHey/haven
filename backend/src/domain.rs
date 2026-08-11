@@ -6,6 +6,7 @@ use uuid::Uuid;
 mod button_configuration;
 mod capability_validation;
 mod lighting;
+mod realtime;
 
 pub use button_configuration::ButtonConfiguration;
 pub(crate) use button_configuration::valid_button_configuration;
@@ -15,6 +16,7 @@ pub use lighting::{
     LightingEffectMode,
 };
 pub(crate) use lighting::{valid_light_matrix, valid_lighting_effect};
+pub use realtime::{DeviceEvent, RealtimeEvent};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
@@ -1249,79 +1251,6 @@ pub struct WeatherForecast {
     pub generated_at: DateTime<Utc>,
     pub unit: String,
     pub points: Vec<WeatherForecastPoint>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct DeviceEvent {
-    pub event_id: Uuid,
-    pub device_id: Uuid,
-    pub capability_id: Uuid,
-    pub value: CapabilityValue,
-    pub timestamp: DateTime<Utc>,
-    pub source: String,
-}
-
-#[derive(Debug, Clone, Serialize, TS)]
-#[ts(export)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum RealtimeEvent {
-    StateChanged {
-        event: DeviceEvent,
-    },
-    AutomationTriggered {
-        automation_id: Uuid,
-        name: String,
-    },
-    AutomationRunChanged {
-        automation_id: Uuid,
-        run_id: Uuid,
-        status: String,
-    },
-    SceneActivated {
-        scene_id: Uuid,
-        name: String,
-    },
-    ScenesChanged,
-    AlertCreated {
-        id: Uuid,
-        message: String,
-        timestamp: DateTime<Utc>,
-    },
-    ActivityCreated {
-        entry: ActivityEntry,
-    },
-    ContextChanged {
-        context: HouseholdContext,
-    },
-    DeviceAdded {
-        device: Box<Device>,
-    },
-    DeviceRemoved {
-        device_id: Uuid,
-    },
-    HomeStructureChanged,
-    CalendarChanged,
-    TodosChanged,
-    DeviceAvailabilityChanged {
-        device_id: Uuid,
-        available: bool,
-        timestamp: DateTime<Utc>,
-    },
-    NetworkChanged,
-    CamerasChanged,
-    CameraEventCreated {
-        event: CameraEvent,
-    },
-    MediaChanged,
-    WeatherChanged,
-    SunChanged,
-    ZigbeeChanged,
-    MatterChanged,
-    NativeDiscoveryChanged,
-    PlatformRestored {
-        timestamp: DateTime<Utc>,
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
