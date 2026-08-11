@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 mod authentication;
 mod bluetooth;
+mod esphome;
 mod generic_camera;
 mod homekit;
 mod household;
@@ -25,6 +26,7 @@ mod zigbee;
 mod zwave;
 pub use authentication::*;
 pub use bluetooth::*;
+pub use esphome::*;
 pub use generic_camera::*;
 pub use homekit::*;
 pub use household::*;
@@ -69,6 +71,7 @@ pub struct Config {
     pub services: ServiceMonitorConfig,
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,
+    pub esphome: EspHomeConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -248,6 +251,7 @@ impl Config {
         services::validate(&self.services, path)?;
         shelly::validate(&self.shelly, path)?;
         tasmota::validate(&self.tasmota, path)?;
+        esphome::validate(&self.esphome, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()

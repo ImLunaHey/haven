@@ -33,6 +33,8 @@ mod device_insights;
 mod device_mutation_api;
 mod domain;
 mod energy;
+mod esphome_connection;
+mod esphome_runtime;
 mod generic_camera_runtime;
 mod health_api;
 mod helper_runtime;

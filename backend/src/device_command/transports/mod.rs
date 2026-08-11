@@ -3,6 +3,7 @@ use crate::*;
 use super::CapabilityCommandTarget;
 
 mod adapter;
+mod esphome;
 mod local_network;
 mod mqtt;
 mod native;
@@ -16,6 +17,7 @@ pub(super) async fn dispatch(
     value: &CapabilityValue,
 ) -> Result<bool, StatusCode> {
     if native::dispatch(state, target, value).await?
+        || esphome::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?

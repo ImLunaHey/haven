@@ -67,6 +67,7 @@ pub(crate) struct AppState {
     pub(crate) rest_status: Arc<RwLock<String>>,
     pub(crate) shelly_status: Arc<RwLock<String>>,
     pub(crate) tasmota_status: Arc<RwLock<String>>,
+    pub(crate) esphome_status: Arc<RwLock<String>>,
     pub(crate) nut_status: Arc<RwLock<String>>,
     pub(crate) moon_status: Arc<RwLock<String>>,
     pub(crate) protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
@@ -98,6 +99,7 @@ pub(crate) struct AppState {
     pub(crate) matter: matter::MatterService,
     pub(crate) homekit: homekit::HomeKitService,
     pub(crate) zwave: zwave::ZWaveService,
+    pub(crate) esphome: integrations::esphome::EspHomeService,
 }
 
 impl AppState {
@@ -139,6 +141,7 @@ impl AppState {
             rest_status: status(),
             shelly_status: status(),
             tasmota_status: status(),
+            esphome_status: status(),
             nut_status: status(),
             moon_status: status(),
             protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
@@ -170,6 +173,7 @@ impl AppState {
             matter: services.matter,
             homekit: services.homekit,
             zwave: services.zwave,
+            esphome: integrations::esphome::EspHomeService::default(),
         }
     }
 }

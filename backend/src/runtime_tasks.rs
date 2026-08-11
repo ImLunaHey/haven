@@ -6,6 +6,7 @@ use crate::{
     bluetooth_runtime::{bluetooth_gatt_supervisor, bluetooth_scanner},
     checkpoint_runtime::checkpoint_platform,
     config_runtime::config_watcher,
+    esphome_runtime::esphome_adapter,
     generic_camera_runtime::generic_camera_adapter,
     helper_runtime::helper_clock_engine,
     homekit::{self, HomeKitRuntimeEvent},
@@ -132,4 +133,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(service_monitor_adapter(state.clone()));
     tokio::spawn(shelly_adapter(state.clone()));
     tokio::spawn(tasmota_adapter(state.clone()));
+    tokio::spawn(esphome_adapter(state.clone()));
 }

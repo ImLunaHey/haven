@@ -30,6 +30,7 @@ futures = "0.3.33"
 hex = "0.4"
 hap-controller = { version = "3.1", features = ["ble"] }
 ezsp = { version = "15", features = ["apis-saltans"] }
+esphome-native-api = "3.0.0"
 matter-controller = { version = "0.4.1", features = ["ble"] }
 matter-codec = "0.2"
 serde = { version = "1", features = ["derive"] }

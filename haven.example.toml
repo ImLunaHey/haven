@@ -342,6 +342,19 @@ timeout_seconds = 8
 # password = "" # optional Web Admin password
 # verify_tls = true
 
+# Native encrypted ESPHome API; no MQTT or Home Assistant bridge is required.
+[esphome]
+enabled = false
+reconnect_seconds = 5
+connect_timeout_seconds = 10
+
+# [[esphome.devices]]
+# id = "laundry-air"
+# name = "Laundry air"
+# host = "laundry-air.local"
+# port = 6053
+# encryption_key = "base64-noise-key" # optional for plaintext nodes
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

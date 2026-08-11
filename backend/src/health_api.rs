@@ -26,6 +26,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "rest": state.rest_status.read().await.clone(),
             "shelly": state.shelly_status.read().await.clone(),
             "tasmota": state.tasmota_status.read().await.clone(),
+            "esphome": state.esphome_status.read().await.clone(),
             "nut": state.nut_status.read().await.clone(),
             "moon": state.moon_status.read().await.clone(),
             "uptime": local_status_for(local_config.enabled && local_config.uptime, &local_status),
