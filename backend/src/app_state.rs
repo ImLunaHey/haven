@@ -60,6 +60,34 @@ pub(crate) struct AppState {
     pub(crate) config_path: Option<Arc<PathBuf>>,
     pub(crate) config_write_lock: Arc<Mutex<()>>,
     pub(crate) discoveries: Arc<RwLock<VecDeque<integrations::DiscoveredDevice>>>,
+    integration: IntegrationRuntimeState,
+    pub(crate) media: Arc<RwLock<MediaOverview>>,
+    pub(crate) media_library: Arc<RwLock<Vec<MediaItem>>>,
+    pub(crate) jellyfin_initialized: Arc<AtomicBool>,
+    pub(crate) scene_restore_points: Arc<RwLock<HashMap<String, Vec<SceneAction>>>>,
+    pub(crate) unifi_session: Arc<Mutex<Option<crate::unifi_client::UnifiSession>>>,
+    pub(crate) network: Arc<RwLock<NetworkOverview>>,
+    pub(crate) mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
+    pub(crate) mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
+    pub(crate) bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
+    pub(crate) bluetooth_gatt_commands: Arc<RwLock<HashMap<String, BluetoothGattCommandTarget>>>,
+    pub(crate) sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
+    pub(crate) login_failures: Arc<RwLock<HashMap<String, VecDeque<DateTime<Utc>>>>>,
+    pub(crate) automation_trigger_memory: Arc<Mutex<HashMap<Uuid, AutomationTriggerMemory>>>,
+    pub(crate) automation_run_tokens: Arc<Mutex<HashMap<Uuid, Uuid>>>,
+    pub(crate) automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
+    pub(crate) pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
+    pub(crate) zigbee: zigbee::ZigbeeService,
+    pub(crate) matter: matter::MatterService,
+    pub(crate) thread: thread::ThreadService,
+    pub(crate) apple_tv: apple_tv::AppleTvService,
+    pub(crate) homekit: homekit::HomeKitService,
+    pub(crate) zwave: zwave::ZWaveService,
+    pub(crate) esphome: integrations::esphome::EspHomeService,
+}
+
+#[derive(Clone)]
+pub(crate) struct IntegrationRuntimeState {
     pub(crate) bluetooth_status: Arc<RwLock<String>>,
     pub(crate) mqtt_status: Arc<RwLock<String>>,
     pub(crate) unifi_status: Arc<RwLock<String>>,
@@ -96,29 +124,6 @@ pub(crate) struct AppState {
     pub(crate) local_sensors_status: Arc<RwLock<String>>,
     pub(crate) service_monitor_status: Arc<RwLock<String>>,
     pub(crate) weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
-    pub(crate) media: Arc<RwLock<MediaOverview>>,
-    pub(crate) media_library: Arc<RwLock<Vec<MediaItem>>>,
-    pub(crate) jellyfin_initialized: Arc<AtomicBool>,
-    pub(crate) scene_restore_points: Arc<RwLock<HashMap<String, Vec<SceneAction>>>>,
-    pub(crate) unifi_session: Arc<Mutex<Option<crate::unifi_client::UnifiSession>>>,
-    pub(crate) network: Arc<RwLock<NetworkOverview>>,
-    pub(crate) mqtt_client: Arc<RwLock<Option<MqttPublisher>>>,
-    pub(crate) mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
-    pub(crate) bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
-    pub(crate) bluetooth_gatt_commands: Arc<RwLock<HashMap<String, BluetoothGattCommandTarget>>>,
-    pub(crate) sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
-    pub(crate) login_failures: Arc<RwLock<HashMap<String, VecDeque<DateTime<Utc>>>>>,
-    pub(crate) automation_trigger_memory: Arc<Mutex<HashMap<Uuid, AutomationTriggerMemory>>>,
-    pub(crate) automation_run_tokens: Arc<Mutex<HashMap<Uuid, Uuid>>>,
-    pub(crate) automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
-    pub(crate) pending_automations: Arc<RwLock<VecDeque<storage::PendingAutomationExecution>>>,
-    pub(crate) zigbee: zigbee::ZigbeeService,
-    pub(crate) matter: matter::MatterService,
-    pub(crate) thread: thread::ThreadService,
-    pub(crate) apple_tv: apple_tv::AppleTvService,
-    pub(crate) homekit: homekit::HomeKitService,
-    pub(crate) zwave: zwave::ZWaveService,
-    pub(crate) esphome: integrations::esphome::EspHomeService,
 }
 
 impl AppState {
@@ -151,6 +156,45 @@ impl AppState {
             config_path: bootstrap.config_path.map(Arc::new),
             config_write_lock: Arc::new(Mutex::new(())),
             discoveries: Arc::new(RwLock::new(VecDeque::with_capacity(200))),
+            integration: IntegrationRuntimeState::default(),
+            media: Arc::new(RwLock::new(empty_media_overview())),
+            media_library: Arc::new(RwLock::new(Vec::new())),
+            jellyfin_initialized: Arc::new(AtomicBool::new(false)),
+            scene_restore_points: Arc::new(RwLock::new(bootstrap.snapshot.scene_restore_points)),
+            unifi_session: Arc::new(Mutex::new(None)),
+            network: Arc::new(RwLock::new(empty_network_overview())),
+            mqtt_client: Arc::new(RwLock::new(None)),
+            mqtt_discovery: Arc::new(RwLock::new(HashMap::new())),
+            bthome_counters: Arc::new(RwLock::new(HashMap::new())),
+            bluetooth_gatt_commands: Arc::new(RwLock::new(HashMap::new())),
+            sessions: Arc::new(RwLock::new(HashMap::new())),
+            login_failures: Arc::new(RwLock::new(HashMap::new())),
+            automation_trigger_memory: Arc::new(Mutex::new(HashMap::new())),
+            automation_run_tokens: Arc::new(Mutex::new(HashMap::new())),
+            automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
+            pending_automations: Arc::new(RwLock::new(bootstrap.snapshot.pending_automations)),
+            zigbee: services.zigbee,
+            matter: services.matter,
+            thread: services.thread,
+            apple_tv: services.apple_tv,
+            homekit: services.homekit,
+            zwave: services.zwave,
+            esphome: integrations::esphome::EspHomeService::default(),
+        }
+    }
+}
+
+impl std::ops::Deref for AppState {
+    type Target = IntegrationRuntimeState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.integration
+    }
+}
+
+impl Default for IntegrationRuntimeState {
+    fn default() -> Self {
+        Self {
             bluetooth_status: status(),
             mqtt_status: status(),
             unifi_status: status(),
@@ -186,29 +230,6 @@ impl AppState {
             local_sensors_status: status(),
             service_monitor_status: status(),
             weather_forecast: Arc::new(RwLock::new(None)),
-            media: Arc::new(RwLock::new(empty_media_overview())),
-            media_library: Arc::new(RwLock::new(Vec::new())),
-            jellyfin_initialized: Arc::new(AtomicBool::new(false)),
-            scene_restore_points: Arc::new(RwLock::new(bootstrap.snapshot.scene_restore_points)),
-            unifi_session: Arc::new(Mutex::new(None)),
-            network: Arc::new(RwLock::new(empty_network_overview())),
-            mqtt_client: Arc::new(RwLock::new(None)),
-            mqtt_discovery: Arc::new(RwLock::new(HashMap::new())),
-            bthome_counters: Arc::new(RwLock::new(HashMap::new())),
-            bluetooth_gatt_commands: Arc::new(RwLock::new(HashMap::new())),
-            sessions: Arc::new(RwLock::new(HashMap::new())),
-            login_failures: Arc::new(RwLock::new(HashMap::new())),
-            automation_trigger_memory: Arc::new(Mutex::new(HashMap::new())),
-            automation_run_tokens: Arc::new(Mutex::new(HashMap::new())),
-            automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
-            pending_automations: Arc::new(RwLock::new(bootstrap.snapshot.pending_automations)),
-            zigbee: services.zigbee,
-            matter: services.matter,
-            thread: services.thread,
-            apple_tv: services.apple_tv,
-            homekit: services.homekit,
-            zwave: services.zwave,
-            esphome: integrations::esphome::EspHomeService::default(),
         }
     }
 }
