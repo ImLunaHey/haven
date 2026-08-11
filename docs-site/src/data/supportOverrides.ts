@@ -814,6 +814,12 @@ const implementedClaims = {
       "Native LAN packets provide direct power and HSBK state, acknowledged commands, smooth device-side transitions and availability; broadcast discovery, multizone/tile effects, infrared control and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  cast: {
+    level: "partial",
+    summary:
+      "Native mDNS discovery and Cast V2 receiver/media channels provide app, title, playback, progress, source, volume and mute state plus play, pause, stop, volume, mute and validated media loading; groups, queues, app-specific namespaces and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   upnp: {
     level: "partial",
     summary:
