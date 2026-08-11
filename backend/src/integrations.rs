@@ -45,7 +45,7 @@ mod mqtt;
 pub use matter::{
     attribute_observation as matter_attribute_observation,
     cluster_capability as matter_cluster_capability, event_observation as matter_event_observation,
-    profile_observation as matter_profile_observation,
+    profile_observation as matter_profile_observation, profile_seed as matter_profile_seed,
 };
 pub use model::{
     AdapterCommand, AdapterEvent, AdapterObservation, CapabilityObservation, DiscoveredDevice,

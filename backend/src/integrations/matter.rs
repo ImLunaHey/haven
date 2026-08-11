@@ -93,6 +93,18 @@ pub fn profile_observation(
     profiles::apply(vendor_id, product_id, endpoint, observation)
 }
 
+pub fn profile_seed(
+    vendor_id: Option<u16>,
+    product_id: Option<u16>,
+) -> Option<(String, String, Vec<ObservedCapability>)> {
+    let seed = profiles::seed(vendor_id, product_id)?;
+    Some((
+        seed.manufacturer.into(),
+        seed.model.into(),
+        seed.observations,
+    ))
+}
+
 fn decode_value(kind: &CapabilityKind, value: &matter_codec::Value) -> Option<DecodedValue> {
     match kind {
         CapabilityKind::Switch | CapabilityKind::GenericBoolean => boolean(value),

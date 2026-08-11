@@ -22,6 +22,9 @@ impl MatterService {
         info: matter_controller::NodeInfo,
     ) {
         let sender = self.observations.clone();
+        if let Some(batch) = profile_seed_batch(&info) {
+            let _ = sender.send(RuntimeEvent::Observations(batch));
+        }
         let paths = self.command_paths.clone();
         let generation = self.generation.clone();
         let expected_generation = generation.load(Ordering::SeqCst);
@@ -37,6 +40,34 @@ impl MatterService {
             .await;
         });
     }
+}
+
+fn profile_seed_batch(info: &NodeInfo) -> Option<MatterObservationBatch> {
+    profile_seed_batch_for(
+        info.node_id,
+        info.label.as_deref(),
+        info.vendor_id,
+        info.product_id,
+    )
+}
+
+fn profile_seed_batch_for(
+    node_id: u64,
+    label: Option<&str>,
+    vendor_id: Option<u16>,
+    product_id: Option<u16>,
+) -> Option<MatterObservationBatch> {
+    let (manufacturer, model, observations) =
+        integrations::matter_profile_seed(vendor_id, product_id)?;
+    Some(MatterObservationBatch {
+        address: format!("matter:{node_id:016X}"),
+        name: label
+            .filter(|label| !label.trim().is_empty())
+            .map_or_else(|| model.clone(), str::to_owned),
+        manufacturer: Some(manufacturer),
+        model: Some(model),
+        observations,
+    })
 }
 
 async fn monitor_node(
@@ -356,5 +387,18 @@ mod tests {
         assert_eq!(reconnect_delay(0), Duration::from_secs(2));
         assert_eq!(reconnect_delay(1), Duration::from_secs(4));
         assert_eq!(reconnect_delay(10), Duration::from_secs(5));
+    }
+
+    #[test]
+    fn known_sleepy_controller_seeds_a_claimable_device_before_it_wakes() {
+        let batch =
+            profile_seed_batch_for(4, Some("Office Dual Buttons"), Some(0x117C), Some(0x8001))
+                .expect("known controller profile");
+
+        assert_eq!(batch.address, "matter:0000000000000004");
+        assert_eq!(batch.name, "Office Dual Buttons");
+        assert_eq!(batch.manufacturer.as_deref(), Some("IKEA of Sweden"));
+        assert_eq!(batch.model.as_deref(), Some("BILRESA dual button"));
+        assert_eq!(batch.observations.len(), 2);
     }
 }

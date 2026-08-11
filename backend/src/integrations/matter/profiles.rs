@@ -4,6 +4,23 @@ const IKEA_VENDOR_ID: u16 = 0x117C;
 const ALPSTUGA_PRODUCT_ID: u16 = 0x3001;
 const KLIPPBOK_PRODUCT_ID: u16 = 0x8006;
 
+pub(super) struct Seed {
+    pub(super) manufacturer: &'static str,
+    pub(super) model: &'static str,
+    pub(super) observations: Vec<ObservedCapability>,
+}
+
+pub(super) fn seed(vendor_id: Option<u16>, product_id: Option<u16>) -> Option<Seed> {
+    if vendor_id != Some(IKEA_VENDOR_ID) || product_id != Some(super::bilresa_dual::PRODUCT_ID) {
+        return None;
+    }
+    Some(Seed {
+        manufacturer: "IKEA of Sweden",
+        model: super::bilresa_dual::MODEL,
+        observations: super::bilresa_dual::seed_observations(),
+    })
+}
+
 pub(super) fn apply(
     vendor_id: Option<u16>,
     product_id: Option<u16>,
@@ -92,5 +109,26 @@ mod tests {
 
         assert_eq!(observation.kind, CapabilityKind::GenericBoolean);
         assert!(observation.name.is_none());
+    }
+
+    #[test]
+    fn seeds_only_the_known_dual_button_profile() {
+        let profile_seed = seed(
+            Some(IKEA_VENDOR_ID),
+            Some(crate::integrations::matter::bilresa_dual::PRODUCT_ID),
+        )
+        .expect("dual button seed");
+
+        assert_eq!(profile_seed.manufacturer, "IKEA of Sweden");
+        assert_eq!(profile_seed.model, "BILRESA dual button");
+        assert_eq!(profile_seed.observations.len(), 2);
+        assert!(seed(Some(IKEA_VENDOR_ID), Some(0x9999)).is_none());
+        assert!(
+            seed(
+                Some(0x9999),
+                Some(crate::integrations::matter::bilresa_dual::PRODUCT_ID)
+            )
+            .is_none()
+        );
     }
 }
