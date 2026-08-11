@@ -1,4 +1,4 @@
-.PHONY: infra backend frontend docs zwave-driver test
+.PHONY: infra backend frontend docs matter-trust zwave-driver test
 infra:
 	docker compose up -d postgres mqtt
 backend:
@@ -7,6 +7,8 @@ frontend:
 	cd frontend && npm run dev -- --host 0.0.0.0
 docs:
 	cd docs-site && npm run dev
+matter-trust:
+	./scripts/sync-matter-trust.sh
 zwave-driver:
 	cd zwave-driver && pnpm install
 test:

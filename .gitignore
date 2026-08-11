@@ -12,4 +12,5 @@ zwave-driver/node_modules/
 data/zigbee-network.json
 data/zigbee-ota/
 data/matter/
+backend/data/matter/
 data/zwave/

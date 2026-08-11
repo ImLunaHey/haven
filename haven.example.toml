@@ -550,8 +550,8 @@ enabled = false
 fabric_storage = "data/matter/controller-state.bin"
 # Production commissioning verifies the device attestation certificate and
 # certification declaration against these DER trust stores.
-paa_roots = ""
-cd_roots = ""
+paa_roots = "data/matter/attestation/production-current/paa"
+cd_roots = "data/matter/attestation/production-current/cd"
 # Development/test devices only. Never enable this for production products.
 allow_test_roots = false
 admin_vendor_id = 65521 # 0xFFF1, CSA test vendor ID
