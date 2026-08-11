@@ -117,11 +117,16 @@ pub(super) async fn publish_reports(
     let report_count = reports.len();
     let mut observations = Vec::new();
     let mut seen = HashSet::new();
+    let mut ignored_paths = HashSet::new();
     for (path, value) in reports {
         identity.observe(path.endpoint, path.cluster, path.attribute, &value);
         let Some(observation) =
             integrations::matter_attribute_observation(path.cluster, path.attribute, &value)
         else {
+            ignored_paths.insert(format!(
+                "{}:{:#06X}:{:#06X}",
+                path.endpoint, path.cluster, path.attribute
+            ));
             continue;
         };
         let key = command_key(address, &observation.kind);
@@ -138,7 +143,23 @@ pub(super) async fn publish_reports(
         }
     }
     if observations.is_empty() {
-        tracing::debug!(node = %address, report_count, "Matter reports contained no mapped capabilities");
+        let mut ignored_paths = ignored_paths.into_iter().collect::<Vec<_>>();
+        ignored_paths.sort_unstable();
+        ignored_paths.truncate(32);
+        if report_count > 1 {
+            tracing::info!(
+                node = %address,
+                report_count,
+                ignored_paths = ?ignored_paths,
+                "initial Matter report contained no usable capabilities"
+            );
+        } else {
+            tracing::debug!(
+                node = %address,
+                ignored_paths = ?ignored_paths,
+                "Matter report contained no usable capability"
+            );
+        }
         return;
     }
     tracing::debug!(
