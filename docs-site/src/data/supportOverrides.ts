@@ -802,6 +802,12 @@ const implementedClaims = {
       "Native v2 bridge registration, physical-device discovery, room/group lights, scenes, sensors, SSE state and typed light commands are implemented; entertainment streaming, automatic bridge discovery and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  wiz: {
+    level: "partial",
+    summary:
+      "Direct local UDP state and commands cover power, brightness, white temperature, RGB colour, scenes, signal and availability; automatic discovery, unsolicited push registration and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
