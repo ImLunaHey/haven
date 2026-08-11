@@ -773,9 +773,9 @@ const implementedClaims = {
     evidence: "docs/ZWAVE_ACCEPTANCE.md",
   },
   esphome: {
-    level: "protocol",
+    level: "partial",
     summary:
-      "ESPHome devices can use Haven's typed MQTT discovery lane when configured for MQTT; the native ESPHome API is not implemented.",
+      "Native plaintext or Noise-encrypted API connections discover 21 entity families, stream state and availability, reconnect after hot reload, and send typed commands; API services, Bluetooth proxying, voice streams and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   shelly: {
