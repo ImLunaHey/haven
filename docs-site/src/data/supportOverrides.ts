@@ -781,7 +781,7 @@ const implementedClaims = {
   shelly: {
     level: "partial",
     summary:
-      "Native local Gen2+ RPC now includes digest authentication, hot-reloaded multi-device setup, typed channel discovery, meters, sensors, lights, covers and commands; Gen1 CoIoT, WebSocket push and physical model certification remain.",
+      "Native local Gen2+ RPC now includes digest authentication, WebSocket status/button notifications, poll recovery, hot-reloaded multi-device setup, typed channel discovery, meters, sensors, lights, covers and commands; Gen1 CoIoT and physical model certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   tasmota: {

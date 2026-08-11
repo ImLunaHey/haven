@@ -51,6 +51,21 @@ pub(super) fn input(status: &Value) -> Vec<ObservedCapability> {
         CapabilityKind::LoadPercentage,
         "%",
     ));
+    if let Some(event) = status.get("event").and_then(Value::as_str) {
+        values.push(ObservedCapability {
+            name: Some("Button event".into()),
+            kind: CapabilityKind::ButtonEvent,
+            value: CapabilityValue::Text(event.into()),
+            unit: None,
+            writable: false,
+            options: vec![
+                "single_push".into(),
+                "double_push".into(),
+                "triple_push".into(),
+                "long_push".into(),
+            ],
+        });
+    }
     values
 }
 

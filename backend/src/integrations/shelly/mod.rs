@@ -5,9 +5,19 @@ use serde_json::Value;
 mod commands;
 mod components;
 mod rpc;
+mod websocket;
 
 pub use components::ComponentBatch;
 pub use rpc::ShellyClient;
+pub use websocket::{Notification, supervise_notifications};
+
+pub fn notification_batches(
+    configured_id: &str,
+    device_name: &str,
+    status: &Value,
+) -> Vec<ComponentBatch> {
+    components::map_components(configured_id, device_name, status, &Value::Null)
+}
 
 #[derive(Debug, Clone, serde::Deserialize, PartialEq, Eq)]
 pub struct DeviceInfo {

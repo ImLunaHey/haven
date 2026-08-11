@@ -194,6 +194,33 @@ fn sha256(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
 
+pub(super) fn websocket_auth(challenge: &str, password: &str) -> Result<Value> {
+    let challenge: Value = serde_json::from_str(challenge)
+        .context("invalid Shelly WebSocket authentication challenge")?;
+    let realm = challenge
+        .get("realm")
+        .and_then(Value::as_str)
+        .context("Shelly WebSocket challenge had no realm")?;
+    let nonce_value = challenge
+        .get("nonce")
+        .cloned()
+        .context("Shelly WebSocket challenge had no nonce")?;
+    let nonce = nonce_value
+        .as_str()
+        .map(str::to_owned)
+        .or_else(|| nonce_value.as_u64().map(|value| value.to_string()))
+        .context("Shelly WebSocket challenge nonce was invalid")?;
+    let nc = "00000001";
+    let cnonce = rand::rng().random_range(1_u64..=u32::MAX as u64);
+    let ha1 = sha256(&format!("admin:{realm}:{password}"));
+    let ha2 = sha256("dummy_method:dummy_uri");
+    let response = sha256(&format!("{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}"));
+    Ok(json!({
+        "realm": realm, "username": "admin", "nonce": nonce_value,
+        "cnonce": cnonce, "nc": nc, "response": response, "algorithm": "SHA-256"
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,5 +241,18 @@ mod tests {
             sha256("admin:realm:secret"),
             "2b71aed0ea3c86a30d1ff8712ef8524ce53a801fbf08aa0b9952744673c500cb"
         );
+    }
+
+    #[test]
+    fn websocket_auth_uses_rpc_digest_shape() {
+        let auth = websocket_auth(
+            r#"{"auth_type":"digest","nonce":1625053638,"realm":"shellyplus1-abc","algorithm":"SHA-256"}"#,
+            "secret",
+        )
+        .expect("WebSocket auth");
+        assert_eq!(auth["realm"], "shellyplus1-abc");
+        assert_eq!(auth["nonce"], 1_625_053_638_u64);
+        assert_eq!(auth["algorithm"], "SHA-256");
+        assert_eq!(auth["response"].as_str().map(str::len), Some(64));
     }
 }

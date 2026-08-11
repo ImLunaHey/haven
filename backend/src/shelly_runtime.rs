@@ -9,22 +9,25 @@ use std::{
     time::Instant,
 };
 use tokio::time::Duration;
+use tokio::{sync::mpsc, task::JoinHandle};
 
 struct RuntimeDevice {
     config: ShellyDeviceConfig,
     client: ShellyClient,
     addresses: HashSet<String>,
+    socket: JoinHandle<()>,
 }
 
 pub(crate) async fn shelly_adapter(state: AppState) {
     let mut previous = None;
     let mut devices = HashMap::<String, RuntimeDevice>::new();
+    let (notification_tx, mut notification_rx) = mpsc::unbounded_channel();
     let mut last_poll = None;
     loop {
         let config = state.config.load().shelly.clone();
         let changed = previous.as_ref() != Some(&config);
         if changed {
-            reconcile(&state, &config, &mut devices).await;
+            reconcile(&state, &config, &mut devices, &notification_tx).await;
             previous = Some(config.clone());
             last_poll = None;
         }
@@ -39,6 +42,9 @@ pub(crate) async fn shelly_adapter(state: AppState) {
             let failures = poll_all(&state, &mut devices).await;
             *state.shelly_status.write().await = poll_status(failures, devices.len()).into();
         }
+        while let Ok(notification) = notification_rx.try_recv() {
+            ingest_notification(&state, &devices, notification).await;
+        }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
 }
@@ -47,13 +53,23 @@ async fn reconcile(
     state: &AppState,
     config: &ShellyConfig,
     devices: &mut HashMap<String, RuntimeDevice>,
+    notification_tx: &mpsc::UnboundedSender<shelly::Notification>,
 ) {
     let configured = config
         .devices
         .iter()
         .map(|device| device.id.clone())
         .collect::<HashSet<_>>();
-    devices.retain(|id, _| configured.contains(id));
+    let removed = devices
+        .keys()
+        .filter(|id| !configured.contains(*id))
+        .cloned()
+        .collect::<Vec<_>>();
+    for id in removed {
+        if let Some(runtime) = devices.remove(&id) {
+            runtime.socket.abort();
+        }
+    }
     for device in &config.devices {
         let unchanged = devices
             .get(&device.id)
@@ -61,14 +77,22 @@ async fn reconcile(
         if unchanged {
             continue;
         }
+        if let Some(previous) = devices.remove(&device.id) {
+            previous.socket.abort();
+        }
         match ShellyClient::new(device, config) {
             Ok(client) => {
+                let socket = tokio::spawn(shelly::supervise_notifications(
+                    device.clone(),
+                    notification_tx.clone(),
+                ));
                 devices.insert(
                     device.id.clone(),
                     RuntimeDevice {
                         config: device.clone(),
                         client,
                         addresses: HashSet::new(),
+                        socket,
                     },
                 );
             }
@@ -83,6 +107,31 @@ async fn reconcile(
         }
         shelly::parse_address(&discovery.address).is_ok_and(|(id, _)| configured.contains(id))
     });
+}
+
+async fn ingest_notification(
+    state: &AppState,
+    devices: &HashMap<String, RuntimeDevice>,
+    notification: shelly::Notification,
+) {
+    let Some(device) = devices.get(&notification.configured_id) else {
+        return;
+    };
+    for batch in
+        shelly::notification_batches(&device.config.id, &device.config.name, &notification.params)
+    {
+        ingest_observations_with_metadata(
+            state,
+            &batch.address,
+            &batch.name,
+            "shelly",
+            None,
+            Some("Shelly".into()),
+            None,
+            batch.observations,
+        )
+        .await;
+    }
 }
 
 async fn poll_all(state: &AppState, devices: &mut HashMap<String, RuntimeDevice>) -> usize {
