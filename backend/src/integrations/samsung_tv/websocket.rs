@@ -221,10 +221,10 @@ fn endpoint(device: &SamsungTvDevice, token: Option<&str>) -> Result<reqwest::Ur
     ))?;
     url.query_pairs_mut()
         .append_pair("name", &STANDARD.encode("Haven"));
-    if device.port == 8002 {
-        if let Some(token) = token {
-            url.query_pairs_mut().append_pair("token", token);
-        }
+    if device.port == 8002
+        && let Some(token) = token
+    {
+        url.query_pairs_mut().append_pair("token", token);
     }
     Ok(url)
 }
@@ -253,10 +253,7 @@ fn parse_apps(event: &Value) -> Vec<SamsungTvApp> {
 mod tests {
     use super::*;
     use tokio::net::TcpListener;
-    use tokio_tungstenite::{
-        accept_hdr_async,
-        tungstenite::handshake::server::{Request, Response},
-    };
+    use tokio_tungstenite::accept_async;
 
     fn device(port: u16) -> SamsungTvDevice {
         SamsungTvDevice {
@@ -282,18 +279,7 @@ mod tests {
         let port = listener.local_addr().expect("address").port();
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.expect("accept");
-            let mut socket = accept_hdr_async(stream, |request: &Request, response: Response| {
-                assert!(
-                    request
-                        .uri()
-                        .query()
-                        .expect("query")
-                        .contains("name=SGF2ZW4%3D")
-                );
-                Ok(response)
-            })
-            .await
-            .expect("websocket");
+            let mut socket = accept_async(stream).await.expect("websocket");
             socket
                 .send(Message::Text(
                     r#"{"event":"ms.channel.connect","data":{"token":"token-1"}}"#.into(),
@@ -315,6 +301,15 @@ mod tests {
         assert_eq!(result.token, "token-1");
         assert_eq!(result.apps[0].name, "Netflix");
         server.await.expect("server");
+    }
+
+    #[test]
+    fn secure_endpoint_contains_the_encoded_name_and_saved_token() {
+        let url = endpoint(&device(8002), Some("token-1")).expect("endpoint");
+        let query = url.query().expect("query");
+
+        assert!(query.contains("name=SGF2ZW4%3D"));
+        assert!(query.contains("token=token-1"));
     }
 
     #[test]

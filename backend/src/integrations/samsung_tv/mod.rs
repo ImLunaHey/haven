@@ -60,14 +60,13 @@ pub async fn observe(
     let mut snapshot = rest::refresh(device, config.timeout_seconds).await?;
     snapshot.authorized = false;
     let mut new_token = None;
-    if let Some(token) = token {
-        if let Ok(authorization) =
+    if let Some(token) = token
+        && let Ok(authorization) =
             websocket::authorize_and_read_apps(&snapshot, Some(token), config.timeout_seconds).await
-        {
-            snapshot.authorized = true;
-            snapshot.apps = authorization.apps;
-            new_token = Some(authorization.token);
-        }
+    {
+        snapshot.authorized = true;
+        snapshot.apps = authorization.apps;
+        new_token = Some(authorization.token);
     }
     let observations = state::observations(&snapshot);
     Ok((snapshot, new_token, observations))

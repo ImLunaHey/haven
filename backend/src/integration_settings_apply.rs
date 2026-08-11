@@ -104,7 +104,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             integration_settings_roku::apply(&mut config.roku, enabled, scan_seconds, search_seconds, timeout_seconds);
         }
         UpdateIntegrationSettingsInput::SamsungTv { enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices } => {
-            integration_settings_samsung_tv::apply(&mut config.samsung_tv, enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices);
+            integration_settings_samsung_tv::apply(&mut config.samsung_tv, integration_settings_samsung_tv::Update { enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices });
         }
         UpdateIntegrationSettingsInput::Upnp { .. } => {}
         UpdateIntegrationSettingsInput::Onvif { enabled, discovery_enabled, scan_seconds, search_seconds, poll_seconds, event_pull_seconds, subscription_seconds, timeout_seconds, ffmpeg_path, cameras } => {

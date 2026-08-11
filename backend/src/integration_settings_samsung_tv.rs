@@ -37,6 +37,16 @@ pub struct SamsungTvDeviceSettingsInput {
     pub mac: String,
 }
 
+pub(crate) struct Update {
+    pub enabled: bool,
+    pub discovery_enabled: bool,
+    pub scan_seconds: u64,
+    pub search_seconds: u64,
+    pub timeout_seconds: u64,
+    pub token_storage: String,
+    pub devices: Vec<SamsungTvDeviceSettingsInput>,
+}
+
 pub(crate) fn snapshot(config: &config::SamsungTvConfig) -> SamsungTvIntegrationSettings {
     SamsungTvIntegrationSettings {
         enabled: config.enabled,
@@ -59,16 +69,16 @@ pub(crate) fn snapshot(config: &config::SamsungTvConfig) -> SamsungTvIntegration
     }
 }
 
-pub(crate) fn apply(
-    config: &mut config::SamsungTvConfig,
-    enabled: bool,
-    discovery_enabled: bool,
-    scan_seconds: u64,
-    search_seconds: u64,
-    timeout_seconds: u64,
-    token_storage: String,
-    devices: Vec<SamsungTvDeviceSettingsInput>,
-) {
+pub(crate) fn apply(config: &mut config::SamsungTvConfig, update: Update) {
+    let Update {
+        enabled,
+        discovery_enabled,
+        scan_seconds,
+        search_seconds,
+        timeout_seconds,
+        token_storage,
+        devices,
+    } = update;
     config.enabled = enabled;
     config.discovery_enabled = discovery_enabled;
     config.scan_seconds = scan_seconds;
@@ -96,19 +106,21 @@ mod tests {
         let mut config = config::SamsungTvConfig::default();
         apply(
             &mut config,
-            true,
-            false,
-            60,
-            4,
-            8,
-            " private/tokens.json ".into(),
-            vec![SamsungTvDeviceSettingsInput {
-                id: " lounge ".into(),
-                name: " Lounge TV ".into(),
-                host: " 10.0.0.42 ".into(),
-                port: 8002,
-                mac: " 00:11:22:aa:bb:cc ".into(),
-            }],
+            Update {
+                enabled: true,
+                discovery_enabled: false,
+                scan_seconds: 60,
+                search_seconds: 4,
+                timeout_seconds: 8,
+                token_storage: " private/tokens.json ".into(),
+                devices: vec![SamsungTvDeviceSettingsInput {
+                    id: " lounge ".into(),
+                    name: " Lounge TV ".into(),
+                    host: " 10.0.0.42 ".into(),
+                    port: 8002,
+                    mac: " 00:11:22:aa:bb:cc ".into(),
+                }],
+            },
         );
         assert!(config.enabled);
         assert!(!config.discovery_enabled);
