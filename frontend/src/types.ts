@@ -80,6 +80,7 @@ export type { HomeKitControllerStatus } from "../../shared/generated/HomeKitCont
 export type { HomeKitIntegrationSettings } from "../../shared/generated/HomeKitIntegrationSettings";
 export type { ShellyIntegrationSettings } from "../../shared/generated/ShellyIntegrationSettings";
 export type { ShellyDeviceSettings } from "../../shared/generated/ShellyDeviceSettings";
+export type { ShellyCandidate } from "../../shared/generated/ShellyCandidate";
 export type { TasmotaIntegrationSettings } from "../../shared/generated/TasmotaIntegrationSettings";
 export type { TasmotaDeviceSettings } from "../../shared/generated/TasmotaDeviceSettings";
 export type { EspHomeIntegrationSettings } from "../../shared/generated/EspHomeIntegrationSettings";

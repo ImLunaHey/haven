@@ -14,7 +14,7 @@ use tokio::sync::Mutex;
 const MAX_RESPONSE_BYTES: usize = 2 * 1_048_576;
 
 #[derive(Clone)]
-pub struct ShellyClient {
+pub(super) struct RpcClient {
     client: Client,
     rpc_url: String,
     password: String,
@@ -44,7 +44,7 @@ struct RpcError {
     message: String,
 }
 
-impl ShellyClient {
+impl RpcClient {
     pub fn new(device: &ShellyDeviceConfig, config: &ShellyConfig) -> Result<Self> {
         let client = Client::builder()
             .danger_accept_invalid_certs(!device.verify_tls)

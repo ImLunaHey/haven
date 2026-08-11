@@ -26,7 +26,7 @@ pub(super) async fn dispatch(
         .iter()
         .find(|device| device.id == configured_id)
         .ok_or(StatusCode::NOT_FOUND)?;
-    let client = ShellyClient::new(device, &config).map_err(|error| {
+    let client = ShellyClient::connect(device, &config).await.map_err(|error| {
         tracing::warn!(%error, device = configured_id, "could not create Shelly command client");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;

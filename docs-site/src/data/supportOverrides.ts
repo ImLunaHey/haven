@@ -818,7 +818,7 @@ const implementedClaims = {
   shelly: {
     level: "partial",
     summary:
-      "Native local Gen2+ RPC now includes digest authentication, WebSocket status/button notifications, poll recovery, hot-reloaded multi-device setup, typed channel discovery, meters, sensors, lights, covers and commands; Gen1 CoIoT and physical model certification remain.",
+      "Automatic mDNS onboarding now covers every Wi-Fi generation. Gen1 uses bounded authenticated REST plus multicast CoIoT push reconciliation for typed relays, lights, rollers, inputs, environmental sensors and energy; Gen2+ retains digest-authenticated RPC/WebSocket state and commands. Uncommon model profiles and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   tasmota: {

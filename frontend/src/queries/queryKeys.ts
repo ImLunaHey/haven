@@ -21,6 +21,7 @@ export const queryKeys = {
   integrationControllers: ["integration-controllers"] as const,
   integrationSettings: ["integration-settings"] as const,
   hueBridgeDiscovery: ["hue-bridge-discovery"] as const,
+  shellyDeviceDiscovery: ["shelly-device-discovery"] as const,
   matterCommissioning: ["matter-commissioning"] as const,
   homeKitController: ["homekit-controller"] as const,
   zWaveController: ["zwave-controller"] as const,

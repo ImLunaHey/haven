@@ -17,6 +17,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/integrations/hue/discover", get(discover_hue_bridges))
         .route("/api/integrations/hue/register", post(register_hue_bridge))
         .route(
+            "/api/integrations/shelly/discover",
+            get(discover_shelly_devices),
+        )
+        .route(
             "/api/integrations/matter/commissioning",
             get(matter_commissioning_status).post(commission_matter_device),
         )

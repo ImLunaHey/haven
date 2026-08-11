@@ -27,6 +27,7 @@ vi.mock("../api", () => ({
     updateIntegrationSettings: vi.fn(),
     registerHueBridge: vi.fn(),
     discoverHueBridges: vi.fn(),
+    discoverShellyDevices: vi.fn(),
   },
 }));
 
@@ -86,6 +87,7 @@ describe("native integration onboarding", () => {
     vi.mocked(api.updateIntegrationSettings).mockReset().mockImplementation(async () => settings);
     vi.mocked(api.registerHueBridge).mockReset().mockResolvedValue({ app_key: "hue-app-key", client_key: "hue-client-key" });
     vi.mocked(api.discoverHueBridges).mockReset().mockResolvedValue([]);
+    vi.mocked(api.discoverShellyDevices).mockReset().mockResolvedValue([]);
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -130,7 +132,7 @@ describe("native integration onboarding", () => {
 
   it("adds a password-protected local Shelly device", async () => {
     renderWithQuery(<ShellyIntegrationForm settings={settings.shelly} onCancel={vi.fn()} onSaved={vi.fn()} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Native Shelly RPC" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Native Shelly" }));
     await userEvent.click(screen.getByRole("button", { name: "Add device" }));
     await userEvent.clear(screen.getByLabelText("Shelly 1 name"));
     await userEvent.type(screen.getByLabelText("Shelly 1 name"), "Kitchen relay");

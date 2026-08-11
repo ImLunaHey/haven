@@ -67,6 +67,7 @@ import type {
   HueRegistrationInput,
   HueRegistrationResult,
   HueBridgeCandidate,
+  ShellyCandidate,
   DlnaServer,
   DlnaBrowseResult,
   RadioStation,
@@ -199,6 +200,7 @@ export const api = {
       body: JSON.stringify(input),
     }),
   discoverHueBridges: () => request<HueBridgeCandidate[]>("/api/integrations/hue/discover"),
+  discoverShellyDevices: () => request<ShellyCandidate[]>("/api/integrations/shelly/discover"),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
   commissionMatterDevice: (input: MatterCommissionInput) =>

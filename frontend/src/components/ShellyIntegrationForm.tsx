@@ -1,5 +1,6 @@
-import { Cpu, LoaderCircle, Plus, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import { Cpu, LoaderCircle, Plus, RadioTower, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { useShellyDeviceDiscoveryQuery } from "../queries/useShellyDeviceDiscoveryQuery";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
 import type { IntegrationSettings } from "../types";
 
@@ -7,6 +8,7 @@ type DeviceDraft = IntegrationSettings["shelly"]["devices"][number] & { password
 
 export default function ShellyIntegrationForm({ settings, onCancel, onSaved }: { settings: IntegrationSettings["shelly"]; onCancel: () => void; onSaved: () => void }) {
   const update = useUpdateIntegrationSettings();
+  const discovery = useShellyDeviceDiscoveryQuery();
   const [enabled, setEnabled] = useState(settings.enabled);
   const [pollSeconds, setPollSeconds] = useState(settings.poll_seconds);
   const [timeoutSeconds, setTimeoutSeconds] = useState(settings.timeout_seconds);
@@ -18,6 +20,18 @@ export default function ShellyIntegrationForm({ settings, onCancel, onSaved }: {
   const addDevice = () => {
     const suffix = devices.length + 1;
     setDevices((current) => [...current, { id: `shelly-${suffix}`, name: `Shelly ${suffix}`, base_url: "http://", password: "", password_configured: false, verify_tls: true }]);
+  };
+  const addCandidate = (candidate: NonNullable<typeof discovery.data>[number]) => {
+    setDevices((current) => current.some((device) => device.id === candidate.id)
+      ? current
+      : [...current, {
+        id: candidate.id,
+        name: candidate.name,
+        base_url: candidate.base_url,
+        password: "",
+        password_configured: false,
+        verify_tls: true,
+      }]);
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -37,10 +51,19 @@ export default function ShellyIntegrationForm({ settings, onCancel, onSaved }: {
   return <form className="grid gap-5 p-5" onSubmit={submit}>
     <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Wifi className="size-4.5" /></span>
-      <span className="min-w-0 flex-1"><b className="block text-xs">Native Shelly RPC</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Connect Gen2, Gen3 and Gen4 Wi-Fi devices directly on your LAN. No cloud, MQTT broker, or Home Assistant bridge is involved.</small></span>
-      <input aria-label="Native Shelly RPC" className="peer sr-only" type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+      <span className="min-w-0 flex-1"><b className="block text-xs">Native Shelly</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Connect Gen1, Gen2, Gen3 and Gen4 devices directly over local REST, CoIoT, RPC and WebSocket protocols. No cloud or bridge is involved.</small></span>
+      <input aria-label="Native Shelly" className="peer sr-only" type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
       <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-[var(--separator-strong)] transition peer-checked:bg-[var(--accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
     </label>
+
+    <section className="rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
+      <div className="flex items-center gap-3"><RadioTower className={`size-4 text-[var(--accent)] ${discovery.isFetching ? "animate-pulse" : ""}`} /><div className="min-w-0 flex-1"><b className="block text-[11px]">Nearby Shelly devices</b><small className="text-[9px] text-[var(--text-muted)]">Automatic local mDNS discovery · updates live</small></div><span className="text-[9px] font-semibold text-[var(--text-muted)]">{discovery.data?.length ?? 0} found</span></div>
+      {discovery.isError && <p className="mb-0 mt-3 text-[9px] text-amber-600">Discovery is temporarily unavailable. You can still add a device manually.</p>}
+      {discovery.data?.map((candidate) => {
+        const added = devices.some((device) => device.id === candidate.id);
+        return <button aria-label={`${added ? "Added" : "Use"} ${candidate.name}`} className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-left disabled:opacity-60" disabled={added} key={candidate.id} onClick={() => addCandidate(candidate)} type="button"><span className="grid size-7 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]"><RadioTower className="size-3.5" /></span><span className="min-w-0 flex-1"><b className="block truncate text-[10px]">{candidate.name}</b><small className="block truncate font-mono text-[8px] text-[var(--text-muted)]">{candidate.base_url}{candidate.model ? ` · ${candidate.model}` : ""}</small></span>{candidate.generation && <span className="rounded bg-[var(--surface-muted)] px-1.5 py-1 text-[8px] font-semibold text-[var(--text-muted)]">Gen {candidate.generation}</span>}<span className="text-[9px] font-semibold text-[var(--accent)]">{added ? "Added" : "Use"}</span></button>;
+      })}
+    </section>
 
     <div className="flex items-center justify-between gap-3">
       <div><h3 className="m-0 text-xs font-semibold">Devices</h3><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Use each device’s reserved LAN address or local DNS name.</p></div>

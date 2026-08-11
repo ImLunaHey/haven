@@ -58,6 +58,14 @@ pub(crate) async fn discover_hue_bridges()
     ))
 }
 
+pub(crate) async fn discover_shelly_devices()
+-> Result<Json<Vec<integrations::shelly::ShellyCandidate>>, (StatusCode, String)> {
+    integrations::shelly::discover(3)
+        .await
+        .map(Json)
+        .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))
+}
+
 fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusCode, String)> {
     state.config_path.as_ref().map(|path| path.as_ref().clone()).ok_or_else(|| {
         (

@@ -2,13 +2,21 @@ use crate::{config::ShellyDeviceConfig, domain::CapabilityKind};
 use anyhow::{Context, Result};
 use serde_json::Value;
 
+mod client;
+mod coiot;
 mod commands;
 mod components;
+mod discovery;
+mod gen1;
+mod models;
 mod rpc;
 mod websocket;
 
+pub use client::ShellyClient;
+pub use coiot::{CoIoTNotification, supervise_coiot};
 pub use components::ComponentBatch;
-pub use rpc::ShellyClient;
+pub use discovery::discover;
+pub use models::ShellyCandidate;
 pub use websocket::{Notification, supervise_notifications};
 
 pub fn notification_batches(
@@ -36,28 +44,7 @@ pub async fn observe(
     client: &ShellyClient,
     configured: &ShellyDeviceConfig,
 ) -> Result<(DeviceInfo, Vec<ComponentBatch>)> {
-    let info = client
-        .call("Shelly.GetDeviceInfo", Value::Null)
-        .await
-        .context("Shelly.GetDeviceInfo failed")?;
-    let info: DeviceInfo = serde_json::from_value(info).context("invalid Shelly device info")?;
-    anyhow::ensure!(
-        info.r#gen >= 2,
-        "Shelly Gen{} is not an RPC device",
-        info.r#gen
-    );
-    let status = client
-        .call("Shelly.GetStatus", Value::Null)
-        .await
-        .context("Shelly.GetStatus failed")?;
-    let config = client
-        .call("Shelly.GetConfig", Value::Null)
-        .await
-        .context("Shelly.GetConfig failed")?;
-    Ok((
-        info,
-        components::map_components(&configured.id, &configured.name, &status, &config),
-    ))
+    client.observe(configured).await
 }
 
 pub async fn command(
@@ -66,7 +53,7 @@ pub async fn command(
     kind: &CapabilityKind,
     value: &crate::domain::CapabilityValue,
 ) -> Result<()> {
-    commands::execute(client, component, kind, value).await
+    client.command(component, kind, value).await
 }
 
 pub fn address(configured_id: &str, component: &str) -> String {

@@ -1,9 +1,9 @@
-use super::ShellyClient;
+use super::rpc::RpcClient;
 use crate::domain::{CapabilityKind, CapabilityValue};
 use anyhow::{Context, Result};
 
 pub(super) async fn execute(
-    client: &ShellyClient,
+    client: &RpcClient,
     component: &str,
     kind: &CapabilityKind,
     value: &CapabilityValue,
