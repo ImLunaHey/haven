@@ -14,36 +14,22 @@ pub(crate) async fn availability_monitor(state: AppState) {
         tick.tick().await;
         let now = Utc::now();
         let timeout = state.config.load().devices.availability_timeout_seconds;
-        let unavailable = {
+        let changes = {
             let mut home = state.home.write().await;
             home.rooms
                 .iter_mut()
                 .flat_map(|room| &mut room.devices)
-                .filter_map(|device| {
-                    let stale = requires_fresh_telemetry(device)
-                        && device.available
-                        && device
-                            .metadata
-                            .last_seen
-                            .is_some_and(|last_seen| is_device_stale(last_seen, now, timeout));
-                    if stale {
-                        device.available = false;
-                        let presence_capability = stale_presence_capability(device);
-                        Some((device.id, device.name.clone(), presence_capability))
-                    } else {
-                        None
-                    }
-                })
+                .filter_map(|device| reconcile_device_availability(device, now, timeout))
                 .collect::<Vec<_>>()
         };
-        if !unavailable.is_empty() {
+        if !changes.is_empty() {
             persist_platform_now(&state).await;
         }
-        for (device_id, name, presence_capability) in unavailable {
-            if let Some(capability_id) = presence_capability {
+        for change in changes {
+            if let Some(capability_id) = change.presence_capability {
                 let _ = crate::state_engine::apply_event(
                     &state,
-                    device_id,
+                    change.device_id,
                     capability_id,
                     CapabilityValue::Boolean(false),
                     "ibeacon",
@@ -51,21 +37,61 @@ pub(crate) async fn availability_monitor(state: AppState) {
                 .await;
             }
             let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
-                device_id,
-                available: false,
+                device_id: change.device_id,
+                available: change.available,
                 timestamp: now,
             });
-            record_availability_event(&state, device_id, false, "availability_monitor", now).await;
-            record_activity(
-                &state,
-                "system",
-                format!("{name} is unavailable"),
-                format!("No update arrived for {timeout} seconds."),
-                "Haven will reconnect automatically when the device reports again.".into(),
-            )
-            .await;
+            let source = if change.available {
+                "availability_policy"
+            } else {
+                "availability_monitor"
+            };
+            record_availability_event(&state, change.device_id, change.available, source, now)
+                .await;
+            if !change.available {
+                record_activity(
+                    &state,
+                    "system",
+                    format!("{} is unavailable", change.name),
+                    format!("No update arrived for {timeout} seconds."),
+                    "Haven will reconnect automatically when the device reports again.".into(),
+                )
+                .await;
+            }
         }
     }
+}
+
+struct AvailabilityChange {
+    device_id: Uuid,
+    name: String,
+    available: bool,
+    presence_capability: Option<Uuid>,
+}
+
+fn reconcile_device_availability(
+    device: &mut crate::domain::Device,
+    now: DateTime<Utc>,
+    timeout_seconds: i64,
+) -> Option<AvailabilityChange> {
+    let requires_fresh = requires_fresh_telemetry(device);
+    let stale = requires_fresh
+        && device.available
+        && device
+            .metadata
+            .last_seen
+            .is_some_and(|last_seen| is_device_stale(last_seen, now, timeout_seconds));
+    let recover_passive = !requires_fresh && !device.available;
+    if !stale && !recover_passive {
+        return None;
+    }
+    device.available = recover_passive;
+    Some(AvailabilityChange {
+        device_id: device.id,
+        name: device.name.clone(),
+        available: recover_passive,
+        presence_capability: stale.then(|| stale_presence_capability(device)).flatten(),
+    })
 }
 
 pub(crate) async fn record_availability_event(
@@ -96,7 +122,15 @@ fn is_device_stale(last_seen: DateTime<Utc>, now: DateTime<Utc>, timeout_seconds
 }
 
 pub(crate) fn requires_fresh_telemetry(device: &crate::domain::Device) -> bool {
-    device.metadata.integration.as_deref() != Some("virtual")
+    if device.metadata.integration.as_deref() == Some("virtual") {
+        return false;
+    }
+    let sleepy_matter = device.metadata.protocol.as_deref() == Some("matter")
+        && device
+            .capabilities
+            .iter()
+            .any(|capability| capability.kind == crate::domain::CapabilityKind::Battery);
+    !sleepy_matter
 }
 
 fn stale_presence_capability(device: &crate::domain::Device) -> Option<Uuid> {
@@ -151,5 +185,33 @@ mod tests {
 
         device.metadata.integration = Some("lifx".into());
         assert!(requires_fresh_telemetry(&device));
+    }
+
+    #[test]
+    fn battery_powered_matter_devices_can_sleep_between_reports() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        device.metadata.integration = Some("matter".into());
+        device.metadata.protocol = Some("matter".into());
+        device.capabilities[0].kind = crate::domain::CapabilityKind::Battery;
+        device.metadata.last_seen = Some(Utc::now() - Duration::hours(1));
+
+        assert!(!requires_fresh_telemetry(&device));
+    }
+
+    #[test]
+    fn availability_policy_recovers_sleepy_matter_devices_without_new_telemetry() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        device.available = false;
+        device.metadata.integration = Some("matter".into());
+        device.metadata.protocol = Some("matter".into());
+        device.capabilities[0].kind = crate::domain::CapabilityKind::Battery;
+
+        let change = reconcile_device_availability(&mut device, Utc::now(), 180)
+            .expect("passive device recovery");
+
+        assert!(device.available);
+        assert!(change.available);
+        assert_eq!(change.device_id, device.id);
+        assert!(change.presence_capability.is_none());
     }
 }

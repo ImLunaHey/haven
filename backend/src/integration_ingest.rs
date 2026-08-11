@@ -197,6 +197,9 @@ pub(crate) async fn ingest_availability(
             .flat_map(|room| &mut room.devices)
             .find(|device| device.metadata.address.as_deref() == Some(address))
             .and_then(|device| {
+                if !accepts_availability_event(device, available) {
+                    return None;
+                }
                 update_device_availability(device, available, timestamp).then_some(device.id)
             })
     };
@@ -210,6 +213,10 @@ pub(crate) async fn ingest_availability(
         timestamp,
     });
     record_availability_event(state, device_id, available, source, timestamp).await;
+}
+
+fn accepts_availability_event(device: &Device, available: bool) -> bool {
+    available || crate::availability_runtime::requires_fresh_telemetry(device)
 }
 
 fn update_device_availability(
@@ -242,5 +249,20 @@ mod tests {
         assert!(device.available);
         assert_eq!(device.metadata.last_seen, Some(recovered_at));
         assert!(!update_device_availability(&mut device, true, recovered_at));
+    }
+
+    #[test]
+    fn sleepy_matter_policy_rejects_transport_disconnects() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        device.metadata.integration = Some("matter".into());
+        device.metadata.protocol = Some("matter".into());
+        device.capabilities[0].kind = CapabilityKind::Battery;
+
+        assert!(!crate::availability_runtime::requires_fresh_telemetry(
+            &device
+        ));
+        assert!(!accepts_availability_event(&device, false));
+        assert!(accepts_availability_event(&device, true));
+        assert!(device.available);
     }
 }
