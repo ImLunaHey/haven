@@ -10,6 +10,7 @@ mod lifx;
 mod local_network;
 mod mqtt;
 mod native;
+mod nut;
 mod recipe;
 mod roku;
 mod shelly;
@@ -29,6 +30,7 @@ pub(super) async fn dispatch(
         || hue::dispatch(state, target, value).await?
         || lifx::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?
+        || nut::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?
         || upnp::dispatch(state, target, value).await?

@@ -2,46 +2,101 @@ use crate::{
     domain::{CapabilityKind, CapabilityValue},
     integrations::ObservedCapability,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-pub(super) fn observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> {
+pub(super) fn observations(
+    variables: &HashMap<String, String>,
+    commands: Vec<String>,
+) -> Vec<ObservedCapability> {
     let status = variables
         .get("ups.status")
         .map(|value| value.split_whitespace().collect::<Vec<_>>())
         .unwrap_or_default();
     let mut values = status_observations(&status);
-    values.extend(
-        [
-            number(variables, "battery.charge", CapabilityKind::Battery, "%"),
-            number(variables, "battery.runtime", CapabilityKind::Duration, "s"),
-            number(variables, "battery.voltage", CapabilityKind::Voltage, "V"),
-            number(variables, "battery.current", CapabilityKind::Current, "A"),
-            number(variables, "ups.load", CapabilityKind::LoadPercentage, "%"),
-            number(variables, "ups.realpower", CapabilityKind::Power, "W"),
-            number(variables, "ups.power", CapabilityKind::ApparentPower, "VA"),
-            number(variables, "input.voltage", CapabilityKind::Voltage, "V"),
-            number(
-                variables,
-                "input.frequency",
-                CapabilityKind::Frequency,
-                "Hz",
-            ),
-            number(
-                variables,
-                "ups.temperature",
-                CapabilityKind::Temperature,
-                "°C",
-            ),
-        ]
-        .into_iter()
-        .flatten(),
-    );
-    let mut seen = HashSet::new();
-    values.retain(|observation| {
-        let key = serde_json::to_string(&observation.kind).unwrap_or_default();
-        seen.insert(key)
-    });
+    values.extend(battery_observations(variables));
+    values.extend(power_observations(variables));
+    values.extend(input_output_observations(variables));
+    values.extend(environment_observations(variables));
+    if !commands.is_empty() {
+        values.push(ObservedCapability {
+            name: Some("UPS operations".into()),
+            kind: CapabilityKind::UpsCommand,
+            value: CapabilityValue::Text("ready".into()),
+            unit: None,
+            writable: true,
+            options: commands,
+        });
+    }
     values
+}
+
+fn battery_observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> {
+    numbers(
+        variables,
+        &[
+            ("battery.charge", CapabilityKind::Battery, "%"),
+            ("battery.charge.low", CapabilityKind::Battery, "%"),
+            ("battery.runtime", CapabilityKind::Duration, "s"),
+            ("battery.runtime.low", CapabilityKind::Duration, "s"),
+            ("battery.voltage", CapabilityKind::Voltage, "V"),
+            ("battery.voltage.nominal", CapabilityKind::Voltage, "V"),
+            ("battery.current", CapabilityKind::Current, "A"),
+        ],
+    )
+}
+
+fn power_observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> {
+    numbers(
+        variables,
+        &[
+            ("ups.load", CapabilityKind::LoadPercentage, "%"),
+            ("ups.load.high", CapabilityKind::LoadPercentage, "%"),
+            ("ups.realpower", CapabilityKind::Power, "W"),
+            ("ups.realpower.nominal", CapabilityKind::Power, "W"),
+            ("ups.power", CapabilityKind::ApparentPower, "VA"),
+            ("ups.power.nominal", CapabilityKind::ApparentPower, "VA"),
+        ],
+    )
+}
+
+fn input_output_observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> {
+    numbers(
+        variables,
+        &[
+            ("input.voltage", CapabilityKind::Voltage, "V"),
+            ("input.voltage.minimum", CapabilityKind::Voltage, "V"),
+            ("input.voltage.maximum", CapabilityKind::Voltage, "V"),
+            ("input.voltage.nominal", CapabilityKind::Voltage, "V"),
+            ("input.frequency", CapabilityKind::Frequency, "Hz"),
+            ("input.frequency.nominal", CapabilityKind::Frequency, "Hz"),
+            ("output.voltage", CapabilityKind::Voltage, "V"),
+            ("output.voltage.nominal", CapabilityKind::Voltage, "V"),
+            ("output.frequency", CapabilityKind::Frequency, "Hz"),
+            ("output.frequency.nominal", CapabilityKind::Frequency, "Hz"),
+        ],
+    )
+}
+
+fn environment_observations(variables: &HashMap<String, String>) -> Vec<ObservedCapability> {
+    numbers(
+        variables,
+        &[
+            ("ups.temperature", CapabilityKind::Temperature, "°C"),
+            ("battery.temperature", CapabilityKind::Temperature, "°C"),
+            ("ambient.temperature", CapabilityKind::Temperature, "°C"),
+            ("ambient.humidity", CapabilityKind::Humidity, "%"),
+        ],
+    )
+}
+
+fn numbers(
+    variables: &HashMap<String, String>,
+    specs: &[(&str, CapabilityKind, &str)],
+) -> Vec<ObservedCapability> {
+    specs
+        .iter()
+        .filter_map(|(key, kind, unit)| number(variables, key, kind.clone(), unit))
+        .collect()
 }
 
 fn status_observations(status: &[&str]) -> Vec<ObservedCapability> {
@@ -116,9 +171,24 @@ fn number(
     unit: &str,
 ) -> Option<ObservedCapability> {
     let value = variables.get(key)?.parse::<f64>().ok()?;
-    value
-        .is_finite()
-        .then(|| observation(kind, CapabilityValue::Number(value), Some(unit)))
+    value.is_finite().then(|| {
+        let mut observation = observation(kind, CapabilityValue::Number(value), Some(unit));
+        observation.name = Some(variable_name(key));
+        observation
+    })
+}
+
+fn variable_name(key: &str) -> String {
+    key.split('.')
+        .map(|part| {
+            let mut chars = part.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().collect::<String>() + chars.as_str())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn observation(
@@ -147,13 +217,25 @@ mod tests {
             ("battery.charge".into(), "18".into()),
             ("battery.runtime".into(), "420".into()),
             ("ups.realpower".into(), "310".into()),
+            ("input.voltage".into(), "231.2".into()),
+            ("battery.voltage".into(), "27.1".into()),
         ]);
-        let values = observations(&variables);
+        let values = observations(&variables, vec!["test.battery.start.quick".into()]);
         assert!(
             values
                 .iter()
                 .any(|value| value.kind == CapabilityKind::Battery
                     && value.value == CapabilityValue::Number(18.0))
+        );
+        let voltages = values
+            .iter()
+            .filter(|value| value.kind == CapabilityKind::Voltage)
+            .collect::<Vec<_>>();
+        assert_eq!(voltages.len(), 2);
+        assert!(
+            voltages
+                .iter()
+                .any(|value| value.name.as_deref() == Some("Input Voltage"))
         );
         assert!(
             values
@@ -166,6 +248,11 @@ mod tests {
                 .iter()
                 .any(|value| value.kind == CapabilityKind::Problem
                     && value.value == CapabilityValue::Boolean(false))
+        );
+        assert!(
+            values
+                .iter()
+                .any(|value| value.kind == CapabilityKind::UpsCommand && value.writable)
         );
     }
 }

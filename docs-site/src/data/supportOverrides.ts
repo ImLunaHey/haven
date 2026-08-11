@@ -708,9 +708,9 @@ const implementedClaims = {
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   nut: {
-    level: "partial",
+    level: "supported",
     summary:
-      "Native authenticated upsd polling maps core UPS status, battery, mains, load and electrical telemetry into typed devices; outlet, beeper and test controls remain.",
+      "Native authenticated upsd sessions map UPS health and electrical telemetry, discover the hardware command catalogue, and provide rich guarded controls for battery tests, beepers, loads, outlets and shutdown actions.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   moon: {

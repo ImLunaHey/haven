@@ -18,6 +18,7 @@ import PrinterStatusPanel from "./PrinterStatusPanel";
 import HostPowerPanel from "./HostPowerPanel";
 import RokuRemotePanel from "./RokuRemotePanel";
 import LightingDevicePanel from "./LightingDevicePanel";
+import UpsStatusPanel from "./UpsStatusPanel";
 import { isLightingPanelCapability, supportsLightingDevicePanel } from "./lightingDevicePanelCapabilities";
 
 export default function DeviceDetailModal({
@@ -43,7 +44,7 @@ export default function DeviceDetailModal({
   const linkedScenes = detail.data
     ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
     : relatedScenes(device, scenes);
-  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command"]);
+  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command"]);
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const hasLightingPanel = supportsLightingDevicePanel(device);
   const writable = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind) && (!hasLightingPanel || !isLightingPanelCapability(capability)));
@@ -103,6 +104,7 @@ export default function DeviceDetailModal({
           {device.capabilities.some((capability) => capability.name.toLowerCase() === "under-voltage detected") && <HostPowerPanel device={device} />}
           {device.capabilities.some((capability) => capability.kind === "remote_command" && capability.name.toLowerCase() === "remote") && <RokuRemotePanel device={device} />}
           {hasLightingPanel && <LightingDevicePanel device={device} />}
+          {device.metadata.protocol === "nut" && <UpsStatusPanel device={device} />}
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
             <div className="border-b border-[var(--separator)] px-4 py-3">

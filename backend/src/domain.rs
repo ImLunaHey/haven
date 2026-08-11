@@ -234,6 +234,7 @@ pub enum CapabilityKind {
     UpdateInstalling,
     RemoteCommand,
     Wake,
+    UpsCommand,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

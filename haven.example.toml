@@ -474,8 +474,9 @@ transition_ms = 300
 
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
-# storage. Each UPS is discovered as one capability-rich device. Config changes
-# reconnect without restarting Haven.
+# storage. Each UPS is discovered as one capability-rich device. Commands that
+# the UPS advertises appear as guarded controls when the account has permission.
+# Config changes reconnect without restarting Haven.
 enabled = false
 poll_seconds = 30
 timeout_seconds = 5

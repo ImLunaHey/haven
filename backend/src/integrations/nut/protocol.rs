@@ -19,15 +19,33 @@ pub(super) async fn poll(target: &NutDeviceConfig) -> Result<NutSnapshot> {
         .context("could not request NUT variables")?;
     let lines = read_list(&mut reader, &format!("END LIST VAR {}", target.ups)).await?;
     let variables = parse_variables(&lines, &target.ups)?;
+    reader
+        .get_mut()
+        .write_all(format!("LIST CMD {}\n", target.ups).as_bytes())
+        .await
+        .context("could not request NUT commands")?;
+    let command_lines = read_list(&mut reader, &format!("END LIST CMD {}", target.ups)).await?;
+    let commands = parse_commands(&command_lines, &target.ups)?;
     Ok(NutSnapshot {
         manufacturer: variables.get("device.mfr").cloned(),
         model: variables.get("device.model").cloned(),
-        observations: state::observations(&variables),
+        observations: state::observations(&variables, commands),
     })
 }
 
+pub(super) async fn command(target: &NutDeviceConfig, command: &str) -> Result<()> {
+    ensure!(safe_command(command), "invalid NUT instant command");
+    let mut reader = connect(target).await?;
+    reader
+        .get_mut()
+        .write_all(format!("INSTCMD {} {command}\n", target.ups).as_bytes())
+        .await
+        .context("could not send NUT instant command")?;
+    read_status(&mut reader, "instant command").await
+}
+
 async fn connect(target: &NutDeviceConfig) -> Result<BufReader<TcpStream>> {
-    let mut stream = TcpStream::connect((&*target.host, target.port))
+    let stream = TcpStream::connect((&*target.host, target.port))
         .await
         .with_context(|| {
             format!(
@@ -35,19 +53,40 @@ async fn connect(target: &NutDeviceConfig) -> Result<BufReader<TcpStream>> {
                 target.host, target.port
             )
         })?;
+    let mut reader = BufReader::new(stream);
     if !target.username.is_empty() {
-        stream
-            .write_all(
-                format!(
-                    "USERNAME {}\nPASSWORD {}\n",
-                    target.username, target.password
-                )
-                .as_bytes(),
-            )
+        reader
+            .get_mut()
+            .write_all(format!("USERNAME {}\n", target.username).as_bytes())
             .await
-            .context("could not authenticate to NUT")?;
+            .context("could not send NUT username")?;
+        read_status(&mut reader, "username").await?;
+        reader
+            .get_mut()
+            .write_all(format!("PASSWORD {}\n", target.password).as_bytes())
+            .await
+            .context("could not send NUT password")?;
+        read_status(&mut reader, "password").await?;
     }
-    Ok(BufReader::new(stream))
+    Ok(reader)
+}
+
+async fn read_status(reader: &mut BufReader<TcpStream>, operation: &str) -> Result<()> {
+    let mut line = String::new();
+    let length = reader
+        .read_line(&mut line)
+        .await
+        .context("could not read NUT status")?;
+    ensure!(
+        length > 0 && length <= MAX_LINE_BYTES,
+        "invalid NUT {operation} response"
+    );
+    let line = line.trim_end_matches(['\r', '\n']);
+    if line.starts_with("ERR ") {
+        bail!("NUT {operation} failed: {line}");
+    }
+    ensure!(line == "OK", "unexpected NUT {operation} response");
+    Ok(())
 }
 
 async fn read_list(reader: &mut BufReader<TcpStream>, ending: &str) -> Result<Vec<String>> {
@@ -95,6 +134,31 @@ fn parse_variables(lines: &[String], ups: &str) -> Result<HashMap<String, String
     Ok(variables)
 }
 
+fn parse_commands(lines: &[String], ups: &str) -> Result<Vec<String>> {
+    let mut commands = lines
+        .iter()
+        .filter_map(|line| line.strip_prefix("CMD "))
+        .filter_map(|rest| rest.split_once(' '))
+        .filter(|(name, command)| *name == ups && safe_command(command))
+        .map(|(_, command)| command.to_owned())
+        .collect::<Vec<_>>();
+    commands.sort();
+    commands.dedup();
+    ensure!(
+        commands.len() <= 256,
+        "NUT returned too many instant commands"
+    );
+    Ok(commands)
+}
+
+fn safe_command(command: &str) -> bool {
+    !command.is_empty()
+        && command.len() <= 128
+        && command.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_')
+        })
+}
+
 fn unquote(value: &str) -> Option<String> {
     let value = value.strip_prefix('"')?.strip_suffix('"')?;
     let mut result = String::with_capacity(value.len());
@@ -117,6 +181,12 @@ mod tests {
     use super::*;
     use tokio::net::TcpListener;
 
+    async fn next_line(reader: &mut BufReader<TcpStream>) -> String {
+        let mut line = String::new();
+        assert!(reader.read_line(&mut line).await.expect("read NUT request") > 0);
+        line
+    }
+
     #[test]
     fn quoted_values_decode_protocol_escapes() {
         assert_eq!(
@@ -135,18 +205,22 @@ mod tests {
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.expect("NUT connection");
             let mut reader = BufReader::new(stream);
-            let mut request = String::new();
-            while !request.ends_with("LIST VAR main\n") {
-                assert!(
-                    reader
-                        .read_line(&mut request)
-                        .await
-                        .expect("read NUT request")
-                        > 0
-                );
-            }
-            assert_eq!(request, "USERNAME haven\nPASSWORD secret\nLIST VAR main\n");
-            reader.get_mut().write_all(b"OK\nOK\nBEGIN LIST VAR main\nVAR main device.mfr \"APC\"\nVAR main device.model \"Smart-UPS\"\nVAR main ups.status \"OL CHRG\"\nVAR main battery.charge \"100\"\nEND LIST VAR main\n").await.expect("write NUT response");
+            assert_eq!(next_line(&mut reader).await, "USERNAME haven\n");
+            reader
+                .get_mut()
+                .write_all(b"OK\n")
+                .await
+                .expect("username OK");
+            assert_eq!(next_line(&mut reader).await, "PASSWORD secret\n");
+            reader
+                .get_mut()
+                .write_all(b"OK\n")
+                .await
+                .expect("password OK");
+            assert_eq!(next_line(&mut reader).await, "LIST VAR main\n");
+            reader.get_mut().write_all(b"BEGIN LIST VAR main\nVAR main device.mfr \"APC\"\nVAR main device.model \"Smart-UPS\"\nVAR main ups.status \"OL CHRG\"\nVAR main battery.charge \"100\"\nEND LIST VAR main\n").await.expect("write variables");
+            assert_eq!(next_line(&mut reader).await, "LIST CMD main\n");
+            reader.get_mut().write_all(b"BEGIN LIST CMD main\nCMD main beeper.toggle\nCMD main test.battery.start.quick\nEND LIST CMD main\n").await.expect("write commands");
         });
         let target = NutDeviceConfig {
             id: "rack".into(),
@@ -163,6 +237,41 @@ mod tests {
         assert!(snapshot.observations.iter().any(|value| value.kind
             == crate::domain::CapabilityKind::PowerDetected
             && value.value == crate::domain::CapabilityValue::Boolean(true)));
+        assert!(snapshot.observations.iter().any(|value| value.kind
+            == crate::domain::CapabilityKind::UpsCommand
+            && value.options == ["beeper.toggle", "test.battery.start.quick"]));
         server.await.expect("NUT server");
+    }
+
+    #[tokio::test]
+    async fn executes_only_safe_advertised_command_shapes() {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind NUT test");
+        let address = listener.local_addr().expect("NUT test address");
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("NUT connection");
+            let mut reader = BufReader::new(stream);
+            assert_eq!(
+                next_line(&mut reader).await,
+                "INSTCMD main test.battery.start.quick\n"
+            );
+            reader
+                .get_mut()
+                .write_all(b"OK\n")
+                .await
+                .expect("command OK");
+        });
+        let target = NutDeviceConfig {
+            host: address.ip().to_string(),
+            port: address.port(),
+            ups: "main".into(),
+            ..NutDeviceConfig::default()
+        };
+        command(&target, "test.battery.start.quick")
+            .await
+            .expect("command");
+        server.await.expect("NUT server");
+        assert!(command(&target, "shutdown.return\nLIST UPS").await.is_err());
     }
 }
