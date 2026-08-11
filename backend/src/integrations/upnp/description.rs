@@ -28,6 +28,14 @@ impl UpnpDevice {
     pub fn common_interface_service(&self) -> Option<&Service> {
         service_matching(&self.services, &["WANCommonInterfaceConfig"])
     }
+
+    pub fn av_transport_service(&self) -> Option<&Service> {
+        service_matching(&self.services, &["AVTransport"])
+    }
+
+    pub fn rendering_control_service(&self) -> Option<&Service> {
+        service_matching(&self.services, &["RenderingControl"])
+    }
 }
 
 fn service_matching<'a>(services: &'a [Service], names: &[&str]) -> Option<&'a Service> {

@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 mod description;
 mod http;
+mod media;
 mod soap;
 mod ssdp;
 
@@ -55,7 +56,22 @@ pub async fn observe(client: &reqwest::Client, device: &UpnpDevice) -> Vec<Obser
     if let Some(service) = device.common_interface_service() {
         add_interface_observations(client, service, &mut observations).await;
     }
+    if let Some(service) = device.av_transport_service() {
+        media::observe_transport(client, service, &mut observations).await;
+    }
+    if let Some(service) = device.rendering_control_service() {
+        media::observe_rendering(client, service, &mut observations).await;
+    }
     observations
+}
+
+pub async fn command(
+    client: &reqwest::Client,
+    device: &UpnpDevice,
+    kind: &CapabilityKind,
+    value: &CapabilityValue,
+) -> Result<()> {
+    media::command(client, device, kind, value).await
 }
 
 async fn add_connection_observations(
@@ -161,7 +177,7 @@ async fn add_interface_observations(
     }
 }
 
-fn push_number(
+pub(super) fn push_number(
     output: &mut Vec<ObservedCapability>,
     values: &HashMap<String, String>,
     field: &str,
@@ -183,7 +199,7 @@ fn push_number(
     }
 }
 
-fn observation(
+pub(super) fn observation(
     name: &str,
     kind: CapabilityKind,
     value: CapabilityValue,

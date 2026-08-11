@@ -13,6 +13,7 @@ pub(crate) async fn upnp_adapter(state: AppState) {
         if !config.enabled {
             if previous_enabled {
                 clear_discoveries(&state).await;
+                state.upnp_devices.write().await.clear();
                 known.clear();
             }
             *state.upnp_status.write().await = "disabled".into();
@@ -63,6 +64,11 @@ async fn scan(
         )
         .await;
     }
+    *state.upnp_devices.write().await = devices
+        .iter()
+        .cloned()
+        .map(|device| (upnp::address(&device.udn), device))
+        .collect();
     *known = seen;
     Ok(devices.len())
 }

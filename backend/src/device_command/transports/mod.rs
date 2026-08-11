@@ -12,6 +12,7 @@ mod native;
 mod recipe;
 mod shelly;
 mod tasmota;
+mod upnp;
 mod wiz;
 mod wled;
 
@@ -27,6 +28,7 @@ pub(super) async fn dispatch(
         || local_network::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?
+        || upnp::dispatch(state, target, value).await?
         || wled::dispatch(state, target, value).await?
         || wiz::dispatch(state, target, value).await?
         || recipe::dispatch(state, target, value).await?
