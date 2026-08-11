@@ -814,6 +814,12 @@ const implementedClaims = {
       "Native LAN packets provide direct power and HSBK state, acknowledged commands, smooth device-side transitions and availability; broadcast discovery, multizone/tile effects, infrared control and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  upnp: {
+    level: "partial",
+    summary:
+      "Automatic SSDP discovery and standard IGD SOAP polling provide WAN availability, address, uptime, access type, maximum link rates, byte totals and packet totals; GENA events, IPv6 discovery, port mappings and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
