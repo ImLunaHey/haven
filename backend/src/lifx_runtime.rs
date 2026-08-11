@@ -74,8 +74,8 @@ async fn poll_all(
                     &observation.batch.name,
                     "lifx",
                     None,
-                    Some("LIFX".into()),
-                    Some("LIFX LAN light".into()),
+                    Some(observation.profile.vendor_name),
+                    Some(observation.profile.product_name),
                     observation.batch.observations,
                 )
                 .await;

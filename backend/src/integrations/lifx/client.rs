@@ -1,6 +1,7 @@
 use super::{
     LightState, codec,
     commands::Command,
+    device::{self, DeviceProfile, Firmware, Version},
     hev::{HevConfiguration, HevCycle, HevCycleResult, HevStatus},
 };
 use crate::{
@@ -40,6 +41,24 @@ impl LifxClient {
     }
     pub(super) async fn light_state(&self) -> Result<LightState> {
         LightState::decode(&self.request(101, &[], 107, false).await?.payload)
+    }
+    pub(super) async fn device_profile(&self) -> Result<DeviceProfile> {
+        let (version, firmware, wifi, info) = tokio::join!(
+            self.request(32, &[], 33, false),
+            self.request(14, &[], 15, false),
+            self.request(16, &[], 17, false),
+            self.request(34, &[], 35, false),
+        );
+        DeviceProfile::resolve(
+            Version::decode(&version?.payload)?,
+            firmware
+                .ok()
+                .and_then(|packet| Firmware::decode(&packet.payload).ok()),
+            wifi.ok()
+                .and_then(|packet| device::decode_signal(&packet.payload).ok()),
+            info.ok()
+                .and_then(|packet| device::decode_uptime(&packet.payload).ok()),
+        )
     }
     pub(super) async fn infrared_state(&self) -> Result<Option<f64>> {
         let packet = self.request_response(120, &[], false).await?;

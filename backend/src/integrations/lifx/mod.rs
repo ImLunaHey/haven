@@ -7,8 +7,10 @@ use anyhow::Result;
 mod client;
 mod codec;
 mod commands;
+mod device;
 mod discovery;
 mod hev;
+mod product_registry;
 mod state;
 
 pub use client::LifxClient;
@@ -20,26 +22,38 @@ pub async fn discover(config: &LifxConfig) -> Result<Vec<LifxDeviceConfig>> {
 
 pub struct Observation {
     pub batch: ComponentBatch,
-    pub state: LightState,
+    pub profile: device::DeviceProfile,
 }
 
 pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<Observation> {
+    let profile = client.device_profile().await?;
     let (state, infrared, hev) = tokio::join!(
         client.light_state(),
-        client.infrared_state(),
-        client.hev_status()
+        async {
+            if profile.features.infrared {
+                client.infrared_state().await
+            } else {
+                Ok(None)
+            }
+        },
+        async {
+            if profile.features.hev {
+                client.hev_status().await
+            } else {
+                Ok(None)
+            }
+        }
     );
     let state = state?;
-    Ok(Observation {
-        batch: state::map(
-            &device.id,
-            &device.name,
-            &state,
-            infrared.unwrap_or(None),
-            hev.unwrap_or(None).as_ref(),
-        ),
-        state,
-    })
+    let mut batch = state::map(
+        &device.id,
+        &device.name,
+        &state,
+        infrared.unwrap_or(None),
+        hev.unwrap_or(None).as_ref(),
+    );
+    batch.observations.extend(profile.observations());
+    Ok(Observation { batch, profile })
 }
 
 pub async fn command(
