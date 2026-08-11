@@ -34,6 +34,7 @@ pub(crate) async fn upnp_adapter(state: AppState) {
                 clear_discoveries(&state).await;
                 state.upnp.clear_devices().await;
                 known.clear();
+                let _ = state.tx.send(crate::domain::RealtimeEvent::NetworkChanged);
             }
             state.upnp.set_status("disabled").await;
             previous = Some(config);
@@ -122,12 +123,7 @@ async fn scan(
                 .collect::<HashMap<_, _>>(),
         )
         .await;
-    if devices
-        .iter()
-        .any(|device| device.connection_service().is_some())
-    {
-        let _ = state.tx.send(crate::domain::RealtimeEvent::NetworkChanged);
-    }
+    let _ = state.tx.send(crate::domain::RealtimeEvent::NetworkChanged);
     *known = seen;
     Ok(devices.len())
 }

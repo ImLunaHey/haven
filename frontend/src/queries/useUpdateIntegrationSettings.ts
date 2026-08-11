@@ -19,6 +19,7 @@ export function useUpdateIntegrationSettings() {
       void client.invalidateQueries({ queryKey: queryKeys.cameras });
       void client.invalidateQueries({ queryKey: queryKeys.sonosOverview });
       void client.invalidateQueries({ queryKey: queryKeys.sonosFavorites });
+      void client.invalidateQueries({ queryKey: queryKeys.upnpGateways });
     },
   });
 }

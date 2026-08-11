@@ -79,6 +79,7 @@ it("invalidates live network data when UniFi publishes a snapshot", () => {
   });
 
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.networkOverview });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.upnpGateways });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.energyOverview });
 });
 
