@@ -4,6 +4,7 @@ import { useIntegrationControllersQuery } from "../queries/useIntegrationControl
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
 import BluetoothIntegrationForm from "./BluetoothIntegrationForm";
 import MatterIntegrationForm from "./MatterIntegrationForm";
+import ThreadIntegrationForm from "./ThreadIntegrationForm";
 import HomeKitIntegrationForm from "./HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "./ZigbeeIntegrationForm";
 import ZWaveIntegrationForm from "./ZWaveIntegrationForm";
@@ -22,12 +23,13 @@ import RokuIntegrationForm from "./RokuIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import SonosIntegrationForm from "./SonosIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome, iBeacon, and local GATT devices", icon: Bluetooth },
   { id: "zigbee" as const, name: "Zigbee", summary: "Direct coordinator, sensors, lights and energy", icon: RadioTower },
   { id: "matter" as const, name: "Matter", summary: "Apple Home multi-admin, Thread and Wi-Fi", icon: Cpu },
+  { id: "thread" as const, name: "Thread", summary: "Automatic local border-router and mesh visibility", icon: RadioTower },
   { id: "homekit" as const, name: "HomeKit", summary: "Direct local HAP accessories over IP and Bluetooth", icon: HousePlug },
   { id: "zwave" as const, name: "Z-Wave", summary: "Direct USB radio with S2, SmartStart and Long Range", icon: Radio },
   { id: "shelly" as const, name: "Shelly", summary: "Direct local relays, lights, covers, sensors and energy", icon: Wifi },
@@ -125,6 +127,7 @@ export default function IntegrationOnboarding() {
             {selected === "bluetooth" && <BluetoothIntegrationForm settings={settings.bluetooth} onCancel={close} onSaved={close} />}
             {selected === "zigbee" && <ZigbeeIntegrationForm settings={settings.zigbee} onCancel={close} onSaved={close} />}
             {selected === "matter" && <MatterIntegrationForm settings={settings.matter} onCancel={close} onSaved={close} />}
+            {selected === "thread" && <ThreadIntegrationForm settings={settings.thread} onCancel={close} onSaved={close} />}
             {selected === "homekit" && <HomeKitIntegrationForm settings={settings.homekit} onCancel={close} onSaved={close} />}
             {selected === "zwave" && <ZWaveIntegrationForm settings={settings.zwave} onCancel={close} onSaved={close} />}
             {selected === "shelly" && <ShellyIntegrationForm settings={settings.shelly} onCancel={close} onSaved={close} />}

@@ -58,6 +58,7 @@ import type {
   MatterCommissioningStatus,
   MatterCommissionInput,
   MatterCommissionableNode,
+  ThreadNetworkStatus,
   HomeKitControllerStatus,
   HomeKitPairInput,
   ZWaveControllerStatus,
@@ -305,6 +306,7 @@ export const api = {
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning"),
   discoverMatterDevices: () =>
     request<MatterCommissionableNode[]>("/api/integrations/matter/discovery"),
+  threadNetwork: () => request<ThreadNetworkStatus>("/api/integrations/thread"),
   commissionMatterDevice: (input: MatterCommissionInput) =>
     request<MatterCommissioningStatus>("/api/integrations/matter/commissioning", {
       method: "POST",

@@ -132,6 +132,9 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.matterDiscovery });
           void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
           void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
+        } else if (e.type === "thread_changed") {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.threadNetwork });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
         } else if (e.type === "native_discovery_changed") {
           void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
         }
@@ -146,6 +149,7 @@ export default function useAppData(enabled = true) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
         void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
         void queryClient.invalidateQueries({ queryKey: queryKeys.upnpGateways });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.threadNetwork });
       };
       ws.onmessage = handleMessage;
       ws.onclose = () => {

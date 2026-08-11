@@ -103,6 +103,10 @@ export type { VirtualDeviceTemplateInfo } from "../../shared/generated/VirtualDe
 export type { CreateVirtualDeviceInput } from "../../shared/generated/CreateVirtualDeviceInput";
 export type { HelperOptions } from "../../shared/generated/HelperOptions";
 export type { MatterCommissioningStatus } from "../../shared/generated/MatterCommissioningStatus";
+export type { ThreadBorderRouter } from "../../shared/generated/ThreadBorderRouter";
+export type { ThreadControllerState } from "../../shared/generated/ThreadControllerState";
+export type { ThreadIntegrationSettings } from "../../shared/generated/ThreadIntegrationSettings";
+export type { ThreadNetworkStatus } from "../../shared/generated/ThreadNetworkStatus";
 export type { MatterControllerState } from "../../shared/generated/MatterControllerState";
 export type { MatterNodeSummary } from "../../shared/generated/MatterNodeSummary";
 export type { MatterCommissionInput } from "../../shared/generated/MatterCommissionInput";

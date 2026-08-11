@@ -57,6 +57,7 @@ const settings: IntegrationSettings = {
     thread_credentials_configured: false,
     wifi_credentials_configured: false,
   },
+  thread: { enabled: false, scan_seconds: 60, search_seconds: 5 },
   homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
   zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
   shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
@@ -96,6 +97,7 @@ describe("native integration onboarding", () => {
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "matter", name: "Matter controller", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "thread", name: "Thread network", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "homekit", name: "HomeKit Controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zwave", name: "Z-Wave controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "shelly", name: "Shelly", enabled: false, status: "disabled", detail: "Disabled" },
@@ -114,7 +116,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 19 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 20 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();

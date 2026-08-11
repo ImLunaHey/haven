@@ -31,6 +31,7 @@ export const queryKeys = {
   shellyDeviceDiscovery: ["shelly-device-discovery"] as const,
   matterCommissioning: ["matter-commissioning"] as const,
   matterDiscovery: ["matter-discovery"] as const,
+  threadNetwork: ["thread-network"] as const,
   homeKitController: ["homekit-controller"] as const,
   zWaveController: ["zwave-controller"] as const,
   zWaveBackup: ["zwave-backup"] as const,

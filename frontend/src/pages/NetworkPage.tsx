@@ -5,6 +5,7 @@ import NetworkClientTable from "../components/NetworkClientTable";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import UpnpGatewayPanel from "../components/UpnpGatewayPanel";
+import ThreadNetworkPanel from "../components/ThreadNetworkPanel";
 import Page from "../components/Page";
 import { formatDataRate } from "../network";
 import { useNetworkQuery } from "../queries/useNetworkQuery";
@@ -104,6 +105,7 @@ export default function NetworkPage() {
       </section>
 
       <UpnpGatewayPanel />
+      <ThreadNetworkPanel />
 
       <section className="mt-6 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm">
         <div className="flex items-center justify-between gap-4 border-b border-[var(--separator)] p-4 max-md:flex-col max-md:items-stretch">
