@@ -3,6 +3,7 @@ import { integrationLimitations } from "./integrationLimitations";
 import { nativeRecipeSupport } from "./nativeRecipeSupport";
 
 const implementedClaims = {
+  ...nativeRecipeSupport,
   google_translate: {
     level: "supported",
     summary:
@@ -857,6 +858,12 @@ const implementedClaims = {
       "Native mDNS discovery and Cast V2 receiver/media channels provide app, title, playback, progress, source, volume and mute state plus play, pause, stop, volume, mute and validated media loading; groups, queues, app-specific namespaces and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  apple_tv: {
+    level: "partial",
+    summary:
+      "Native Bonjour discovery and a supervised local Companion/AirPlay/RAOP controller provide guided private pairing, push media state, power, playback, navigation, seek, volume and app controls through Haven's standard pipeline. The apartment live-verifies an Apple TV 4K and two HomePod minis; the Apple TV still needs its on-screen PIN flow completed before command hardware certification, and Apple does not share already-paired HomePod climate characteristics.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   upnp: {
     level: "partial",
     summary:
@@ -905,7 +912,6 @@ const implementedClaims = {
       "Mower activity and actions exist in the device model and MQTT adapter; the Husqvarna cloud transport is not implemented.",
     evidence: "SUPPORT.md#device-and-capability-coverage",
   },
-  ...nativeRecipeSupport,
 } as const satisfies Record<string, SupportOverride>;
 
 export const supportOverrides = Object.fromEntries(

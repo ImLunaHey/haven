@@ -1,5 +1,6 @@
 import source from "../data/homeAssistantIntegrations.json";
 import { integrationCatalogue } from "../data/catalogue";
+import { nativeRecipeSupport } from "../data/nativeRecipeSupport";
 import { supportOverrides } from "../data/supportOverrides";
 import recipeCatalogue from "../../../backend/src/integration_recipes.json";
 import { describe, expect, it } from "vitest";
@@ -23,6 +24,7 @@ describe("integration catalogue", () => {
 
   it("keeps native, partial, recipe and protocol claims distinct", () => {
     expect(integrationCatalogue.find(({ domain }) => domain === "jellyfin")?.level).toBe("supported");
+    expect(integrationCatalogue.find(({ domain }) => domain === "apple_tv")?.level).toBe("partial");
     expect(integrationCatalogue.find(({ domain }) => domain === "zwave_js")?.level).toBe("partial");
     expect(integrationCatalogue.find(({ domain }) => domain === "transmission")?.level).toBe(
       "partial",
@@ -54,11 +56,11 @@ describe("integration catalogue", () => {
     const recipeDomains = [...providerSpecificDomains, ...genericRecipeDomains];
     expect(recipeCount).toBeGreaterThanOrEqual(100);
     for (const domain of genericRecipeDomains) {
-      const override = Object.entries(supportOverrides).find(([candidate]) => candidate === domain)?.[1];
+      const override = Object.entries(nativeRecipeSupport).find(([candidate]) => candidate === domain)?.[1];
       expect(override?.level, domain).toBe("recipe");
     }
     for (const domain of providerSpecificDomains) {
-      const override = Object.entries(supportOverrides).find(([candidate]) => candidate === domain)?.[1];
+      const override = Object.entries(nativeRecipeSupport).find(([candidate]) => candidate === domain)?.[1];
       expect(override?.level, domain).toBe("partial");
     }
     const internalDomains = new Set([

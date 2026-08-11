@@ -15,3 +15,10 @@ backend/.venv-apple-tv/bin/pip install -r backend/helpers/apple_tv/requirements.
 The helper communicates only over line-delimited JSON on its standard streams.
 Pairing credentials are written to the private storage path configured in
 `haven.toml`; they are never returned by the REST API.
+
+Enable `[apple_tv]` in `haven.toml`, open Haven's Settings page and select
+Apple TV & HomePod. Each service marked as mandatory has its own Pair action.
+For a PIN displayed by the Apple TV, enter that PIN in Haven. If Haven shows
+`1234`, leave it in place, continue, and enter `1234` on the Apple TV when the
+television asks for Haven's PIN. The helper reconnects automatically after the
+final required service is paired; it does not need to be launched separately.
