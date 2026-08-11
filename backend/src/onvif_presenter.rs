@@ -2,7 +2,8 @@ use crate::{
     integrations::onvif,
     onvif_models::{
         OnvifCameraDetails, OnvifImagingInfo, OnvifImagingRange, OnvifInfraredMode,
-        OnvifMediaProfileInfo, OnvifMediaServiceVersion, OnvifPtzPresetInfo,
+        OnvifMediaProfileInfo, OnvifMediaServiceVersion, OnvifPtzPresetInfo, OnvifRecordingInfo,
+        OnvifRecordingStatus, OnvifRecordingTrackInfo, OnvifRecordingTrackType,
     },
     onvif_state::OnvifRuntimeCamera,
 };
@@ -29,6 +30,16 @@ pub(crate) fn details(
             && camera.profile.ptz_configuration_token.is_some(),
         snapshot_available: camera.snapshot_uri.is_some(),
         stream_available: camera.stream_uri.is_some(),
+        recording_supported: camera.endpoints.recording.is_some()
+            || camera.endpoints.search.is_some(),
+        recording_search_supported: camera.endpoints.search.is_some(),
+        recording_search_complete: camera.recording_inventory.search_complete,
+        recordings: camera
+            .recording_inventory
+            .recordings
+            .iter()
+            .map(recording_info)
+            .collect(),
         imaging: imaging_info(camera),
         profiles: camera
             .profiles
@@ -54,6 +65,54 @@ pub(crate) fn details(
                 name: preset.name.clone(),
             })
             .collect(),
+    }
+}
+
+fn recording_info(recording: &onvif::Recording) -> OnvifRecordingInfo {
+    OnvifRecordingInfo {
+        name: recording
+            .name
+            .clone()
+            .or_else(|| recording.content.clone())
+            .unwrap_or_else(|| "Camera recording".into()),
+        location: recording.location.clone(),
+        description: recording.description.clone(),
+        content: recording.content.clone(),
+        maximum_retention_time: recording.maximum_retention_time.clone(),
+        earliest_recording: recording.earliest_recording,
+        latest_recording: recording.latest_recording,
+        status: recording.status.map(recording_status),
+        tracks: recording
+            .tracks
+            .iter()
+            .map(|track| OnvifRecordingTrackInfo {
+                kind: track.kind.map(recording_track_type),
+                description: track.description.clone(),
+                data_from: track.data_from,
+                data_to: track.data_to,
+            })
+            .collect(),
+    }
+}
+
+fn recording_status(status: onvif::RecordingStatus) -> OnvifRecordingStatus {
+    match status {
+        onvif::RecordingStatus::Initiated => OnvifRecordingStatus::Initiated,
+        onvif::RecordingStatus::Recording => OnvifRecordingStatus::Recording,
+        onvif::RecordingStatus::Stopped => OnvifRecordingStatus::Stopped,
+        onvif::RecordingStatus::Removing => OnvifRecordingStatus::Removing,
+        onvif::RecordingStatus::Removed => OnvifRecordingStatus::Removed,
+        onvif::RecordingStatus::Unknown => OnvifRecordingStatus::Unknown,
+    }
+}
+
+fn recording_track_type(kind: onvif::RecordingTrackType) -> OnvifRecordingTrackType {
+    match kind {
+        onvif::RecordingTrackType::Video => OnvifRecordingTrackType::Video,
+        onvif::RecordingTrackType::Audio => OnvifRecordingTrackType::Audio,
+        onvif::RecordingTrackType::Metadata => OnvifRecordingTrackType::Metadata,
+        onvif::RecordingTrackType::Extended => OnvifRecordingTrackType::Extended,
+        onvif::RecordingTrackType::Unknown => OnvifRecordingTrackType::Unknown,
     }
 }
 
@@ -147,6 +206,7 @@ mod tests {
             imaging: None,
             auxiliary_commands: vec![],
             wiper_active: None,
+            recording_inventory: onvif::RecordingInventory::default(),
             snapshot_uri: None,
             stream_uri: None,
             device: CameraDevice {
@@ -197,6 +257,23 @@ mod tests {
         });
         camera.wiper_active = Some(false);
         camera.media_version = onvif::MediaVersion::Two;
+        camera.endpoints.search =
+            Some(Url::parse("http://10.0.0.20/onvif/search").expect("search endpoint"));
+        camera.recording_inventory = onvif::RecordingInventory {
+            recordings: vec![onvif::Recording {
+                token: "front-archive".into(),
+                name: Some("Front archive".into()),
+                status: Some(onvif::RecordingStatus::Recording),
+                tracks: vec![onvif::RecordingTrack {
+                    token: "video".into(),
+                    kind: Some(onvif::RecordingTrackType::Video),
+                    description: Some("Main stream".into()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            search_complete: true,
+        };
 
         let presented = details("onvif:front".into(), &camera, true);
         assert_eq!(
@@ -219,5 +296,17 @@ mod tests {
         assert!(info.autofocus_supported);
         assert_eq!(info.wiper_active, Some(false));
         assert_eq!(info.contrast, None);
+        assert!(presented.recording_supported);
+        assert!(presented.recording_search_supported);
+        assert!(presented.recording_search_complete);
+        assert_eq!(presented.recordings[0].name, "Front archive");
+        assert_eq!(
+            presented.recordings[0].status,
+            Some(OnvifRecordingStatus::Recording)
+        );
+        assert_eq!(
+            presented.recordings[0].tracks[0].kind,
+            Some(OnvifRecordingTrackType::Video)
+        );
     }
 }

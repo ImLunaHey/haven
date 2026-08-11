@@ -3,5 +3,6 @@ import type { OnvifImagingInfo } from "./OnvifImagingInfo";
 import type { OnvifMediaProfileInfo } from "./OnvifMediaProfileInfo";
 import type { OnvifMediaServiceVersion } from "./OnvifMediaServiceVersion";
 import type { OnvifPtzPresetInfo } from "./OnvifPtzPresetInfo";
+import type { OnvifRecordingInfo } from "./OnvifRecordingInfo";
 
-export type OnvifCameraDetails = { camera_id: string, media_service_version: OnvifMediaServiceVersion, manufacturer: string | null, model: string | null, firmware_version: string | null, serial_number: string | null, hardware_id: string | null, events_supported: boolean, event_connected: boolean, ptz_supported: boolean, snapshot_available: boolean, stream_available: boolean, imaging: OnvifImagingInfo | null, profiles: Array<OnvifMediaProfileInfo>, presets: Array<OnvifPtzPresetInfo>, };
+export type OnvifCameraDetails = { camera_id: string, media_service_version: OnvifMediaServiceVersion, manufacturer: string | null, model: string | null, firmware_version: string | null, serial_number: string | null, hardware_id: string | null, events_supported: boolean, event_connected: boolean, ptz_supported: boolean, snapshot_available: boolean, stream_available: boolean, recording_supported: boolean, recording_search_supported: boolean, recording_search_complete: boolean, recordings: Array<OnvifRecordingInfo>, imaging: OnvifImagingInfo | null, profiles: Array<OnvifMediaProfileInfo>, presets: Array<OnvifPtzPresetInfo>, };

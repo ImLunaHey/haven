@@ -890,7 +890,7 @@ const implementedClaims = {
   onvif: {
     level: "partial",
     summary:
-      "Native WS-Discovery, WS-Security digest authentication, Device-catalogue Media v1/Media2 negotiation, Media2-only fallback, private snapshots and RTSP proxying, renewable PullPoint events, availability, PTZ and presets run locally. Camera-advertised image ranges, infrared, autofocus and lens-wiper controls publish confirmed state through Haven's normal history, automation and realtime paths. Recordings/search, talkback and physical certification remain.",
+      "Native WS-Discovery, WS-Security digest authentication, Device-catalogue Media v1/Media2 negotiation, Media2-only fallback, private snapshots and RTSP proxying, renewable PullPoint events, availability, PTZ and presets run locally. Recording Control inventory and bounded, explicitly closed Recording Search sessions surface archive status, coverage, retention and tracks in the camera detail UI. Camera-advertised image ranges, infrared, autofocus and lens-wiper controls publish confirmed state through Haven's normal history, automation and realtime paths. Recorded-media replay/export, talkback and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   roomba: {

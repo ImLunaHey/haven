@@ -145,6 +145,10 @@ export type { OnvifMediaProfileInfo } from "../../shared/generated/OnvifMediaPro
 export type { OnvifMediaServiceVersion } from "../../shared/generated/OnvifMediaServiceVersion";
 export type { OnvifPtzInput } from "../../shared/generated/OnvifPtzInput";
 export type { OnvifPtzPresetInfo } from "../../shared/generated/OnvifPtzPresetInfo";
+export type { OnvifRecordingInfo } from "../../shared/generated/OnvifRecordingInfo";
+export type { OnvifRecordingStatus } from "../../shared/generated/OnvifRecordingStatus";
+export type { OnvifRecordingTrackInfo } from "../../shared/generated/OnvifRecordingTrackInfo";
+export type { OnvifRecordingTrackType } from "../../shared/generated/OnvifRecordingTrackType";
 export type { SonosIntegrationSettings } from "../../shared/generated/SonosIntegrationSettings";
 export type { SonosOverview } from "../../shared/generated/SonosOverview";
 export type { SonosPlayerSummary } from "../../shared/generated/SonosPlayerSummary";

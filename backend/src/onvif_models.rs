@@ -1,5 +1,52 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum OnvifRecordingStatus {
+    Initiated,
+    Recording,
+    Stopped,
+    Removing,
+    Removed,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum OnvifRecordingTrackType {
+    Video,
+    Audio,
+    Metadata,
+    Extended,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct OnvifRecordingTrackInfo {
+    pub kind: Option<OnvifRecordingTrackType>,
+    pub description: Option<String>,
+    pub data_from: Option<DateTime<Utc>>,
+    pub data_to: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct OnvifRecordingInfo {
+    pub name: String,
+    pub location: Option<String>,
+    pub description: Option<String>,
+    pub content: Option<String>,
+    pub maximum_retention_time: Option<String>,
+    pub earliest_recording: Option<DateTime<Utc>>,
+    pub latest_recording: Option<DateTime<Utc>>,
+    pub status: Option<OnvifRecordingStatus>,
+    pub tracks: Vec<OnvifRecordingTrackInfo>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
@@ -85,6 +132,10 @@ pub struct OnvifCameraDetails {
     pub ptz_supported: bool,
     pub snapshot_available: bool,
     pub stream_available: bool,
+    pub recording_supported: bool,
+    pub recording_search_supported: bool,
+    pub recording_search_complete: bool,
+    pub recordings: Vec<OnvifRecordingInfo>,
     pub imaging: Option<OnvifImagingInfo>,
     pub profiles: Vec<OnvifMediaProfileInfo>,
     pub presets: Vec<OnvifPtzPresetInfo>,

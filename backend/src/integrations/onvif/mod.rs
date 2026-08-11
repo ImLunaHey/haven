@@ -8,6 +8,8 @@ mod imaging;
 mod media;
 mod media2;
 mod ptz;
+mod recording;
+mod recording_parser;
 mod security;
 mod soap;
 mod xml;
@@ -33,6 +35,10 @@ pub use media2::{
     stream_uri as media2_stream_uri,
 };
 pub use ptz::{PtzCommand, PtzPreset, PtzVector, command as ptz_command, presets as ptz_presets};
+pub use recording::{
+    Recording, RecordingInventory, RecordingStatus, RecordingTrack, RecordingTrackType,
+    inventory as recording_inventory,
+};
 pub use soap::{Credentials, ServiceClient};
 
 pub fn address(endpoint_reference: &str) -> String {

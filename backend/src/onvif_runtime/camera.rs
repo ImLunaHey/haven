@@ -34,9 +34,14 @@ pub(super) async fn inspect(
         onvif::capabilities(&client, &device_service)
     )?;
     let media = media::select(&client, &endpoints, &target.preferred_profile).await?;
-    let ((presets, auxiliary_commands), imaging) = tokio::join!(
+    let ((presets, auxiliary_commands), imaging, recording_inventory) = tokio::join!(
         ptz_details(&client, &endpoints, &media.profile),
         imaging_details(&client, &endpoints, &media.profile),
+        onvif::recording_inventory(
+            &client,
+            endpoints.recording.as_ref(),
+            endpoints.search.as_ref(),
+        ),
     );
     let wiper_active = capabilities::supports_wiper(&auxiliary_commands).then_some(false);
     let id = onvif::address(&target.id);
@@ -48,6 +53,10 @@ pub(super) async fn inspect(
         &media.profiles,
         media.snapshot_uri.is_some(),
         media.stream_uri.is_some(),
+        recording_inventory
+            .recordings
+            .iter()
+            .any(|recording| recording.status == Some(onvif::RecordingStatus::Recording)),
     );
     Ok(OnvifRuntimeCamera {
         id: id.clone(),
@@ -63,6 +72,7 @@ pub(super) async fn inspect(
         imaging,
         auxiliary_commands,
         wiper_active,
+        recording_inventory,
         snapshot_uri: media.snapshot_uri,
         stream_uri: media.stream_uri,
         device: camera,
@@ -172,6 +182,7 @@ fn camera_device(
     profiles: &[onvif::MediaProfile],
     has_snapshot: bool,
     has_stream: bool,
+    recording_active: bool,
 ) -> CameraDevice {
     let model = match (&information.manufacturer, &information.model) {
         (Some(manufacturer), Some(model)) => format!("{manufacturer} {model}"),
@@ -203,8 +214,12 @@ fn camera_device(
         integration: "onvif".into(),
         live_stream_url: has_stream.then(|| format!("/api/cameras/{id}/stream")),
         online: true,
-        recording: false,
-        recording_mode: CameraRecordingMode::Never,
+        recording: recording_active,
+        recording_mode: if recording_active {
+            CameraRecordingMode::Always
+        } else {
+            CameraRecordingMode::Never
+        },
         motion_detection: target.events_enabled && endpoints.events.is_some(),
         firmware: information.firmware_version.clone(),
         ip_address: endpoint.and_then(|endpoint| endpoint.host_str().map(str::to_owned)),

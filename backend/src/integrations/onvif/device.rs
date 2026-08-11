@@ -8,6 +8,9 @@ const MEDIA2_NAMESPACE: &str = "http://www.onvif.org/ver20/media/wsdl";
 const EVENTS_NAMESPACE: &str = "http://www.onvif.org/ver10/events/wsdl";
 const PTZ_NAMESPACE: &str = "http://www.onvif.org/ver20/ptz/wsdl";
 const IMAGING_NAMESPACE: &str = "http://www.onvif.org/ver20/imaging/wsdl";
+const RECORDING_NAMESPACE: &str = "http://www.onvif.org/ver10/recording/wsdl";
+const SEARCH_NAMESPACE: &str = "http://www.onvif.org/ver10/search/wsdl";
+const REPLAY_NAMESPACE: &str = "http://www.onvif.org/ver10/replay/wsdl";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeviceInformation {
@@ -25,6 +28,9 @@ pub struct ServiceEndpoints {
     pub events: Option<Url>,
     pub ptz: Option<Url>,
     pub imaging: Option<Url>,
+    pub recording: Option<Url>,
+    pub search: Option<Url>,
+    pub replay: Option<Url>,
 }
 
 pub async fn information(
@@ -98,6 +104,9 @@ fn parse_capabilities(
         events: endpoint("Events")?,
         ptz: endpoint("PTZ")?,
         imaging: endpoint("Imaging")?,
+        recording: endpoint("Recording")?,
+        search: endpoint("Search")?,
+        replay: endpoint("Replay")?,
     };
     if let Some(services) = services {
         merge_services(client, services, &mut endpoints)?;
@@ -141,6 +150,9 @@ fn service_slot<'a>(
         EVENTS_NAMESPACE => Some(&mut endpoints.events),
         PTZ_NAMESPACE => Some(&mut endpoints.ptz),
         IMAGING_NAMESPACE => Some(&mut endpoints.imaging),
+        RECORDING_NAMESPACE => Some(&mut endpoints.recording),
+        SEARCH_NAMESPACE => Some(&mut endpoints.search),
+        REPLAY_NAMESPACE => Some(&mut endpoints.replay),
         _ => None,
     }
 }
@@ -175,7 +187,7 @@ mod tests {
     #[test]
     fn discovers_media2_and_other_services_from_the_standard_service_catalogue() {
         let mut endpoints = ServiceEndpoints::default();
-        merge_services(&client(), r#"<GetServicesResponse><Service><Namespace>http://www.onvif.org/ver20/media/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/media2</XAddr></Service><Service><Namespace>http://www.onvif.org/ver20/imaging/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/imaging</XAddr></Service><Service><Namespace>urn:vendor:private</Namespace><XAddr>http://10.0.0.99/private</XAddr></Service></GetServicesResponse>"#, &mut endpoints).expect("services");
+        merge_services(&client(), r#"<GetServicesResponse><Service><Namespace>http://www.onvif.org/ver20/media/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/media2</XAddr></Service><Service><Namespace>http://www.onvif.org/ver20/imaging/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/imaging</XAddr></Service><Service><Namespace>http://www.onvif.org/ver10/recording/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/recording</XAddr></Service><Service><Namespace>http://www.onvif.org/ver10/search/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/search</XAddr></Service><Service><Namespace>http://www.onvif.org/ver10/replay/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/replay</XAddr></Service><Service><Namespace>urn:vendor:private</Namespace><XAddr>http://10.0.0.99/private</XAddr></Service></GetServicesResponse>"#, &mut endpoints).expect("services");
         assert_eq!(
             endpoints.media2.as_ref().map(Url::path),
             Some("/onvif/media2")
@@ -185,5 +197,17 @@ mod tests {
             Some("/onvif/imaging")
         );
         assert!(endpoints.media.is_none());
+        assert_eq!(
+            endpoints.recording.as_ref().map(Url::path),
+            Some("/onvif/recording")
+        );
+        assert_eq!(
+            endpoints.search.as_ref().map(Url::path),
+            Some("/onvif/search")
+        );
+        assert_eq!(
+            endpoints.replay.as_ref().map(Url::path),
+            Some("/onvif/replay")
+        );
     }
 }

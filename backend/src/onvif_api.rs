@@ -265,6 +265,7 @@ mod tests {
             imaging: None,
             auxiliary_commands: vec![],
             wiper_active: None,
+            recording_inventory: crate::integrations::onvif::RecordingInventory::default(),
             snapshot_uri: None,
             stream_uri: None,
             device: CameraDevice {

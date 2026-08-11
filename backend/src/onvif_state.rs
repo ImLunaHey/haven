@@ -2,7 +2,8 @@ use crate::{
     config::{GenericCameraTargetConfig, OnvifCameraConfig},
     domain::CameraDevice,
     integrations::onvif::{
-        ImagingSnapshot, MediaProfile, MediaVersion, PtzPreset, ServiceClient, ServiceEndpoints,
+        ImagingSnapshot, MediaProfile, MediaVersion, PtzPreset, RecordingInventory, ServiceClient,
+        ServiceEndpoints,
     },
 };
 use reqwest::Url;
@@ -27,6 +28,7 @@ pub(crate) struct OnvifRuntimeCamera {
     pub(crate) imaging: Option<ImagingSnapshot>,
     pub(crate) auxiliary_commands: Vec<String>,
     pub(crate) wiper_active: Option<bool>,
+    pub(crate) recording_inventory: RecordingInventory,
     pub(crate) snapshot_uri: Option<Url>,
     pub(crate) stream_uri: Option<Url>,
     pub(crate) device: CameraDevice,
@@ -187,6 +189,7 @@ mod tests {
             imaging: None,
             auxiliary_commands: vec![],
             wiper_active: None,
+            recording_inventory: RecordingInventory::default(),
             snapshot_uri: None,
             stream_uri: None,
             device: CameraDevice {
