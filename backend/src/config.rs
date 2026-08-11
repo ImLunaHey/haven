@@ -24,6 +24,7 @@ mod ping;
 mod rest;
 mod roku;
 mod rpi_power;
+mod samsung_tv;
 mod services;
 mod shelly;
 mod snmp;
@@ -62,6 +63,7 @@ pub use ping::*;
 pub use rest::*;
 pub use roku::*;
 pub use rpi_power::*;
+pub use samsung_tv::*;
 pub use services::*;
 pub use shelly::*;
 pub use snmp::*;
@@ -103,6 +105,7 @@ pub struct Config {
     pub snmp: SnmpConfig,
     pub rpi_power: RpiPowerConfig,
     pub roku: RokuConfig,
+    pub samsung_tv: SamsungTvConfig,
     pub nut: NutConfig,
     pub onvif: OnvifConfig,
     pub sonos: SonosConfig,
@@ -356,6 +359,7 @@ impl Config {
         snmp::validate(&self.snmp, path)?;
         rpi_power::validate(&self.rpi_power, path)?;
         roku::validate(&self.roku, path)?;
+        samsung_tv::validate(&self.samsung_tv, path)?;
         apple_tv::validate(&self.apple_tv, path)?;
         nut::validate(&self.nut, path)?;
         moon::validate(&self.moon, path)?;

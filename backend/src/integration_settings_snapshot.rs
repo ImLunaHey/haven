@@ -58,6 +58,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             search_seconds: config.roku.search_seconds,
             timeout_seconds: config.roku.timeout_seconds,
         },
+        samsung_tv: crate::integration_settings_samsung_tv::snapshot(&config.samsung_tv),
         upnp: UpnpIntegrationSettings {
             enabled: config.upnp.enabled,
             scan_seconds: config.upnp.scan_seconds,

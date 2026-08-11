@@ -1,4 +1,7 @@
 use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
+use crate::integration_settings_samsung_tv::{
+    SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
+};
 use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
 use crate::{
     BluetoothIntegrationSettings, EspHomeDeviceSettingsInput, EspHomeIntegrationSettings,
@@ -37,6 +40,7 @@ pub struct IntegrationSettings {
     pub ipp: IppIntegrationSettings,
     pub rpi_power: RpiPowerIntegrationSettings,
     pub roku: RokuIntegrationSettings,
+    pub samsung_tv: SamsungTvIntegrationSettings,
     pub upnp: UpnpIntegrationSettings,
     pub onvif: OnvifIntegrationSettings,
     pub sonos: SonosIntegrationSettings,
@@ -198,6 +202,18 @@ pub enum UpdateIntegrationSettingsInput {
         search_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
+    },
+    SamsungTv {
+        enabled: bool,
+        discovery_enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        token_storage: String,
+        devices: Vec<SamsungTvDeviceSettingsInput>,
     },
     Upnp {
         enabled: bool,

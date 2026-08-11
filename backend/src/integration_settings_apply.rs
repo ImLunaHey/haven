@@ -5,9 +5,9 @@ use crate::{
     UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_apple_tv,
     integration_settings_hue, integration_settings_ipp, integration_settings_lan,
     integration_settings_lifx, integration_settings_matter, integration_settings_onvif,
-    integration_settings_roku, integration_settings_rpi_power, integration_settings_snapshot,
-    integration_settings_snmp, integration_settings_sonos, integration_settings_thread,
-    integration_settings_wiz,
+    integration_settings_roku, integration_settings_rpi_power, integration_settings_samsung_tv,
+    integration_settings_snapshot, integration_settings_snmp, integration_settings_sonos,
+    integration_settings_thread, integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -102,6 +102,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         }
         UpdateIntegrationSettingsInput::Roku { enabled, scan_seconds, search_seconds, timeout_seconds } => {
             integration_settings_roku::apply(&mut config.roku, enabled, scan_seconds, search_seconds, timeout_seconds);
+        }
+        UpdateIntegrationSettingsInput::SamsungTv { enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices } => {
+            integration_settings_samsung_tv::apply(&mut config.samsung_tv, enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices);
         }
         UpdateIntegrationSettingsInput::Upnp { .. } => {}
         UpdateIntegrationSettingsInput::Onvif { enabled, discovery_enabled, scan_seconds, search_seconds, poll_seconds, event_pull_seconds, subscription_seconds, timeout_seconds, ffmpeg_path, cameras } => {
