@@ -808,6 +808,12 @@ const implementedClaims = {
       "Direct local UDP state and commands cover power, brightness, white temperature, RGB colour, scenes, signal and availability; automatic discovery, unsolicited push registration and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  lifx: {
+    level: "partial",
+    summary:
+      "Native LAN packets provide direct power and HSBK state, acknowledged commands, smooth device-side transitions and availability; broadcast discovery, multizone/tile effects, infrared control and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
