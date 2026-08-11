@@ -73,6 +73,8 @@ export type { ShellyIntegrationSettings } from "../../shared/generated/ShellyInt
 export type { ShellyDeviceSettings } from "../../shared/generated/ShellyDeviceSettings";
 export type { TasmotaIntegrationSettings } from "../../shared/generated/TasmotaIntegrationSettings";
 export type { TasmotaDeviceSettings } from "../../shared/generated/TasmotaDeviceSettings";
+export type { EspHomeIntegrationSettings } from "../../shared/generated/EspHomeIntegrationSettings";
+export type { EspHomeDeviceSettings } from "../../shared/generated/EspHomeDeviceSettings";
 export type { HomeKitPairInput } from "../../shared/generated/HomeKitPairInput";
 export type { ZigbeeCommissioningStatus } from "../../shared/generated/ZigbeeCommissioningStatus";
 export type { ZigbeeControllerState } from "../../shared/generated/ZigbeeControllerState";

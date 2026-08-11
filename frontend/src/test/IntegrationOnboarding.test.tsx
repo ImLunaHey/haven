@@ -12,6 +12,7 @@ import ZigbeeIntegrationForm from "../components/ZigbeeIntegrationForm";
 import ZWaveIntegrationForm from "../components/ZWaveIntegrationForm";
 import ShellyIntegrationForm from "../components/ShellyIntegrationForm";
 import TasmotaIntegrationForm from "../components/TasmotaIntegrationForm";
+import EspHomeIntegrationForm from "../components/EspHomeIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -51,6 +52,7 @@ const settings: IntegrationSettings = {
   zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
   shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
   tasmota: { enabled: false, poll_seconds: 10, timeout_seconds: 8, devices: [] },
+  esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -74,13 +76,14 @@ describe("native integration onboarding", () => {
       { id: "zwave", name: "Z-Wave controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "shelly", name: "Shelly", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "tasmota", name: "Tasmota", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "esphome", name: "ESPHome Native API", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 7 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 8 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -134,6 +137,24 @@ describe("native integration onboarding", () => {
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
       integration: "tasmota", enabled: true, poll_seconds: 10, timeout_seconds: 8,
       devices: [{ id: "tasmota-1", name: "Laundry plug", base_url: "http://10.0.0.50", username: "admin", password: "secret", verify_tls: true }],
+    }));
+  });
+
+  it("adds an encrypted ESPHome node through the Native API", async () => {
+    renderWithQuery(<EspHomeIntegrationForm settings={settings.esphome} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct ESPHome Native API" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add node" }));
+    await userEvent.clear(screen.getByLabelText("ESPHome 1 name"));
+    await userEvent.type(screen.getByLabelText("ESPHome 1 name"), "Laundry air");
+    await userEvent.type(screen.getByLabelText("ESPHome 1 host"), "laundry-air.local");
+    await userEvent.type(screen.getByLabelText("ESPHome 1 encryption key"), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+    await userEvent.click(screen.getByRole("button", { name: "Save ESPHome setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "esphome",
+      enabled: true,
+      reconnect_seconds: 5,
+      connect_timeout_seconds: 10,
+      devices: [{ id: "esphome-1", name: "Laundry air", host: "laundry-air.local", port: 6053, encryption_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }],
     }));
   });
 

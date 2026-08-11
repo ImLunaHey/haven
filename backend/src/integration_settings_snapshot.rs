@@ -1,0 +1,136 @@
+use crate::*;
+
+pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSettings {
+    IntegrationSettings {
+        config_writable,
+        zigbee: ZigbeeIntegrationSettings {
+            enabled: config.zigbee.enabled,
+            transport: config.zigbee.transport.clone(),
+            channel: config.zigbee.channel,
+        },
+        bluetooth: BluetoothIntegrationSettings {
+            enabled: config.bluetooth.enabled,
+            adapter: config.bluetooth.adapter.clone(),
+            active_scan: config.bluetooth.active_scan,
+            encrypted_device_count: config.bluetooth.keys.len(),
+            gatt_device_count: config.bluetooth.gatt_devices.len(),
+        },
+        matter: MatterIntegrationSettings {
+            enabled: config.matter.enabled,
+            production_attestation: !config.matter.allow_test_roots
+                && !config.matter.paa_roots.trim().is_empty()
+                && !config.matter.cd_roots.trim().is_empty(),
+            allow_test_roots: config.matter.allow_test_roots,
+            paa_roots: config.matter.paa_roots.clone(),
+            cd_roots: config.matter.cd_roots.clone(),
+            paa_roots_configured: !config.matter.paa_roots.trim().is_empty(),
+            cd_roots_configured: !config.matter.cd_roots.trim().is_empty(),
+            thread_credentials_configured: !config.matter.thread_dataset_hex.trim().is_empty(),
+            wifi_credentials_configured: !config.matter.wifi_ssid.trim().is_empty(),
+        },
+        homekit: HomeKitIntegrationSettings {
+            enabled: config.homekit.enabled,
+            pairing_storage: config.homekit.pairing_storage.clone(),
+        },
+        zwave: ZWaveIntegrationSettings {
+            enabled: config.zwave.enabled,
+            serial_port: config.zwave.serial_port.clone(),
+            driver_script: config.zwave.driver_script.clone(),
+            cache_dir: config.zwave.cache_dir.clone(),
+            security_keys_configured: zwave_keys_configured(&config.zwave),
+        },
+        shelly: shelly_snapshot(&config.shelly),
+        tasmota: tasmota_snapshot(&config.tasmota),
+        esphome: esphome_snapshot(&config.esphome),
+    }
+}
+
+fn shelly_snapshot(config: &config::ShellyConfig) -> ShellyIntegrationSettings {
+    ShellyIntegrationSettings {
+        enabled: config.enabled,
+        poll_seconds: config.poll_seconds,
+        timeout_seconds: config.timeout_seconds,
+        devices: config
+            .devices
+            .iter()
+            .map(|device| ShellyDeviceSettings {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                base_url: device.base_url.clone(),
+                password_configured: !device.password.is_empty(),
+                verify_tls: device.verify_tls,
+            })
+            .collect(),
+    }
+}
+
+fn tasmota_snapshot(config: &config::TasmotaConfig) -> TasmotaIntegrationSettings {
+    TasmotaIntegrationSettings {
+        enabled: config.enabled,
+        poll_seconds: config.poll_seconds,
+        timeout_seconds: config.timeout_seconds,
+        devices: config
+            .devices
+            .iter()
+            .map(|device| TasmotaDeviceSettings {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                base_url: device.base_url.clone(),
+                username: device.username.clone(),
+                password_configured: !device.password.is_empty(),
+                verify_tls: device.verify_tls,
+            })
+            .collect(),
+    }
+}
+
+fn esphome_snapshot(config: &config::EspHomeConfig) -> EspHomeIntegrationSettings {
+    EspHomeIntegrationSettings {
+        enabled: config.enabled,
+        reconnect_seconds: config.reconnect_seconds,
+        connect_timeout_seconds: config.connect_timeout_seconds,
+        devices: config
+            .devices
+            .iter()
+            .map(|device| EspHomeDeviceSettings {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                host: device.host.clone(),
+                port: device.port,
+                encryption_key_configured: !device.encryption_key.is_empty(),
+            })
+            .collect(),
+    }
+}
+
+pub(crate) fn zwave_keys_configured(config: &config::ZWaveConfig) -> bool {
+    [
+        &config.s2_access_control_key,
+        &config.s2_authenticated_key,
+        &config.s2_unauthenticated_key,
+        &config.s0_legacy_key,
+        &config.s2_lr_access_control_key,
+        &config.s2_lr_authenticated_key,
+    ]
+    .into_iter()
+    .all(|key| hex::decode(key).is_ok_and(|bytes| bytes.len() == 16))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn never_exposes_esphome_encryption_keys() {
+        let mut config = Config::default();
+        config.esphome.devices.push(config::EspHomeDeviceConfig {
+            id: "node".into(),
+            name: "Node".into(),
+            host: "node.local".into(),
+            encryption_key: "secret".into(),
+            ..config::EspHomeDeviceConfig::default()
+        });
+        let settings = snapshot(&config, true);
+        assert!(settings.esphome.devices[0].encryption_key_configured);
+    }
+}

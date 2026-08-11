@@ -49,6 +49,9 @@ mod integration_discovery_api;
 mod integration_ingest;
 mod integration_recipes;
 mod integration_settings_api;
+mod integration_settings_apply;
+mod integration_settings_domain;
+mod integration_settings_snapshot;
 pub mod integrations;
 mod jellyfin_runtime;
 mod local_sensors_runtime;
@@ -105,6 +108,7 @@ use device_insights::{
 };
 use domain::*;
 use integration_ingest::ingest_observations;
+pub(crate) use integration_settings_domain::*;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
 use scene_engine::{activate_scene, valid_restore_key};

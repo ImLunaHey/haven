@@ -1,0 +1,347 @@
+use std::collections::HashMap;
+
+use crate::{
+    Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
+    UpdateIntegrationSettingsInput, config, integration_settings_snapshot,
+};
+
+#[rustfmt::skip]
+pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettingsInput) {
+    match input {
+        UpdateIntegrationSettingsInput::Zigbee { enabled, transport, channel } => {
+            apply_zigbee(&mut config.zigbee, enabled, transport, channel);
+        }
+        UpdateIntegrationSettingsInput::Bluetooth { enabled, adapter, active_scan } => {
+            apply_bluetooth(&mut config.bluetooth, enabled, adapter, active_scan);
+        }
+        UpdateIntegrationSettingsInput::Matter { enabled, allow_test_roots, paa_roots, cd_roots, thread_dataset_hex, wifi_ssid, wifi_password } => {
+            apply_matter(
+                &mut config.matter,
+                enabled,
+                allow_test_roots,
+                MatterSecrets {
+                    paa_roots,
+                    cd_roots,
+                    thread_dataset_hex,
+                    wifi_ssid,
+                    wifi_password,
+                },
+            );
+        }
+        UpdateIntegrationSettingsInput::Homekit { enabled, pairing_storage } => {
+            config.homekit.enabled = enabled;
+            config.homekit.pairing_storage = pairing_storage.trim().to_owned();
+        }
+        UpdateIntegrationSettingsInput::Zwave { enabled, serial_port, driver_script, cache_dir } => {
+            apply_zwave(
+                &mut config.zwave,
+                enabled,
+                serial_port,
+                driver_script,
+                cache_dir,
+            );
+        }
+        UpdateIntegrationSettingsInput::Shelly { enabled, poll_seconds, timeout_seconds, devices } => {
+            apply_shelly(
+                &mut config.shelly,
+                enabled,
+                poll_seconds,
+                timeout_seconds,
+                devices,
+            );
+        }
+        UpdateIntegrationSettingsInput::Tasmota { enabled, poll_seconds, timeout_seconds, devices } => {
+            apply_tasmota(
+                &mut config.tasmota,
+                enabled,
+                poll_seconds,
+                timeout_seconds,
+                devices,
+            );
+        }
+        UpdateIntegrationSettingsInput::Esphome { enabled, reconnect_seconds, connect_timeout_seconds, devices } => {
+            apply_esphome(
+                &mut config.esphome,
+                enabled,
+                reconnect_seconds,
+                connect_timeout_seconds,
+                devices,
+            );
+        }
+    }
+}
+
+fn apply_zigbee(config: &mut config::ZigbeeConfig, enabled: bool, transport: String, channel: u8) {
+    config.enabled = enabled;
+    config.transport = transport.trim().to_owned();
+    config.channel = channel;
+}
+
+fn apply_bluetooth(
+    config: &mut config::BluetoothConfig,
+    enabled: bool,
+    adapter: String,
+    active_scan: bool,
+) {
+    config.enabled = enabled;
+    config.adapter = adapter.trim().to_owned();
+    config.active_scan = active_scan;
+}
+
+fn apply_esphome(
+    config: &mut config::EspHomeConfig,
+    enabled: bool,
+    reconnect_seconds: u64,
+    connect_timeout_seconds: u64,
+    devices: Vec<EspHomeDeviceSettingsInput>,
+) {
+    let encryption_keys = config
+        .devices
+        .iter()
+        .map(|device| (device.id.clone(), device.encryption_key.clone()))
+        .collect::<HashMap<_, _>>();
+    config.enabled = enabled;
+    config.reconnect_seconds = reconnect_seconds;
+    config.connect_timeout_seconds = connect_timeout_seconds;
+    config.devices = devices
+        .into_iter()
+        .map(|device| config::EspHomeDeviceConfig {
+            encryption_key: device
+                .encryption_key
+                .unwrap_or_else(|| encryption_keys.get(&device.id).cloned().unwrap_or_default()),
+            id: device.id.trim().into(),
+            name: device.name.trim().into(),
+            host: device.host.trim().into(),
+            port: device.port,
+        })
+        .collect();
+}
+
+fn apply_tasmota(
+    config: &mut config::TasmotaConfig,
+    enabled: bool,
+    poll_seconds: u64,
+    timeout_seconds: u64,
+    devices: Vec<TasmotaDeviceSettingsInput>,
+) {
+    let passwords = config
+        .devices
+        .iter()
+        .map(|device| (device.id.clone(), device.password.clone()))
+        .collect::<HashMap<_, _>>();
+    config.enabled = enabled;
+    config.poll_seconds = poll_seconds;
+    config.timeout_seconds = timeout_seconds;
+    config.devices = devices
+        .into_iter()
+        .map(|device| config::TasmotaDeviceConfig {
+            password: device
+                .password
+                .unwrap_or_else(|| passwords.get(&device.id).cloned().unwrap_or_default()),
+            id: device.id.trim().into(),
+            name: device.name.trim().into(),
+            base_url: device.base_url.trim().trim_end_matches('/').into(),
+            username: device.username.trim().into(),
+            verify_tls: device.verify_tls,
+        })
+        .collect();
+}
+
+fn apply_shelly(
+    config: &mut config::ShellyConfig,
+    enabled: bool,
+    poll_seconds: u64,
+    timeout_seconds: u64,
+    devices: Vec<ShellyDeviceSettingsInput>,
+) {
+    let passwords = config
+        .devices
+        .iter()
+        .map(|device| (device.id.clone(), device.password.clone()))
+        .collect::<HashMap<_, _>>();
+    config.enabled = enabled;
+    config.poll_seconds = poll_seconds;
+    config.timeout_seconds = timeout_seconds;
+    config.devices = devices
+        .into_iter()
+        .map(|device| config::ShellyDeviceConfig {
+            password: device
+                .password
+                .unwrap_or_else(|| passwords.get(&device.id).cloned().unwrap_or_default()),
+            id: device.id.trim().to_owned(),
+            name: device.name.trim().to_owned(),
+            base_url: device.base_url.trim().trim_end_matches('/').to_owned(),
+            verify_tls: device.verify_tls,
+        })
+        .collect();
+}
+
+struct MatterSecrets {
+    paa_roots: Option<String>,
+    cd_roots: Option<String>,
+    thread_dataset_hex: Option<String>,
+    wifi_ssid: Option<String>,
+    wifi_password: Option<String>,
+}
+
+fn apply_matter(
+    config: &mut config::MatterConfig,
+    enabled: bool,
+    allow_test_roots: bool,
+    secrets: MatterSecrets,
+) {
+    config.enabled = enabled;
+    config.allow_test_roots = allow_test_roots;
+    if let Some(value) = secrets.paa_roots {
+        config.paa_roots = value.trim().to_owned();
+    }
+    if let Some(value) = secrets.cd_roots {
+        config.cd_roots = value.trim().to_owned();
+    }
+    if let Some(value) = secrets.thread_dataset_hex {
+        config.thread_dataset_hex = value.trim().to_owned();
+    }
+    if let Some(value) = secrets.wifi_ssid {
+        config.wifi_ssid = value.trim().to_owned();
+    }
+    if let Some(value) = secrets.wifi_password {
+        config.wifi_password = value;
+    }
+}
+
+fn apply_zwave(
+    config: &mut config::ZWaveConfig,
+    enabled: bool,
+    serial_port: String,
+    driver_script: String,
+    cache_dir: String,
+) {
+    config.enabled = enabled;
+    config.serial_port = serial_port.trim().to_owned();
+    config.driver_script = driver_script.trim().to_owned();
+    config.cache_dir = cache_dir.trim().to_owned();
+    if enabled && !integration_settings_snapshot::zwave_keys_configured(config) {
+        config.s2_access_control_key = hex::encode(rand::random::<[u8; 16]>());
+        config.s2_authenticated_key = hex::encode(rand::random::<[u8; 16]>());
+        config.s2_unauthenticated_key = hex::encode(rand::random::<[u8; 16]>());
+        config.s0_legacy_key = hex::encode(rand::random::<[u8; 16]>());
+        config.s2_lr_access_control_key = hex::encode(rand::random::<[u8; 16]>());
+        config.s2_lr_authenticated_key = hex::encode(rand::random::<[u8; 16]>());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zwave_update_generates_complete_distinct_security_keys() {
+        let mut config = Config::default();
+        apply_zwave(
+            &mut config.zwave,
+            true,
+            "/dev/ttyACM0".into(),
+            "driver.mjs".into(),
+            "cache".into(),
+        );
+        assert!(integration_settings_snapshot::zwave_keys_configured(
+            &config.zwave
+        ));
+        let keys = [
+            &config.zwave.s2_access_control_key,
+            &config.zwave.s2_authenticated_key,
+            &config.zwave.s2_unauthenticated_key,
+            &config.zwave.s0_legacy_key,
+            &config.zwave.s2_lr_access_control_key,
+            &config.zwave.s2_lr_authenticated_key,
+        ];
+        assert_eq!(
+            keys.into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            6
+        );
+    }
+
+    #[test]
+    fn shelly_update_preserves_omitted_passwords() {
+        let mut config = config::ShellyConfig {
+            devices: vec![config::ShellyDeviceConfig {
+                id: "relay".into(),
+                password: "secret".into(),
+                ..config::ShellyDeviceConfig::default()
+            }],
+            ..config::ShellyConfig::default()
+        };
+        apply_shelly(
+            &mut config,
+            true,
+            10,
+            5,
+            vec![ShellyDeviceSettingsInput {
+                id: "relay".into(),
+                name: "Relay".into(),
+                base_url: "http://10.0.0.42/".into(),
+                password: None,
+                verify_tls: true,
+            }],
+        );
+        assert_eq!(config.devices[0].password, "secret");
+        assert_eq!(config.devices[0].base_url, "http://10.0.0.42");
+    }
+
+    #[test]
+    fn tasmota_update_preserves_omitted_passwords() {
+        let mut config = config::TasmotaConfig {
+            devices: vec![config::TasmotaDeviceConfig {
+                id: "plug".into(),
+                password: "secret".into(),
+                ..config::TasmotaDeviceConfig::default()
+            }],
+            ..config::TasmotaConfig::default()
+        };
+        apply_tasmota(
+            &mut config,
+            true,
+            10,
+            8,
+            vec![TasmotaDeviceSettingsInput {
+                id: "plug".into(),
+                name: "Plug".into(),
+                base_url: "http://10.0.0.50/".into(),
+                username: "admin".into(),
+                password: None,
+                verify_tls: true,
+            }],
+        );
+        assert_eq!(config.devices[0].password, "secret");
+        assert_eq!(config.devices[0].base_url, "http://10.0.0.50");
+    }
+
+    #[test]
+    fn esphome_update_preserves_omitted_encryption_keys() {
+        let mut config = config::EspHomeConfig {
+            devices: vec![config::EspHomeDeviceConfig {
+                id: "node".into(),
+                encryption_key: "secret-key".into(),
+                ..config::EspHomeDeviceConfig::default()
+            }],
+            ..config::EspHomeConfig::default()
+        };
+        apply_esphome(
+            &mut config,
+            true,
+            5,
+            10,
+            vec![EspHomeDeviceSettingsInput {
+                id: "node".into(),
+                name: "Laundry air".into(),
+                host: "laundry-air.local".into(),
+                port: 6053,
+                encryption_key: None,
+            }],
+        );
+        assert_eq!(config.devices[0].encryption_key, "secret-key");
+        assert_eq!(config.devices[0].host, "laundry-air.local");
+    }
+}

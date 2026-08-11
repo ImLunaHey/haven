@@ -9,6 +9,8 @@ pub(crate) async fn integration_controllers(
     let shelly_devices = config.shelly.devices.len();
     let tasmota_enabled = config.tasmota.enabled;
     let tasmota_devices = config.tasmota.devices.len();
+    let esphome_enabled = config.esphome.enabled;
+    let esphome_devices = config.esphome.devices.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -17,6 +19,7 @@ pub(crate) async fn integration_controllers(
     let bluetooth_status = s.bluetooth_status.read().await.clone();
     let shelly_status = s.shelly_status.read().await.clone();
     let tasmota_status = s.tasmota_status.read().await.clone();
+    let esphome_status = s.esphome_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -78,6 +81,13 @@ pub(crate) async fn integration_controllers(
             enabled: tasmota_enabled,
             status: tasmota_status,
             detail: format!("{tasmota_devices} local Tasmota device(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "esphome".into(),
+            name: "ESPHome Native API".into(),
+            enabled: esphome_enabled,
+            status: esphome_status,
+            detail: format!("{esphome_devices} direct ESPHome node(s) configured."),
         },
     ])
 }
