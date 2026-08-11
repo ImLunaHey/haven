@@ -33,7 +33,7 @@ const integrations = [
   { id: "esphome" as const, name: "ESPHome", summary: "Encrypted Native API with live entity discovery and control", icon: CircuitBoard },
   { id: "wled" as const, name: "WLED", summary: "Live LED segments, presets, effects, palettes and colour", icon: Lightbulb },
   { id: "hue" as const, name: "Philips Hue", summary: "Native bridge lights, remotes, motion sensors and scenes", icon: Zap },
-  { id: "wiz" as const, name: "WiZ", summary: "Direct UDP lights with colour, white temperature and scenes", icon: Lightbulb },
+  { id: "wiz" as const, name: "WiZ", summary: "Direct LAN lights, plugs, fans, remotes and occupancy", icon: Lightbulb },
   { id: "lifx" as const, name: "LIFX", summary: "Native LAN lights with smooth HSBK transitions", icon: Lightbulb },
   { id: "google_cast" as const, name: "Google Cast", summary: "Automatic local speakers, displays and media control", icon: Cast },
   { id: "ipp" as const, name: "Printers", summary: "Automatic local IPP status, jobs, and supplies", icon: Printer },

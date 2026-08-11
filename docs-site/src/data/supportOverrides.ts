@@ -842,7 +842,7 @@ const implementedClaims = {
   wiz: {
     level: "partial",
     summary:
-      "Direct local UDP state and commands cover power, brightness, white temperature, RGB colour, scenes, signal and availability; automatic discovery, unsolicited push registration and physical certification remain.",
+      "Native UDP discovery and push state cover lights, plugs, power, fans, remotes and occupancy with typed light/fan commands and poll recovery; dual-head zoning and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   lifx: {

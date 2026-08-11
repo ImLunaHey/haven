@@ -219,10 +219,10 @@ describe("native integration onboarding", () => {
   it("adds a bridge-free local WiZ light", async () => {
     renderWithQuery(<WizIntegrationForm settings={settings.wiz} onCancel={vi.fn()} onSaved={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Direct WiZ local control" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add light" }));
-    await userEvent.clear(screen.getByLabelText("WiZ light 1 name"));
-    await userEvent.type(screen.getByLabelText("WiZ light 1 name"), "Floor lamp");
-    await userEvent.type(screen.getByLabelText("WiZ light 1 host"), "10.0.0.60");
+    await userEvent.click(screen.getByRole("button", { name: "Add device" }));
+    await userEvent.clear(screen.getByLabelText("WiZ device 1 name"));
+    await userEvent.type(screen.getByLabelText("WiZ device 1 name"), "Floor lamp");
+    await userEvent.type(screen.getByLabelText("WiZ device 1 host"), "10.0.0.60");
     await userEvent.click(screen.getByRole("button", { name: "Save WiZ setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
       integration: "wiz", enabled: true, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3,
