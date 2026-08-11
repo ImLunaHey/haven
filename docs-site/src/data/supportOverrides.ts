@@ -875,6 +875,12 @@ const implementedClaims = {
       "Native ContentDirectory BrowseDirectChildren and BrowseMetadata decode DIDL-Lite containers, media metadata, artwork and typed multi-format resources into a responsive TanStack-backed Network library whose backend negotiates playback on claimed renderers; search, sorting, write operations, server-side transcoding and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  sonos: {
+    level: "partial",
+    summary:
+      "Native local discovery, topology, availability, playback and metadata state, per-player sound controls, grouping, queues, favourites with private artwork, and persistent speaker alarms use Haven's normal event pipeline and a complete responsive Media surface. Native LAN event subscriptions, home-theatre bond authoring, music-service account setup and physical-player certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "supported",
     summary:
