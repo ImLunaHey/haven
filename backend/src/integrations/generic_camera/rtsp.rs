@@ -2,6 +2,7 @@ use crate::config::GenericCameraTargetConfig;
 use anyhow::{Context, Result, ensure};
 use bytes::Bytes;
 use futures::Stream;
+use reqwest::Url;
 use std::{
     io,
     pin::Pin,
@@ -25,7 +26,7 @@ pub async fn request_rtsp_snapshot(
     let output = timeout(
         Duration::from_secs(15),
         Command::new(ffmpeg_path)
-            .args(snapshot_args(target))
+            .args(snapshot_args(target)?)
             .kill_on_drop(true)
             .output(),
     )
@@ -50,7 +51,7 @@ pub fn request_rtsp_stream(
 ) -> Result<FfmpegMjpegStream> {
     ensure!(!target.rtsp_url.is_empty(), "camera has no RTSP URL");
     let mut child = Command::new(ffmpeg_path)
-        .args(stream_args(target))
+        .args(stream_args(target)?)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -89,21 +90,21 @@ impl Drop for FfmpegMjpegStream {
     }
 }
 
-fn common_args(target: &GenericCameraTargetConfig) -> Vec<String> {
-    vec![
+fn common_args(target: &GenericCameraTargetConfig) -> Result<Vec<String>> {
+    Ok(vec![
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
         "-rtsp_transport".into(),
         "tcp".into(),
         "-i".into(),
-        target.rtsp_url.clone(),
+        authenticated_url(target)?,
         "-an".into(),
-    ]
+    ])
 }
 
-fn snapshot_args(target: &GenericCameraTargetConfig) -> Vec<String> {
-    let mut args = common_args(target);
+fn snapshot_args(target: &GenericCameraTargetConfig) -> Result<Vec<String>> {
+    let mut args = common_args(target)?;
     args.extend(
         [
             "-frames:v",
@@ -116,11 +117,11 @@ fn snapshot_args(target: &GenericCameraTargetConfig) -> Vec<String> {
         ]
         .map(str::to_owned),
     );
-    args
+    Ok(args)
 }
 
-fn stream_args(target: &GenericCameraTargetConfig) -> Vec<String> {
-    let mut args = common_args(target);
+fn stream_args(target: &GenericCameraTargetConfig) -> Result<Vec<String>> {
+    let mut args = common_args(target)?;
     args.extend([
         "-vf".into(),
         format!(
@@ -137,7 +138,22 @@ fn stream_args(target: &GenericCameraTargetConfig) -> Vec<String> {
         "frame".into(),
         "pipe:1".into(),
     ]);
-    args
+    Ok(args)
+}
+
+fn authenticated_url(target: &GenericCameraTargetConfig) -> Result<String> {
+    let mut url = Url::parse(&target.rtsp_url).context("camera RTSP URL is invalid")?;
+    ensure!(
+        matches!(url.scheme(), "rtsp" | "rtsps"),
+        "camera RTSP URL must use RTSP(S)"
+    );
+    if !target.username.is_empty() {
+        url.set_username(&target.username)
+            .map_err(|_| anyhow::anyhow!("camera RTSP username is invalid"))?;
+        url.set_password(Some(&target.password))
+            .map_err(|_| anyhow::anyhow!("camera RTSP password is invalid"))?;
+    }
+    Ok(url.into())
 }
 
 #[cfg(test)]
@@ -156,7 +172,7 @@ mod tests {
 
     #[test]
     fn snapshot_process_is_bounded_to_one_jpeg_frame() {
-        let args = snapshot_args(&target());
+        let args = snapshot_args(&target()).expect("snapshot arguments");
         assert!(args.windows(2).any(|pair| pair == ["-frames:v", "1"]));
         assert!(args.windows(2).any(|pair| pair == ["-f", "image2pipe"]));
         assert_eq!(args.last().map(String::as_str), Some("pipe:1"));
@@ -164,7 +180,7 @@ mod tests {
 
     #[test]
     fn stream_process_uses_tcp_and_configured_dimensions_and_rate() {
-        let args = stream_args(&target());
+        let args = stream_args(&target()).expect("stream arguments");
         assert!(
             args.windows(2)
                 .any(|pair| pair == ["-rtsp_transport", "tcp"])
@@ -172,6 +188,15 @@ mod tests {
         assert!(args.iter().any(|value| value.contains("scale=1920:1080")));
         assert!(args.windows(2).any(|pair| pair == ["-r", "12"]));
         assert!(args.windows(2).any(|pair| pair == ["-f", "mpjpeg"]));
+    }
+
+    #[test]
+    fn backend_only_credentials_are_percent_encoded_into_ffmpeg_input() {
+        let mut target = target();
+        target.username = "camera user".into();
+        target.password = "p@ss/word".into();
+        let url = authenticated_url(&target).expect("authenticated URL");
+        assert_eq!(url, "rtsp://camera%20user:p%40ss%2Fword@camera.local/live");
     }
 
     #[tokio::test]
