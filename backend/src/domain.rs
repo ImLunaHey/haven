@@ -38,6 +38,7 @@ pub enum CapabilityValue {
     TextList(Vec<String>),
     LightColors(Vec<LightColor>),
     LightMatrix(LightMatrix),
+    LightingEffect(LightingEffect),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -64,6 +65,53 @@ pub struct LightMatrixTile {
     pub x: f64,
     pub y: f64,
     pub colors: Vec<LightColor>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum LightingEffectMode {
+    Off,
+    Move,
+    Morph,
+    Flame,
+    SkySunrise,
+    SkySunset,
+    SkyClouds,
+}
+
+impl LightingEffectMode {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Move => "move",
+            Self::Morph => "morph",
+            Self::Flame => "flame",
+            Self::SkySunrise => "sky_sunrise",
+            Self::SkySunset => "sky_sunset",
+            Self::SkyClouds => "sky_clouds",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum LightingEffectDirection {
+    Forward,
+    Reverse,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct LightingEffect {
+    pub mode: LightingEffectMode,
+    pub speed_ms: u32,
+    /// The requested run time when commanding an effect, and the time left when observed.
+    /// Zero means that the effect should continue until explicitly stopped.
+    pub remaining_seconds: u64,
+    pub direction: Option<LightingEffectDirection>,
+    pub palette: Vec<LightColor>,
 }
 
 impl CapabilityValue {
@@ -105,6 +153,7 @@ pub enum CapabilityKind {
     InfraredBrightness,
     LightZones,
     LightMatrix,
+    LightingEffect,
     SanitisingCycle,
     SanitisingDuration,
     SanitisingIndicator,
@@ -329,6 +378,10 @@ impl Capability {
                     CapabilityValue::LightMatrix(_),
                     CapabilityValue::LightMatrix(_)
                 )
+                | (
+                    CapabilityValue::LightingEffect(_),
+                    CapabilityValue::LightingEffect(_)
+                )
         );
         if !same_type {
             return false;
@@ -417,9 +470,43 @@ impl Capability {
                     })
             }
             CapabilityValue::LightMatrix(matrix) => valid_light_matrix(matrix),
+            CapabilityValue::LightingEffect(effect) => {
+                valid_lighting_effect(effect)
+                    && (self.options.is_empty()
+                        || self
+                            .options
+                            .iter()
+                            .any(|option| option == effect.mode.as_str()))
+            }
             _ => true,
         }
     }
+}
+
+fn valid_light_color(color: &LightColor) -> bool {
+    color.hue.is_finite()
+        && (0.0..=360.0).contains(&color.hue)
+        && color.saturation.is_finite()
+        && (0.0..=100.0).contains(&color.saturation)
+        && color.brightness.is_finite()
+        && (0.0..=100.0).contains(&color.brightness)
+        && (1_500..=9_000).contains(&color.kelvin)
+}
+
+pub(crate) fn valid_lighting_effect(effect: &LightingEffect) -> bool {
+    (100..=3_600_000).contains(&effect.speed_ms)
+        && effect.remaining_seconds <= 31_536_000
+        && effect.palette.len() <= 16
+        && effect.palette.iter().all(valid_light_color)
+        && match effect.mode {
+            LightingEffectMode::Off => true,
+            LightingEffectMode::Move => effect.direction.is_some() && effect.palette.is_empty(),
+            LightingEffectMode::Morph => !effect.palette.is_empty(),
+            LightingEffectMode::Flame => effect.palette.is_empty(),
+            LightingEffectMode::SkySunrise
+            | LightingEffectMode::SkySunset
+            | LightingEffectMode::SkyClouds => effect.palette.len() >= 6,
+        }
 }
 
 pub(crate) fn valid_light_matrix(matrix: &LightMatrix) -> bool {
@@ -547,6 +634,7 @@ pub struct Device {
 #[serde(rename_all = "snake_case")]
 pub enum VirtualDeviceTemplate {
     Light,
+    LightStrip,
     MatrixLight,
     ClimateSensor,
     PresenceSensor,
@@ -2011,5 +2099,67 @@ mod tests {
         let mut incomplete = matrix;
         incomplete.tiles[0].colors.pop();
         assert!(!capability.accepts(&CapabilityValue::LightMatrix(incomplete)));
+    }
+
+    #[test]
+    fn lighting_effects_require_mode_specific_typed_fields() {
+        let capability = Capability {
+            id: Uuid::new_v4(),
+            kind: CapabilityKind::LightingEffect,
+            name: "Firmware effect".into(),
+            writable: true,
+            unit: None,
+            value: CapabilityValue::LightingEffect(LightingEffect {
+                mode: LightingEffectMode::Off,
+                speed_ms: 3_000,
+                remaining_seconds: 0,
+                direction: None,
+                palette: Vec::new(),
+            }),
+            state_class: None,
+            options: vec!["off".into(), "move".into()],
+            constraints: None,
+        };
+        assert!(
+            capability.accepts(&CapabilityValue::LightingEffect(LightingEffect {
+                mode: LightingEffectMode::Move,
+                speed_ms: 2_000,
+                remaining_seconds: 0,
+                direction: Some(LightingEffectDirection::Forward),
+                palette: Vec::new(),
+            }))
+        );
+        assert!(
+            !capability.accepts(&CapabilityValue::LightingEffect(LightingEffect {
+                mode: LightingEffectMode::Move,
+                speed_ms: 2_000,
+                remaining_seconds: 0,
+                direction: None,
+                palette: Vec::new(),
+            }))
+        );
+        assert!(
+            !capability.accepts(&CapabilityValue::LightingEffect(LightingEffect {
+                mode: LightingEffectMode::Morph,
+                speed_ms: 2_000,
+                remaining_seconds: 0,
+                direction: None,
+                palette: Vec::new(),
+            }))
+        );
+        assert!(
+            !capability.accepts(&CapabilityValue::LightingEffect(LightingEffect {
+                mode: LightingEffectMode::Morph,
+                speed_ms: 2_000,
+                remaining_seconds: 0,
+                direction: None,
+                palette: vec![LightColor {
+                    hue: 30.0,
+                    saturation: 80.0,
+                    brightness: 60.0,
+                    kelvin: 3_500,
+                }],
+            }))
+        );
     }
 }

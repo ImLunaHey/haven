@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Automation, Capability, Device, Scene, Value } from "./types";
-import { isLightColors, isLightMatrix, isStringList } from "./capabilityValues";
+import { isLightColors, isLightMatrix, isLightingEffect, isStringList } from "./capabilityValues";
 
 const historicalKinds = new Set([
   "temperature",
@@ -65,6 +65,7 @@ export function formatCapabilityValue(capability?: Capability) {
     if (isStringList(capability.value)) return capability.value.map((value) => value.replaceAll("_", " ")).join(", ");
   }
   if (isLightMatrix(capability.value)) return `${capability.value.tiles.length} ${capability.value.tiles.length === 1 ? "panel" : "panels"}`;
+  if (isLightingEffect(capability.value)) return effectLabel(capability.value.mode);
   if (typeof capability.value !== "string") return "Structured state";
   return capability.value.replaceAll("_", " ");
 }
@@ -81,7 +82,18 @@ export function formatCapabilityStateValue(value: Value, unit?: string | null) {
     const pixelCount = value.tiles.reduce((total, tile) => total + tile.colors.length, 0);
     return `${value.tiles.length} ${value.tiles.length === 1 ? "panel" : "panels"} · ${pixelCount} pixels`;
   }
+  if (isLightingEffect(value)) return `${effectLabel(value.mode)} · ${formatEffectSpeed(value.speed_ms)}`;
   return "Structured state";
+}
+
+function effectLabel(mode: string) {
+  if (mode === "off") return "Effect off";
+  return mode.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function formatEffectSpeed(speedMs: number) {
+  const seconds = speedMs / 1_000;
+  return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s cycle`;
 }
 
 export function deviceIcon(device: Device): LucideIcon {

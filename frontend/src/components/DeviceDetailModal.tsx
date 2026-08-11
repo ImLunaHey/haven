@@ -24,6 +24,7 @@ import SanitisingCyclePanel from "./SanitisingCyclePanel";
 import LightZonePanel from "./LightZonePanel";
 import SwitchChannelPanel from "./SwitchChannelPanel";
 import LightMatrixPanel from "./LightMatrixPanel";
+import LightingEffectPanel from "./LightingEffectPanel";
 import { isLightingPanelCapability, supportsLightingDevicePanel } from "./lightingDevicePanelCapabilities";
 
 export default function DeviceDetailModal({
@@ -49,7 +50,7 @@ export default function DeviceDetailModal({
   const linkedScenes = detail.data
     ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
     : relatedScenes(device, scenes);
-  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones", "light_matrix", "switch_channel"]);
+  const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones", "light_matrix", "lighting_effect", "switch_channel"]);
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const hasLightingPanel = supportsLightingDevicePanel(device);
   const writable = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind) && (!hasLightingPanel || !isLightingPanelCapability(capability)));
@@ -114,6 +115,7 @@ export default function DeviceDetailModal({
           {device.capabilities.some((capability) => capability.kind === "light_zones") && <LightZonePanel device={device} />}
           <SwitchChannelPanel device={device} />
           <LightMatrixPanel device={device} />
+          <LightingEffectPanel device={device} />
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]" aria-busy={detail.isLoading}>
             <div className="border-b border-[var(--separator)] px-4 py-3">

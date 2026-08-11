@@ -174,7 +174,7 @@ fn decode_matrix(geometries: &[TileGeometry], packets: &[Packet]) -> Result<Ligh
     Ok(LightMatrix { tiles })
 }
 
-fn decode_color(payload: &[u8], offset: usize) -> LightColor {
+pub(super) fn decode_color(payload: &[u8], offset: usize) -> LightColor {
     LightColor {
         hue: scale(read_u16(payload, offset), 360.0),
         saturation: scale(read_u16(payload, offset + 2), 100.0),
@@ -183,7 +183,7 @@ fn decode_color(payload: &[u8], offset: usize) -> LightColor {
     }
 }
 
-fn encode_color(payload: &mut Vec<u8>, color: &LightColor) {
+pub(super) fn encode_color(payload: &mut Vec<u8>, color: &LightColor) {
     payload.extend_from_slice(&scaled(color.hue, 360.0).to_le_bytes());
     payload.extend_from_slice(&scaled(color.saturation, 100.0).to_le_bytes());
     payload.extend_from_slice(&scaled(color.brightness, 100.0).to_le_bytes());

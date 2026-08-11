@@ -2,7 +2,8 @@ use uuid::Uuid;
 
 use crate::domain::{
     Capability, CapabilityKind, CapabilityValue, Device, DeviceMetadata, EnergyRole, LightColor,
-    LightMatrix, LightMatrixTile, VirtualDeviceTemplate,
+    LightMatrix, LightMatrixTile, LightingEffect, LightingEffectDirection, LightingEffectMode,
+    VirtualDeviceTemplate,
 };
 
 use super::{cap, light, selectable_cap};
@@ -16,6 +17,7 @@ pub(super) fn build(
     use VirtualDeviceTemplate::*;
     Some(match template {
         Light => light(room_id, name),
+        LightStrip => light_strip(room_id, name),
         MatrixLight => matrix_light(room_id, name),
         ClimateSensor => climate_sensor(room_id, name),
         PresenceSensor => presence_sensor(room_id, name),
@@ -40,6 +42,7 @@ fn matrix_light(room_id: Uuid, name: &str) -> Device {
             kelvin: 3_500,
         })
         .collect::<Vec<_>>();
+    let palette = colors.iter().take(6).cloned().collect();
     device(
         room_id,
         name,
@@ -77,8 +80,78 @@ fn matrix_light(room_id: Uuid, name: &str) -> Device {
                 None,
                 true,
             ),
+            effect_cap(
+                LightingEffect {
+                    mode: LightingEffectMode::Off,
+                    speed_ms: 4_000,
+                    remaining_seconds: 0,
+                    direction: None,
+                    palette,
+                },
+                &[
+                    "off",
+                    "morph",
+                    "flame",
+                    "sky_sunrise",
+                    "sky_sunset",
+                    "sky_clouds",
+                ],
+            ),
         ],
     )
+}
+
+fn light_strip(room_id: Uuid, name: &str) -> Device {
+    let colors = (0..16)
+        .map(|index| LightColor {
+            hue: f64::from(index) * 22.5,
+            saturation: 75.0,
+            brightness: 55.0,
+            kelvin: 3_500,
+        })
+        .collect();
+    device(
+        room_id,
+        name,
+        vec![
+            cap(
+                CapabilityKind::Switch,
+                "Power",
+                CapabilityValue::Boolean(true),
+                None,
+                true,
+            ),
+            cap(
+                CapabilityKind::LightZones,
+                "Light zones",
+                CapabilityValue::LightColors(colors),
+                None,
+                true,
+            ),
+            effect_cap(
+                LightingEffect {
+                    mode: LightingEffectMode::Off,
+                    speed_ms: 3_000,
+                    remaining_seconds: 0,
+                    direction: Some(LightingEffectDirection::Forward),
+                    palette: Vec::new(),
+                },
+                &["off", "move"],
+            ),
+        ],
+    )
+}
+
+fn effect_cap(effect: LightingEffect, options: &[&str]) -> Capability {
+    let mut capability = cap(
+        CapabilityKind::LightingEffect,
+        "Firmware effect",
+        CapabilityValue::LightingEffect(effect),
+        None,
+        true,
+    );
+    capability.options = options.iter().map(|option| (*option).to_owned()).collect();
+    capability
 }
 
 fn device(room_id: Uuid, name: &str, capabilities: Vec<Capability>) -> Device {
@@ -423,6 +496,29 @@ mod tests {
                 .sum::<usize>(),
             32
         );
+        assert!(device.capabilities.iter().any(|capability| {
+            capability.kind == CapabilityKind::LightingEffect
+                && capability.options.contains(&"morph".into())
+        }));
+    }
+
+    #[test]
+    fn light_strip_exercises_zones_and_move_effects() {
+        let device = build(
+            VirtualDeviceTemplate::LightStrip,
+            Uuid::new_v4(),
+            &[],
+            "Strip",
+        )
+        .expect("device");
+        assert!(device.capabilities.iter().any(|capability| {
+            capability.kind == CapabilityKind::LightZones
+                && matches!(&capability.value, CapabilityValue::LightColors(colors) if colors.len() == 16)
+        }));
+        assert!(device.capabilities.iter().any(|capability| {
+            capability.kind == CapabilityKind::LightingEffect
+                && capability.options == vec!["off".to_owned(), "move".to_owned()]
+        }));
     }
 
     #[test]

@@ -9,6 +9,7 @@ mod codec;
 mod commands;
 mod device;
 mod discovery;
+mod effects;
 mod hev;
 mod matrix;
 mod multizone;
@@ -78,15 +79,23 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
     );
     batch.observations.extend(profile.observations());
     if profile.features.multizone {
-        let zones = client
-            .light_zones(profile.features.extended_multizone)
-            .await?;
-        batch.observations.push(multizone::observation(zones));
-    }
-    if profile.features.matrix {
+        let family = effects::Family::MultiZone;
+        let (zones, effect) = tokio::join!(
+            client.light_zones(profile.features.extended_multizone),
+            client.firmware_effect(family)
+        );
+        batch.observations.push(multizone::observation(zones?));
         batch
             .observations
-            .push(matrix::observation(client.light_matrix().await?));
+            .push(effects::observation(effect?, family));
+    }
+    if profile.features.matrix {
+        let family = effects::Family::tile(&profile).expect("matrix effect family");
+        let (matrix, effect) = tokio::join!(client.light_matrix(), client.firmware_effect(family));
+        batch.observations.push(matrix::observation(matrix?));
+        batch
+            .observations
+            .push(effects::observation(effect?, family));
     }
     Ok(Observation { batch, profile })
 }
@@ -98,6 +107,20 @@ pub async fn command(
     value: &CapabilityValue,
 ) -> Result<()> {
     let profile = client.device_profile().await?;
+    if *kind == CapabilityKind::LightingEffect {
+        let family = effects::Family::from_profile(&profile)
+            .ok_or_else(|| anyhow::anyhow!("LIFX product has no firmware effects"))?;
+        let CapabilityValue::LightingEffect(effect) = value else {
+            anyhow::bail!("firmware effect must be typed effect data")
+        };
+        let (message_type, payload) = effects::command(family, effect)?;
+        return client
+            .send_command(commands::Command::FirmwareEffect {
+                message_type,
+                payload,
+            })
+            .await;
+    }
     if *kind == CapabilityKind::SwitchChannel {
         anyhow::ensure!(
             profile.features.relays,

@@ -80,4 +80,21 @@ describe("ActionCapabilityValueField", () => {
     fireEvent.change(select);
     expect(onChange).toHaveBeenCalledWith(["lounge"]);
   });
+
+  it("uses the typed firmware effect editor for automation actions", () => {
+    const onChange = vi.fn();
+    const effect: Value = { mode: "off", speed_ms: 3_000, remaining_seconds: 0, direction: null, palette: [] };
+    const control = sensor(effect, ["off", "move"]);
+    control.capability.kind = "lighting_effect";
+    render(
+      <ActionCapabilityValueField
+        actionIndex={0}
+        control={control}
+        value={effect}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ mode: "move", direction: "forward" }));
+  });
 });

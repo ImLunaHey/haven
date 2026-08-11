@@ -14,6 +14,10 @@ pub(super) enum Command {
         extended: bool,
         payloads: Vec<Vec<u8>>,
     },
+    FirmwareEffect {
+        message_type: u16,
+        payload: Vec<u8>,
+    },
 }
 
 pub(super) fn encode(

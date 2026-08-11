@@ -177,6 +177,9 @@ fn capability_value_label(value: &CapabilityValue) -> String {
         CapabilityValue::TextList(values) => values.join(", "),
         CapabilityValue::LightColors(colors) => format!("{} light zones", colors.len()),
         CapabilityValue::LightMatrix(matrix) => format!("{} light tiles", matrix.tiles.len()),
+        CapabilityValue::LightingEffect(effect) => {
+            format!("{:?} lighting effect", effect.mode).to_lowercase()
+        }
     }
 }
 

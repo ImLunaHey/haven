@@ -146,6 +146,10 @@ impl LifxClient {
                 }
                 return Ok(());
             }
+            Command::FirmwareEffect {
+                message_type,
+                payload,
+            } => (message_type, payload),
         };
         self.request(message_type, &payload, 45, true).await?;
         Ok(())

@@ -1,4 +1,4 @@
-import type { LightColor, LightMatrix, LightMatrixTile } from "./types";
+import type { LightColor, LightMatrix, LightMatrixTile, LightingEffect } from "./types";
 import type { Value } from "./types";
 
 export function isStringList(value: Value): value is string[] {
@@ -32,4 +32,24 @@ export function isLightMatrix(value: Value): value is LightMatrix {
   const tiles = (value as LightMatrix).tiles;
   return Array.isArray(tiles) && tiles.length > 0 && tiles.length <= 16
     && tiles.every((tile, index) => isLightMatrixTile(tile) && tile.index === index);
+}
+
+const effectModes = new Set([
+  "off",
+  "move",
+  "morph",
+  "flame",
+  "sky_sunrise",
+  "sky_sunset",
+  "sky_clouds",
+]);
+
+export function isLightingEffect(value: Value): value is LightingEffect {
+  if (typeof value !== "object" || value === null || !("mode" in value)) return false;
+  const effect = value as LightingEffect;
+  return effectModes.has(effect.mode)
+    && Number.isInteger(effect.speed_ms) && effect.speed_ms >= 100
+    && Number.isInteger(effect.remaining_seconds) && effect.remaining_seconds >= 0
+    && (effect.direction === null || effect.direction === "forward" || effect.direction === "reverse")
+    && Array.isArray(effect.palette) && effect.palette.length <= 16 && effect.palette.every(isLightColor);
 }

@@ -1,8 +1,9 @@
 import type { Value } from "../types";
-import { isLightColors, isLightMatrix, isStringList } from "../capabilityValues";
+import { isLightColors, isLightMatrix, isLightingEffect, isStringList } from "../capabilityValues";
 import type { AutomationSensor } from "./automationEditorModel";
 import LightZoneValueEditor from "./LightZoneValueEditor";
 import LightMatrixValueEditor from "./LightMatrixValueEditor";
+import LightingEffectValueEditor from "./LightingEffectValueEditor";
 
 interface ActionCapabilityValueFieldProps {
   actionIndex: number;
@@ -50,6 +51,10 @@ export default function ActionCapabilityValueField({
 
   if (isLightMatrix(capability.value)) {
     return <LightMatrixValueEditor matrix={isLightMatrix(value) ? value : capability.value} onChange={onChange} />;
+  }
+
+  if (isLightingEffect(capability.value)) {
+    return <LightingEffectValueEditor effect={isLightingEffect(value) ? value : capability.value} options={capability.options} onChange={onChange} />;
   }
 
   if (isStringList(capability.value)) {
