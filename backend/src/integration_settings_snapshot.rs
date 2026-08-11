@@ -45,6 +45,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         wled: wled_snapshot(&config.wled),
         hue: hue_snapshot(&config.hue),
         wiz: wiz_snapshot(&config.wiz),
+        lifx: lifx_snapshot(&config.lifx),
     }
 }
 
@@ -159,6 +160,26 @@ fn wiz_snapshot(config: &config::WizConfig) -> WizIntegrationSettings {
                 name: device.name.clone(),
                 host: device.host.clone(),
                 port: device.port,
+            })
+            .collect(),
+    }
+}
+
+fn lifx_snapshot(config: &config::LifxConfig) -> LifxIntegrationSettings {
+    LifxIntegrationSettings {
+        enabled: config.enabled,
+        poll_seconds: config.poll_seconds,
+        timeout_seconds: config.timeout_seconds,
+        transition_ms: config.transition_ms,
+        devices: config
+            .devices
+            .iter()
+            .map(|device| LifxDeviceSettings {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                host: device.host.clone(),
+                port: device.port,
+                target: device.target.clone(),
             })
             .collect(),
     }

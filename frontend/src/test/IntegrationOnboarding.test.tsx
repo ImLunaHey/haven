@@ -16,6 +16,7 @@ import EspHomeIntegrationForm from "../components/EspHomeIntegrationForm";
 import WledIntegrationForm from "../components/WledIntegrationForm";
 import HueIntegrationForm from "../components/HueIntegrationForm";
 import WizIntegrationForm from "../components/WizIntegrationForm";
+import LifxIntegrationForm from "../components/LifxIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -60,6 +61,7 @@ const settings: IntegrationSettings = {
   wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
   hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
   wiz: { enabled: false, poll_seconds: 5, timeout_seconds: 3, devices: [] },
+  lifx: { enabled: false, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -88,13 +90,14 @@ describe("native integration onboarding", () => {
       { id: "wled", name: "WLED JSON API", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "hue", name: "Philips Hue Bridge", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "wiz", name: "WiZ Local UDP", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "lifx", name: "LIFX LAN", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 11 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 12 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -253,6 +256,21 @@ describe("native integration onboarding", () => {
       thread_dataset_hex: null,
       wifi_ssid: null,
       wifi_password: null,
+    }));
+  });
+
+  it("adds a native LIFX LAN light with device-side transitions", async () => {
+    renderWithQuery(<LifxIntegrationForm settings={settings.lifx} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Native LIFX LAN protocol" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add light" }));
+    await userEvent.clear(screen.getByLabelText("LIFX light 1 name"));
+    await userEvent.type(screen.getByLabelText("LIFX light 1 name"), "Desk glow");
+    await userEvent.type(screen.getByLabelText("LIFX light 1 host"), "10.0.0.61");
+    await userEvent.type(screen.getByLabelText("LIFX light 1 target"), "d0:73:d5:12:34:56");
+    await userEvent.click(screen.getByRole("button", { name: "Save LIFX setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "lifx", enabled: true, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300,
+      devices: [{ id: "lifx-1", name: "Desk glow", host: "10.0.0.61", port: 56_700, target: "d0:73:d5:12:34:56" }],
     }));
   });
 });

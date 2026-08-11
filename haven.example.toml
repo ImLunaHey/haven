@@ -397,6 +397,20 @@ timeout_seconds = 3
 # host = "10.0.0.60"
 # port = 38899
 
+# Native LIFX LAN protocol. Use the target MAC printed by the device/router.
+[lifx]
+enabled = false
+poll_seconds = 5
+timeout_seconds = 3
+transition_ms = 300
+
+# [[lifx.devices]]
+# id = "desk-lamp"
+# name = "Desk lamp"
+# host = "10.0.0.61"
+# port = 56700
+# target = "d0:73:d5:12:34:56"
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

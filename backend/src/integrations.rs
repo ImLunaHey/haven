@@ -3,6 +3,7 @@ pub mod esphome;
 pub mod generic_camera;
 pub mod hue;
 pub mod jellyfin;
+pub mod lifx;
 pub mod local_sensors;
 mod matter;
 mod model;

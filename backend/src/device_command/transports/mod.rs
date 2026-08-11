@@ -5,6 +5,7 @@ use super::CapabilityCommandTarget;
 mod adapter;
 mod esphome;
 mod hue;
+mod lifx;
 mod local_network;
 mod mqtt;
 mod native;
@@ -22,6 +23,7 @@ pub(super) async fn dispatch(
     if native::dispatch(state, target, value).await?
         || esphome::dispatch(state, target, value).await?
         || hue::dispatch(state, target, value).await?
+        || lifx::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
     UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_hue,
-    integration_settings_snapshot, integration_settings_wiz,
+    integration_settings_lifx, integration_settings_snapshot, integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -77,6 +77,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         }
         UpdateIntegrationSettingsInput::Wiz { enabled, poll_seconds, timeout_seconds, devices } => {
             integration_settings_wiz::apply(&mut config.wiz, enabled, poll_seconds, timeout_seconds, devices);
+        }
+        UpdateIntegrationSettingsInput::Lifx { enabled, poll_seconds, timeout_seconds, transition_ms, devices } => {
+            integration_settings_lifx::apply(&mut config.lifx, enabled, poll_seconds, timeout_seconds, transition_ms, devices);
         }
     }
 }

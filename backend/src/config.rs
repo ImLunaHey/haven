@@ -9,6 +9,7 @@ mod generic_camera;
 mod homekit;
 mod household;
 mod hue;
+mod lifx;
 mod local_sensors;
 mod matter;
 mod moon;
@@ -34,6 +35,7 @@ pub use generic_camera::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
+pub use lifx::*;
 pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
@@ -81,6 +83,7 @@ pub struct Config {
     pub wled: WledConfig,
     pub hue: HueConfig,
     pub wiz: WizConfig,
+    pub lifx: LifxConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -264,6 +267,7 @@ impl Config {
         wled::validate(&self.wled, path)?;
         hue::validate(&self.hue, path)?;
         wiz::validate(&self.wiz, path)?;
+        lifx::validate(&self.lifx, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()

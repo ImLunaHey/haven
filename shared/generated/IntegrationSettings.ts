@@ -3,6 +3,7 @@ import type { BluetoothIntegrationSettings } from "./BluetoothIntegrationSetting
 import type { EspHomeIntegrationSettings } from "./EspHomeIntegrationSettings";
 import type { HomeKitIntegrationSettings } from "./HomeKitIntegrationSettings";
 import type { HueIntegrationSettings } from "./HueIntegrationSettings";
+import type { LifxIntegrationSettings } from "./LifxIntegrationSettings";
 import type { MatterIntegrationSettings } from "./MatterIntegrationSettings";
 import type { ShellyIntegrationSettings } from "./ShellyIntegrationSettings";
 import type { TasmotaIntegrationSettings } from "./TasmotaIntegrationSettings";
@@ -11,4 +12,4 @@ import type { WledIntegrationSettings } from "./WledIntegrationSettings";
 import type { ZWaveIntegrationSettings } from "./ZWaveIntegrationSettings";
 import type { ZigbeeIntegrationSettings } from "./ZigbeeIntegrationSettings";
 
-export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, };
+export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, };

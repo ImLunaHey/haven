@@ -17,6 +17,7 @@ use crate::{
         zwave_observation_engine,
     },
     jellyfin_runtime::jellyfin_adapter,
+    lifx_runtime::lifx_adapter,
     local_sensors_runtime::local_sensors_adapter,
     matter::{self, MatterRuntimeEvent},
     mqtt_runtime::mqtt_adapter,
@@ -140,4 +141,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(wled_adapter(state.clone()));
     tokio::spawn(hue_adapter(state.clone()));
     tokio::spawn(wiz_adapter(state.clone()));
+    tokio::spawn(lifx_adapter(state.clone()));
 }
