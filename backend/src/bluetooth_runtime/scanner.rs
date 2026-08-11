@@ -5,7 +5,13 @@ use btleplug::{
 use futures::StreamExt;
 use uuid::Uuid;
 
-use crate::{app_state::AppState, integration_ingest::ingest_observations, integrations};
+use crate::{
+    app_state::AppState,
+    integration_ingest::{ingest_observations, ingest_observations_with_metadata},
+    integrations,
+};
+
+const APPLE_COMPANY_ID: u16 = 0x004c;
 
 pub(crate) async fn run(state: AppState) {
     loop {
@@ -27,9 +33,15 @@ async fn scan(state: &AppState) -> anyhow::Result<()> {
     let initial_config = state.config.load().bluetooth.clone();
     let manager = Manager::new().await?;
     let adapters = manager.adapters().await?;
+    let mut adapter_names = Vec::with_capacity(adapters.len());
+    for adapter in &adapters {
+        adapter_names.push(adapter.adapter_info().await.unwrap_or_default());
+    }
+    let adapter_index = choose_adapter_index(&adapter_names, &initial_config.adapter)
+        .ok_or_else(|| anyhow::anyhow!("configured Bluetooth adapter was not found"))?;
     let adapter = adapters
         .into_iter()
-        .next()
+        .nth(adapter_index)
         .ok_or_else(|| anyhow::anyhow!("no Bluetooth adapter found"))?;
     let mut events = adapter.events().await?;
     adapter.start_scan(ScanFilter::default()).await?;
@@ -45,10 +57,18 @@ async fn scan(state: &AppState) -> anyhow::Result<()> {
                 }
             }
             Some(event) = events.next() => {
-                if let CentralEvent::ServiceDataAdvertisement { id, service_data } = event
-                    && let Some(data) = service_data.get(&bthome_uuid)
-                {
-                    ingest_advertisement(state, &adapter, id, data).await?;
+                match event {
+                    CentralEvent::ServiceDataAdvertisement { id, service_data } => {
+                        if let Some(data) = service_data.get(&bthome_uuid) {
+                            ingest_bthome_advertisement(state, &adapter, id, data).await?;
+                        }
+                    }
+                    CentralEvent::ManufacturerDataAdvertisement { id, manufacturer_data } => {
+                        if let Some(data) = manufacturer_data.get(&APPLE_COMPANY_ID) {
+                            ingest_ibeacon_advertisement(state, &adapter, id, data).await?;
+                        }
+                    }
+                    _ => {}
                 }
             }
             else => return Err(anyhow::anyhow!("Bluetooth event stream ended")),
@@ -56,7 +76,7 @@ async fn scan(state: &AppState) -> anyhow::Result<()> {
     }
 }
 
-async fn ingest_advertisement(
+async fn ingest_bthome_advertisement(
     state: &AppState,
     adapter: &btleplug::platform::Adapter,
     id: btleplug::platform::PeripheralId,
@@ -117,6 +137,39 @@ async fn ingest_advertisement(
     Ok(())
 }
 
+async fn ingest_ibeacon_advertisement(
+    state: &AppState,
+    adapter: &btleplug::platform::Adapter,
+    id: btleplug::platform::PeripheralId,
+    data: &[u8],
+) -> anyhow::Result<()> {
+    let Some(frame) = integrations::ibeacon::decode(data) else {
+        return Ok(());
+    };
+    let peripheral = adapter.peripheral(&id).await?;
+    let properties = peripheral.properties().await?;
+    let rssi = properties.as_ref().and_then(|value| value.rssi);
+    let address = integrations::ibeacon::stable_address(&frame);
+    let name = integrations::ibeacon::display_name(
+        &frame,
+        properties
+            .as_ref()
+            .and_then(|value| value.local_name.as_deref()),
+    );
+    ingest_observations_with_metadata(
+        state,
+        &address,
+        &name,
+        "ibeacon",
+        rssi,
+        Some("Apple iBeacon".into()),
+        Some("Proximity beacon".into()),
+        integrations::ibeacon::observations(&frame, rssi),
+    )
+    .await;
+    Ok(())
+}
+
 fn parse_hex_array<const N: usize>(value: &str) -> Option<[u8; N]> {
     hex::decode(value).ok()?.try_into().ok()
 }
@@ -126,6 +179,22 @@ fn parse_bluetooth_mac(address: &str) -> Option<[u8; 6]> {
     let mut mac = parse_hex_array::<6>(&compact)?;
     mac.reverse();
     Some(mac)
+}
+
+fn choose_adapter_index(adapter_names: &[String], configured: &str) -> Option<usize> {
+    if adapter_names.is_empty() {
+        return None;
+    }
+    let configured = configured.trim();
+    if configured.is_empty() || configured.eq_ignore_ascii_case("auto") {
+        return Some(0);
+    }
+    adapter_names.iter().position(|name| {
+        name.eq_ignore_ascii_case(configured)
+            || name
+                .to_ascii_lowercase()
+                .contains(&configured.to_ascii_lowercase())
+    })
 }
 
 #[cfg(test)]
@@ -139,5 +208,14 @@ mod tests {
             Some([0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA])
         );
         assert_eq!(parse_bluetooth_mac("invalid"), None);
+    }
+
+    #[test]
+    fn configured_bluetooth_adapter_is_selected_by_name() {
+        let adapters = vec!["hci0 (integrated)".into(), "USB hci1".into()];
+        assert_eq!(choose_adapter_index(&adapters, "auto"), Some(0));
+        assert_eq!(choose_adapter_index(&adapters, "HCI1"), Some(1));
+        assert_eq!(choose_adapter_index(&adapters, "missing"), None);
+        assert_eq!(choose_adapter_index(&[], "auto"), None);
     }
 }

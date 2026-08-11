@@ -4,6 +4,7 @@ pub mod generic_camera;
 pub mod google_cast;
 pub mod google_translate;
 pub mod hue;
+pub mod ibeacon;
 pub mod jellyfin;
 pub mod lifx;
 pub mod local_sensors;

@@ -27,7 +27,8 @@ pub(crate) async fn availability_monitor(state: AppState) {
                             .is_some_and(|last_seen| is_device_stale(last_seen, now, timeout));
                     if stale {
                         device.available = false;
-                        Some((device.id, device.name.clone()))
+                        let presence_capability = stale_presence_capability(device);
+                        Some((device.id, device.name.clone(), presence_capability))
                     } else {
                         None
                     }
@@ -37,7 +38,17 @@ pub(crate) async fn availability_monitor(state: AppState) {
         if !unavailable.is_empty() {
             persist_platform_now(&state).await;
         }
-        for (device_id, name) in unavailable {
+        for (device_id, name, presence_capability) in unavailable {
+            if let Some(capability_id) = presence_capability {
+                let _ = crate::state_engine::apply_event(
+                    &state,
+                    device_id,
+                    capability_id,
+                    CapabilityValue::Boolean(false),
+                    "ibeacon",
+                )
+                .await;
+            }
             let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
                 device_id,
                 available: false,
@@ -83,6 +94,18 @@ fn is_device_stale(last_seen: DateTime<Utc>, now: DateTime<Utc>, timeout_seconds
     now - last_seen > Duration::seconds(timeout_seconds)
 }
 
+fn stale_presence_capability(device: &crate::domain::Device) -> Option<Uuid> {
+    (device.metadata.protocol.as_deref() == Some("ibeacon"))
+        .then(|| {
+            device
+                .capabilities
+                .iter()
+                .find(|capability| capability.kind == crate::domain::CapabilityKind::Presence)
+                .map(|capability| capability.id)
+        })
+        .flatten()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,5 +115,19 @@ mod tests {
         let now = Utc::now();
         assert!(!is_device_stale(now - Duration::seconds(179), now, 180));
         assert!(is_device_stale(now - Duration::seconds(181), now, 180));
+    }
+
+    #[test]
+    fn only_ibeacon_expiry_emits_a_false_presence_transition() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        device.metadata.protocol = Some("ibeacon".into());
+        device.capabilities[0].kind = crate::domain::CapabilityKind::Presence;
+        assert_eq!(
+            stale_presence_capability(&device),
+            Some(device.capabilities[0].id)
+        );
+
+        device.metadata.protocol = Some("bthome_v2".into());
+        assert_eq!(stale_presence_capability(&device), None);
     }
 }

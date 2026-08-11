@@ -1,6 +1,7 @@
 import { Bluetooth, Check, Radio, Signal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ClaimDeviceInput, DiscoveredDevice, Room } from "../types";
+import IBeaconDetails from "./IBeaconDetails";
 
 export default function NativeDiscoveryModal({
   device,
@@ -53,6 +54,8 @@ export default function NativeDiscoveryModal({
             <label htmlFor="native-device-name" className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Device name<input id="native-device-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]" /></label>
             <label htmlFor="native-device-room" className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Room<select id="native-device-room" required value={roomId} onChange={(event) => setRoomId(event.target.value)} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"><option value="" disabled>Choose a room</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
           </div>
+
+          {device.protocol === "ibeacon" && <IBeaconDetails device={device} />}
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]">
             <div className="border-b border-[var(--separator)] px-4 py-3"><h3 className="m-0 text-xs font-semibold">Detected capabilities</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Every value becomes a typed, automation-ready capability</p></div>

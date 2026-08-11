@@ -30,8 +30,8 @@ export default function BluetoothIntegrationForm({
     <form className="grid gap-5 p-5" onSubmit={submit}>
       <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Bluetooth className="size-4.5" /></span>
-        <span className="min-w-0 flex-1"><b className="block text-xs">Bluetooth and BTHome</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Discover local sensors directly from the Haven host.</small></span>
-        <input className="peer sr-only" type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+        <span className="min-w-0 flex-1"><b className="block text-xs">Bluetooth</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Discover BTHome sensors, iBeacon trackers, and local GATT devices directly from the Haven host.</small></span>
+        <input aria-label="Enable Bluetooth" className="peer sr-only" type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
         <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-[var(--separator-strong)] transition peer-checked:bg-[var(--accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
       </label>
 
@@ -43,8 +43,8 @@ export default function BluetoothIntegrationForm({
 
       <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--separator)] p-4">
         <ScanSearch className="size-4 shrink-0 text-[var(--text-muted)]" />
-        <span className="min-w-0 flex-1"><b className="block text-[11px]">Active GATT discovery</b><small className="mt-0.5 block text-[9px] leading-relaxed text-[var(--text-muted)]">Also look for connectable Bluetooth devices. Passive BTHome sensors work without this.</small></span>
-        <input className="peer sr-only" type="checkbox" checked={activeScan} onChange={(event) => setActiveScan(event.target.checked)} />
+        <span className="min-w-0 flex-1"><b className="block text-[11px]">Active device discovery</b><small className="mt-0.5 block text-[9px] leading-relaxed text-[var(--text-muted)]">Also look for connectable Bluetooth devices. Passive BTHome and iBeacon broadcasts work without this.</small></span>
+        <input aria-label="Use active device discovery" className="peer sr-only" type="checkbox" checked={activeScan} onChange={(event) => setActiveScan(event.target.checked)} />
         <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-[var(--separator-strong)] transition peer-checked:bg-[var(--accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
       </label>
 

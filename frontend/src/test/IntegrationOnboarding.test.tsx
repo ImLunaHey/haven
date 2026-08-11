@@ -230,8 +230,8 @@ describe("native integration onboarding", () => {
   it("enables Bluetooth and active discovery through the config mutation", async () => {
     const onSaved = vi.fn();
     renderWithQuery(<BluetoothIntegrationForm settings={settings.bluetooth} onCancel={vi.fn()} onSaved={onSaved} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: /Bluetooth and BTHome/ }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /Active GATT discovery/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Enable Bluetooth" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Use active device discovery" }));
     await userEvent.click(screen.getByRole("button", { name: "Save Bluetooth setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "bluetooth", enabled: true, adapter: "auto", active_scan: true }));
     expect(onSaved).toHaveBeenCalledOnce();
