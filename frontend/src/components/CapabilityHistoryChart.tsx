@@ -17,18 +17,23 @@ import {
   formatCapabilityHistoryAxisTime,
   formatCapabilityHistoryTooltipTime,
   formatCapabilityHistoryValue,
+  capabilityHistoryRangeDescription,
+  capabilityHistoryRangeLabel,
 } from "./capabilityHistoryFormat";
 
 const MAX_POINTS = 240;
 
-export default function CapabilityHistoryChart({ capability }: { capability: Capability }) {
-  const history = useHistoryQuery(capability.id, "24h");
+export default function CapabilityHistoryChart({ capability, range = "24h" }: { capability: Capability; range?: string }) {
+  const history = useHistoryQuery(capability.id, range);
   const gradientId = `capability-history-${useId().replaceAll(":", "")}`;
   const points = (history.data ?? []).slice(-MAX_POINTS);
   const values = points.map((point) => point.value);
   const latest = points.at(-1)?.value;
   const minimum = values.length > 0 ? Math.min(...values) : undefined;
   const maximum = values.length > 0 ? Math.max(...values) : undefined;
+  const average = values.length > 0
+    ? values.reduce((total, value) => total + value, 0) / values.length
+    : undefined;
   const firstTimestamp = points.at(0)?.timestamp;
   const latestTimestamp = points.at(-1)?.timestamp;
   const axisLabel = capability.unit
@@ -49,8 +54,9 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
 
   return (
     <div className="grid min-w-0 max-w-full gap-3">
-      <dl className="grid grid-cols-3 divide-x divide-[var(--separator)] rounded-lg bg-[var(--surface-muted)] py-2.5">
+      <dl className="grid grid-cols-2 gap-y-3 rounded-lg bg-[var(--surface-muted)] py-2.5 sm:grid-cols-4 sm:divide-x sm:divide-[var(--separator)]">
         <CapabilityHistoryStatistic label="Current" value={latest} unit={capability.unit} />
+        <CapabilityHistoryStatistic label="Average" value={average} unit={capability.unit} />
         <CapabilityHistoryStatistic label="Minimum" value={minimum} unit={capability.unit} />
         <CapabilityHistoryStatistic label="Maximum" value={maximum} unit={capability.unit} />
       </dl>
@@ -64,7 +70,7 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
         </time>
       </div>
       <div
-        aria-label={`${capability.name} history chart for the last 24 hours`}
+        aria-label={`${capability.name} history chart for the last ${capabilityHistoryRangeDescription(range)}`}
         className="h-72 min-w-0 max-w-full overflow-hidden rounded-md bg-[var(--surface-muted)]/35 pt-2 max-sm:h-64"
         role="img"
       >
@@ -92,7 +98,7 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
               }}
               minTickGap={30}
               tick={{ fill: "var(--text-muted)", fontSize: 9 }}
-              tickFormatter={formatCapabilityHistoryAxisTime}
+              tickFormatter={(timestamp) => formatCapabilityHistoryAxisTime(timestamp, range)}
               tickLine={false}
             />
             <YAxis
@@ -139,7 +145,7 @@ export default function CapabilityHistoryChart({ capability }: { capability: Cap
       </div>
       <div className="flex min-w-0 justify-between gap-3 text-[8px] text-[var(--text-muted)]">
         <time className="truncate" dateTime={firstTimestamp}>{firstTimestamp ? formatCapabilityHistoryTooltipTime(firstTimestamp) : "—"}</time>
-        <span className="shrink-0">24 hour history</span>
+        <span className="shrink-0">{capabilityHistoryRangeLabel(range)} history</span>
         <time className="truncate text-right" dateTime={latestTimestamp}>{latestTimestamp ? formatCapabilityHistoryTooltipTime(latestTimestamp) : "—"}</time>
       </div>
     </div>

@@ -11,7 +11,19 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
       && supportsInlineCapabilityControl(capability),
   );
   const control = controls[0];
-  const reading = device.capabilities.find((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind)) ?? device.capabilities[0];
+  const reading = [
+    "vacuum_state",
+    "lawn_mower_state",
+    "air_quality",
+    "carbon_dioxide",
+    "temperature",
+    "humidity",
+    "pm25",
+    "battery",
+  ].map((kind) => device.capabilities.find((capability) => capability.kind === kind))
+    .find(Boolean)
+    ?? device.capabilities.find((capability) => capability.name.toLowerCase() !== "display")
+    ?? device.capabilities[0];
   const active =
     typeof control?.value === "number" ? control.value > 0 : control?.value === true;
   const status = !device.available

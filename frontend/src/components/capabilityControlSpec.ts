@@ -7,6 +7,12 @@ export type NumericControlSpec = {
 };
 
 export function supportsInlineCapabilityControl(capability: Capability) {
+  if (
+    capability.kind === "switch"
+    && ["display", "screen", "indicator"].includes(capability.name.trim().toLowerCase())
+  ) {
+    return false;
+  }
   return (
     typeof capability.value === "boolean"
     || typeof capability.value === "number"

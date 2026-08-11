@@ -1,0 +1,34 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it } from "vitest";
+import { cap, lounge, wrap } from "../test/componentTestHarness";
+import RoomEnvironmentPanel from "./RoomEnvironmentPanel";
+
+const office = {
+  ...lounge,
+  id: "office",
+  name: "Office",
+  devices: [{
+    ...lounge.devices[0],
+    id: "air-sensor",
+    room_id: "office",
+    name: "Air Quality Sensor",
+    capabilities: [
+      cap("temperature", "temperature", 27.1, "°C"),
+      cap("humidity", "humidity", 40.4, "%"),
+      cap("co2", "carbon_dioxide", 405, "ppm"),
+      cap("pm25", "pm25", 9, "µg/m³"),
+      cap("quality", "air_quality", "good"),
+    ],
+  }],
+};
+
+it("exposes every room air-quality reading and switches chart ranges", async () => {
+  wrap(<RoomEnvironmentPanel room={office} />);
+
+  expect(screen.getByText("good air")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "CO₂: 405.0ppm" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "PM2.5: 9.0µg/m³" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "7D" }));
+  expect(await screen.findByText("7 day history")).toBeInTheDocument();
+});

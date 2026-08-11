@@ -49,3 +49,21 @@ it("summarises structured lighting without coercing it into a text command", () 
   expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open Light panels details" })).toBeInTheDocument();
 });
+
+it("shows an air-quality reading without a misleading display power button", () => {
+  const sensor: Device = {
+    ...device,
+    id: "air",
+    name: "Air Quality Sensor",
+    capabilities: [
+      { ...capability, id: "display", name: "Display", kind: "switch", value: true },
+      { ...capability, id: "quality", name: "Air Quality", kind: "air_quality", value: "good", writable: false },
+      { ...capability, id: "co2", name: "Carbon Dioxide", kind: "carbon_dioxide", value: 405, unit: "ppm", writable: false },
+    ],
+  };
+
+  wrap(<DeviceRow device={sensor} />);
+
+  expect(screen.getByText("good")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Air Quality Sensor Display/ })).not.toBeInTheDocument();
+});

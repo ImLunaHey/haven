@@ -1,0 +1,116 @@
+import { Cloudy, Droplets, Gauge, Thermometer, Wind } from "lucide-react";
+import { useState } from "react";
+import { capability, displayValue, numericValue, roomCapability } from "../domain";
+import { formatCapabilityValue } from "../devicePresentation";
+import { useDeviceCommand } from "../queries/useDeviceCommand";
+import type { Capability, Room } from "../types";
+import CapabilityHistoryChart from "./CapabilityHistoryChart";
+
+const metricKinds: Array<{ kind: Capability["kind"]; label: string; icon: typeof Thermometer }> = [
+  { kind: "temperature", label: "Temperature", icon: Thermometer },
+  { kind: "humidity", label: "Humidity", icon: Droplets },
+  { kind: "carbon_dioxide", label: "CO₂", icon: Wind },
+  { kind: "pm25", label: "PM2.5", icon: Cloudy },
+];
+
+const ranges = [["24h", "24H"], ["7d", "7D"], ["30d", "30D"], ["12m", "12M"]] as const;
+
+function airQualityTone(value: string) {
+  const normalized = value.toLowerCase().replaceAll(" ", "_");
+  if (["good", "excellent"].includes(normalized)) return "bg-emerald-500/10 text-emerald-500";
+  if (["fair", "moderate"].includes(normalized)) return "bg-amber-500/10 text-amber-500";
+  return "bg-red-500/10 text-red-500";
+}
+
+export default function RoomEnvironmentPanel({ room }: { room: Room }) {
+  const command = useDeviceCommand();
+  const availableMetrics = metricKinds
+    .map((metric) => ({ ...metric, capability: roomCapability(room, metric.kind) }))
+    .filter((metric): metric is typeof metric & { capability: Capability } => Boolean(metric.capability));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [range, setRange] = useState("24h");
+  const selected = availableMetrics.find((metric) => metric.capability.id === selectedId)
+    ?? availableMetrics[0];
+  const quality = roomCapability(room, "air_quality") ?? roomCapability(room, "aqi");
+  const thermostat = room.devices.find((device) => capability(device, "target_temperature"));
+  const target = thermostat && capability(thermostat, "target_temperature");
+  const adjustTarget = (delta: number) => {
+    if (!thermostat || !target) return;
+    command.mutate({
+      deviceId: thermostat.id,
+      capabilityId: target.id,
+      value: Math.round((numericValue(target) + delta) * 2) / 2,
+    });
+  };
+
+  return (
+    <section className="min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm">
+      <div className="mb-4 flex min-w-0 items-start justify-between gap-4">
+        <div>
+          <h2 className="m-0 text-sm font-semibold">Environment</h2>
+          <p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Live local readings and trends</p>
+        </div>
+        {quality && (
+          <div className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-semibold capitalize ${airQualityTone(formatCapabilityValue(quality))}`}>
+            <Gauge className="size-3.5" />
+            {formatCapabilityValue(quality)} air
+          </div>
+        )}
+      </div>
+
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {availableMetrics.map((metric) => {
+          const Icon = metric.icon;
+          const active = selected?.capability.id === metric.capability.id;
+          return (
+            <button
+              aria-label={`${metric.label}: ${displayValue(metric.capability)}`}
+              aria-pressed={active}
+              className={`min-w-0 rounded-md border p-3 text-left transition ${active ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--separator)] bg-[var(--surface-muted)] hover:border-[var(--text-muted)]"}`}
+              key={metric.capability.id}
+              onClick={() => setSelectedId(metric.capability.id)}
+              type="button"
+            >
+              <span className="mb-2 flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]"><Icon className="size-3.5" />{metric.label}</span>
+              <strong className="block truncate text-lg">{displayValue(metric.capability)}</strong>
+            </button>
+          );
+        })}
+      </div>
+
+      {target && (
+        <div className="mb-4 flex items-center gap-2 rounded-md bg-[var(--surface-muted)] p-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <small className="text-[9px] text-[var(--text-muted)]">Target temperature</small>
+            <b className="text-sm">{displayValue(target)}</b>
+          </div>
+          <button aria-label="Lower target temperature" className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface)]" disabled={command.isPending} onClick={() => adjustTarget(-0.5)}>−</button>
+          <button aria-label="Raise target temperature" className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface)]" disabled={command.isPending} onClick={() => adjustTarget(0.5)}>+</button>
+        </div>
+      )}
+
+      {selected ? (
+        <>
+          <div className="mb-3 flex justify-end">
+            <div className="flex rounded-md bg-[var(--surface-muted)] p-0.5" aria-label="History range">
+              {ranges.map(([value, label]) => (
+                <button
+                  aria-pressed={range === value}
+                  className={`rounded px-2.5 py-1.5 text-[9px] font-semibold ${range === value ? "bg-[var(--surface)] text-[var(--accent)] shadow-sm" : "text-[var(--text-muted)]"}`}
+                  key={value}
+                  onClick={() => setRange(value)}
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <CapabilityHistoryChart capability={selected.capability} range={range} />
+        </>
+      ) : (
+        <p className="m-0 rounded-md bg-[var(--surface-muted)] p-4 text-xs text-[var(--text-muted)]">Waiting for the first environmental reading.</p>
+      )}
+    </section>
+  );
+}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Capability } from "../types";
-import { numericControlSpec } from "./capabilityControlSpec";
+import { numericControlSpec, supportsInlineCapabilityControl } from "./capabilityControlSpec";
 
 it("treats infrared brightness as a bounded percentage", () => {
   const capability: Capability = {
@@ -31,4 +31,20 @@ it("uses the native Sonos tone range for bass and treble", () => {
   };
 
   expect(numericControlSpec(capability)).toEqual({ min: -10, max: 10, step: 1 });
+});
+
+it("keeps sensor displays out of primary inline power controls", () => {
+  const display: Capability = {
+    id: "display",
+    name: "Display",
+    kind: "switch",
+    writable: true,
+    unit: null,
+    value: true,
+    state_class: null,
+    options: [],
+    constraints: null,
+  };
+
+  expect(supportsInlineCapabilityControl(display)).toBe(false);
 });

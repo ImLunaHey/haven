@@ -203,7 +203,7 @@ describe("page components", () => {
       </Routes>,
       "/rooms/r1",
     );
-    await userEvent.click(screen.getByRole("button", { name: "+" }));
+    await userEvent.click(screen.getByRole("button", { name: "Raise target temperature" }));
     expect(api.command).toHaveBeenCalledWith("climate", "target", 21.5);
   });
   it("renders Devices without sensor buttons", () => {
