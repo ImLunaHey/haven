@@ -16,11 +16,9 @@ pub(super) async fn dispatch(
         .as_deref()
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     let device = state
-        .upnp_devices
-        .read()
+        .upnp
+        .device(address)
         .await
-        .get(address)
-        .cloned()
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let config = state.config.load().upnp.clone();
     let client = upnp::client(&config).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

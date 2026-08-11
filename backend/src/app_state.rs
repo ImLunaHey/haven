@@ -2,7 +2,7 @@ use crate::{
     SunOverview, automation_transition_runtime::StateTransition,
     automation_trigger_policy::AutomationTriggerMemory, bootstrap::Bootstrap, config, domain::*,
     energy::PoeEnergyLoad, history::HistoryPoint, homekit, integrations, matter,
-    state_engine::ControllerCommand, storage, zigbee, zwave,
+    state_engine::ControllerCommand, storage, upnp_state::UpnpState, zigbee, zwave,
 };
 use arc_swap::ArcSwap;
 use btleplug::{api::Characteristic, platform::Peripheral};
@@ -78,8 +78,7 @@ pub(crate) struct AppState {
     pub(crate) roku_devices: Arc<RwLock<HashMap<String, integrations::roku::RokuDevice>>>,
     pub(crate) wiz_status: Arc<RwLock<String>>,
     pub(crate) lifx_status: Arc<RwLock<String>>,
-    pub(crate) upnp_status: Arc<RwLock<String>>,
-    pub(crate) upnp_devices: Arc<RwLock<HashMap<String, integrations::upnp::UpnpDevice>>>,
+    pub(crate) upnp: UpnpState,
     pub(crate) nut_status: Arc<RwLock<String>>,
     pub(crate) astronomy: Arc<RwLock<AstronomyState>>,
     pub(crate) protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
@@ -164,8 +163,7 @@ impl AppState {
             roku_devices: Arc::new(RwLock::new(HashMap::new())),
             wiz_status: status(),
             lifx_status: status(),
-            upnp_status: status(),
-            upnp_devices: Arc::new(RwLock::new(HashMap::new())),
+            upnp: UpnpState::default(),
             nut_status: status(),
             astronomy: Arc::new(RwLock::new(AstronomyState::default())),
             protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),

@@ -7,6 +7,7 @@ use std::net::{IpAddr, SocketAddr};
 pub struct Service {
     pub service_type: String,
     pub control_url: reqwest::Url,
+    pub event_sub_url: Option<reqwest::Url>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +92,8 @@ struct XmlService {
     service_type: String,
     #[serde(rename = "controlURL", default)]
     control_url: String,
+    #[serde(rename = "eventSubURL", default)]
+    event_sub_url: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -144,8 +147,9 @@ fn parse(body: &[u8], location: reqwest::Url) -> Result<UpnpDevice> {
         .filter(|service| !service.service_type.is_empty() && !service.control_url.is_empty())
         .filter_map(|service| {
             let control_url = base.join(&service.control_url).ok()?;
-            (control_url.host_str() == location.host_str()).then_some(Service {
+            (control_url.host_str() == location.host_str()).then(|| Service {
                 service_type: service.service_type.clone(),
+                event_sub_url: event_url(&base, &location, &service.event_sub_url),
                 control_url,
             })
         })
@@ -159,6 +163,14 @@ fn parse(body: &[u8], location: reqwest::Url) -> Result<UpnpDevice> {
         device_type: root.device.device_type,
         services,
     })
+}
+
+fn event_url(base: &reqwest::Url, location: &reqwest::Url, value: &str) -> Option<reqwest::Url> {
+    let url = base.join(value.trim()).ok()?;
+    (!value.trim().is_empty()
+        && matches!(url.scheme(), "http" | "https")
+        && url.host_str() == location.host_str())
+    .then_some(url)
 }
 
 fn collect_services<'a>(device: &'a XmlDevice, output: &mut Vec<&'a XmlService>) {
@@ -184,7 +196,7 @@ mod tests {
           <friendlyName>Fibre Gateway</friendlyName><manufacturer>Example</manufacturer>
           <modelName>Router 2</modelName><UDN>uuid:gateway</UDN><deviceList><device>
           <serviceList><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:2</serviceType>
-          <controlURL>/ctl/ip</controlURL></service><service>
+          <controlURL>/ctl/ip</controlURL><eventSubURL>/evt/ip</eventSubURL></service><service>
           <serviceType>urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1</serviceType>
           <controlURL>/ctl/common</controlURL></service></serviceList>
           </device></deviceList></device></root>"#;
@@ -204,6 +216,13 @@ mod tests {
             "http://10.0.0.1:5000/ctl/ip"
         );
         assert!(device.common_interface_service().is_some());
+        assert_eq!(
+            device
+                .connection_service()
+                .and_then(|service| service.event_sub_url.as_ref())
+                .map(reqwest::Url::as_str),
+            Some("http://10.0.0.1:5000/evt/ip")
+        );
     }
 
     #[test]

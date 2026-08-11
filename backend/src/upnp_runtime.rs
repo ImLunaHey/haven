@@ -2,38 +2,79 @@ use crate::{
     AppState,
     integration_ingest::{ingest_availability, ingest_observations_with_metadata},
     integrations::upnp,
+    upnp_event_runtime::SubscriptionManager,
 };
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::{Duration, Instant},
+};
 
 pub(crate) async fn upnp_adapter(state: AppState) {
     let mut known = HashSet::new();
-    let mut previous_enabled = false;
+    let mut previous = None;
+    let mut last_scan = None;
+    let mut subscriptions = SubscriptionManager::default();
+    let mut events = state.upnp.subscribe_events();
     loop {
-        let config = state.config.load().upnp.clone();
+        let (config, server_bind) = {
+            let config = state.config.load();
+            (config.upnp.clone(), config.server.bind.clone())
+        };
+        let changed = previous.as_ref() != Some(&config);
         if !config.enabled {
-            if previous_enabled {
+            if previous.as_ref().is_some_and(|config| config.enabled) {
+                subscriptions.clear(&state.upnp).await;
                 clear_discoveries(&state).await;
-                state.upnp_devices.write().await.clear();
+                state.upnp.clear_devices().await;
                 known.clear();
             }
-            *state.upnp_status.write().await = "disabled".into();
-            previous_enabled = false;
+            state.upnp.set_status("disabled").await;
+            previous = Some(config);
+            last_scan = None;
             tokio::time::sleep(Duration::from_secs(1)).await;
             continue;
         }
-        previous_enabled = true;
-        match scan(&state, &config, &mut known).await {
-            Ok(count) => {
-                *state.upnp_status.write().await =
-                    if count == 0 { "empty" } else { "connected" }.into();
+        if changed || scan_due(last_scan, config.scan_seconds) {
+            match scan(&state, &config, &mut known).await {
+                Ok(count) => {
+                    state
+                        .upnp
+                        .set_status(if count == 0 { "empty" } else { "connected" })
+                        .await;
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "UPnP discovery scan failed");
+                    state.upnp.set_status("error").await;
+                }
             }
-            Err(error) => {
-                tracing::warn!(%error, "UPnP discovery scan failed");
-                *state.upnp_status.write().await = "error".into();
-            }
+            last_scan = Some(Instant::now());
+            previous = Some(config.clone());
         }
-        sleep_until_change(&state, &config, Duration::from_secs(config.scan_seconds)).await;
+        subscriptions
+            .maintain(
+                &state.upnp,
+                &config,
+                &server_bind,
+                &state.upnp.devices().await,
+            )
+            .await;
+        tokio::select! {
+            event = events.recv() => {
+                match event {
+                    Ok(address) => refresh_from_event(&state, &config, &address).await,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        tracing::debug!(skipped, "UPnP event callbacks were coalesced");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                }
+            }
+            _ = tokio::time::sleep(Duration::from_secs(1)) => {}
+        }
     }
+}
+
+fn scan_due(last_scan: Option<Instant>, scan_seconds: u64) -> bool {
+    last_scan.is_none_or(|scan| scan.elapsed() >= Duration::from_secs(scan_seconds))
 }
 
 async fn scan(
@@ -51,26 +92,49 @@ async fn scan(
         ingest_availability(state, address, false, "upnp").await;
     }
     for device in &devices {
-        let observations = upnp::observe(&client, device).await;
-        ingest_observations_with_metadata(
-            state,
-            &upnp::address(&device.udn),
-            &device.name,
-            "upnp",
-            None,
-            device.manufacturer.clone(),
-            device.model.clone(),
-            observations,
+        ingest_device(state, &client, device).await;
+    }
+    state
+        .upnp
+        .replace_devices(
+            devices
+                .iter()
+                .cloned()
+                .map(|device| (upnp::address(&device.udn), device))
+                .collect::<HashMap<_, _>>(),
         )
         .await;
-    }
-    *state.upnp_devices.write().await = devices
-        .iter()
-        .cloned()
-        .map(|device| (upnp::address(&device.udn), device))
-        .collect();
     *known = seen;
     Ok(devices.len())
+}
+
+async fn refresh_from_event(state: &AppState, config: &crate::config::UpnpConfig, address: &str) {
+    let Some(device) = state.upnp.device(address).await else {
+        return;
+    };
+    let client = match upnp::client(config) {
+        Ok(client) => client,
+        Err(error) => {
+            tracing::debug!(%error, "could not refresh UPnP event state");
+            return;
+        }
+    };
+    ingest_device(state, &client, &device).await;
+}
+
+async fn ingest_device(state: &AppState, client: &reqwest::Client, device: &upnp::UpnpDevice) {
+    let observations = upnp::observe(client, device).await;
+    ingest_observations_with_metadata(
+        state,
+        &upnp::address(&device.udn),
+        &device.name,
+        "upnp",
+        None,
+        device.manufacturer.clone(),
+        device.model.clone(),
+        observations,
+    )
+    .await;
 }
 
 async fn clear_discoveries(state: &AppState) {
@@ -81,27 +145,21 @@ async fn clear_discoveries(state: &AppState) {
         .retain(|device| device.protocol != "upnp");
 }
 
-async fn sleep_until_change(
-    state: &AppState,
-    current: &crate::config::UpnpConfig,
-    duration: Duration,
-) {
-    let deadline = tokio::time::Instant::now() + duration;
-    loop {
-        tokio::time::sleep(Duration::from_secs(1)).await;
-        if &state.config.load().upnp != current || tokio::time::Instant::now() >= deadline {
-            return;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn upnp_protocol_identity_is_stable() {
         assert_eq!(
             crate::integrations::upnp::address("uuid:router"),
             "upnp:router"
         );
+    }
+
+    #[test]
+    fn scans_immediately_then_honours_the_hot_reloadable_interval() {
+        assert!(scan_due(None, 300));
+        assert!(!scan_due(Some(Instant::now()), 300));
     }
 }

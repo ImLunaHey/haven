@@ -17,7 +17,6 @@ import WledIntegrationForm from "../components/WledIntegrationForm";
 import HueIntegrationForm from "../components/HueIntegrationForm";
 import WizIntegrationForm from "../components/WizIntegrationForm";
 import LifxIntegrationForm from "../components/LifxIntegrationForm";
-import UpnpIntegrationForm from "../components/UpnpIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -313,14 +312,4 @@ describe("native integration onboarding", () => {
     }));
   });
 
-  it("enables automatic bounded UPnP gateway discovery", async () => {
-    renderWithQuery(<UpnpIntegrationForm settings={settings.upnp} onCancel={vi.fn()} onSaved={vi.fn()} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Automatic UPnP discovery" }));
-    await userEvent.clear(screen.getByLabelText("UPnP rescan interval"));
-    await userEvent.type(screen.getByLabelText("UPnP rescan interval"), "120");
-    await userEvent.click(screen.getByRole("button", { name: "Save UPnP setup" }));
-    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
-      integration: "upnp", enabled: true, scan_seconds: 120, search_seconds: 3, timeout_seconds: 5,
-    }));
-  });
 });

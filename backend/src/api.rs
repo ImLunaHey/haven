@@ -5,14 +5,23 @@ use crate::{
     auth_api::{auth_status, authorize_request, login, logout},
     health_api::health,
     tts_api::tts_audio,
+    upnp_event_api,
 };
 use axum::{
-    Router, middleware,
-    routing::{get, post},
+    Router,
+    extract::DefaultBodyLimit,
+    middleware,
+    routing::{any, get, post},
 };
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 pub(crate) fn router(state: AppState) -> Router {
+    let upnp_events = Router::new()
+        .route(
+            "/api/integrations/upnp/events/{token}",
+            any(upnp_event_api::notify),
+        )
+        .layer(DefaultBodyLimit::max(64 * 1024));
     let protected = Router::new()
         .merge(api_routes::core::routes())
         .merge(api_routes::cameras_media::routes())
@@ -36,6 +45,7 @@ pub(crate) fn router(state: AppState) -> Router {
             post(recipe_webhook),
         )
         .route("/api/integrations/commands", get(adapter_commands))
+        .merge(upnp_events)
         .merge(protected)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())

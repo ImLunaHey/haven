@@ -266,6 +266,7 @@ mod tests {
             services: vec![Service {
                 service_type: "urn:schemas-upnp-org:service:AVTransport:2".into(),
                 control_url,
+                event_sub_url: None,
             }],
         };
         let exchange = tokio::spawn(async move {

@@ -8,10 +8,10 @@ use serde::Deserialize;
 
 pub(crate) async fn dlna_servers(State(state): State<AppState>) -> Json<Vec<DlnaServer>> {
     let mut servers = state
-        .upnp_devices
-        .read()
+        .upnp
+        .devices()
         .await
-        .values()
+        .iter()
         .filter_map(upnp::media_server)
         .collect::<Vec<_>>();
     servers.sort_by_key(|server| server.name.to_lowercase());
@@ -47,11 +47,9 @@ pub(crate) async fn dlna_browse(
         ));
     }
     let device = state
-        .upnp_devices
-        .read()
+        .upnp
+        .device(&id)
         .await
-        .get(&id)
-        .cloned()
         .ok_or((StatusCode::NOT_FOUND, "DLNA server not found".into()))?;
     let config = state.config.load().upnp.clone();
     if !config.enabled {

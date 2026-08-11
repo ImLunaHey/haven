@@ -8,12 +8,17 @@ use std::collections::HashMap;
 
 mod content;
 mod description;
+mod eventing;
 mod http;
 mod media;
 mod soap;
 mod ssdp;
 
 pub use description::{Service, UpnpDevice};
+pub use eventing::{
+    EventLease, EventNotification, renew as renew_events, subscribe as subscribe_events,
+    unsubscribe as unsubscribe_events, validate_notification,
+};
 
 pub fn media_server(device: &UpnpDevice) -> Option<crate::DlnaServer> {
     content::server(device)

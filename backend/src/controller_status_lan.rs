@@ -24,8 +24,11 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
             id: "upnp".into(),
             name: "UPnP / IGD".into(),
             enabled: upnp_enabled,
-            status: state.upnp_status.read().await.clone(),
-            detail: "Automatic local standards discovery and gateway telemetry.".into(),
+            status: state.upnp.status().await,
+            detail: format!(
+                "Automatic local discovery, gateway telemetry and {} realtime event subscription(s).",
+                state.upnp.subscription_count()
+            ),
         },
         IntegrationControllerStatus {
             id: "google_cast".into(),
