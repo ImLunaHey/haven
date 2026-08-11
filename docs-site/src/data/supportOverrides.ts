@@ -790,6 +790,12 @@ const implementedClaims = {
       "Native local HTTP state and commands now cover relays, lights, shutters, fans, energy and broad environmental sensors with hot-reloaded setup; MQTT push is also available, while exhaustive firmware-module and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  wled: {
+    level: "partial",
+    summary:
+      "Native local JSON and WebSocket support discovers controllers and LED segments, streams state, reads effects, palettes and presets, and sends typed light commands; untrusted WSS and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
