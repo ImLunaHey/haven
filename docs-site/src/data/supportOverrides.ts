@@ -820,6 +820,12 @@ const implementedClaims = {
       "Automatic SSDP discovery and standard IGD SOAP polling provide WAN availability, address, uptime, access type, maximum link rates, byte totals and packet totals; GENA events, IPv6 discovery, port mappings and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  dlna_dmr: {
+    level: "partial",
+    summary:
+      "Native AVTransport and RenderingControl state plus play, pause, stop, previous, next, volume, mute and HTTP(S) media-URI commands work with dedicated Media-page controls; DIDL-Lite metadata, GENA events, ConnectionManager negotiation and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
