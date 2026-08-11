@@ -779,10 +779,10 @@ const implementedClaims = {
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   shelly: {
-    level: "protocol",
+    level: "partial",
     summary:
-      "Shelly BLU BTHome sensors work directly and MQTT-capable devices can use the MQTT lane; the complete Shelly Wi-Fi RPC integration is not implemented.",
-    evidence: "docs/APARTMENT_TEST_KIT.md",
+      "Native local Gen2+ RPC now includes digest authentication, hot-reloaded multi-device setup, typed channel discovery, meters, sensors, lights, covers and commands; Gen1 CoIoT, WebSocket push and physical model certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
   },
   tasmota: {
     level: "protocol",
