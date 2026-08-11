@@ -38,6 +38,12 @@ const implementedClaims = {
       "Native IPP/IPPS mDNS discovery and bounded binary requests publish printer state, jobs, uptime, notices, attention, and aligned supply levels through a rich live printer panel.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  rpi_power: {
+    level: "supported",
+    summary:
+      "Native Raspberry Pi voltage and firmware diagnostics publish current and sticky under-voltage, throttling, frequency and thermal state through discovery, automations, realtime updates and a rich power-health panel.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   homekit_controller: {
     level: "partial",
     summary:
