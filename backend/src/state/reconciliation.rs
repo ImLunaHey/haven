@@ -50,10 +50,13 @@ pub(crate) fn reconcile_device_observations(
                     writable: observation.writable,
                     unit: observation.unit.clone(),
                     value: observation.value.clone(),
-                    state_class: observation
-                        .value
-                        .number()
-                        .map(|_| CapabilityStateClass::Measurement),
+                    state_class: observation.value.number().map(|_| {
+                        if observation.kind == crate::domain::CapabilityKind::Energy {
+                            CapabilityStateClass::TotalIncreasing
+                        } else {
+                            CapabilityStateClass::Measurement
+                        }
+                    }),
                     options: observation.options.clone(),
                     constraints: None,
                 });
@@ -121,5 +124,30 @@ mod tests {
         assert!(!added_again);
         assert_eq!(targets_again.len(), 2);
         assert_eq!(device.capabilities.len(), 2);
+    }
+
+    #[test]
+    fn cumulative_energy_is_created_as_a_total_increasing_measurement() {
+        let mut device = Device {
+            id: Uuid::new_v4(),
+            room_id: Uuid::new_v4(),
+            name: "Smart plug".into(),
+            available: true,
+            capabilities: Vec::new(),
+            metadata: DeviceMetadata::default(),
+        };
+        let observations = [ObservedCapability {
+            name: None,
+            kind: CapabilityKind::Energy,
+            value: CapabilityValue::Number(4.2),
+            unit: Some("kWh".into()),
+            writable: false,
+            options: Vec::new(),
+        }];
+        reconcile_device_observations(&mut device, &observations);
+        assert!(matches!(
+            device.capabilities[0].state_class,
+            Some(CapabilityStateClass::TotalIncreasing)
+        ));
     }
 }

@@ -3,7 +3,7 @@ use std::{collections::HashSet, sync::Arc, sync::atomic::Ordering};
 use matter_controller::{AttributePath, MatterController, ReadPath, SubscriptionEvent, Value};
 use tokio::sync::{RwLock, mpsc};
 
-use super::{MatterObservationBatch, MatterService, command_key};
+use super::{MatterObservationBatch, MatterService, command_key, metadata::DeviceIdentity};
 use crate::integrations;
 
 #[derive(Debug, Clone)]
@@ -99,7 +99,9 @@ async fn publish_reports(
 ) {
     let mut observations = Vec::new();
     let mut seen = HashSet::new();
+    let mut identity = DeviceIdentity::default();
     for (path, value) in reports {
+        identity.observe(path.endpoint, path.cluster, path.attribute, &value);
         let Some(observation) =
             integrations::matter_attribute_observation(path.cluster, path.attribute, &value)
         else {
@@ -109,7 +111,12 @@ async fn publish_reports(
         if observation.writable {
             command_paths.write().await.insert(key.clone(), path);
         }
-        if seen.insert(key) {
+        let observation_key = format!(
+            "{key}:{}:{}",
+            path.endpoint,
+            observation.name.as_deref().unwrap_or_default()
+        );
+        if seen.insert(observation_key) {
             observations.push(observation);
         }
     }
@@ -118,14 +125,9 @@ async fn publish_reports(
     }
     let _ = sender.send(RuntimeEvent::Observations(MatterObservationBatch {
         address: address.into(),
-        name: info
-            .label
-            .clone()
-            .unwrap_or_else(|| format!("Matter device {:08X}", info.node_id as u32)),
-        manufacturer: info
-            .vendor_id
-            .map(|vendor| format!("Matter vendor {vendor}")),
-        model: info.product_id.map(|product| format!("Product {product}")),
+        name: identity.name(info.label.as_deref(), info.node_id),
+        manufacturer: identity.manufacturer(info.vendor_id),
+        model: identity.model(info.product_id),
         observations,
     }));
 }

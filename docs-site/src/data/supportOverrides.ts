@@ -632,7 +632,7 @@ const implementedClaims = {
   matter: {
     level: "partial",
     summary:
-      "Haven owns a persistent Matter fabric with attestation, IP/BLE commissioning, subscriptions and typed commands; real-device coverage is not yet broad enough for complete status.",
+      "Haven owns a persistent Matter fabric with reproducibly synced production attestation, IP/BLE commissioning, multi-admin, live subscriptions, human Basic Information identity, typed commands and standard instantaneous/cumulative energy measurements. The apartment controller is ready and awaits an Apple Home multi-admin code for the IKEA GRILLPLATS; broader real-device certification remains.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   mqtt: {

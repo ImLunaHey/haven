@@ -2,6 +2,8 @@ use crate::domain::{CapabilityKind, CapabilityValue};
 
 use super::ObservedCapability;
 
+mod energy;
+
 struct DecodedValue {
     value: CapabilityValue,
     unit: Option<&'static str>,
@@ -41,6 +43,9 @@ pub fn attribute_observation(
     attribute: u32,
     value: &matter_codec::Value,
 ) -> Option<ObservedCapability> {
+    if cluster == 0x0091 {
+        return energy::observation(attribute, value);
+    }
     let kind = cluster_capability(cluster, attribute)?;
     let decoded = decode_value(&kind, value)?;
     let writable = matches!(

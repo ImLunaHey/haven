@@ -151,6 +151,7 @@ impl MatterService {
 mod monitor;
 pub(crate) use monitor::RuntimeEvent as MatterRuntimeEvent;
 mod commands;
+mod metadata;
 use commands::command_key;
 mod commissioning;
 
