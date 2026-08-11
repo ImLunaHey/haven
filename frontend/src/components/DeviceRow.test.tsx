@@ -99,6 +99,6 @@ it("prioritises illuminance over battery for a light sensor", () => {
 
   wrap(<DeviceRow device={sensor} />);
 
-  expect(screen.getByText("1lx")).toBeInTheDocument();
+  expect(screen.getByText("1lx · Motion detected")).toBeInTheDocument();
   expect(screen.queryByText("85%")).not.toBeInTheDocument();
 });

@@ -32,15 +32,19 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
     ?? device.capabilities[0];
   const active =
     typeof control?.value === "number" ? control.value > 0 : control?.value === true;
-  const status = !device.available
-    ? "Unavailable"
-    : control
-      ? control.kind === "lock"
-        ? active ? "Locked" : "Unlocked"
-        : typeof control.value === "number"
-          ? formatCapabilityValue(control)
-          : active ? "On" : "Off"
-      : formatCapabilityValue(reading);
+  const illuminance = device.capabilities.find((capability) => capability.kind === "illuminance");
+  const occupancy = device.capabilities.find((capability) => capability.kind === "occupancy" || capability.kind === "motion");
+  const combinedSensorStatus = illuminance && occupancy && typeof occupancy.value === "boolean"
+    ? `${formatCapabilityValue(illuminance)} · ${occupancy.value ? "Motion detected" : "No motion"}`
+    : null;
+  const defaultStatus = control
+    ? control.kind === "lock"
+      ? active ? "Locked" : "Unlocked"
+      : typeof control.value === "number"
+        ? formatCapabilityValue(control)
+        : active ? "On" : "Off"
+    : formatCapabilityValue(reading);
+  const status = !device.available ? "Unavailable" : combinedSensorStatus ?? defaultStatus;
   const Icon = deviceIcon(device);
   const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
