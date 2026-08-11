@@ -49,6 +49,9 @@ describe("page components", () => {
       screen.getByRole("button", { name: "Open notifications" }),
     );
     expect(fn).toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Everything is settled" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1 active automation" })).toBeInTheDocument();
+    expect(screen.getByText("Around your home")).toBeInTheDocument();
   });
   it("shows active Jellyfin playback on the home screen", async () => {
     wrap(<MediaActivityCard />);
@@ -189,8 +192,8 @@ describe("page components", () => {
         onNotifications={vi.fn()}
       />,
     );
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
-    expect(screen.getByText("Lounge")).toBeInTheDocument();
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
+    expect(screen.getByText("Rooms will appear here as devices begin reporting.")).toBeInTheDocument();
   });
   it("renders Rooms", () => {
     wrap(<Rooms home={{ ...data.home, rooms: [lounge] }} />);

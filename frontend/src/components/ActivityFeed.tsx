@@ -14,9 +14,11 @@ function relativeTime(value: string) {
 
 export default function ActivityFeed({
   entries,
+  limit = 5,
   loading,
 }: {
   entries: ActivityEntry[];
+  limit?: number;
   loading: boolean;
 }) {
   if (loading) return <div className="activity-empty">Checking your home…</div>;
@@ -28,7 +30,7 @@ export default function ActivityFeed({
     );
   return (
     <div className="activity-feed">
-      {entries.slice(0, 5).map((entry) => {
+      {entries.slice(0, limit).map((entry) => {
         const Icon =
           entry.kind === "scene"
             ? Film
