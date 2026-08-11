@@ -1,5 +1,6 @@
 export type { CapabilityValue as Value } from "../../shared/generated/CapabilityValue";
 export type { Capability } from "../../shared/generated/Capability";
+export type { ButtonConfiguration } from "../../shared/generated/ButtonConfiguration";
 export type { LightColor } from "../../shared/generated/LightColor";
 export type { LightMatrix } from "../../shared/generated/LightMatrix";
 export type { LightMatrixTile } from "../../shared/generated/LightMatrixTile";

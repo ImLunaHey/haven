@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Automation, Capability, Device, Scene, Value } from "./types";
-import { isLightColors, isLightMatrix, isLightingEffect, isStringList } from "./capabilityValues";
+import { isButtonConfiguration, isLightColors, isLightMatrix, isLightingEffect, isStringList } from "./capabilityValues";
 
 const historicalKinds = new Set([
   "temperature",
@@ -66,6 +66,7 @@ export function formatCapabilityValue(capability?: Capability) {
   }
   if (isLightMatrix(capability.value)) return `${capability.value.tiles.length} ${capability.value.tiles.length === 1 ? "panel" : "panels"}`;
   if (isLightingEffect(capability.value)) return effectLabel(capability.value.mode);
+  if (isButtonConfiguration(capability.value)) return `${capability.value.haptic_duration_ms}ms haptics`;
   if (typeof capability.value !== "string") return "Structured state";
   return capability.value.replaceAll("_", " ");
 }
@@ -83,6 +84,7 @@ export function formatCapabilityStateValue(value: Value, unit?: string | null) {
     return `${value.tiles.length} ${value.tiles.length === 1 ? "panel" : "panels"} · ${pixelCount} pixels`;
   }
   if (isLightingEffect(value)) return `${effectLabel(value.mode)} · ${formatEffectSpeed(value.speed_ms)}`;
+  if (isButtonConfiguration(value)) return `Button backlight · ${value.haptic_duration_ms}ms haptics`;
   return "Structured state";
 }
 

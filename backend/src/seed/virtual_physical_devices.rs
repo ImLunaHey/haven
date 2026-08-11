@@ -17,6 +17,7 @@ pub(super) fn build(
     use VirtualDeviceTemplate::*;
     Some(match template {
         Light => light(room_id, name),
+        WallSwitch => super::virtual_wall_switch::build(room_id, name),
         LightStrip => light_strip(room_id, name),
         MatrixLight => matrix_light(room_id, name),
         ClimateSensor => climate_sensor(room_id, name),

@@ -1,4 +1,4 @@
-use super::{client::LifxClient, codec::Packet};
+use super::{client::LifxClient, codec::Packet, hsbk};
 use crate::{
     domain::{CapabilityKind, CapabilityValue, LightColor, LightMatrix, LightMatrixTile},
     integrations::ObservedCapability,
@@ -7,7 +7,6 @@ use anyhow::{Context, Result, ensure};
 use std::collections::HashSet;
 
 const TILE_BYTES: usize = 55;
-const COLOR_BYTES: usize = 8;
 const MAX_TILES: usize = 16;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -75,10 +74,10 @@ pub(super) fn payloads(matrix: &LightMatrix, transition_ms: u32) -> Result<Vec<V
             let mut payload = vec![tile.index, 1, 0, 0, 0, tile.width];
             payload.extend_from_slice(&transition_ms.to_le_bytes());
             for color in &tile.colors {
-                encode_color(&mut payload, color);
+                hsbk::encode(&mut payload, color);
             }
             for _ in tile.colors.len()..64 {
-                encode_color(
+                hsbk::encode(
                     &mut payload,
                     &LightColor {
                         hue: 0.0,
@@ -151,7 +150,7 @@ fn decode_matrix(geometries: &[TileGeometry], packets: &[Packet]) -> Result<Ligh
             })
             .with_context(|| format!("LIFX matrix tile {} was missing", geometry.index))?;
         ensure!(
-            packet.payload.len() >= 5 + 64 * COLOR_BYTES,
+            packet.payload.len() >= 5 + 64 * hsbk::BYTES,
             "LIFX matrix colors were truncated"
         );
         ensure!(
@@ -160,7 +159,7 @@ fn decode_matrix(geometries: &[TileGeometry], packets: &[Packet]) -> Result<Ligh
         );
         let color_count = usize::from(geometry.width) * usize::from(geometry.height);
         let colors = (0..color_count)
-            .map(|index| decode_color(&packet.payload, 5 + index * COLOR_BYTES))
+            .map(|index| hsbk::decode(&packet.payload, 5 + index * hsbk::BYTES))
             .collect();
         tiles.push(LightMatrixTile {
             index: geometry.index,
@@ -172,32 +171,6 @@ fn decode_matrix(geometries: &[TileGeometry], packets: &[Packet]) -> Result<Ligh
         });
     }
     Ok(LightMatrix { tiles })
-}
-
-pub(super) fn decode_color(payload: &[u8], offset: usize) -> LightColor {
-    LightColor {
-        hue: scale(read_u16(payload, offset), 360.0),
-        saturation: scale(read_u16(payload, offset + 2), 100.0),
-        brightness: scale(read_u16(payload, offset + 4), 100.0),
-        kelvin: read_u16(payload, offset + 6),
-    }
-}
-
-pub(super) fn encode_color(payload: &mut Vec<u8>, color: &LightColor) {
-    payload.extend_from_slice(&scaled(color.hue, 360.0).to_le_bytes());
-    payload.extend_from_slice(&scaled(color.saturation, 100.0).to_le_bytes());
-    payload.extend_from_slice(&scaled(color.brightness, 100.0).to_le_bytes());
-    payload.extend_from_slice(&color.kelvin.to_le_bytes());
-}
-
-fn read_u16(payload: &[u8], offset: usize) -> u16 {
-    u16::from_le_bytes([payload[offset], payload[offset + 1]])
-}
-fn scale(value: u16, maximum: f64) -> f64 {
-    f64::from(value) / f64::from(u16::MAX) * maximum
-}
-fn scaled(value: f64, maximum: f64) -> u16 {
-    (value.clamp(0.0, maximum) / maximum * f64::from(u16::MAX)).round() as u16
 }
 
 #[cfg(test)]
@@ -275,9 +248,9 @@ mod tests {
     fn state(index: u8, width: u8, colors: &[LightColor]) -> Packet {
         let mut payload = vec![index, 0, 0, 0, width];
         for color in colors {
-            encode_color(&mut payload, color);
+            hsbk::encode(&mut payload, color);
         }
-        while payload.len() < 5 + 64 * COLOR_BYTES {
+        while payload.len() < 5 + 64 * hsbk::BYTES {
             payload.push(0);
         }
         Packet {

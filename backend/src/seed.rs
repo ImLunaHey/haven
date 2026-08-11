@@ -12,6 +12,7 @@ mod virtual_derived_helpers;
 mod virtual_input_helpers;
 mod virtual_physical_devices;
 mod virtual_templates;
+mod virtual_wall_switch;
 
 #[cfg(test)]
 pub use energy_devices::ensure_energy_devices;

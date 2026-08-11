@@ -18,6 +18,7 @@ pub(super) enum Command {
         message_type: u16,
         payload: Vec<u8>,
     },
+    ButtonConfiguration(Vec<u8>),
 }
 
 pub(super) fn encode(

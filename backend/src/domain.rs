@@ -3,9 +3,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
+mod button_configuration;
 mod capability_validation;
 mod lighting;
 
+pub use button_configuration::ButtonConfiguration;
+pub(crate) use button_configuration::valid_button_configuration;
 pub(crate) use capability_validation::valid_datetime_helper;
 pub use lighting::{
     LightColor, LightMatrix, LightMatrixTile, LightingEffect, LightingEffectDirection,
@@ -49,6 +52,7 @@ pub enum CapabilityValue {
     LightColors(Vec<LightColor>),
     LightMatrix(LightMatrix),
     LightingEffect(LightingEffect),
+    ButtonConfiguration(ButtonConfiguration),
 }
 
 impl CapabilityValue {
@@ -91,6 +95,7 @@ pub enum CapabilityKind {
     LightZones,
     LightMatrix,
     LightingEffect,
+    ButtonConfiguration,
     SanitisingCycle,
     SanitisingDuration,
     SanitisingIndicator,
@@ -399,6 +404,7 @@ pub struct Device {
 #[serde(rename_all = "snake_case")]
 pub enum VirtualDeviceTemplate {
     Light,
+    WallSwitch,
     LightStrip,
     MatrixLight,
     ClimateSensor,

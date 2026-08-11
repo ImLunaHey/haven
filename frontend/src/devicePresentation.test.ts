@@ -45,6 +45,11 @@ describe("device presentation", () => {
         ],
       }],
     })).toBe("1 panel · 2 pixels");
+    expect(formatCapabilityStateValue({
+      haptic_duration_ms: 80,
+      backlight_on_color: { hue: 220, saturation: 70, brightness: 60, kelvin: 3_500 },
+      backlight_off_color: { hue: 220, saturation: 35, brightness: 8, kelvin: 3_500 },
+    })).toBe("Button backlight · 80ms haptics");
   });
 
   it("selects numeric history capabilities", () => {

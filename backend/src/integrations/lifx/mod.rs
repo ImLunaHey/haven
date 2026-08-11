@@ -4,6 +4,7 @@ use crate::{
 };
 use anyhow::Result;
 
+mod button_config;
 mod client;
 mod codec;
 mod commands;
@@ -11,6 +12,7 @@ mod device;
 mod discovery;
 mod effects;
 mod hev;
+mod hsbk;
 mod matrix;
 mod multizone;
 mod product_registry;
@@ -32,12 +34,25 @@ pub struct Observation {
 pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<Observation> {
     let profile = client.device_profile().await?;
     if profile.features.relays {
-        let (label, relays) = tokio::join!(client.label(), client.relay_states(device.relay_count));
+        let (label, relays, buttons) = tokio::join!(
+            client.label(),
+            client.relay_states(device.relay_count),
+            async {
+                if profile.features.buttons {
+                    client.button_configuration().await.map(Some)
+                } else {
+                    Ok(None)
+                }
+            }
+        );
         let label = label?;
         let mut observations = relays?
             .into_iter()
             .map(relay::observation)
             .collect::<Vec<_>>();
+        if let Some(configuration) = buttons? {
+            observations.push(button_config::observation(configuration));
+        }
         observations.extend(profile.observations());
         return Ok(Observation {
             batch: ComponentBatch {
@@ -52,7 +67,7 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
             profile,
         });
     }
-    let (state, infrared, hev) = tokio::join!(
+    let (state, infrared, hev, buttons) = tokio::join!(
         client.light_state(),
         async {
             if profile.features.infrared {
@@ -67,6 +82,13 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
             } else {
                 Ok(None)
             }
+        },
+        async {
+            if profile.features.buttons {
+                client.button_configuration().await.map(Some)
+            } else {
+                Ok(None)
+            }
         }
     );
     let state = state?;
@@ -78,6 +100,11 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
         hev.unwrap_or(None).as_ref(),
     );
     batch.observations.extend(profile.observations());
+    if let Some(configuration) = buttons? {
+        batch
+            .observations
+            .push(button_config::observation(configuration));
+    }
     if profile.features.multizone {
         let family = effects::Family::MultiZone;
         let (zones, effect) = tokio::join!(
@@ -107,6 +134,17 @@ pub async fn command(
     value: &CapabilityValue,
 ) -> Result<()> {
     let profile = client.device_profile().await?;
+    if *kind == CapabilityKind::ButtonConfiguration {
+        anyhow::ensure!(
+            profile.features.buttons,
+            "LIFX product does not support button configuration"
+        );
+        return client
+            .send_command(commands::Command::ButtonConfiguration(
+                button_config::command(value)?,
+            ))
+            .await;
+    }
     if *kind == CapabilityKind::LightingEffect {
         let family = effects::Family::from_profile(&profile)
             .ok_or_else(|| anyhow::anyhow!("LIFX product has no firmware effects"))?;

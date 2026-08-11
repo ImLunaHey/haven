@@ -848,7 +848,7 @@ const implementedClaims = {
   lifx: {
     level: "partial",
     summary:
-      "Official tagged LAN discovery and the bundled firmware-aware product registry provide exact model identity, diagnostics, power, HSBK, infrared and complete legacy/extended linear-zone control. Tile, Candle and Ceiling products expose complete device-chain geometry and typed pixel control. Native on-device Move, Morph, Flame and firmware-gated Ceiling Sky effects expose typed speed, duration, direction and palettes through device, scene and automation editors. LIFX Clean adds live HEV state and controls, and LIFX Switch exposes independent local channels; physical button configuration and certification remain.",
+      "Official tagged LAN discovery and the bundled firmware-aware product registry provide exact model identity, diagnostics, power, HSBK, infrared and complete legacy/extended linear-zone control. Tile, Candle and Ceiling products expose complete device-chain geometry and typed pixel control. Native on-device Move, Morph, Flame and firmware-gated Ceiling Sky effects expose typed speed, duration, direction and palettes through device, scene and automation editors. LIFX Clean adds live HEV state and controls, LIFX Switch exposes independent local channels, and button-capable Switch, Dimmer, Luna, Mirror and strip products expose atomic haptic plus on/off HSBK backlight configuration. Physical certification remains.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   cast: {

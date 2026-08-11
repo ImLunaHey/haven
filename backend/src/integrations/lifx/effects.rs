@@ -1,4 +1,4 @@
-use super::{client::LifxClient, device::DeviceProfile, matrix};
+use super::{client::LifxClient, device::DeviceProfile, hsbk};
 use crate::{
     domain::{
         CapabilityKind, CapabilityValue, LightColor, LightingEffect, LightingEffectDirection,
@@ -165,7 +165,7 @@ fn decode_tile(payload: &[u8]) -> Result<LightingEffect> {
         "LIFX tile effect palette was invalid"
     );
     let palette = (0..palette_count)
-        .map(|index| matrix::decode_color(payload, TILE_PALETTE_OFFSET + index * 8))
+        .map(|index| hsbk::decode(payload, TILE_PALETTE_OFFSET + index * hsbk::BYTES))
         .collect();
     Ok(LightingEffect {
         mode,
@@ -207,10 +207,10 @@ fn encode_tile(effect: &LightingEffect, supports_sky: bool) -> Result<Vec<u8>> {
     payload.extend_from_slice(&[0; 27]);
     payload.push(u8::try_from(effect.palette.len()).context("effect palette is too large")?);
     for color in &effect.palette {
-        matrix::encode_color(&mut payload, color);
+        hsbk::encode(&mut payload, color);
     }
     for _ in effect.palette.len()..MAX_PALETTE_COLORS {
-        matrix::encode_color(&mut payload, &black());
+        hsbk::encode(&mut payload, &black());
     }
     debug_assert_eq!(payload.len(), TILE_STATE_BYTES + 1);
     Ok(payload)

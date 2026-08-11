@@ -97,4 +97,25 @@ describe("ActionCapabilityValueField", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ mode: "move", direction: "forward" }));
   });
+
+  it("uses the typed button configuration editor for automation actions", () => {
+    const onChange = vi.fn();
+    const configuration: Value = {
+      haptic_duration_ms: 80,
+      backlight_on_color: { hue: 220, saturation: 70, brightness: 60, kelvin: 3500 },
+      backlight_off_color: { hue: 220, saturation: 35, brightness: 8, kelvin: 3500 },
+    };
+    const control = sensor(configuration);
+    control.capability.kind = "button_configuration";
+    render(
+      <ActionCapabilityValueField
+        actionIndex={0}
+        control={control}
+        value={configuration}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Strong" }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ haptic_duration_ms: 160 }));
+  });
 });

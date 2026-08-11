@@ -1,6 +1,7 @@
 use super::{
     Capability, CapabilityConstraints, CapabilityKind, CapabilityValue,
-    lighting::valid_light_color, valid_light_matrix, valid_lighting_effect,
+    lighting::valid_light_color, valid_button_configuration, valid_light_matrix,
+    valid_lighting_effect,
 };
 
 pub(super) fn accepts(capability: &Capability, value: &CapabilityValue) -> bool {
@@ -50,6 +51,9 @@ pub(super) fn accepts(capability: &Capability, value: &CapabilityValue) -> bool 
                         .iter()
                         .any(|option| option == effect.mode.as_str()))
         }
+        CapabilityValue::ButtonConfiguration(configuration) => {
+            valid_button_configuration(configuration)
+        }
         _ => true,
     }
 }
@@ -72,6 +76,10 @@ fn same_value_type(current: &CapabilityValue, value: &CapabilityValue) -> bool {
             | (
                 CapabilityValue::LightingEffect(_),
                 CapabilityValue::LightingEffect(_)
+            )
+            | (
+                CapabilityValue::ButtonConfiguration(_),
+                CapabilityValue::ButtonConfiguration(_)
             )
     )
 }
@@ -201,6 +209,40 @@ mod tests {
         assert!(!accepts(
             &capability,
             &CapabilityValue::TextList(vec!["Garage".into()])
+        ));
+    }
+
+    #[test]
+    fn button_configuration_is_validated_as_one_atomic_value() {
+        let configuration = super::super::ButtonConfiguration {
+            haptic_duration_ms: 80,
+            backlight_on_color: super::super::LightColor {
+                hue: 220.0,
+                saturation: 70.0,
+                brightness: 60.0,
+                kelvin: 3_500,
+            },
+            backlight_off_color: super::super::LightColor {
+                hue: 220.0,
+                saturation: 35.0,
+                brightness: 8.0,
+                kelvin: 3_500,
+            },
+        };
+        let capability = capability(
+            CapabilityKind::ButtonConfiguration,
+            CapabilityValue::ButtonConfiguration(configuration.clone()),
+        );
+        assert!(accepts(
+            &capability,
+            &CapabilityValue::ButtonConfiguration(configuration.clone())
+        ));
+        assert!(!accepts(
+            &capability,
+            &CapabilityValue::ButtonConfiguration(super::super::ButtonConfiguration {
+                haptic_duration_ms: 501,
+                ..configuration
+            })
         ));
     }
 }

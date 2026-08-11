@@ -150,6 +150,16 @@ impl LifxClient {
                 message_type,
                 payload,
             } => (message_type, payload),
+            Command::ButtonConfiguration(payload) => {
+                self.request(
+                    super::button_config::set_message_type(),
+                    &payload,
+                    super::button_config::state_message_type(),
+                    false,
+                )
+                .await?;
+                return Ok(());
+            }
         };
         self.request(message_type, &payload, 45, true).await?;
         Ok(())

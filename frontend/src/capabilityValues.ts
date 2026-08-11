@@ -1,4 +1,4 @@
-import type { LightColor, LightMatrix, LightMatrixTile, LightingEffect } from "./types";
+import type { ButtonConfiguration, LightColor, LightMatrix, LightMatrixTile, LightingEffect } from "./types";
 import type { Value } from "./types";
 
 export function isStringList(value: Value): value is string[] {
@@ -52,4 +52,14 @@ export function isLightingEffect(value: Value): value is LightingEffect {
     && Number.isInteger(effect.remaining_seconds) && effect.remaining_seconds >= 0
     && (effect.direction === null || effect.direction === "forward" || effect.direction === "reverse")
     && Array.isArray(effect.palette) && effect.palette.length <= 16 && effect.palette.every(isLightColor);
+}
+
+export function isButtonConfiguration(value: Value): value is ButtonConfiguration {
+  if (typeof value !== "object" || value === null || !("haptic_duration_ms" in value)) return false;
+  const configuration = value as ButtonConfiguration;
+  return Number.isInteger(configuration.haptic_duration_ms)
+    && configuration.haptic_duration_ms >= 0
+    && configuration.haptic_duration_ms <= 500
+    && isLightColor(configuration.backlight_on_color)
+    && isLightColor(configuration.backlight_off_color);
 }

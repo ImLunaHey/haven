@@ -180,6 +180,10 @@ fn capability_value_label(value: &CapabilityValue) -> String {
         CapabilityValue::LightingEffect(effect) => {
             format!("{:?} lighting effect", effect.mode).to_lowercase()
         }
+        CapabilityValue::ButtonConfiguration(configuration) => format!(
+            "button backlight with {} ms haptics",
+            configuration.haptic_duration_ms
+        ),
     }
 }
 

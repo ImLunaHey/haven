@@ -6,6 +6,11 @@ type TemplateDescriptor = (VirtualDeviceTemplate, &'static str, &'static str);
 const TEMPLATES: &[TemplateDescriptor] = &[
     (Light, "Light", "Dimmable light with live power use"),
     (
+        WallSwitch,
+        "Wall switch",
+        "Four relay channels with native haptics and button backlight colours",
+    ),
+    (
         LightStrip,
         "Light strip",
         "Addressable colour zones with a native moving firmware effect",

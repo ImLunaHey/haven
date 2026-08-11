@@ -1,7 +1,10 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::domain::{CapabilityKind, CapabilityValue, valid_light_matrix, valid_lighting_effect};
+use crate::domain::{
+    CapabilityKind, CapabilityValue, valid_button_configuration, valid_light_matrix,
+    valid_lighting_effect,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeProtocol {
@@ -153,6 +156,9 @@ fn valid_observation(observation: &AdapterObservation) -> bool {
             }
             CapabilityValue::LightMatrix(matrix) => valid_light_matrix(matrix),
             CapabilityValue::LightingEffect(effect) => valid_lighting_effect(effect),
+            CapabilityValue::ButtonConfiguration(configuration) => {
+                valid_button_configuration(configuration)
+            }
         }
 }
 
