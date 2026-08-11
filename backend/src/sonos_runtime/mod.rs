@@ -101,10 +101,13 @@ async fn apply_refresh(
                 .into_iter()
                 .filter_map(|device| sonos::address(&device.udn).map(|address| (address, device)))
                 .collect();
-            state
+            let changed = state
                 .sonos
                 .replace(indexed, refresh.topology, refresh.alarms, refresh.favorites)
                 .await;
+            if changed {
+                let _ = state.tx.send(crate::domain::RealtimeEvent::MediaChanged);
+            }
             state.sonos.set_status(status).await;
         }
         Err(error) => {

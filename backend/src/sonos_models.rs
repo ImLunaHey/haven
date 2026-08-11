@@ -32,6 +32,7 @@ pub struct SonosAlarmSummary {
     pub enabled: bool,
     pub player_id: String,
     pub source_title: String,
+    pub favorite_id: Option<String>,
     pub play_mode: String,
     pub volume: u8,
     pub include_linked_zones: bool,
@@ -100,6 +101,7 @@ pub struct SonosQueueAddInput {
 pub enum SonosAlarmSourceInput {
     Chime,
     Favorite { favorite_id: String },
+    Existing,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq, TS)]
@@ -114,4 +116,10 @@ pub struct SonosAlarmInput {
     pub play_mode: String,
     pub volume: u8,
     pub include_linked_zones: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct SonosAlarmEnabledInput {
+    pub enabled: bool,
 }

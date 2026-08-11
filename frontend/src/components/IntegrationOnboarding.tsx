@@ -1,4 +1,4 @@
-import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
+import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -20,8 +20,9 @@ import IppIntegrationForm from "./IppIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
+import SonosIntegrationForm from "./SonosIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome, iBeacon, and local GATT devices", icon: Bluetooth },
@@ -42,6 +43,7 @@ const integrations = [
   { id: "roku" as const, name: "Roku", summary: "Automatic local players, TVs, apps and full remote control", icon: Tv },
   { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health, rates and traffic counters", icon: Router },
   { id: "onvif" as const, name: "ONVIF cameras", summary: "Native discovery, private live video, events and PTZ", icon: Cctv },
+  { id: "sonos" as const, name: "Sonos", summary: "Direct local groups, queues, favourites, alarms and sound", icon: Speaker },
 ];
 
 export default function IntegrationOnboarding() {
@@ -138,6 +140,7 @@ export default function IntegrationOnboarding() {
             {selected === "roku" && <RokuIntegrationForm settings={settings.roku} onCancel={close} onSaved={close} />}
             {selected === "upnp" && <UpnpIntegrationForm settings={settings.upnp} onCancel={close} onSaved={close} />}
             {selected === "onvif" && <OnvifIntegrationForm settings={settings.onvif} onCancel={close} onSaved={close} />}
+            {selected === "sonos" && <SonosIntegrationForm settings={settings.sonos} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

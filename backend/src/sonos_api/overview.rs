@@ -93,12 +93,13 @@ pub(super) fn alarm_summary(
     alarm: &sonos::SonosAlarm,
     favorites: &[sonos::SonosFavorite],
 ) -> SonosAlarmSummary {
+    let favorite = favorites
+        .iter()
+        .find(|favorite| favorite.uri == alarm.program_uri);
     let source_title = if alarm.program_uri == "x-rincon-buzzer:0" {
         "Sonos chime".into()
     } else {
-        favorites
-            .iter()
-            .find(|favorite| favorite.uri == alarm.program_uri)
+        favorite
             .map(|favorite| favorite.title.clone())
             .unwrap_or_else(|| "Custom source".into())
     };
@@ -110,6 +111,7 @@ pub(super) fn alarm_summary(
         enabled: alarm.enabled,
         player_id: format!("sonos:{}", alarm.room_uid),
         source_title,
+        favorite_id: favorite.map(|favorite| favorite.id.clone()),
         play_mode: alarm.play_mode.to_ascii_lowercase(),
         volume: alarm.volume,
         include_linked_zones: alarm.include_linked_zones,
@@ -138,6 +140,37 @@ mod tests {
         let summary = alarm_summary(&alarm, &[]);
         assert_eq!(summary.source_title, "Sonos chime");
         assert_eq!(summary.player_id, "sonos:RINCON_A");
+        assert!(summary.favorite_id.is_none());
         assert!(summary.duration.is_none());
+    }
+
+    #[test]
+    fn presents_a_favourite_identity_without_protocol_metadata() {
+        let alarm = sonos::SonosAlarm {
+            id: 4,
+            start_time: "08:00:00".into(),
+            duration: String::new(),
+            recurrence: "ONCE".into(),
+            enabled: true,
+            room_uid: "RINCON_A".into(),
+            program_uri: "x-sonosapi-stream:station".into(),
+            program_metadata: "private protocol metadata".into(),
+            play_mode: "NORMAL".into(),
+            volume: 18,
+            include_linked_zones: false,
+        };
+        let favorites = vec![sonos::SonosFavorite {
+            id: "FV:2/1".into(),
+            title: "Morning radio".into(),
+            subtitle: None,
+            uri: alarm.program_uri.clone(),
+            metadata: alarm.program_metadata.clone(),
+            artwork_url: None,
+        }];
+
+        let summary = alarm_summary(&alarm, &favorites);
+
+        assert_eq!(summary.source_title, "Morning radio");
+        assert_eq!(summary.favorite_id.as_deref(), Some("FV:2/1"));
     }
 }

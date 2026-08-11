@@ -42,6 +42,9 @@ export function numericControlSpec(
   if (capability.kind === "color_temperature") {
     return { min: 153, max: 500, step: 1 };
   }
+  if (capability.kind === "audio_bass" || capability.kind === "audio_treble") {
+    return { min: -10, max: 10, step: 1 };
+  }
   if (
     capability.kind === "target_temperature" ||
     capability.kind === "target_temperature_high" ||

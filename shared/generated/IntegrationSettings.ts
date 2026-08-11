@@ -11,6 +11,7 @@ import type { OnvifIntegrationSettings } from "./OnvifIntegrationSettings";
 import type { RokuIntegrationSettings } from "./RokuIntegrationSettings";
 import type { RpiPowerIntegrationSettings } from "./RpiPowerIntegrationSettings";
 import type { ShellyIntegrationSettings } from "./ShellyIntegrationSettings";
+import type { SonosIntegrationSettings } from "./SonosIntegrationSettings";
 import type { TasmotaIntegrationSettings } from "./TasmotaIntegrationSettings";
 import type { UpnpIntegrationSettings } from "./UpnpIntegrationSettings";
 import type { WizIntegrationSettings } from "./WizIntegrationSettings";
@@ -18,4 +19,4 @@ import type { WledIntegrationSettings } from "./WledIntegrationSettings";
 import type { ZWaveIntegrationSettings } from "./ZWaveIntegrationSettings";
 import type { ZigbeeIntegrationSettings } from "./ZigbeeIntegrationSettings";
 
-export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, rpi_power: RpiPowerIntegrationSettings, roku: RokuIntegrationSettings, upnp: UpnpIntegrationSettings, onvif: OnvifIntegrationSettings, };
+export type IntegrationSettings = { config_writable: boolean, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, rpi_power: RpiPowerIntegrationSettings, roku: RokuIntegrationSettings, upnp: UpnpIntegrationSettings, onvif: OnvifIntegrationSettings, sonos: SonosIntegrationSettings, };

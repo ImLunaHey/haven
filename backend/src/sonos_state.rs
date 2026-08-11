@@ -36,12 +36,17 @@ impl SonosState {
         topology: sonos::SonosTopology,
         alarms: Vec<sonos::SonosAlarm>,
         favorites: Vec<sonos::SonosFavorite>,
-    ) {
+    ) -> bool {
         let mut inner = self.inner.write().await;
+        let changed = inner.devices != devices
+            || inner.topology.as_ref() != Some(&topology)
+            || inner.alarms != alarms
+            || inner.favorites != favorites;
         inner.devices = devices;
         inner.topology = Some(topology);
         inner.alarms = alarms;
         inner.favorites = favorites;
+        changed
     }
 
     pub(crate) async fn devices(&self) -> Vec<UpnpDevice> {
@@ -87,5 +92,22 @@ mod tests {
         assert!(state.topology().await.is_none());
         assert!(state.alarms().await.is_empty());
         assert!(state.favorites().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn replacement_only_reports_material_inventory_changes() {
+        let state = SonosState::default();
+        let topology = sonos::SonosTopology { groups: Vec::new() };
+
+        assert!(
+            state
+                .replace(HashMap::new(), topology.clone(), Vec::new(), Vec::new())
+                .await
+        );
+        assert!(
+            !state
+                .replace(HashMap::new(), topology, Vec::new(), Vec::new())
+                .await
+        );
     }
 }

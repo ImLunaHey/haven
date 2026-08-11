@@ -82,6 +82,14 @@ import type {
   OnvifCameraDetails,
   OnvifCameraCandidate,
   OnvifPtzInput,
+  SonosOverview,
+  SonosFavoriteSummary,
+  SonosFavoritePlaybackInput,
+  SonosGroupCommandInput,
+  SonosGroupingInput,
+  SonosQueueAddInput,
+  SonosAlarmInput,
+  SonosAlarmSummary,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -171,6 +179,53 @@ export const api = {
   },
   media: () => request<MediaOverview>("/api/media"),
   mediaLibrary: () => request<MediaItem[]>("/api/media/library"),
+  sonos: () => request<SonosOverview>("/api/media/sonos"),
+  sonosFavorites: () => request<SonosFavoriteSummary[]>("/api/media/sonos/favorites"),
+  sonosQueue: (groupId: string, start = 0, count = 100) => {
+    const params = new URLSearchParams({ start: String(start), count: String(count) });
+    return request<DlnaBrowseResult>(`/api/media/sonos/groups/${encodeURIComponent(groupId)}/queue?${params}`);
+  },
+  commandSonosGroup: (groupId: string, input: SonosGroupCommandInput) =>
+    requestStatus(`/api/media/sonos/groups/${encodeURIComponent(groupId)}/command`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  groupSonosPlayer: (playerId: string, input: SonosGroupingInput) =>
+    requestStatus(`/api/media/sonos/players/${encodeURIComponent(playerId)}/group`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  playSonosFavorite: (favoriteId: string, input: SonosFavoritePlaybackInput) =>
+    requestStatus(`/api/media/sonos/favorites/${encodeURIComponent(favoriteId)}/play`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  addSonosQueueItem: (groupId: string, input: SonosQueueAddInput) =>
+    requestStatus(`/api/media/sonos/groups/${encodeURIComponent(groupId)}/queue`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  createSonosAlarm: (input: SonosAlarmInput) =>
+    request<SonosAlarmSummary>("/api/media/sonos/alarms", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updateSonosAlarm: (id: number, input: SonosAlarmInput) =>
+    request<SonosAlarmSummary>(`/api/media/sonos/alarms/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  deleteSonosAlarm: (id: number) =>
+    requestStatus(`/api/media/sonos/alarms/${id}`, { method: "DELETE" }),
+  setSonosAlarmEnabled: (id: number, enabled: boolean) =>
+    request<SonosAlarmSummary>(`/api/media/sonos/alarms/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    }),
   dlnaServers: () => request<DlnaServer[]>("/api/media/dlna/servers"),
   dlnaBrowse: (serverId: string, objectId = "0", start = 0, count = 100) => {
     const params = new URLSearchParams({ object_id: objectId, start: String(start), count: String(count) });

@@ -17,6 +17,8 @@ export function useUpdateIntegrationSettings() {
       void client.invalidateQueries({ queryKey: queryKeys.zWaveController });
       void client.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
       void client.invalidateQueries({ queryKey: queryKeys.cameras });
+      void client.invalidateQueries({ queryKey: queryKeys.sonosOverview });
+      void client.invalidateQueries({ queryKey: queryKeys.sonosFavorites });
     },
   });
 }

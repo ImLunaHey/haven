@@ -16,3 +16,19 @@ it("treats infrared brightness as a bounded percentage", () => {
   };
   expect(numericControlSpec(capability)).toEqual({ min: 0, max: 100, step: 1 });
 });
+
+it("uses the native Sonos tone range for bass and treble", () => {
+  const capability: Capability = {
+    id: "bass",
+    name: "Bass",
+    kind: "audio_bass",
+    writable: true,
+    unit: null,
+    value: 0,
+    state_class: null,
+    options: [],
+    constraints: null,
+  };
+
+  expect(numericControlSpec(capability)).toEqual({ min: -10, max: 10, step: 1 });
+});

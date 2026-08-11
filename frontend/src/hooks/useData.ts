@@ -113,6 +113,9 @@ export default function useAppData(enabled = true) {
         if (e.type === "media_changed") {
           void queryClient.invalidateQueries({ queryKey: queryKeys.media });
           void queryClient.invalidateQueries({ queryKey: queryKeys.mediaLibrary });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.sonosOverview });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.sonosFavorites });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.sonosGroupsRoot });
         }
         if (e.type === "weather_changed")
           void queryClient.invalidateQueries({ queryKey: queryKeys.weatherRoot });

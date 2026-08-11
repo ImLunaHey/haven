@@ -3,7 +3,7 @@ mod artwork;
 mod overview;
 mod playback;
 
-pub(crate) use alarms::{create_alarm, delete_alarm, update_alarm};
+pub(crate) use alarms::{create_alarm, delete_alarm, set_alarm_enabled, update_alarm};
 pub(crate) use artwork::favorite_artwork;
 pub(crate) use overview::{favorites, overview};
 pub(crate) use playback::{add_queue_item, group_command, group_player, play_favorite, queue};

@@ -70,7 +70,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/media/sonos/alarms", post(sonos_api::create_alarm))
         .route(
             "/api/media/sonos/alarms/{id}",
-            put(sonos_api::update_alarm).delete(sonos_api::delete_alarm),
+            put(sonos_api::update_alarm)
+                .patch(sonos_api::set_alarm_enabled)
+                .delete(sonos_api::delete_alarm),
         )
         .route("/api/media/radio/stations", get(radio_stations))
         .route("/api/media/radio/facets", get(radio_facets))
