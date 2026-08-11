@@ -67,7 +67,7 @@ describe("page components", () => {
   it("renders the Media page and automation path", async () => {
     wrap(<MediaPage />);
     expect(await screen.findByText("Playback aware")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Arrival" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Arrival" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Build automation" })).toHaveAttribute("href", "/automations");
     await userEvent.click(screen.getByRole("button", { name: "Library" }));
     expect(await screen.findByRole("img", { name: "Arrival artwork" })).toHaveAttribute("src", "/api/media/items/movie/image?width=480");
