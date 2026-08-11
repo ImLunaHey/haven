@@ -34,6 +34,7 @@ pub(crate) fn details(
             || camera.endpoints.search.is_some(),
         recording_search_supported: camera.endpoints.search.is_some(),
         recording_search_complete: camera.recording_inventory.search_complete,
+        replay_supported: camera.endpoints.replay.is_some(),
         recordings: camera
             .recording_inventory
             .recordings
@@ -70,6 +71,7 @@ pub(crate) fn details(
 
 fn recording_info(recording: &onvif::Recording) -> OnvifRecordingInfo {
     OnvifRecordingInfo {
+        id: onvif::recording_id(&recording.token),
         name: recording
             .name
             .clone()
@@ -259,6 +261,8 @@ mod tests {
         camera.media_version = onvif::MediaVersion::Two;
         camera.endpoints.search =
             Some(Url::parse("http://10.0.0.20/onvif/search").expect("search endpoint"));
+        camera.endpoints.replay =
+            Some(Url::parse("http://10.0.0.20/onvif/replay").expect("replay endpoint"));
         camera.recording_inventory = onvif::RecordingInventory {
             recordings: vec![onvif::Recording {
                 token: "front-archive".into(),
@@ -299,7 +303,10 @@ mod tests {
         assert!(presented.recording_supported);
         assert!(presented.recording_search_supported);
         assert!(presented.recording_search_complete);
+        assert!(presented.replay_supported);
         assert_eq!(presented.recordings[0].name, "Front archive");
+        assert_eq!(presented.recordings[0].id.len(), 24);
+        assert!(!presented.recordings[0].id.contains("archive"));
         assert_eq!(
             presented.recordings[0].status,
             Some(OnvifRecordingStatus::Recording)

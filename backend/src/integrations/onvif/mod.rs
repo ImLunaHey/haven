@@ -10,6 +10,7 @@ mod media2;
 mod ptz;
 mod recording;
 mod recording_parser;
+mod replay;
 mod security;
 mod soap;
 mod xml;
@@ -37,8 +38,9 @@ pub use media2::{
 pub use ptz::{PtzCommand, PtzPreset, PtzVector, command as ptz_command, presets as ptz_presets};
 pub use recording::{
     Recording, RecordingInventory, RecordingStatus, RecordingTrack, RecordingTrackType,
-    inventory as recording_inventory,
+    id as recording_id, inventory as recording_inventory,
 };
+pub use replay::uri as replay_uri;
 pub use soap::{Credentials, ServiceClient};
 
 pub fn address(endpoint_reference: &str) -> String {

@@ -26,6 +26,6 @@ export default function OnvifCameraPanel({ cameraId }: { cameraId: string }) {
       </div> : <div className="grid min-h-40 place-items-center rounded-lg bg-[var(--surface-muted)] p-5 text-center"><span><ScanSearch className="mx-auto size-5 text-[var(--text-muted)]" /><b className="mt-3 block text-[10px]">Fixed-view camera</b><small className="mt-1 block text-[8px] leading-relaxed text-[var(--text-muted)]">This profile does not advertise a PTZ configuration. Live media and events still work normally.</small></span></div>}
     </div>
     {camera.imaging && <OnvifImagingControls cameraId={cameraId} imaging={camera.imaging} />}
-    {camera.recording_supported && <OnvifRecordingsPanel recordings={camera.recordings} searchComplete={!camera.recording_search_supported || camera.recording_search_complete} />}
+    {camera.recording_supported && <OnvifRecordingsPanel cameraId={cameraId} recordings={camera.recordings} replaySupported={camera.replay_supported} searchComplete={!camera.recording_search_supported || camera.recording_search_complete} />}
   </section>;
 }

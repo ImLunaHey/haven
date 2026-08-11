@@ -37,6 +37,7 @@ pub struct OnvifRecordingTrackInfo {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 pub struct OnvifRecordingInfo {
+    pub id: String,
     pub name: String,
     pub location: Option<String>,
     pub description: Option<String>,
@@ -135,6 +136,7 @@ pub struct OnvifCameraDetails {
     pub recording_supported: bool,
     pub recording_search_supported: bool,
     pub recording_search_complete: bool,
+    pub replay_supported: bool,
     pub recordings: Vec<OnvifRecordingInfo>,
     pub imaging: Option<OnvifImagingInfo>,
     pub profiles: Vec<OnvifMediaProfileInfo>,

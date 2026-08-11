@@ -2,6 +2,7 @@ use super::{ServiceClient, recording_parser::parse_recordings, xml};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use reqwest::Url;
+use sha2::{Digest, Sha256};
 
 const RECORDING_NAMESPACE: &str = "http://www.onvif.org/ver10/recording/wsdl";
 const SEARCH_NAMESPACE: &str = "http://www.onvif.org/ver10/search/wsdl";
@@ -54,6 +55,11 @@ pub struct Recording {
 pub struct RecordingInventory {
     pub recordings: Vec<Recording>,
     pub search_complete: bool,
+}
+
+pub fn id(token: &str) -> String {
+    let digest = hex::encode(Sha256::digest(token.as_bytes()));
+    digest[..24].to_owned()
 }
 
 pub async fn inventory(
@@ -219,6 +225,14 @@ fn recording_name(recording: &Recording) -> &str {
 mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn public_recording_ids_are_stable_and_do_not_expose_protocol_tokens() {
+        let handle = id("vendor-recording-token");
+        assert_eq!(handle.len(), 24);
+        assert_eq!(handle, id("vendor-recording-token"));
+        assert!(!handle.contains("vendor"));
+    }
 
     #[tokio::test]
     async fn search_is_bounded_and_always_ends_its_session() {

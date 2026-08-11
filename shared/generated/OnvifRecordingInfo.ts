@@ -2,4 +2,4 @@
 import type { OnvifRecordingStatus } from "./OnvifRecordingStatus";
 import type { OnvifRecordingTrackInfo } from "./OnvifRecordingTrackInfo";
 
-export type OnvifRecordingInfo = { name: string, location: string | null, description: string | null, content: string | null, maximum_retention_time: string | null, earliest_recording: string | null, latest_recording: string | null, status: OnvifRecordingStatus | null, tracks: Array<OnvifRecordingTrackInfo>, };
+export type OnvifRecordingInfo = { id: string, name: string, location: string | null, description: string | null, content: string | null, maximum_retention_time: string | null, earliest_recording: string | null, latest_recording: string | null, status: OnvifRecordingStatus | null, tracks: Array<OnvifRecordingTrackInfo>, };

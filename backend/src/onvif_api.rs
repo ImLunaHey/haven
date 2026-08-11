@@ -165,6 +165,54 @@ pub(crate) async fn stream(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
+pub(crate) async fn recording_stream(
+    State(state): State<AppState>,
+    Path((id, recording_id)): Path<(String, String)>,
+) -> Result<Response, StatusCode> {
+    let camera = state.onvif.camera(&id).await.ok_or(StatusCode::NOT_FOUND)?;
+    let endpoint = camera
+        .endpoints
+        .replay
+        .as_ref()
+        .ok_or(StatusCode::METHOD_NOT_ALLOWED)?;
+    let recording_token = recording_token(&camera, &recording_id).ok_or(StatusCode::NOT_FOUND)?;
+    let uri = onvif::replay_uri(&camera.client, endpoint, recording_token)
+        .await
+        .map_err(|error| {
+            tracing::warn!(camera = %id, %error, "ONVIF replay URI request failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+    let mut target = camera.proxy_target();
+    target.rtsp_url = uri.to_string();
+    let stream =
+        generic_camera::request_rtsp_stream(&state.config.load().onvif.ffmpeg_path, &target)
+            .map_err(|error| {
+                tracing::warn!(camera = %id, %error, "ONVIF recording replay failed");
+                StatusCode::BAD_GATEWAY
+            })?;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(
+            header::CONTENT_TYPE,
+            "multipart/x-mixed-replace; boundary=frame",
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from_stream(stream))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+fn recording_token<'a>(
+    camera: &'a crate::onvif_state::OnvifRuntimeCamera,
+    recording_id: &str,
+) -> Option<&'a str> {
+    camera
+        .recording_inventory
+        .recordings
+        .iter()
+        .find(|recording| onvif::recording_id(&recording.token) == recording_id)
+        .map(|recording| recording.token.as_str())
+}
+
 fn ptz_command(
     camera: &crate::onvif_state::OnvifRuntimeCamera,
     input: OnvifPtzInput,
@@ -325,5 +373,20 @@ mod tests {
     #[test]
     fn normalizes_discovery_references_for_configuration() {
         assert_eq!(candidate_id("urn:uuid:ABC:123").as_deref(), Some("abc-123"));
+    }
+
+    #[test]
+    fn resolves_only_opaque_handles_for_reported_recordings() {
+        let mut camera = camera();
+        camera.recording_inventory.recordings = vec![onvif::Recording {
+            token: "private-vendor-token".into(),
+            ..Default::default()
+        }];
+        let handle = onvif::recording_id("private-vendor-token");
+        assert_eq!(
+            recording_token(&camera, &handle),
+            Some("private-vendor-token")
+        );
+        assert_eq!(recording_token(&camera, "private-vendor-token"), None);
     }
 }

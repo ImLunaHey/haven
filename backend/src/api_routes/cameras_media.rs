@@ -33,6 +33,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/cameras/{id}/onvif", get(onvif_api::details))
         .route("/api/cameras/{id}/onvif/snapshot", get(onvif_api::snapshot))
         .route("/api/cameras/{id}/onvif/stream", get(onvif_api::stream))
+        .route(
+            "/api/cameras/{id}/onvif/recordings/{recording_id}/stream",
+            get(onvif_api::recording_stream),
+        )
         .route("/api/cameras/{id}/onvif/ptz", post(onvif_api::ptz))
         .route("/api/cameras/{id}/onvif/imaging", put(onvif_api::imaging))
         .route("/api/camera-events", get(camera_events))
