@@ -1,4 +1,9 @@
-use crate::{automation_runs::persist_platform_now, state_engine::persist_device_timeline, *};
+use crate::{
+    automation_runs::persist_platform_now,
+    state::{capability_from_observation, inferred_energy_role},
+    state_engine::persist_device_timeline,
+    *,
+};
 
 pub(crate) async fn discovered_devices(
     State(s): State<AppState>,
@@ -44,6 +49,7 @@ pub(crate) async fn claim_discovered_device(
     let protocol = discovery.protocol.clone();
     let manufacturer = discovery.manufacturer.clone();
     let model = discovery.model.clone();
+    let energy_role = inferred_energy_role(&discovery.observations);
     let device = Device {
         id: device_id,
         room_id: room.id,
@@ -51,26 +57,8 @@ pub(crate) async fn claim_discovered_device(
         available: true,
         capabilities: discovery
             .observations
-            .into_iter()
-            .map(|observation| {
-                let state_class = observation
-                    .value
-                    .number()
-                    .map(|_| CapabilityStateClass::Measurement);
-                Capability {
-                    id: Uuid::new_v4(),
-                    name: observation
-                        .name
-                        .unwrap_or_else(|| capability_display_name(&observation.kind)),
-                    kind: observation.kind,
-                    writable: observation.writable,
-                    unit: observation.unit,
-                    value: observation.value,
-                    state_class,
-                    options: observation.options,
-                    constraints: None,
-                }
-            })
+            .iter()
+            .map(capability_from_observation)
             .collect(),
         metadata: DeviceMetadata {
             protocol: Some(protocol.clone()),
@@ -79,7 +67,8 @@ pub(crate) async fn claim_discovered_device(
             manufacturer,
             model,
             last_seen: Some(discovery.last_seen),
-            energy_role: (discovery.protocol == "unifi").then_some(EnergyRole::Load),
+            energy_role: energy_role
+                .or_else(|| (discovery.protocol == "unifi").then_some(EnergyRole::Load)),
             helper: None,
         },
     };

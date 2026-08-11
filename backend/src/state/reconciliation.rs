@@ -1,7 +1,9 @@
 use uuid::Uuid;
 
 use crate::{
-    domain::{Capability, CapabilityStateClass, CapabilityValue, Device},
+    domain::{
+        Capability, CapabilityKind, CapabilityStateClass, CapabilityValue, Device, EnergyRole,
+    },
     integrations::{self, ObservedCapability},
 };
 
@@ -27,7 +29,13 @@ pub(crate) fn reconcile_device_observations(
     device: &mut Device,
     observations: &[ObservedCapability],
 ) -> (bool, Vec<(Uuid, Uuid, CapabilityValue)>) {
-    let mut added_capabilities = false;
+    let mut structure_changed = false;
+    if device.metadata.energy_role.is_none()
+        && let Some(role) = inferred_energy_role(observations)
+    {
+        device.metadata.energy_role = Some(role);
+        structure_changed = true;
+    }
     let targets = observations
         .iter()
         .filter_map(|observation| {
@@ -39,31 +47,19 @@ pub(crate) fn reconcile_device_observations(
                         .is_none_or(|name| capability.name == *name)
             });
             let position = position.unwrap_or_else(|| {
-                added_capabilities = true;
-                device.capabilities.push(Capability {
-                    id: Uuid::new_v4(),
-                    name: observation
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| capability_display_name(&observation.kind)),
-                    kind: observation.kind.clone(),
-                    writable: observation.writable,
-                    unit: observation.unit.clone(),
-                    value: observation.value.clone(),
-                    state_class: observation.value.number().map(|_| {
-                        if observation.kind == crate::domain::CapabilityKind::Energy {
-                            CapabilityStateClass::TotalIncreasing
-                        } else {
-                            CapabilityStateClass::Measurement
-                        }
-                    }),
-                    options: observation.options.clone(),
-                    constraints: None,
-                });
+                structure_changed = true;
+                device
+                    .capabilities
+                    .push(capability_from_observation(observation));
                 device.capabilities.len() - 1
             });
             let capability = &mut device.capabilities[position];
             capability.writable = observation.writable;
+            let state_class = state_class_for_observation(observation);
+            if capability.state_class != state_class {
+                capability.state_class = state_class;
+                structure_changed = true;
+            }
             if !observation.options.is_empty() {
                 capability.options = observation.options.clone();
             }
@@ -75,7 +71,46 @@ pub(crate) fn reconcile_device_observations(
             .map(|value| (device.id, capability.id, value))
         })
         .collect();
-    (added_capabilities, targets)
+    (structure_changed, targets)
+}
+
+pub(crate) fn capability_from_observation(observation: &ObservedCapability) -> Capability {
+    Capability {
+        id: Uuid::new_v4(),
+        name: observation
+            .name
+            .clone()
+            .unwrap_or_else(|| capability_display_name(&observation.kind)),
+        kind: observation.kind.clone(),
+        writable: observation.writable,
+        unit: observation.unit.clone(),
+        value: observation.value.clone(),
+        state_class: state_class_for_observation(observation),
+        options: observation.options.clone(),
+        constraints: None,
+    }
+}
+
+fn state_class_for_observation(observation: &ObservedCapability) -> Option<CapabilityStateClass> {
+    observation.value.number().map(|_| {
+        if observation.kind == CapabilityKind::Energy {
+            CapabilityStateClass::TotalIncreasing
+        } else {
+            CapabilityStateClass::Measurement
+        }
+    })
+}
+
+pub(crate) fn inferred_energy_role(observations: &[ObservedCapability]) -> Option<EnergyRole> {
+    observations
+        .iter()
+        .any(|observation| {
+            matches!(
+                observation.kind,
+                CapabilityKind::Power | CapabilityKind::Energy
+            )
+        })
+        .then_some(EnergyRole::Load)
 }
 
 #[cfg(test)]
@@ -149,5 +184,39 @@ mod tests {
             device.capabilities[0].state_class,
             Some(CapabilityStateClass::TotalIncreasing)
         ));
+        assert_eq!(device.metadata.energy_role, Some(EnergyRole::Load));
+
+        device.capabilities[0].state_class = Some(CapabilityStateClass::Measurement);
+        let (changed, _) = reconcile_device_observations(&mut device, &observations);
+        assert!(changed);
+        assert_eq!(
+            device.capabilities[0].state_class,
+            Some(CapabilityStateClass::TotalIncreasing)
+        );
+    }
+
+    #[test]
+    fn power_telemetry_promotes_an_unclassified_device_to_an_energy_load() {
+        let observations = [ObservedCapability {
+            name: None,
+            kind: CapabilityKind::Power,
+            value: CapabilityValue::Number(12.5),
+            unit: Some("W".into()),
+            writable: false,
+            options: Vec::new(),
+        }];
+        assert_eq!(inferred_energy_role(&observations), Some(EnergyRole::Load));
+
+        let mut device = Device {
+            id: Uuid::new_v4(),
+            room_id: Uuid::new_v4(),
+            name: "Socket".into(),
+            available: true,
+            capabilities: Vec::new(),
+            metadata: DeviceMetadata::default(),
+        };
+        let (changed, _) = reconcile_device_observations(&mut device, &observations);
+        assert!(changed);
+        assert_eq!(device.metadata.energy_role, Some(EnergyRole::Load));
     }
 }
