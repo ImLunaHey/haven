@@ -3,6 +3,12 @@ import { integrationLimitations } from "./integrationLimitations";
 import { nativeRecipeSupport } from "./nativeRecipeSupport";
 
 const implementedClaims = {
+  google_translate: {
+    level: "supported",
+    summary:
+      "Opt-in cloud speech supports upstream languages and dialects, bounded opaque audio caching, browser preview, Cast/DLNA playback and typed unattended announcement actions.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   backup: {
     level: "supported",
     summary: "Versioned whole-home export and validated restore are built into Haven.",
