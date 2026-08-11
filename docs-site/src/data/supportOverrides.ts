@@ -582,6 +582,12 @@ const implementedClaims = {
       "Server, library, artwork, sessions, playback control and automation events are verified against the configured local server.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  radio_browser: {
+    level: "supported",
+    summary:
+      "Live popular, search, category, language, country and nearby browsing resolves current web-audio streams and plays them through claimed Cast or DLNA renderers from the Media UI.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   local_calendar: {
     level: "supported",
     summary: "Local calendar events have persisted CRUD APIs and are available to conversation intents.",
