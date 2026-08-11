@@ -15,6 +15,8 @@ it("reveals SNMPv3 security fields and adds capability mappings", async () => {
   expect(screen.getByLabelText("SNMP device 1 username")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Add capability" }));
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ capabilities: expect.arrayContaining([expect.anything(), expect.anything()]) }));
+  await userEvent.click(screen.getByRole("button", { name: "Add target" }));
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ trackers: [expect.objectContaining({ id: "presence-1" })] }));
 });
 
 it("clears incompatible secrets when the security level changes", async () => {

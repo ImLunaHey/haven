@@ -80,6 +80,7 @@ export type { SnmpDeviceSettings } from "../../shared/generated/SnmpDeviceSettin
 export type { SnmpDeviceSettingsInput } from "../../shared/generated/SnmpDeviceSettingsInput";
 export type { SnmpCapabilitySettings } from "../../shared/generated/SnmpCapabilitySettings";
 export type { SnmpCommandSettings } from "../../shared/generated/SnmpCommandSettings";
+export type { SnmpTrackerSettings } from "../../shared/generated/SnmpTrackerSettings";
 export type { SnmpVersion } from "../../shared/generated/SnmpVersion";
 export type { SnmpAuthProtocol } from "../../shared/generated/SnmpAuthProtocol";
 export type { SnmpPrivacyProtocol } from "../../shared/generated/SnmpPrivacyProtocol";

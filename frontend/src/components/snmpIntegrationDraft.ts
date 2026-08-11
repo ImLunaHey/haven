@@ -2,6 +2,7 @@ import type {
   SnmpCapabilitySettings,
   SnmpDeviceSettings,
   SnmpDeviceSettingsInput,
+  SnmpTrackerSettings,
 } from "../types";
 
 export type SnmpDeviceDraft = SnmpDeviceSettingsInput & {
@@ -40,6 +41,7 @@ export function newSnmpDevice(index: number): SnmpDeviceDraft {
     privacy_password_configured: false,
     context_name: "",
     capabilities: [newSnmpCapability()],
+    trackers: [],
   };
 }
 
@@ -56,6 +58,15 @@ export function newSnmpCapability(): SnmpCapabilitySettings {
     false_value: null,
     options: [],
     command: null,
+  };
+}
+
+export function newSnmpTracker(index: number): SnmpTrackerSettings {
+  return {
+    id: `presence-${index}`,
+    name: `Presence target ${index}`,
+    base_oid: "",
+    mac: "",
   };
 }
 
@@ -94,6 +105,7 @@ export function validSnmpDevice(device: SnmpDeviceDraft) {
     && device.host.trim().length > 0
     && device.port > 0
     && credentials
-    && device.capabilities.length > 0
-    && device.capabilities.every((capability) => capability.name.trim() && capability.oid.trim());
+    && (device.capabilities.length > 0 || device.trackers.length > 0)
+    && device.capabilities.every((capability) => capability.name.trim() && capability.oid.trim())
+    && device.trackers.every((tracker) => tracker.id.trim() && tracker.name.trim() && tracker.base_oid.trim() && /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(tracker.mac));
 }

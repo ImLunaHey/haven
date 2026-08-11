@@ -37,7 +37,17 @@ async fn reconcile_discoveries(state: &AppState, config: &SnmpConfig) {
     let addresses = config
         .devices
         .iter()
-        .map(|device| snmp::address(&device.id))
+        .flat_map(|device| {
+            let mut addresses = device
+                .trackers
+                .iter()
+                .map(|tracker| snmp::tracker_address(&device.id, &tracker.id))
+                .collect::<Vec<_>>();
+            if !device.capabilities.is_empty() {
+                addresses.push(snmp::address(&device.id));
+            }
+            addresses
+        })
         .collect::<HashSet<_>>();
     state
         .discoveries
@@ -55,22 +65,55 @@ async fn poll_devices(state: &AppState, config: &SnmpConfig) -> usize {
     for (device, result) in futures::future::join_all(polls).await {
         let address = snmp::address(&device.id);
         match result {
-            Ok(observations) => {
-                ingest_observations_with_metadata(
-                    state,
-                    &address,
-                    &device.name,
-                    "snmp",
-                    None,
-                    Some("SNMP".into()),
-                    Some(version_label(&device).into()),
-                    observations,
-                )
-                .await;
+            Ok(result) => {
+                if !result.observations.is_empty() {
+                    ingest_observations_with_metadata(
+                        state,
+                        &address,
+                        &device.name,
+                        "snmp",
+                        None,
+                        Some("SNMP".into()),
+                        Some(version_label(&device).into()),
+                        result.observations,
+                    )
+                    .await;
+                }
+                for tracker in result.presence {
+                    ingest_observations_with_metadata(
+                        state,
+                        &snmp::tracker_address(&device.id, &tracker.id),
+                        &tracker.name,
+                        "snmp",
+                        None,
+                        Some("SNMP".into()),
+                        Some("MAC-table presence".into()),
+                        vec![crate::integrations::ObservedCapability {
+                            name: Some("Presence".into()),
+                            kind: crate::domain::CapabilityKind::Presence,
+                            value: crate::domain::CapabilityValue::Boolean(tracker.present),
+                            unit: None,
+                            writable: false,
+                            options: vec![],
+                        }],
+                    )
+                    .await;
+                }
             }
             Err(error) => {
                 failures += 1;
-                ingest_availability(state, &address, false, "snmp").await;
+                if !device.capabilities.is_empty() {
+                    ingest_availability(state, &address, false, "snmp").await;
+                }
+                for tracker in &device.trackers {
+                    ingest_availability(
+                        state,
+                        &snmp::tracker_address(&device.id, &tracker.id),
+                        false,
+                        "snmp",
+                    )
+                    .await;
+                }
                 tracing::warn!(device = %device.id, %error, "SNMP device poll failed");
             }
         }

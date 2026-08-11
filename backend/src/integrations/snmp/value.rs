@@ -5,6 +5,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use async_snmp::Value;
 use bytes::Bytes;
+use std::net::Ipv4Addr;
 
 pub(super) fn decode(value: &Value, config: &SnmpCapabilityConfig) -> Result<CapabilityValue> {
     ensure!(
@@ -67,12 +68,42 @@ pub(super) fn encode(value: &CapabilityValue, config: &SnmpCapabilityConfig) -> 
             let parsed = parse_integral::<i32>(&raw).context("SNMP INTEGER command was invalid")?;
             Ok(Value::Integer(parsed))
         }
+        SnmpWriteType::Integer32 => {
+            let parsed =
+                parse_integral::<i32>(&raw).context("SNMP Integer32 command was invalid")?;
+            Ok(Value::Integer(parsed))
+        }
         SnmpWriteType::Unsigned32 => {
             let parsed =
                 parse_integral::<u32>(&raw).context("SNMP Unsigned32 command was invalid")?;
             Ok(Value::UInteger32(parsed))
         }
+        SnmpWriteType::Counter32 => Ok(Value::Counter32(
+            parse_integral::<u32>(&raw).context("SNMP Counter32 command was invalid")?,
+        )),
+        SnmpWriteType::Counter64 => Ok(Value::Counter64(
+            parse_integral::<u64>(&raw).context("SNMP Counter64 command was invalid")?,
+        )),
+        SnmpWriteType::Gauge32 => Ok(Value::Gauge32(
+            parse_integral::<u32>(&raw).context("SNMP Gauge32 command was invalid")?,
+        )),
+        SnmpWriteType::TimeTicks => Ok(Value::TimeTicks(
+            parse_integral::<u32>(&raw).context("SNMP TimeTicks command was invalid")?,
+        )),
+        SnmpWriteType::IpAddress => Ok(Value::IpAddress(
+            raw.parse::<Ipv4Addr>()
+                .context("SNMP IpAddress command was invalid")?
+                .octets(),
+        )),
+        SnmpWriteType::ObjectIdentifier => {
+            let oid = async_snmp::Oid::parse(&raw)
+                .context("SNMP ObjectIdentifier command was invalid")?;
+            oid.validate()
+                .context("SNMP ObjectIdentifier command arcs were invalid")?;
+            Ok(Value::ObjectIdentifier(oid))
+        }
         SnmpWriteType::OctetString => Ok(Value::OctetString(Bytes::from(raw))),
+        SnmpWriteType::Opaque => Ok(Value::Opaque(Bytes::from(raw))),
     }
 }
 
@@ -174,5 +205,50 @@ mod tests {
             encode(&CapabilityValue::Number(20.0), &number).expect("integer SET"),
             Value::Integer(250)
         );
+    }
+
+    #[test]
+    fn encodes_every_rfc1902_set_wire_type() {
+        let cases = [
+            (SnmpWriteType::Integer32, "-2", Value::Integer(-2)),
+            (SnmpWriteType::Unsigned32, "2", Value::UInteger32(2)),
+            (SnmpWriteType::Counter32, "3", Value::Counter32(3)),
+            (SnmpWriteType::Counter64, "4", Value::Counter64(4)),
+            (SnmpWriteType::Gauge32, "5", Value::Gauge32(5)),
+            (SnmpWriteType::TimeTicks, "6", Value::TimeTicks(6)),
+            (
+                SnmpWriteType::IpAddress,
+                "10.0.0.1",
+                Value::IpAddress([10, 0, 0, 1]),
+            ),
+            (
+                SnmpWriteType::ObjectIdentifier,
+                "1.3.6.1.2.1",
+                Value::ObjectIdentifier(async_snmp::oid!(1, 3, 6, 1, 2, 1)),
+            ),
+            (
+                SnmpWriteType::OctetString,
+                "ready",
+                Value::OctetString(Bytes::from_static(b"ready")),
+            ),
+            (
+                SnmpWriteType::Opaque,
+                "ready",
+                Value::Opaque(Bytes::from_static(b"ready")),
+            ),
+        ];
+        for (wire_type, raw, expected) in cases {
+            let mut text = capability(SnmpValueType::Text);
+            text.command = Some(SnmpCommandConfig {
+                oid: None,
+                value_type: wire_type,
+                true_value: None,
+                false_value: None,
+            });
+            assert_eq!(
+                encode(&CapabilityValue::Text(raw.into()), &text).expect("encode wire type"),
+                expected
+            );
+        }
     }
 }

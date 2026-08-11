@@ -1,4 +1,4 @@
-use crate::domain::CapabilityKind;
+use crate::{config::snmp_tracker::validate_trackers, domain::CapabilityKind};
 use anyhow::{Context, Result};
 use async_snmp::Oid;
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,7 @@ pub struct SnmpDeviceConfig {
     pub privacy_password: String,
     pub context_name: String,
     pub capabilities: Vec<SnmpCapabilityConfig>,
+    pub trackers: Vec<super::SnmpTrackerConfig>,
 }
 
 impl Default for SnmpDeviceConfig {
@@ -59,6 +60,7 @@ impl Default for SnmpDeviceConfig {
             privacy_password: String::new(),
             context_name: String::new(),
             capabilities: Vec::new(),
+            trackers: Vec::new(),
         }
     }
 }
@@ -146,8 +148,16 @@ pub struct SnmpCommandConfig {
 #[serde(rename_all = "snake_case")]
 pub enum SnmpWriteType {
     Integer,
+    Integer32,
     Unsigned32,
+    Counter32,
+    Counter64,
+    Gauge32,
+    TimeTicks,
+    IpAddress,
+    ObjectIdentifier,
     OctetString,
+    Opaque,
 }
 
 pub(super) fn validate(config: &SnmpConfig, path: &Path) -> Result<()> {
@@ -186,15 +196,25 @@ fn validate_device(
             && !device.host.chars().any(char::is_whitespace)
             && device.port > 0
             && device.capabilities.len() <= 128
-            && !device.capabilities.is_empty(),
-        "{}: SNMP devices require a unique safe id, name, host, port and 1..128 capabilities",
+            && !(device.capabilities.is_empty() && device.trackers.is_empty()),
+        "{}: SNMP devices require a unique safe id, name, host, port and at least one capability or tracker",
         path.display()
     );
     validate_credentials(device, path)?;
     let mut names = HashSet::new();
     for capability in &device.capabilities {
         validate_capability(capability, &mut names, path)?;
+        anyhow::ensure!(
+            device.version != SnmpVersion::V1
+                || capability
+                    .command
+                    .as_ref()
+                    .is_none_or(|command| { command.value_type != SnmpWriteType::Counter64 }),
+            "{}: SNMPv1 does not support Counter64 SET values",
+            path.display()
+        );
     }
+    validate_trackers(&device.trackers, path)?;
     Ok(())
 }
 

@@ -4,6 +4,7 @@ use crate::{
         SnmpPrivacyProtocol, SnmpValueType, SnmpVersion, SnmpWriteType,
     },
     domain::CapabilityKind,
+    integration_settings_snmp_tracker::{self, SnmpTrackerSettings},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -36,6 +37,7 @@ pub struct SnmpDeviceSettings {
     pub privacy_password_configured: bool,
     pub context_name: String,
     pub capabilities: Vec<SnmpCapabilitySettings>,
+    pub trackers: Vec<SnmpTrackerSettings>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -54,6 +56,7 @@ pub struct SnmpDeviceSettingsInput {
     pub privacy_password: Option<String>,
     pub context_name: String,
     pub capabilities: Vec<SnmpCapabilitySettings>,
+    pub trackers: Vec<SnmpTrackerSettings>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -106,6 +109,11 @@ pub(crate) fn snapshot(config: &SnmpConfig) -> SnmpIntegrationSettings {
                     .capabilities
                     .iter()
                     .map(capability_snapshot)
+                    .collect(),
+                trackers: device
+                    .trackers
+                    .iter()
+                    .map(integration_settings_snmp_tracker::snapshot)
                     .collect(),
             })
             .collect(),
@@ -190,6 +198,11 @@ pub(crate) fn apply(
                     .into_iter()
                     .map(capability_config)
                     .collect(),
+                trackers: device
+                    .trackers
+                    .into_iter()
+                    .map(integration_settings_snmp_tracker::config)
+                    .collect(),
             }
         })
         .collect();
@@ -259,6 +272,7 @@ mod tests {
                 host: "ups.local".into(),
                 community: "private".into(),
                 capabilities: vec![],
+                trackers: vec![],
                 ..SnmpDeviceConfig::default()
             }],
             ..SnmpConfig::default()
@@ -284,6 +298,7 @@ mod tests {
                 privacy_password: None,
                 context_name: String::new(),
                 capabilities: vec![],
+                trackers: vec![],
             }],
         );
         assert_eq!(config.devices[0].community, "private");
@@ -304,6 +319,7 @@ mod tests {
                 privacy_protocol: Some(SnmpPrivacyProtocol::Aes128),
                 privacy_password: "encryption".into(),
                 capabilities: vec![],
+                trackers: vec![],
                 ..SnmpDeviceConfig::default()
             }],
             ..SnmpConfig::default()
@@ -328,6 +344,7 @@ mod tests {
                 privacy_password: None,
                 context_name: "ignored".into(),
                 capabilities: vec![],
+                trackers: vec![],
             }],
         );
 

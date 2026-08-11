@@ -1,4 +1,4 @@
-use super::{auth::authentication, value};
+use super::{auth::authentication, tracker, value};
 use crate::{
     config::{SnmpCapabilityConfig, SnmpDeviceConfig},
     domain::{CapabilityKind, CapabilityValue},
@@ -8,25 +8,32 @@ use anyhow::{Context, Result, ensure};
 use async_snmp::{ClientBuilder, Oid, Retry};
 use std::time::Duration;
 
-pub async fn poll(
-    device: &SnmpDeviceConfig,
-    timeout_seconds: u64,
-) -> Result<Vec<ObservedCapability>> {
+#[derive(Debug)]
+pub struct SnmpPollResult {
+    pub observations: Vec<ObservedCapability>,
+    pub presence: Vec<tracker::SnmpPresenceObservation>,
+}
+
+pub async fn poll(device: &SnmpDeviceConfig, timeout_seconds: u64) -> Result<SnmpPollResult> {
     let oids = device
         .capabilities
         .iter()
         .map(|capability| parse_oid(&capability.oid))
         .collect::<Result<Vec<_>>>()?;
     let client = client(device, timeout_seconds).await?;
-    let varbinds = client
-        .get_many(&oids)
-        .await
-        .with_context(|| format!("SNMP GET failed for {}", device.id))?;
+    let varbinds = if oids.is_empty() {
+        Vec::new()
+    } else {
+        client
+            .get_many(&oids)
+            .await
+            .with_context(|| format!("SNMP GET failed for {}", device.id))?
+    };
     ensure!(
         varbinds.len() == device.capabilities.len(),
         "SNMP response did not contain every requested value"
     );
-    device
+    let observations = device
         .capabilities
         .iter()
         .zip(varbinds)
@@ -41,7 +48,18 @@ pub async fn poll(
                 options: capability.options.clone(),
             })
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    let presence = futures::future::try_join_all(
+        device
+            .trackers
+            .iter()
+            .map(|target| tracker::poll(&client, target)),
+    )
+    .await?;
+    Ok(SnmpPollResult {
+        observations,
+        presence,
+    })
 }
 
 pub async fn command(
@@ -83,6 +101,7 @@ async fn client(device: &SnmpDeviceConfig, timeout_seconds: u64) -> Result<async
         .timeout(Duration::from_secs(timeout_seconds))
         .retry(Retry::none())
         .max_oids_per_request(128)
+        .max_walk_results(4_096)
         .connect()
         .await
         .with_context(|| format!("could not connect to SNMP device {}", device.id))
@@ -97,7 +116,9 @@ fn parse_oid(value: &str) -> Result<Oid> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{SnmpCommandConfig, SnmpValueType, SnmpVersion, SnmpWriteType};
+    use crate::config::{
+        SnmpCommandConfig, SnmpTrackerConfig, SnmpValueType, SnmpVersion, SnmpWriteType,
+    };
     use async_snmp::{
         Value,
         agent::Agent,
@@ -111,6 +132,8 @@ mod tests {
     use std::sync::{Arc, RwLock};
 
     const SWITCH_OID: [u32; 9] = [1, 3, 6, 1, 4, 1, 55555, 1, 0];
+    const TRACKER_OID: [u32; 9] = [1, 3, 6, 1, 4, 1, 55555, 2, 1];
+    const TRACKER_MAC: [u8; 6] = [0x00, 0x11, 0x22, 0xaa, 0xbb, 0xcc];
 
     struct SwitchHandler(RwLock<i32>);
 
@@ -123,6 +146,8 @@ mod tests {
             Box::pin(async move {
                 Ok(if oid.as_ref() == SWITCH_OID {
                     GetResult::Value(Value::Integer(*self.0.read().expect("read switch")))
+                } else if oid.as_ref() == TRACKER_OID {
+                    GetResult::Value(Value::OctetString(TRACKER_MAC.to_vec().into()))
                 } else {
                     GetResult::NoSuchObject
                 })
@@ -136,10 +161,16 @@ mod tests {
         ) -> BoxFuture<'a, HandlerResult<GetNextResult>> {
             Box::pin(async move {
                 let switch = Oid::from(SWITCH_OID.as_slice());
+                let tracker = Oid::from(TRACKER_OID.as_slice());
                 Ok(if oid < &switch {
                     GetNextResult::Value(VarBind::new(
                         switch,
                         Value::Integer(*self.0.read().expect("read switch")),
+                    ))
+                } else if oid < &tracker {
+                    GetNextResult::Value(VarBind::new(
+                        tracker,
+                        Value::OctetString(TRACKER_MAC.to_vec().into()),
                     ))
                 } else {
                     GetNextResult::EndOfMibView
@@ -207,6 +238,12 @@ mod tests {
                     false_value: Some("2".into()),
                 }),
             }],
+            trackers: vec![SnmpTrackerConfig {
+                id: "phone".into(),
+                name: "Phone".into(),
+                base_oid: "1.3.6.1.4.1.55555.2".into(),
+                mac: "00:11:22:aa:bb:cc".into(),
+            }],
             ..SnmpDeviceConfig::default()
         }
     }
@@ -231,7 +268,12 @@ mod tests {
         let device = test_device(port);
 
         let initial = poll(&device, 2).await.expect("poll local agent");
-        assert_eq!(initial[0].value, CapabilityValue::Boolean(false));
+        assert_eq!(
+            initial.observations[0].value,
+            CapabilityValue::Boolean(false)
+        );
+        assert_eq!(initial.presence[0].name, "Phone");
+        assert!(initial.presence[0].present);
         command(
             &device,
             "Switch",
@@ -242,7 +284,10 @@ mod tests {
         .await
         .expect("SET local agent");
         let updated = poll(&device, 2).await.expect("poll updated agent");
-        assert_eq!(updated[0].value, CapabilityValue::Boolean(true));
+        assert_eq!(
+            updated.observations[0].value,
+            CapabilityValue::Boolean(true)
+        );
         task.abort();
     }
 }

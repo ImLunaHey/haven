@@ -2,6 +2,7 @@
 import type { SnmpAuthProtocol } from "./SnmpAuthProtocol";
 import type { SnmpCapabilitySettings } from "./SnmpCapabilitySettings";
 import type { SnmpPrivacyProtocol } from "./SnmpPrivacyProtocol";
+import type { SnmpTrackerSettings } from "./SnmpTrackerSettings";
 import type { SnmpVersion } from "./SnmpVersion";
 
-export type SnmpDeviceSettings = { id: string, name: string, host: string, port: number, version: SnmpVersion, community_configured: boolean, username: string, auth_protocol: SnmpAuthProtocol | null, auth_password_configured: boolean, privacy_protocol: SnmpPrivacyProtocol | null, privacy_password_configured: boolean, context_name: string, capabilities: Array<SnmpCapabilitySettings>, };
+export type SnmpDeviceSettings = { id: string, name: string, host: string, port: number, version: SnmpVersion, community_configured: boolean, username: string, auth_protocol: SnmpAuthProtocol | null, auth_password_configured: boolean, privacy_protocol: SnmpPrivacyProtocol | null, privacy_password_configured: boolean, context_name: string, capabilities: Array<SnmpCapabilitySettings>, trackers: Array<SnmpTrackerSettings>, };
