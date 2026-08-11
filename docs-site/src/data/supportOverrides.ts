@@ -836,7 +836,7 @@ const implementedClaims = {
   hue: {
     level: "partial",
     summary:
-      "Native v2 bridge registration, physical-device discovery, room/group lights, scenes, sensors, SSE state and typed light commands are implemented; entertainment streaming, automatic bridge discovery and physical certification remain.",
+      "Native mDNS bridge discovery, v2 link-button registration, physical-device discovery, room/group lights, scenes, sensors, SSE state and typed light commands are implemented; entertainment streaming and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   wiz: {
