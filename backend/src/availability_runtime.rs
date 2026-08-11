@@ -125,12 +125,16 @@ pub(crate) fn requires_fresh_telemetry(device: &crate::domain::Device) -> bool {
     if device.metadata.integration.as_deref() == Some("virtual") {
         return false;
     }
-    let sleepy_matter = device.metadata.protocol.as_deref() == Some("matter")
-        && device
-            .capabilities
-            .iter()
-            .any(|capability| capability.kind == crate::domain::CapabilityKind::Battery);
-    !sleepy_matter
+    let passive_matter = device.metadata.protocol.as_deref() == Some("matter")
+        && device.capabilities.iter().any(|capability| {
+            matches!(
+                capability.kind,
+                crate::domain::CapabilityKind::Battery
+                    | crate::domain::CapabilityKind::ButtonEvent
+                    | crate::domain::CapabilityKind::DimmerEvent
+            )
+        });
+    !passive_matter
 }
 
 fn stale_presence_capability(device: &crate::domain::Device) -> Option<Uuid> {
@@ -196,6 +200,22 @@ mod tests {
         device.metadata.last_seen = Some(Utc::now() - Duration::hours(1));
 
         assert!(!requires_fresh_telemetry(&device));
+    }
+
+    #[test]
+    fn event_only_matter_controllers_can_sleep_before_battery_is_reported() {
+        for kind in [
+            crate::domain::CapabilityKind::ButtonEvent,
+            crate::domain::CapabilityKind::DimmerEvent,
+        ] {
+            let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+            device.metadata.integration = Some("matter".into());
+            device.metadata.protocol = Some("matter".into());
+            device.capabilities[0].kind = kind;
+            device.metadata.last_seen = Some(Utc::now() - Duration::hours(1));
+
+            assert!(!requires_fresh_telemetry(&device));
+        }
     }
 
     #[test]
