@@ -25,6 +25,10 @@ pub(crate) fn routes() -> Router<AppState> {
             get(matter_commissioning_status).post(commission_matter_device),
         )
         .route(
+            "/api/integrations/matter/discovery",
+            get(discover_matter_devices),
+        )
+        .route(
             "/api/integrations/homekit",
             get(homekit_status).post(discover_homekit),
         )

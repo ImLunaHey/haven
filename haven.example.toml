@@ -547,6 +547,7 @@ ota_storage = "data/zigbee-ota"
 
 [matter]
 enabled = false
+discovery_seconds = 5 # bounded local mDNS scan when the pairing panel is opened
 fabric_storage = "data/matter/controller-state.bin"
 # Production commissioning verifies the device attestation certificate and
 # certification declaration against these DER trust stores.

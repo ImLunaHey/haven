@@ -19,10 +19,11 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Bluetooth { enabled, adapter, active_scan } => {
             apply_bluetooth(&mut config.bluetooth, enabled, adapter, active_scan);
         }
-        UpdateIntegrationSettingsInput::Matter { enabled, allow_test_roots, paa_roots, cd_roots, thread_dataset_hex, wifi_ssid, wifi_password } => {
+        UpdateIntegrationSettingsInput::Matter { enabled, discovery_seconds, allow_test_roots, paa_roots, cd_roots, thread_dataset_hex, wifi_ssid, wifi_password } => {
             integration_settings_matter::apply(
                 &mut config.matter,
                 enabled,
+                discovery_seconds,
                 allow_test_roots,
                 integration_settings_matter::MatterSecrets {
                     paa_roots,

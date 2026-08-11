@@ -1,4 +1,4 @@
-use crate::matter::{MatterCommissionInput, MatterCommissioningStatus};
+use crate::matter::{MatterCommissionInput, MatterCommissionableNode, MatterCommissioningStatus};
 use crate::*;
 
 pub(crate) async fn integration_controllers(
@@ -239,22 +239,38 @@ pub(crate) async fn commission_matter_device(
     State(state): State<AppState>,
     Json(input): Json<MatterCommissionInput>,
 ) -> Result<Json<MatterCommissioningStatus>, (StatusCode, String)> {
-    let status = state.matter.commission(input).await.map_err(|error| {
-        let code = match error {
-            matter::MatterServiceError::InvalidInput
-            | matter::MatterServiceError::ThreadCredentialsMissing
-            | matter::MatterServiceError::WifiCredentialsMissing => {
-                StatusCode::UNPROCESSABLE_ENTITY
-            }
-            matter::MatterServiceError::ControllerUnavailable => StatusCode::SERVICE_UNAVAILABLE,
-            matter::MatterServiceError::Commissioning(_)
-            | matter::MatterServiceError::Command(_)
-            | matter::MatterServiceError::UnsupportedCommand => StatusCode::BAD_GATEWAY,
-        };
-        (code, error.to_string())
-    })?;
+    let status = state
+        .matter
+        .commission(input)
+        .await
+        .map_err(matter_api_error)?;
     let _ = state.tx.send(RealtimeEvent::MatterChanged);
     Ok(Json(status))
+}
+
+pub(crate) async fn discover_matter_devices(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<MatterCommissionableNode>>, (StatusCode, String)> {
+    state
+        .matter
+        .discover()
+        .await
+        .map(Json)
+        .map_err(matter_api_error)
+}
+
+fn matter_api_error(error: matter::MatterServiceError) -> (StatusCode, String) {
+    let code = match error {
+        matter::MatterServiceError::InvalidInput
+        | matter::MatterServiceError::ThreadCredentialsMissing
+        | matter::MatterServiceError::WifiCredentialsMissing => StatusCode::UNPROCESSABLE_ENTITY,
+        matter::MatterServiceError::ControllerUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+        matter::MatterServiceError::Commissioning(_)
+        | matter::MatterServiceError::Discovery(_)
+        | matter::MatterServiceError::Command(_)
+        | matter::MatterServiceError::UnsupportedCommand => StatusCode::BAD_GATEWAY,
+    };
+    (code, error.to_string())
 }
 
 pub(crate) async fn zigbee_commissioning_status(

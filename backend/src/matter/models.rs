@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -51,4 +52,20 @@ pub struct MatterCommissionInput {
     pub setup_code: String,
     pub label: String,
     pub transport: MatterCommissionTransport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct MatterCommissionableNode {
+    pub id: String,
+    pub name: String,
+    pub discriminator: u16,
+    pub vendor_id: Option<u16>,
+    pub product_id: Option<u16>,
+    pub device_type: Option<u32>,
+    pub commissioning_mode: u8,
+    pub addresses: Vec<String>,
+    pub port: u16,
+    pub discovered_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
 }

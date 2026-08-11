@@ -6,6 +6,8 @@ use ts_rs::TS;
 #[ts(export)]
 pub struct MatterIntegrationSettings {
     pub enabled: bool,
+    #[ts(type = "number")]
+    pub discovery_seconds: u64,
     pub production_attestation: bool,
     pub allow_test_roots: bool,
     pub paa_roots: String,
@@ -27,6 +29,7 @@ pub(crate) struct MatterSecrets {
 pub(crate) fn snapshot(config: &MatterConfig) -> MatterIntegrationSettings {
     MatterIntegrationSettings {
         enabled: config.enabled,
+        discovery_seconds: config.discovery_seconds,
         production_attestation: !config.allow_test_roots
             && !config.paa_roots.trim().is_empty()
             && !config.cd_roots.trim().is_empty(),
@@ -43,10 +46,12 @@ pub(crate) fn snapshot(config: &MatterConfig) -> MatterIntegrationSettings {
 pub(crate) fn apply(
     config: &mut MatterConfig,
     enabled: bool,
+    discovery_seconds: u64,
     allow_test_roots: bool,
     secrets: MatterSecrets,
 ) {
     config.enabled = enabled;
+    config.discovery_seconds = discovery_seconds;
     config.allow_test_roots = allow_test_roots;
     if let Some(value) = secrets.paa_roots {
         config.paa_roots = value.trim().to_owned();
@@ -82,6 +87,7 @@ mod tests {
         apply(
             &mut config,
             true,
+            7,
             false,
             MatterSecrets {
                 paa_roots: None,
@@ -92,6 +98,7 @@ mod tests {
             },
         );
         assert_eq!(config.paa_roots, "paa");
+        assert_eq!(config.discovery_seconds, 7);
         assert_eq!(config.thread_dataset_hex, "aabb");
         assert_eq!(config.wifi_password, "secret");
     }

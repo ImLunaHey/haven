@@ -47,6 +47,8 @@ pub enum MatterServiceError {
     WifiCredentialsMissing,
     #[error("Matter commissioning failed: {0}")]
     Commissioning(String),
+    #[error("Matter discovery failed: {0}")]
+    Discovery(String),
     #[error("this Matter capability cannot be controlled")]
     UnsupportedCommand,
     #[error("Matter command failed: {0}")]
@@ -153,6 +155,7 @@ pub(crate) use models::*;
 mod subscription;
 use commands::command_key;
 mod commissioning;
+mod discovery;
 
 pub async fn supervise(service: MatterService, config: Arc<ArcSwap<crate::config::Config>>) {
     let mut applied: Option<MatterConfig> = None;

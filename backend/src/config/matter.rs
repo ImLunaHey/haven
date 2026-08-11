@@ -6,6 +6,7 @@ use std::path::Path;
 #[serde(default)]
 pub struct MatterConfig {
     pub enabled: bool,
+    pub discovery_seconds: u64,
     pub fabric_storage: String,
     pub paa_roots: String,
     pub cd_roots: String,
@@ -22,6 +23,7 @@ impl Default for MatterConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            discovery_seconds: 5,
             fabric_storage: "data/matter/controller-state.bin".into(),
             paa_roots: String::new(),
             cd_roots: String::new(),
@@ -37,6 +39,11 @@ impl Default for MatterConfig {
 }
 
 pub(super) fn validate(config: &MatterConfig, path: &Path) -> Result<()> {
+    anyhow::ensure!(
+        (1..=30).contains(&config.discovery_seconds),
+        "{}: matter.discovery_seconds must be between 1 and 30",
+        path.display()
+    );
     anyhow::ensure!(
         !config.fabric_storage.trim().is_empty(),
         "{}: matter.fabric_storage cannot be empty",
@@ -92,5 +99,20 @@ mod tests {
         )
         .expect("valid development config");
         assert!(development.validate(Path::new("test.toml")).is_ok());
+    }
+
+    #[test]
+    fn discovery_window_is_bounded() {
+        let too_short = MatterConfig {
+            discovery_seconds: 0,
+            ..MatterConfig::default()
+        };
+        let too_long = MatterConfig {
+            discovery_seconds: 31,
+            ..MatterConfig::default()
+        };
+        assert!(validate(&too_short, Path::new("test.toml")).is_err());
+        assert!(validate(&too_long, Path::new("test.toml")).is_err());
+        assert!(validate(&MatterConfig::default(), Path::new("test.toml")).is_ok());
     }
 }

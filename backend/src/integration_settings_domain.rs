@@ -304,6 +304,8 @@ pub enum UpdateIntegrationSettingsInput {
     },
     Matter {
         enabled: bool,
+        #[ts(type = "number")]
+        discovery_seconds: u64,
         allow_test_roots: bool,
         paa_roots: Option<String>,
         cd_roots: Option<String>,
