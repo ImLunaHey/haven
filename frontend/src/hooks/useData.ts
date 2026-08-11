@@ -116,6 +116,8 @@ export default function useAppData(enabled = true) {
         }
         if (e.type === "weather_changed")
           void queryClient.invalidateQueries({ queryKey: queryKeys.weatherRoot });
+        if (e.type === "sun_changed")
+          void queryClient.invalidateQueries({ queryKey: queryKeys.sun });
         if (e.type === "zigbee_changed") {
           void queryClient.invalidateQueries({ queryKey: queryKeys.zigbeeCommissioning });
           void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });

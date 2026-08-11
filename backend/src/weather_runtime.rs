@@ -92,7 +92,7 @@ pub(crate) async fn moon_adapter(state: AppState) {
 }
 
 async fn disable_moon(state: &AppState, config_changed: bool) {
-    *state.moon_status.write().await = "disabled".into();
+    state.astronomy.write().await.moon_status = "disabled".into();
     if config_changed {
         state
             .discoveries
@@ -125,5 +125,5 @@ async fn publish_moon_phase(state: &AppState) {
         }],
     )
     .await;
-    *state.moon_status.write().await = "connected".into();
+    state.astronomy.write().await.moon_status = "connected".into();
 }

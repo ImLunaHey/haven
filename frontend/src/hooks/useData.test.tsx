@@ -99,3 +99,21 @@ it("invalidates weather when a fresh forecast arrives", () => {
 
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.weatherRoot });
 });
+
+it("invalidates solar data when the local ephemeris advances", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(
+    <QueryClientProvider client={client}>
+      <DataStatus />
+    </QueryClientProvider>,
+  );
+
+  act(() => {
+    FakeWebSocket.instances[0].onmessage?.(
+      new MessageEvent("message", { data: JSON.stringify({ type: "sun_changed" }) }),
+    );
+  });
+
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.sun });
+});

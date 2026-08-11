@@ -29,6 +29,7 @@ import type {
   TodoInput,
   ConversationResponse,
   WeatherForecast,
+  SunOverview,
   EnergyOverview,
   NetworkOverview,
   DeviceDetail,
@@ -282,6 +283,7 @@ export const api = {
   conversation: (text: string) =>
     request<ConversationResponse>("/api/conversation", { method: "POST", body: JSON.stringify({ text }) }),
   weather: (hours = 48) => request<WeatherForecast>(`/api/weather?hours=${hours}`),
+  sun: () => request<SunOverview | null>("/api/sun"),
   scenes: () => request<Scene[]>("/api/scenes"),
   automations: () => request<Automation[]>("/api/automations"),
   schedules: () => request<ScheduledRoutine[]>("/api/schedules"),

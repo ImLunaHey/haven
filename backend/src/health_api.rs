@@ -15,6 +15,10 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
     let matter = state.matter.status().await;
     let homekit = state.homekit.status().await;
     let zwave = state.zwave.status().await;
+    let (moon_status, sun_status) = {
+        let astronomy = state.astronomy.read().await;
+        (astronomy.moon_status.clone(), astronomy.sun_status.clone())
+    };
     Json(serde_json::json!({
         "status": "ok",
         "database": if state.pool.is_some() { "connected" } else { "degraded" },
@@ -35,7 +39,8 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "lifx": state.lifx_status.read().await.clone(),
             "upnp": state.upnp_status.read().await.clone(),
             "nut": state.nut_status.read().await.clone(),
-            "moon": state.moon_status.read().await.clone(),
+            "moon": moon_status,
+            "sun": sun_status,
             "uptime": local_status_for(local_config.enabled && local_config.uptime, &local_status),
             "local_ip": local_status_for(local_config.enabled && local_config.local_ip, &local_status),
             "cpuspeed": local_status_for(local_config.enabled && local_config.cpu_speed, &local_status),

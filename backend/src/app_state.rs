@@ -1,5 +1,5 @@
 use crate::{
-    automation_transition_runtime::StateTransition,
+    SunOverview, automation_transition_runtime::StateTransition,
     automation_trigger_policy::AutomationTriggerMemory, bootstrap::Bootstrap, config, domain::*,
     energy::PoeEnergyLoad, history::HistoryPoint, homekit, integrations, matter,
     state_engine::ControllerCommand, storage, zigbee, zwave,
@@ -76,7 +76,7 @@ pub(crate) struct AppState {
     pub(crate) upnp_status: Arc<RwLock<String>>,
     pub(crate) upnp_devices: Arc<RwLock<HashMap<String, integrations::upnp::UpnpDevice>>>,
     pub(crate) nut_status: Arc<RwLock<String>>,
-    pub(crate) moon_status: Arc<RwLock<String>>,
+    pub(crate) astronomy: Arc<RwLock<AstronomyState>>,
     pub(crate) protect_management_access: Arc<RwLock<ProtectManagementAccess>>,
     pub(crate) jellyfin_status: Arc<RwLock<String>>,
     pub(crate) weather_status: Arc<RwLock<String>>,
@@ -157,7 +157,7 @@ impl AppState {
             upnp_status: status(),
             upnp_devices: Arc::new(RwLock::new(HashMap::new())),
             nut_status: status(),
-            moon_status: status(),
+            astronomy: Arc::new(RwLock::new(AstronomyState::default())),
             protect_management_access: Arc::new(RwLock::new(ProtectManagementAccess::Unknown)),
             jellyfin_status: status(),
             weather_status: status(),
@@ -188,6 +188,22 @@ impl AppState {
             homekit: services.homekit,
             zwave: services.zwave,
             esphome: integrations::esphome::EspHomeService::default(),
+        }
+    }
+}
+
+pub(crate) struct AstronomyState {
+    pub(crate) moon_status: String,
+    pub(crate) sun_status: String,
+    pub(crate) sun_overview: Option<SunOverview>,
+}
+
+impl Default for AstronomyState {
+    fn default() -> Self {
+        Self {
+            moon_status: "disabled".into(),
+            sun_status: "unconfigured".into(),
+            sun_overview: None,
         }
     }
 }

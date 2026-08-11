@@ -41,6 +41,7 @@ export const queryKeys = {
   todos: ["todos"] as const,
   weatherRoot: ["weather"] as const,
   weather: (hours: number) => ["weather", hours] as const,
+  sun: ["sun"] as const,
   automationRuns: (automationId: string) =>
     ["automations", automationId, "runs"] as const,
   history: (capabilityId?: string, range = "24h") =>

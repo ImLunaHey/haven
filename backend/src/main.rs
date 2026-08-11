@@ -86,6 +86,9 @@ mod state;
 mod state_engine;
 mod storage;
 mod structure_api;
+mod sun_api;
+mod sun_models;
+mod sun_runtime;
 mod system_monitor_runtime;
 mod tasmota_runtime;
 mod unifi_client;
@@ -137,6 +140,7 @@ use std::{
     sync::{Arc, atomic::Ordering},
 };
 use structure_api::valid_structure_name;
+pub(crate) use sun_models::*;
 use tokio::sync::{Mutex, broadcast, mpsc};
 use uuid::Uuid;
 

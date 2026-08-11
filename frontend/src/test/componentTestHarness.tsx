@@ -66,6 +66,7 @@ vi.mock("../api", () => ({
     deleteTodo: vi.fn(),
     conversation: vi.fn(),
     weather: vi.fn(),
+    sun: vi.fn(),
     scenes: vi.fn(),
     automations: vi.fn(),
     automationPacks: vi.fn(),
@@ -599,6 +600,7 @@ beforeEach(() => {
     unit: "°C",
     points: [{ timestamp: new Date().toISOString(), condition: "partly_cloudy", temperature: 15.2, temperature_low: 12.8, precipitation_probability: 20, wind_speed: 9, wind_bearing: 215 }],
   });
+  vi.mocked(api.sun).mockResolvedValue(null);
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);
   vi.mocked(api.automations).mockResolvedValue(data.automations);
   vi.mocked(api.automationPacks).mockResolvedValue([]);
