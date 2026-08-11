@@ -2191,6 +2191,8 @@ header p {
   color: #4cad81;
 }
 .ranges {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(42px, 1fr));
   background: #f2f4f8;
   border-radius: 11px;
   padding: 3px;
@@ -2199,7 +2201,8 @@ header p {
 .ranges button {
   border: 0;
   background: none;
-  padding: 7px 14px;
+  min-width: 0;
+  padding: 7px 10px;
   font-size: 11px;
   color: #617087;
   border-radius: 8px;
@@ -2709,7 +2712,7 @@ html[data-theme="dark"] .setting-action {
   }
   .ranges {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     width: 100%;
   }
   .ranges button {
