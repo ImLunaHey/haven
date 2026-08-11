@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc, sync::atomic::Ordering};
 
-use matter_controller::{AttributePath, MatterController, ReadPath, SubscriptionEvent, Value};
+use matter_controller::{AttributePath, MatterController, ReadPath, Value};
 use tokio::sync::{RwLock, mpsc};
 use tokio::time::{Duration, timeout};
 
@@ -68,7 +68,7 @@ async fn monitor_node(
             tracing::warn!(node = %address, "timed out reading initial Matter attributes");
         }
     }
-    let mut subscription = match timeout(
+    let subscription = match timeout(
         Duration::from_secs(30),
         node.subscribe(&[ReadPath::all()], &[], 1, 60),
     )
@@ -90,55 +90,23 @@ async fn monitor_node(
             return;
         }
     };
-    while generation.load(Ordering::SeqCst) == expected_generation {
-        match subscription.next().await {
-            Some(SubscriptionEvent::Report(report)) => {
-                publish_reports(
-                    &sender,
-                    &command_paths,
-                    &address,
-                    &info,
-                    &mut identity,
-                    vec![(report.path, report.value)],
-                )
-                .await;
-            }
-            Some(SubscriptionEvent::Lagged { dropped }) => {
-                tracing::warn!(node = %address, dropped, "Matter reports were dropped; refreshing state");
-                if let Ok(Ok(report)) =
-                    timeout(Duration::from_secs(30), node.read(&[ReadPath::all()])).await
-                {
-                    publish_reports(
-                        &sender,
-                        &command_paths,
-                        &address,
-                        &info,
-                        &mut identity,
-                        report,
-                    )
-                    .await;
-                }
-            }
-            Some(SubscriptionEvent::Resubscribing { cause }) => {
-                tracing::info!(node = %address, %cause, "Matter subscription is reconnecting");
-                send_availability(&sender, &address, false);
-            }
-            Some(SubscriptionEvent::Established { subscription_id }) => {
-                tracing::info!(
-                    node = %address,
-                    subscription_id,
-                    "Matter attribute subscription established"
-                );
-            }
-            Some(_) => {}
-            None => break,
-        }
-    }
-    send_availability(&sender, &address, false);
-    let _ = subscription.cancel().await;
+    super::subscription::run(
+        subscription,
+        super::subscription::Context {
+            node: &node,
+            sender: &sender,
+            command_paths: &command_paths,
+            address: &address,
+            info: &info,
+            identity: &mut identity,
+            generation: &generation,
+            expected_generation,
+        },
+    )
+    .await;
 }
 
-async fn publish_reports(
+pub(super) async fn publish_reports(
     sender: &mpsc::UnboundedSender<RuntimeEvent>,
     command_paths: &RwLock<std::collections::HashMap<String, AttributePath>>,
     address: &str,
@@ -188,7 +156,11 @@ async fn publish_reports(
     }));
 }
 
-fn send_availability(sender: &mpsc::UnboundedSender<RuntimeEvent>, address: &str, available: bool) {
+pub(super) fn send_availability(
+    sender: &mpsc::UnboundedSender<RuntimeEvent>,
+    address: &str,
+    available: bool,
+) {
     let _ = sender.send(RuntimeEvent::Availability {
         address: address.into(),
         available,

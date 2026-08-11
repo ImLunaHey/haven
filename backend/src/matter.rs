@@ -152,6 +152,7 @@ mod monitor;
 pub(crate) use monitor::RuntimeEvent as MatterRuntimeEvent;
 mod commands;
 mod metadata;
+mod subscription;
 use commands::command_key;
 mod commissioning;
 
