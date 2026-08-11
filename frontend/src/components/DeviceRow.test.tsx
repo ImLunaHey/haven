@@ -84,3 +84,21 @@ it("prioritises a clear leak state over a sensor battery reading", () => {
   expect(screen.getByText("Clear")).toBeInTheDocument();
   expect(screen.queryByText("82.0%")).not.toBeInTheDocument();
 });
+
+it("prioritises illuminance over battery for a light sensor", () => {
+  const sensor: Device = {
+    ...device,
+    id: "light-sensor",
+    name: "Office Light Sensor",
+    capabilities: [
+      { ...capability, id: "battery", name: "Battery", kind: "battery", value: 85, unit: "%", writable: false },
+      { ...capability, id: "illuminance", name: "Illuminance", kind: "illuminance", value: 1, unit: "lx", writable: false },
+      { ...capability, id: "occupancy", name: "Occupancy", kind: "occupancy", value: true, writable: false },
+    ],
+  };
+
+  wrap(<DeviceRow device={sensor} />);
+
+  expect(screen.getByText("1lx")).toBeInTheDocument();
+  expect(screen.queryByText("85%")).not.toBeInTheDocument();
+});

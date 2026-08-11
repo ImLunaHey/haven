@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Droplets } from "lucide-react";
+import { Droplets, Sun } from "lucide-react";
 import type { Automation, Device, Scene } from "./types";
 import {
   formatCapabilityValue,
@@ -66,6 +66,16 @@ describe("device presentation", () => {
         { ...device.capabilities[0], id: "leak", kind: "moisture_detected", name: "Water leak", writable: false, value: false },
       ],
     })).toBe(Droplets);
+  });
+
+  it("presents a battery-powered illuminance sensor by its purpose", () => {
+    expect(deviceIcon({
+      ...device,
+      capabilities: [
+        { ...device.capabilities[1], id: "battery", kind: "battery", name: "Battery", unit: "%", value: 85 },
+        { ...device.capabilities[1], id: "illuminance", kind: "illuminance", name: "Illuminance", unit: "lx", value: 1 },
+      ],
+    })).toBe(Sun);
   });
 
   it("finds automations and scenes that use the device", () => {

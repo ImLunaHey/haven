@@ -24,6 +24,7 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
     "temperature",
     "humidity",
     "pm25",
+    "illuminance",
     "battery",
   ].map((kind) => device.capabilities.find((capability) => capability.kind === kind))
     .find(Boolean)

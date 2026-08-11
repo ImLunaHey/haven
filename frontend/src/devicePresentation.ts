@@ -12,6 +12,7 @@ import {
   Printer,
   Radio,
   ShieldAlert,
+  Sun,
   Thermometer,
   Tv,
   Wind,
@@ -110,6 +111,7 @@ export function deviceIcon(device: Device): LucideIcon {
   if (kinds.has("media") || kinds.has("media_state")) return Tv;
   if (["air_quality", "aqi", "carbon_dioxide", "pm1", "pm25", "pm10"].some((kind) => kinds.has(kind as Capability["kind"]))) return Wind;
   if (kinds.has("temperature") || kinds.has("target_temperature")) return Thermometer;
+  if (kinds.has("illuminance")) return Sun;
   if (kinds.has("humidity") || kinds.has("moisture") || kinds.has("moisture_detected")) return Droplets;
   if (kinds.has("smoke") || kinds.has("carbon_monoxide") || kinds.has("gas_detected") || kinds.has("safety")) return ShieldAlert;
   if (kinds.has("battery")) return Battery;
