@@ -2,7 +2,7 @@ use crate::{
     integrations::onvif,
     onvif_models::{
         OnvifCameraDetails, OnvifImagingInfo, OnvifImagingRange, OnvifInfraredMode,
-        OnvifMediaProfileInfo, OnvifPtzPresetInfo,
+        OnvifMediaProfileInfo, OnvifMediaServiceVersion, OnvifPtzPresetInfo,
     },
     onvif_state::OnvifRuntimeCamera,
 };
@@ -14,6 +14,10 @@ pub(crate) fn details(
 ) -> OnvifCameraDetails {
     OnvifCameraDetails {
         camera_id,
+        media_service_version: match camera.media_version {
+            onvif::MediaVersion::One => OnvifMediaServiceVersion::Media1,
+            onvif::MediaVersion::Two => OnvifMediaServiceVersion::Media2,
+        },
         manufacturer: camera.information.manufacturer.clone(),
         model: camera.information.model.clone(),
         firmware_version: camera.information.firmware_version.clone(),
@@ -136,6 +140,7 @@ mod tests {
             client: ServiceClient::new(&endpoint, None, true, 2).expect("client"),
             information: onvif::DeviceInformation::default(),
             endpoints: ServiceEndpoints::default(),
+            media_version: onvif::MediaVersion::One,
             profile: MediaProfile::default(),
             profiles: vec![],
             presets: vec![],
@@ -191,8 +196,14 @@ mod tests {
             },
         });
         camera.wiper_active = Some(false);
+        camera.media_version = onvif::MediaVersion::Two;
 
-        let info = imaging_info(&camera).expect("imaging details");
+        let presented = details("onvif:front".into(), &camera, true);
+        assert_eq!(
+            presented.media_service_version,
+            OnvifMediaServiceVersion::Media2
+        );
+        let info = presented.imaging.expect("imaging details");
         assert_eq!(
             info.brightness,
             Some(OnvifImagingRange {

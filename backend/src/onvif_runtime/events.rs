@@ -144,6 +144,7 @@ mod tests {
             client: ServiceClient::new(&endpoint, None, true, 2).expect("client"),
             information: crate::integrations::onvif::DeviceInformation::default(),
             endpoints: ServiceEndpoints::default(),
+            media_version: crate::integrations::onvif::MediaVersion::One,
             profile: MediaProfile::default(),
             profiles: vec![],
             presets: vec![],

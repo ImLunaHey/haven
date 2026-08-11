@@ -3,6 +3,7 @@ mod capabilities;
 mod controls;
 mod discovery;
 mod events;
+mod media;
 
 pub(crate) use controls::apply as apply_control;
 

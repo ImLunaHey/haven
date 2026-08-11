@@ -6,6 +6,7 @@ mod discovery;
 mod events;
 mod imaging;
 mod media;
+mod media2;
 mod ptz;
 mod security;
 mod soap;
@@ -23,7 +24,14 @@ pub use imaging::{
     ImagingSettings, ImagingSnapshot, IrCutFilterMode, set as set_imaging,
     snapshot as imaging_snapshot,
 };
-pub use media::{MediaProfile, profiles, snapshot_uri, stream_uri};
+pub use media::{
+    MediaProfile, MediaVersion, profiles as media1_profiles, snapshot_uri as media1_snapshot_uri,
+    stream_uri as media1_stream_uri,
+};
+pub use media2::{
+    profiles as media2_profiles, snapshot_uri as media2_snapshot_uri,
+    stream_uri as media2_stream_uri,
+};
 pub use ptz::{PtzCommand, PtzPreset, PtzVector, command as ptz_command, presets as ptz_presets};
 pub use soap::{Credentials, ServiceClient};
 

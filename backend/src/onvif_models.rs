@@ -26,6 +26,14 @@ pub struct OnvifPtzPresetInfo {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
+pub enum OnvifMediaServiceVersion {
+    Media1,
+    Media2,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
 pub enum OnvifInfraredMode {
     Auto,
     Day,
@@ -66,6 +74,7 @@ pub struct OnvifCameraCandidate {
 #[ts(export)]
 pub struct OnvifCameraDetails {
     pub camera_id: String,
+    pub media_service_version: OnvifMediaServiceVersion,
     pub manufacturer: Option<String>,
     pub model: Option<String>,
     pub firmware_version: Option<String>,

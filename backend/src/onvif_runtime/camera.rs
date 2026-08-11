@@ -1,4 +1,4 @@
-use super::capabilities;
+use super::{capabilities, media};
 use crate::{
     AppState,
     config::{OnvifCameraConfig, OnvifConfig},
@@ -10,7 +10,7 @@ use crate::{
     integrations::{ObservedCapability, onvif},
     onvif_state::OnvifRuntimeCamera,
 };
-use anyhow::{Context, Result};
+use anyhow::Result;
 use chrono::Utc;
 use reqwest::Url;
 
@@ -33,20 +33,10 @@ pub(super) async fn inspect(
         onvif::information(&client, &device_service),
         onvif::capabilities(&client, &device_service)
     )?;
-    let media_endpoint = endpoints
-        .media
-        .as_ref()
-        .context("ONVIF camera does not expose the Media service")?;
-    let profiles = onvif::profiles(&client, media_endpoint).await?;
-    let profile = select_profile(&profiles, &target.preferred_profile)?.clone();
-    let ((snapshot_uri, stream_uri), (presets, auxiliary_commands), imaging) = tokio::join!(
-        media_uris(&client, media_endpoint, &profile.token),
-        ptz_details(&client, &endpoints, &profile),
-        imaging_details(&client, &endpoints, &profile),
-    );
-    anyhow::ensure!(
-        snapshot_uri.is_some() || stream_uri.is_some(),
-        "ONVIF camera did not provide a usable snapshot or stream URI"
+    let media = media::select(&client, &endpoints, &target.preferred_profile).await?;
+    let ((presets, auxiliary_commands), imaging) = tokio::join!(
+        ptz_details(&client, &endpoints, &media.profile),
+        imaging_details(&client, &endpoints, &media.profile),
     );
     let wiper_active = capabilities::supports_wiper(&auxiliary_commands).then_some(false);
     let id = onvif::address(&target.id);
@@ -55,9 +45,9 @@ pub(super) async fn inspect(
         target,
         &information,
         &endpoints,
-        &profiles,
-        snapshot_uri.is_some(),
-        stream_uri.is_some(),
+        &media.profiles,
+        media.snapshot_uri.is_some(),
+        media.stream_uri.is_some(),
     );
     Ok(OnvifRuntimeCamera {
         id: id.clone(),
@@ -66,35 +56,17 @@ pub(super) async fn inspect(
         client,
         information,
         endpoints,
-        profile,
-        profiles,
+        media_version: media.version,
+        profile: media.profile,
+        profiles: media.profiles,
         presets,
         imaging,
         auxiliary_commands,
         wiper_active,
-        snapshot_uri,
-        stream_uri,
+        snapshot_uri: media.snapshot_uri,
+        stream_uri: media.stream_uri,
         device: camera,
     })
-}
-
-async fn media_uris(
-    client: &onvif::ServiceClient,
-    endpoint: &Url,
-    profile_token: &str,
-) -> (Option<Url>, Option<Url>) {
-    tokio::join!(
-        async {
-            onvif::snapshot_uri(client, endpoint, profile_token)
-                .await
-                .ok()
-        },
-        async {
-            onvif::stream_uri(client, endpoint, profile_token)
-                .await
-                .ok()
-        },
-    )
 }
 
 async fn ptz_details(
@@ -191,31 +163,6 @@ pub(super) async fn ingest_event_state(
     .await;
 }
 
-fn select_profile<'a>(
-    profiles: &'a [onvif::MediaProfile],
-    preferred: &str,
-) -> Result<&'a onvif::MediaProfile> {
-    if !preferred.trim().is_empty() {
-        return profiles
-            .iter()
-            .find(|profile| profile.token == preferred.trim())
-            .context("configured ONVIF profile was not reported by the camera");
-    }
-    profiles
-        .iter()
-        .max_by_key(|profile| {
-            let encoding = profile
-                .encoding
-                .as_deref()
-                .is_some_and(|encoding| encoding.eq_ignore_ascii_case("h264"));
-            (
-                encoding,
-                profile.width.unwrap_or(0) as u64 * profile.height.unwrap_or(0) as u64,
-            )
-        })
-        .context("ONVIF camera reported no media profiles")
-}
-
 #[allow(clippy::too_many_arguments)]
 fn camera_device(
     id: &str,
@@ -282,46 +229,5 @@ fn camera_device(
             .any(|profile| profile.audio_source_token.is_some()),
         last_seen: Some(Utc::now()),
         channels,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn chooses_h264_high_resolution_unless_a_profile_is_explicit() {
-        let profiles = vec![
-            onvif::MediaProfile {
-                token: "jpeg".into(),
-                width: Some(3840),
-                height: Some(2160),
-                encoding: Some("JPEG".into()),
-                ..Default::default()
-            },
-            onvif::MediaProfile {
-                token: "main".into(),
-                width: Some(1920),
-                height: Some(1080),
-                encoding: Some("H264".into()),
-                ..Default::default()
-            },
-            onvif::MediaProfile {
-                token: "sub".into(),
-                width: Some(640),
-                height: Some(360),
-                encoding: Some("H264".into()),
-                ..Default::default()
-            },
-        ];
-        assert_eq!(
-            select_profile(&profiles, "").expect("profile").token,
-            "main"
-        );
-        assert_eq!(
-            select_profile(&profiles, "sub").expect("profile").token,
-            "sub"
-        );
-        assert!(select_profile(&profiles, "missing").is_err());
     }
 }

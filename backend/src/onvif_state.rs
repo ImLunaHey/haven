@@ -2,7 +2,7 @@ use crate::{
     config::{GenericCameraTargetConfig, OnvifCameraConfig},
     domain::CameraDevice,
     integrations::onvif::{
-        ImagingSnapshot, MediaProfile, PtzPreset, ServiceClient, ServiceEndpoints,
+        ImagingSnapshot, MediaProfile, MediaVersion, PtzPreset, ServiceClient, ServiceEndpoints,
     },
 };
 use reqwest::Url;
@@ -20,6 +20,7 @@ pub(crate) struct OnvifRuntimeCamera {
     pub(crate) client: ServiceClient,
     pub(crate) information: crate::integrations::onvif::DeviceInformation,
     pub(crate) endpoints: ServiceEndpoints,
+    pub(crate) media_version: MediaVersion,
     pub(crate) profile: MediaProfile,
     pub(crate) profiles: Vec<MediaProfile>,
     pub(crate) presets: Vec<PtzPreset>,
@@ -179,6 +180,7 @@ mod tests {
             client: ServiceClient::new(&endpoint, None, true, 2).expect("client"),
             information: crate::integrations::onvif::DeviceInformation::default(),
             endpoints: ServiceEndpoints::default(),
+            media_version: MediaVersion::One,
             profile: MediaProfile::default(),
             profiles: vec![],
             presets: vec![],

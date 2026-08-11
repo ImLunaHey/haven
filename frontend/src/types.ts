@@ -142,6 +142,7 @@ export type { OnvifImagingRange } from "../../shared/generated/OnvifImagingRange
 export type { OnvifInfraredMode } from "../../shared/generated/OnvifInfraredMode";
 export type { OnvifCameraCandidate } from "../../shared/generated/OnvifCameraCandidate";
 export type { OnvifMediaProfileInfo } from "../../shared/generated/OnvifMediaProfileInfo";
+export type { OnvifMediaServiceVersion } from "../../shared/generated/OnvifMediaServiceVersion";
 export type { OnvifPtzInput } from "../../shared/generated/OnvifPtzInput";
 export type { OnvifPtzPresetInfo } from "../../shared/generated/OnvifPtzPresetInfo";
 export type { SonosIntegrationSettings } from "../../shared/generated/SonosIntegrationSettings";

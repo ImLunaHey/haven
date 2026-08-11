@@ -3,6 +3,11 @@ use anyhow::{Context, Result};
 use reqwest::Url;
 
 const DEVICE_NAMESPACE: &str = "http://www.onvif.org/ver10/device/wsdl";
+const MEDIA_NAMESPACE: &str = "http://www.onvif.org/ver10/media/wsdl";
+const MEDIA2_NAMESPACE: &str = "http://www.onvif.org/ver20/media/wsdl";
+const EVENTS_NAMESPACE: &str = "http://www.onvif.org/ver10/events/wsdl";
+const PTZ_NAMESPACE: &str = "http://www.onvif.org/ver20/ptz/wsdl";
+const IMAGING_NAMESPACE: &str = "http://www.onvif.org/ver20/imaging/wsdl";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeviceInformation {
@@ -47,7 +52,15 @@ pub async fn capabilities(
             &format!("<tds:GetCapabilities xmlns:tds=\"{DEVICE_NAMESPACE}\"><tds:Category>All</tds:Category></tds:GetCapabilities>"),
         )
         .await?;
-    parse_capabilities(client, &response)
+    let services = client
+        .action(
+            device_service,
+            &format!("{DEVICE_NAMESPACE}/GetServices"),
+            &format!("<tds:GetServices xmlns:tds=\"{DEVICE_NAMESPACE}\"><tds:IncludeCapability>false</tds:IncludeCapability></tds:GetServices>"),
+        )
+        .await
+        .ok();
+    parse_capabilities(client, &response, services.as_deref())
 }
 
 fn parse_information(xml: &str) -> Result<DeviceInformation> {
@@ -62,7 +75,11 @@ fn parse_information(xml: &str) -> Result<DeviceInformation> {
     })
 }
 
-fn parse_capabilities(client: &ServiceClient, xml: &str) -> Result<ServiceEndpoints> {
+fn parse_capabilities(
+    client: &ServiceClient,
+    xml: &str,
+    services: Option<&str>,
+) -> Result<ServiceEndpoints> {
     let values = xml::elements(xml, 2 * 1024 * 1024)?;
     let endpoint = |service: &str| -> Result<Option<Url>> {
         values
@@ -75,13 +92,57 @@ fn parse_capabilities(client: &ServiceClient, xml: &str) -> Result<ServiceEndpoi
             .transpose()
             .with_context(|| format!("invalid ONVIF {service} service address"))
     };
-    Ok(ServiceEndpoints {
+    let mut endpoints = ServiceEndpoints {
         media: endpoint("Media")?,
         media2: endpoint("Media2")?,
         events: endpoint("Events")?,
         ptz: endpoint("PTZ")?,
         imaging: endpoint("Imaging")?,
-    })
+    };
+    if let Some(services) = services {
+        merge_services(client, services, &mut endpoints)?;
+    }
+    Ok(endpoints)
+}
+
+fn merge_services(
+    client: &ServiceClient,
+    payload: &str,
+    endpoints: &mut ServiceEndpoints,
+) -> Result<()> {
+    let values = xml::elements(payload, 2 * 1024 * 1024)?;
+    let mut namespace = None::<&str>;
+    for value in &values {
+        match value.path.last().map(String::as_str) {
+            Some("Namespace") if value.path.iter().any(|name| name == "Service") => {
+                namespace = Some(value.text.trim());
+            }
+            Some("XAddr") if value.path.iter().any(|name| name == "Service") => {
+                if let Some(slot) = service_slot(endpoints, namespace.take()) {
+                    let endpoint = client.endpoint(value.text.trim())?;
+                    if slot.is_none() {
+                        *slot = Some(endpoint);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn service_slot<'a>(
+    endpoints: &'a mut ServiceEndpoints,
+    namespace: Option<&str>,
+) -> Option<&'a mut Option<Url>> {
+    match namespace? {
+        MEDIA_NAMESPACE => Some(&mut endpoints.media),
+        MEDIA2_NAMESPACE => Some(&mut endpoints.media2),
+        EVENTS_NAMESPACE => Some(&mut endpoints.events),
+        PTZ_NAMESPACE => Some(&mut endpoints.ptz),
+        IMAGING_NAMESPACE => Some(&mut endpoints.imaging),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -102,12 +163,27 @@ mod tests {
     fn parses_identity_and_origin_locked_service_capabilities() {
         let info = parse_information("<Envelope><Body><GetDeviceInformationResponse><Manufacturer>Acme</Manufacturer><Model>Door Cam</Model><FirmwareVersion>1.2.3</FirmwareVersion><SerialNumber>ABC</SerialNumber><HardwareId>HW1</HardwareId></GetDeviceInformationResponse></Body></Envelope>").expect("info");
         assert_eq!(info.model.as_deref(), Some("Door Cam"));
-        let capabilities = parse_capabilities(&client(), "<Envelope><Body><GetCapabilitiesResponse><Capabilities><Media><XAddr>http://10.0.0.20/onvif/media</XAddr></Media><Events><XAddr>http://10.0.0.20/onvif/events</XAddr></Events><PTZ><XAddr>http://10.0.0.20/onvif/ptz</XAddr></PTZ></Capabilities></GetCapabilitiesResponse></Body></Envelope>").expect("capabilities");
+        let capabilities = parse_capabilities(&client(), "<Envelope><Body><GetCapabilitiesResponse><Capabilities><Media><XAddr>http://10.0.0.20/onvif/media</XAddr></Media><Events><XAddr>http://10.0.0.20/onvif/events</XAddr></Events><PTZ><XAddr>http://10.0.0.20/onvif/ptz</XAddr></PTZ></Capabilities></GetCapabilitiesResponse></Body></Envelope>", None).expect("capabilities");
         assert_eq!(
             capabilities.media.as_ref().and_then(Url::host_str),
             Some("10.0.0.20")
         );
         assert!(capabilities.events.is_some());
-        assert!(parse_capabilities(&client(), "<Capabilities><Media><XAddr>http://10.0.0.99/private</XAddr></Media></Capabilities>").is_err());
+        assert!(parse_capabilities(&client(), "<Capabilities><Media><XAddr>http://10.0.0.99/private</XAddr></Media></Capabilities>", None).is_err());
+    }
+
+    #[test]
+    fn discovers_media2_and_other_services_from_the_standard_service_catalogue() {
+        let mut endpoints = ServiceEndpoints::default();
+        merge_services(&client(), r#"<GetServicesResponse><Service><Namespace>http://www.onvif.org/ver20/media/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/media2</XAddr></Service><Service><Namespace>http://www.onvif.org/ver20/imaging/wsdl</Namespace><XAddr>http://10.0.0.20/onvif/imaging</XAddr></Service><Service><Namespace>urn:vendor:private</Namespace><XAddr>http://10.0.0.99/private</XAddr></Service></GetServicesResponse>"#, &mut endpoints).expect("services");
+        assert_eq!(
+            endpoints.media2.as_ref().map(Url::path),
+            Some("/onvif/media2")
+        );
+        assert_eq!(
+            endpoints.imaging.as_ref().map(Url::path),
+            Some("/onvif/imaging")
+        );
+        assert!(endpoints.media.is_none());
     }
 }

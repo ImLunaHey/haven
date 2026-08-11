@@ -11,13 +11,14 @@ describe("OnvifCameraPanel", () => {
   afterEach(cleanup);
   beforeEach(() => {
     vi.mocked(api.onvifPtz).mockReset().mockResolvedValue();
-    vi.mocked(api.onvifCameraDetails).mockReset().mockResolvedValue({ camera_id: "onvif:front", manufacturer: "Acme", model: "PTZ One", firmware_version: "1.2", serial_number: "ABC", hardware_id: "HW", events_supported: true, event_connected: true, ptz_supported: true, snapshot_available: true, stream_available: true, imaging: null, profiles: [{ token: "main", name: "Main", encoding: "H264", width: 1920, height: 1080, frame_rate: 25, has_microphone: true, has_speaker: false, has_ptz: true, selected: true }], presets: [{ token: "door", name: "Front Door" }] });
+    vi.mocked(api.onvifCameraDetails).mockReset().mockResolvedValue({ camera_id: "onvif:front", media_service_version: "media2", manufacturer: "Acme", model: "PTZ One", firmware_version: "1.2", serial_number: "ABC", hardware_id: "HW", events_supported: true, event_connected: true, ptz_supported: true, snapshot_available: true, stream_available: true, imaging: null, profiles: [{ token: "main", name: "Main", encoding: "H264", width: 1920, height: 1080, frame_rate: 25, has_microphone: true, has_speaker: false, has_ptz: true, selected: true }], presets: [{ token: "door", name: "Front Door" }] });
   });
 
   it("shows negotiated services and sends bounded PTZ commands", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     render(<QueryClientProvider client={client}><OnvifCameraPanel cameraId="onvif:front" /></QueryClientProvider>);
     expect(await screen.findByText("Events live")).toBeInTheDocument();
+    expect(screen.getByText("Media 2")).toBeInTheDocument();
     expect(screen.getByText("H264 · 1920×1080 · 25fps")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Move camera up" }));
     await waitFor(() => expect(api.onvifPtz).toHaveBeenCalledWith("onvif:front", { command: "continuous", pan: 0, tilt: 0.6, zoom: null, duration_ms: 500 }));
