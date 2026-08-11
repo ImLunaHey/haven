@@ -3,6 +3,8 @@ use crate::domain::{CapabilityKind, CapabilityValue};
 use super::ObservedCapability;
 
 mod energy;
+mod profiles;
+mod switch;
 
 struct DecodedValue {
     value: CapabilityValue,
@@ -41,10 +43,14 @@ pub fn cluster_capability(cluster: u32, attribute: u32) -> Option<CapabilityKind
 }
 
 pub fn attribute_observation(
+    endpoint: u16,
     cluster: u32,
     attribute: u32,
     value: &matter_codec::Value,
 ) -> Option<ObservedCapability> {
+    if let Some(observation) = switch::attribute(endpoint, cluster, attribute, value) {
+        return Some(observation);
+    }
     if cluster == 0x0091 {
         return energy::observation(attribute, value);
     }
@@ -65,6 +71,23 @@ pub fn attribute_observation(
         writable,
         options: decoded.options,
     })
+}
+
+pub fn event_observation(
+    endpoint: u16,
+    cluster: u32,
+    event: u32,
+    value: &matter_codec::Value,
+) -> Option<ObservedCapability> {
+    switch::event(endpoint, cluster, event, value)
+}
+
+pub fn profile_observation(
+    vendor_id: Option<u16>,
+    product_id: Option<u16>,
+    observation: ObservedCapability,
+) -> ObservedCapability {
+    profiles::apply(vendor_id, product_id, observation)
 }
 
 fn decode_value(kind: &CapabilityKind, value: &matter_codec::Value) -> Option<DecodedValue> {
@@ -185,7 +208,7 @@ mod tests {
             cluster_capability(0x0406, 0),
             Some(CapabilityKind::Occupancy)
         );
-        let temperature = attribute_observation(0x0402, 0, &matter_codec::Value::Int(2_215))
+        let temperature = attribute_observation(1, 0x0402, 0, &matter_codec::Value::Int(2_215))
             .expect("temperature observation");
         assert_eq!(temperature.value, CapabilityValue::Number(22.15));
         assert_eq!(temperature.unit.as_deref(), Some("°C"));
@@ -194,7 +217,7 @@ mod tests {
 
     #[test]
     fn marks_level_control_writable() {
-        let level = attribute_observation(0x0008, 0, &matter_codec::Value::Uint(127))
+        let level = attribute_observation(1, 0x0008, 0, &matter_codec::Value::Uint(127))
             .expect("level observation");
         assert_eq!(level.kind, CapabilityKind::Brightness);
         assert!(level.writable);
@@ -208,7 +231,7 @@ mod tests {
 
     #[test]
     fn power_source_is_battery_not_instantaneous_power() {
-        let battery = attribute_observation(0x002F, 0x000C, &matter_codec::Value::Uint(150))
+        let battery = attribute_observation(0, 0x002F, 0x000C, &matter_codec::Value::Uint(150))
             .expect("battery observation");
         assert_eq!(battery.kind, CapabilityKind::Battery);
         assert_eq!(battery.value, CapabilityValue::Number(75.0));
@@ -216,13 +239,14 @@ mod tests {
 
     #[test]
     fn maps_matter_air_quality_concentrations() {
-        let carbon_dioxide = attribute_observation(0x040D, 0, &matter_codec::Value::Float(742.5))
-            .expect("carbon dioxide observation");
+        let carbon_dioxide =
+            attribute_observation(1, 0x040D, 0, &matter_codec::Value::Float(742.5))
+                .expect("carbon dioxide observation");
         assert_eq!(carbon_dioxide.kind, CapabilityKind::CarbonDioxide);
         assert_eq!(carbon_dioxide.value, CapabilityValue::Number(742.5));
         assert_eq!(carbon_dioxide.unit.as_deref(), Some("ppm"));
 
-        let pm25 = attribute_observation(0x042A, 0, &matter_codec::Value::Float(6.25))
+        let pm25 = attribute_observation(1, 0x042A, 0, &matter_codec::Value::Float(6.25))
             .expect("PM2.5 observation");
         assert_eq!(pm25.kind, CapabilityKind::Pm25);
         assert_eq!(pm25.value, CapabilityValue::Number(6.25));
@@ -231,7 +255,7 @@ mod tests {
 
     #[test]
     fn electrical_frequency_is_reported_in_hertz() {
-        let frequency = attribute_observation(0x0090, 0x000E, &matter_codec::Value::Int(50))
+        let frequency = attribute_observation(1, 0x0090, 0x000E, &matter_codec::Value::Int(50))
             .expect("frequency observation");
         assert_eq!(frequency.value, CapabilityValue::Number(50.0));
         assert_eq!(frequency.unit.as_deref(), Some("Hz"));

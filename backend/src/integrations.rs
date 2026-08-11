@@ -43,7 +43,8 @@ mod zigbee_clusters;
 mod mqtt;
 pub use matter::{
     attribute_observation as matter_attribute_observation,
-    cluster_capability as matter_cluster_capability,
+    cluster_capability as matter_cluster_capability, event_observation as matter_event_observation,
+    profile_observation as matter_profile_observation,
 };
 pub use model::{
     AdapterCommand, AdapterEvent, AdapterObservation, CapabilityObservation, DiscoveredDevice,

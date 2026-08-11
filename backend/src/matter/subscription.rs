@@ -6,7 +6,7 @@ use tokio::time::{Duration, MissedTickBehavior, interval, timeout};
 
 use super::{
     metadata::DeviceIdentity,
-    monitor::{RuntimeEvent, publish_reports, send_availability},
+    monitor::{RuntimeEvent, publish_event, publish_reports, send_availability},
 };
 
 const AVAILABILITY_HEARTBEAT: Duration = Duration::from_secs(30);
@@ -46,6 +46,18 @@ pub(super) async fn run(mut subscription: Subscription, context: Context<'_>) {
                         vec![(report.path, report.value)],
                     ).await;
                 }
+                Some(SubscriptionEvent::Event(report)) if liveness.can_publish_events() => {
+                    publish_event(
+                        context.sender,
+                        context.address,
+                        context.info,
+                        context.identity,
+                        report,
+                    ).await;
+                }
+                Some(SubscriptionEvent::Event(_)) => {
+                    tracing::debug!(node = %context.address, "ignored priming Matter event");
+                }
                 Some(SubscriptionEvent::Lagged { dropped }) => {
                     tracing::warn!(node = %context.address, dropped, "Matter reports were dropped; refreshing state");
                     if let Ok(Ok(report)) = timeout(
@@ -84,23 +96,33 @@ pub(super) async fn run(mut subscription: Subscription, context: Context<'_>) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Liveness {
     established: bool,
+    events_live: bool,
 }
 
 impl Liveness {
     fn connected() -> Self {
-        Self { established: true }
+        Self {
+            established: true,
+            events_live: false,
+        }
     }
 
     fn reconnecting(&mut self) {
         self.established = false;
+        self.events_live = false;
     }
 
     fn established(&mut self) {
         self.established = true;
+        self.events_live = true;
     }
 
     fn can_heartbeat(self) -> bool {
         self.established
+    }
+
+    fn can_publish_events(self) -> bool {
+        self.events_live
     }
 }
 
@@ -112,11 +134,14 @@ mod tests {
     fn availability_heartbeats_pause_during_reconnection() {
         let mut liveness = Liveness::connected();
         assert!(liveness.can_heartbeat());
+        assert!(!liveness.can_publish_events());
 
         liveness.reconnecting();
         assert!(!liveness.can_heartbeat());
+        assert!(!liveness.can_publish_events());
 
         liveness.established();
         assert!(liveness.can_heartbeat());
+        assert!(liveness.can_publish_events());
     }
 }

@@ -1,8 +1,10 @@
 use std::{collections::HashSet, sync::Arc, sync::atomic::Ordering};
 
-use matter_controller::{AttributePath, MatterController, ReadPath, Value};
+use matter_controller::{
+    AttributePath, EventPath, EventReport, MatterController, Node, NodeInfo, ReadPath, Value,
+};
 use tokio::sync::{RwLock, mpsc};
-use tokio::time::{Duration, timeout};
+use tokio::time::{Duration, sleep, timeout};
 
 use super::{MatterObservationBatch, MatterService, command_key, metadata::DeviceIdentity};
 use crate::integrations;
@@ -45,10 +47,53 @@ async fn monitor_node(
     generation: Arc<std::sync::atomic::AtomicU64>,
     expected_generation: u64,
 ) {
-    let node = controller.node(info.node_id);
     let address = format!("matter:{:016X}", info.node_id);
-    let mut identity = DeviceIdentity::default();
     tracing::info!(node = %address, "starting Matter attribute monitor");
+    let mut attempt = 0;
+    while generation.load(Ordering::SeqCst) == expected_generation {
+        let node = controller.node(info.node_id);
+        monitor_session(MonitorSession {
+            node: &node,
+            address: &address,
+            info: &info,
+            sender: &sender,
+            command_paths: &command_paths,
+            generation: &generation,
+            expected_generation,
+        })
+        .await;
+        if generation.load(Ordering::SeqCst) != expected_generation {
+            break;
+        }
+        send_availability(&sender, &address, false);
+        let delay = reconnect_delay(attempt);
+        tracing::info!(node = %address, ?delay, "Matter monitor will retry after disconnect");
+        sleep(delay).await;
+        attempt = attempt.saturating_add(1);
+    }
+}
+
+struct MonitorSession<'a> {
+    node: &'a Node,
+    address: &'a str,
+    info: &'a NodeInfo,
+    sender: &'a mpsc::UnboundedSender<RuntimeEvent>,
+    command_paths: &'a RwLock<std::collections::HashMap<String, AttributePath>>,
+    generation: &'a std::sync::atomic::AtomicU64,
+    expected_generation: u64,
+}
+
+async fn monitor_session(context: MonitorSession<'_>) {
+    let MonitorSession {
+        node,
+        address,
+        info,
+        sender,
+        command_paths,
+        generation,
+        expected_generation,
+    } = context;
+    let mut identity = DeviceIdentity::default();
     let initial_read = async {
         let report = node.read(&[ReadPath::all()]).await?;
         if report.is_empty() {
@@ -59,15 +104,7 @@ async fn monitor_node(
     };
     match timeout(Duration::from_secs(30), initial_read).await {
         Ok(Ok(report)) => {
-            publish_reports(
-                &sender,
-                &command_paths,
-                &address,
-                &info,
-                &mut identity,
-                report,
-            )
-            .await;
+            publish_reports(sender, command_paths, address, info, &mut identity, report).await;
         }
         Ok(Err(error)) => {
             tracing::warn!(node = %address, %error, "could not read initial Matter attributes");
@@ -78,40 +115,44 @@ async fn monitor_node(
     }
     let subscription = match timeout(
         Duration::from_secs(30),
-        node.subscribe(&[ReadPath::all()], &[], 1, 60),
+        node.subscribe(&[ReadPath::all()], &[switch_event_path()], 1, 60),
     )
     .await
     {
         Ok(Ok(subscription)) => {
             tracing::info!(node = %address, "Matter attribute subscription opened");
-            send_availability(&sender, &address, true);
+            send_availability(sender, address, true);
             subscription
         }
         Ok(Err(error)) => {
             tracing::warn!(node = %address, %error, "could not subscribe to Matter attributes");
-            send_availability(&sender, &address, false);
+            send_availability(sender, address, false);
             return;
         }
         Err(_) => {
             tracing::warn!(node = %address, "timed out subscribing to Matter attributes");
-            send_availability(&sender, &address, false);
+            send_availability(sender, address, false);
             return;
         }
     };
     super::subscription::run(
         subscription,
         super::subscription::Context {
-            node: &node,
-            sender: &sender,
-            command_paths: &command_paths,
-            address: &address,
-            info: &info,
+            node,
+            sender,
+            command_paths,
+            address,
+            info,
             identity: &mut identity,
-            generation: &generation,
+            generation,
             expected_generation,
         },
     )
     .await;
+}
+
+fn reconnect_delay(attempt: u32) -> Duration {
+    Duration::from_secs(2_u64.saturating_mul(1_u64 << attempt.min(4)).min(30))
 }
 
 pub(super) async fn publish_reports(
@@ -128,15 +169,20 @@ pub(super) async fn publish_reports(
     let mut ignored_paths = HashSet::new();
     for (path, value) in reports {
         identity.observe(path.endpoint, path.cluster, path.attribute, &value);
-        let Some(observation) =
-            integrations::matter_attribute_observation(path.cluster, path.attribute, &value)
-        else {
+        let Some(observation) = integrations::matter_attribute_observation(
+            path.endpoint,
+            path.cluster,
+            path.attribute,
+            &value,
+        ) else {
             ignored_paths.insert(format!(
                 "{}:{:#06X}:{:#06X}",
                 path.endpoint, path.cluster, path.attribute
             ));
             continue;
         };
+        let observation =
+            integrations::matter_profile_observation(info.vendor_id, info.product_id, observation);
         let key = command_key(address, &observation.kind);
         if observation.writable {
             command_paths.write().await.insert(key.clone(), path);
@@ -193,6 +239,42 @@ pub(super) async fn publish_reports(
     }));
 }
 
+pub(super) async fn publish_event(
+    sender: &mpsc::UnboundedSender<RuntimeEvent>,
+    address: &str,
+    info: &matter_controller::NodeInfo,
+    identity: &DeviceIdentity,
+    report: EventReport,
+) {
+    let EventReport::Data(item) = report else {
+        return;
+    };
+    let (Some(endpoint), Some(cluster), Some(event)) =
+        (item.path.endpoint, item.path.cluster, item.path.event)
+    else {
+        return;
+    };
+    let Some(observation) =
+        integrations::matter_event_observation(endpoint, cluster, event, &item.value)
+    else {
+        return;
+    };
+    let _ = sender.send(RuntimeEvent::Observations(MatterObservationBatch {
+        address: address.into(),
+        name: identity.name(info.label.as_deref(), info.node_id),
+        manufacturer: identity.manufacturer(info.vendor_id),
+        model: identity.model(info.product_id),
+        observations: vec![observation],
+    }));
+}
+
+fn switch_event_path() -> EventPath {
+    let mut path = EventPath::default();
+    path.cluster = Some(0x003B);
+    path.is_urgent = Some(true);
+    path
+}
+
 pub(super) fn send_availability(
     sender: &mpsc::UnboundedSender<RuntimeEvent>,
     address: &str,
@@ -218,5 +300,21 @@ mod tests {
             Ok(RuntimeEvent::Availability { address, available: false })
                 if address == "matter:00000000DEADBEEF"
         ));
+    }
+
+    #[test]
+    fn generic_switch_events_are_urgent_and_endpoint_wildcarded() {
+        let path = switch_event_path();
+
+        assert_eq!(path.cluster, Some(0x003B));
+        assert!(path.endpoint.is_none());
+        assert_eq!(path.is_urgent, Some(true));
+    }
+
+    #[test]
+    fn monitor_retries_quickly_then_caps_backoff() {
+        assert_eq!(reconnect_delay(0), Duration::from_secs(2));
+        assert_eq!(reconnect_delay(3), Duration::from_secs(16));
+        assert_eq!(reconnect_delay(10), Duration::from_secs(30));
     }
 }
