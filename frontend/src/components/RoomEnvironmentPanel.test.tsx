@@ -8,19 +8,28 @@ const office = {
   ...lounge,
   id: "office",
   name: "Office",
-  devices: [{
-    ...lounge.devices[0],
-    id: "air-sensor",
-    room_id: "office",
-    name: "Air Quality Sensor",
-    capabilities: [
-      cap("temperature", "temperature", 27.1, "°C"),
-      cap("humidity", "humidity", 40.4, "%"),
-      cap("co2", "carbon_dioxide", 405, "ppm"),
-      cap("pm25", "pm25", 9, "µg/m³"),
-      cap("quality", "air_quality", "good"),
-    ],
-  }],
+  devices: [
+    {
+      ...lounge.devices[0],
+      id: "air-sensor",
+      room_id: "office",
+      name: "Air Quality Sensor",
+      capabilities: [
+        cap("temperature", "temperature", 27.1, "°C"),
+        cap("humidity", "humidity", 40.4, "%"),
+        cap("co2", "carbon_dioxide", 405, "ppm"),
+        cap("pm25", "pm25", 9, "µg/m³"),
+        cap("quality", "air_quality", "good"),
+      ],
+    },
+    {
+      ...lounge.devices[0],
+      id: "light-sensor",
+      room_id: "office",
+      name: "Office Light Sensor",
+      capabilities: [cap("illuminance", "illuminance", 18, "lx")],
+    },
+  ],
 };
 
 it("exposes every room air-quality reading and switches chart ranges", async () => {
@@ -29,6 +38,7 @@ it("exposes every room air-quality reading and switches chart ranges", async () 
   expect(screen.getByText("Good air")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "CO₂: 405.0ppm" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "PM2.5: 9.0µg/m³" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Light: 18.0lx" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "7D" }));
   expect(await screen.findByText("7 day history")).toBeInTheDocument();
 });
@@ -36,11 +46,11 @@ it("exposes every room air-quality reading and switches chart ranges", async () 
 it("opens the air-quality scale at the sensor-reported level", async () => {
   const poorOffice = {
     ...office,
-    devices: [{
-      ...office.devices[0],
-      capabilities: office.devices[0].capabilities.map((capability) =>
+    devices: office.devices.map((device) => device.id === "air-sensor" ? {
+      ...device,
+      capabilities: device.capabilities.map((capability) =>
         capability.kind === "air_quality" ? { ...capability, value: "poor" } : capability),
-    }],
+    } : device),
   };
   wrap(<RoomEnvironmentPanel room={poorOffice} />);
 

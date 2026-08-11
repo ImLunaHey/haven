@@ -1,4 +1,4 @@
-import { Cloudy, Droplets, Gauge, Thermometer, Wind } from "lucide-react";
+import { Cloudy, Droplets, Gauge, Sun, Thermometer, Wind } from "lucide-react";
 import { useState } from "react";
 import { capability, displayValue, numericValue, roomCapability } from "../domain";
 import { formatCapabilityValue } from "../devicePresentation";
@@ -13,6 +13,7 @@ const metricKinds: Array<{ kind: Capability["kind"]; label: string; icon: typeof
   { kind: "humidity", label: "Humidity", icon: Droplets },
   { kind: "carbon_dioxide", label: "CO₂", icon: Wind },
   { kind: "pm25", label: "PM2.5", icon: Cloudy },
+  { kind: "illuminance", label: "Light", icon: Sun },
 ];
 
 const ranges = [["24h", "24H"], ["7d", "7D"], ["30d", "30D"], ["12m", "12M"]] as const;
@@ -55,7 +56,7 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
         )}
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {availableMetrics.map((metric) => {
           const Icon = metric.icon;
           const active = selected?.capability.id === metric.capability.id;
