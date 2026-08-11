@@ -58,6 +58,8 @@ describe("MatterCommissioningPanel", () => {
   it("offers only configured transports and commissions through the backend", async () => {
     renderPanel();
     expect(await screen.findByText("Add a Matter device")).toBeInTheDocument();
+    expect(screen.getByText("Turn On Pairing Mode")).toBeInTheDocument();
+    expect(screen.getByText(/Apple Home stays connected/)).toBeInTheDocument();
     const path = screen.getByLabelText("Pairing path");
     expect(screen.getByRole("option", { name: /New Thread device/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /New Wi-Fi device/ })).not.toBeInTheDocument();

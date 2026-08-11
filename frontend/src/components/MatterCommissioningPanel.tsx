@@ -80,9 +80,16 @@ export default function MatterCommissioningPanel() {
           <div className="flex items-center gap-2 text-[9px] text-[var(--text-muted)]">
             {transport === "ip" ? <Radio className="size-3.5" /> : <ShieldCheck className="size-3.5" />}
             {transport === "ip"
-              ? "Best with Apple Home: open the device's pairing mode, then use its new code."
+              ? "Apple Home stays connected. Haven joins as a second controller."
               : "Haven will provision the configured local network after attestation succeeds."}
           </div>
+          {transport === "ip" && (
+            <ol className="m-0 grid list-none gap-1.5 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-3 text-[9px] leading-relaxed text-[var(--text-muted)]">
+              <li className="flex gap-2"><b className="grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[8px] text-[var(--accent)]">1</b><span>Open the accessory settings in Apple Home and choose <strong className="text-[var(--text)]">Turn On Pairing Mode</strong>.</span></li>
+              <li className="flex gap-2"><b className="grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[8px] text-[var(--accent)]">2</b><span>Copy the new pairing code Apple shows. The original sticker code will not reopen an existing fabric.</span></li>
+              <li className="flex gap-2"><b className="grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[8px] text-[var(--accent)]">3</b><span>Paste that code above and add the device while its temporary pairing window is open.</span></li>
+            </ol>
+          )}
           {commission.isError && (
             <p role="alert" className="m-0 text-[9px] text-[var(--danger)]">
               Pairing did not complete. Check the code, device pairing mode, and local network.
