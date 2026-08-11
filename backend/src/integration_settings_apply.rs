@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
-    UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_snapshot,
+    UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_hue,
+    integration_settings_snapshot,
 };
 
 #[rustfmt::skip]
@@ -70,6 +71,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         }
         UpdateIntegrationSettingsInput::Wled { enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices } => {
             apply_wled(&mut config.wled, enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices);
+        }
+        UpdateIntegrationSettingsInput::Hue { enabled, poll_seconds, reconnect_seconds, timeout_seconds, bridges } => {
+            integration_settings_hue::apply(&mut config.hue, enabled, poll_seconds, reconnect_seconds, timeout_seconds, bridges);
         }
     }
 }

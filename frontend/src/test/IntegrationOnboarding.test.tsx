@@ -14,6 +14,7 @@ import ShellyIntegrationForm from "../components/ShellyIntegrationForm";
 import TasmotaIntegrationForm from "../components/TasmotaIntegrationForm";
 import EspHomeIntegrationForm from "../components/EspHomeIntegrationForm";
 import WledIntegrationForm from "../components/WledIntegrationForm";
+import HueIntegrationForm from "../components/HueIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -21,6 +22,7 @@ vi.mock("../api", () => ({
     integrationControllers: vi.fn(),
     integrationSettings: vi.fn(),
     updateIntegrationSettings: vi.fn(),
+    registerHueBridge: vi.fn(),
   },
 }));
 
@@ -55,6 +57,7 @@ const settings: IntegrationSettings = {
   tasmota: { enabled: false, poll_seconds: 10, timeout_seconds: 8, devices: [] },
   esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
   wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
+  hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -70,6 +73,7 @@ describe("native integration onboarding", () => {
   beforeEach(() => {
     vi.mocked(api.integrationSettings).mockReset().mockResolvedValue(settings);
     vi.mocked(api.updateIntegrationSettings).mockReset().mockImplementation(async () => settings);
+    vi.mocked(api.registerHueBridge).mockReset().mockResolvedValue({ app_key: "hue-app-key", client_key: "hue-client-key" });
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -80,13 +84,14 @@ describe("native integration onboarding", () => {
       { id: "tasmota", name: "Tasmota", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "esphome", name: "ESPHome Native API", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "wled", name: "WLED JSON API", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "hue", name: "Philips Hue Bridge", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 9 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 10 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -177,6 +182,23 @@ describe("native integration onboarding", () => {
       reconnect_seconds: 5,
       timeout_seconds: 8,
       devices: [{ id: "wled-1", name: "TV backlight", base_url: "http://wled-tv.local", verify_tls: true }],
+    }));
+  });
+
+  it("registers a Hue bridge through its physical link button", async () => {
+    renderWithQuery(<HueIntegrationForm settings={settings.hue} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Native Philips Hue v2 API" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add bridge" }));
+    await userEvent.clear(screen.getByLabelText("Hue bridge 1 name"));
+    await userEvent.type(screen.getByLabelText("Hue bridge 1 name"), "Home bridge");
+    await userEvent.clear(screen.getByLabelText("Hue bridge 1 URL"));
+    await userEvent.type(screen.getByLabelText("Hue bridge 1 URL"), "https://10.0.0.30");
+    await userEvent.click(screen.getByRole("button", { name: "Connect after pressing button" }));
+    await waitFor(() => expect(api.registerHueBridge).toHaveBeenCalledWith({ base_url: "https://10.0.0.30", verify_tls: false, timeout_seconds: 10 }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Hue setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "hue", enabled: true, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10,
+      bridges: [{ id: "hue-1", name: "Home bridge", base_url: "https://10.0.0.30", app_key: "hue-app-key", client_key: "hue-client-key", verify_tls: false }],
     }));
   });
 

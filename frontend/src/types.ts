@@ -107,6 +107,10 @@ export type { ZWaveNetworkBackup } from "../../shared/generated/ZWaveNetworkBack
 export type { RestoreZWaveNetworkInput } from "../../shared/generated/RestoreZWaveNetworkInput";
 export type { WledIntegrationSettings } from "../../shared/generated/WledIntegrationSettings";
 export type { WledDeviceSettings } from "../../shared/generated/WledDeviceSettings";
+export type { HueIntegrationSettings } from "../../shared/generated/HueIntegrationSettings";
+export type { HueBridgeSettings } from "../../shared/generated/HueBridgeSettings";
+export type { HueRegistrationInput } from "../../shared/generated/HueRegistrationInput";
+export type { HueRegistrationResult } from "../../shared/generated/HueRegistrationResult";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

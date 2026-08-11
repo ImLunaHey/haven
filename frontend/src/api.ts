@@ -63,6 +63,8 @@ import type {
   ZWaveBackupStatus,
   ZWaveNetworkBackup,
   RestoreZWaveNetworkInput,
+  HueRegistrationInput,
+  HueRegistrationResult,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -159,6 +161,11 @@ export const api = {
   updateIntegrationSettings: (input: UpdateIntegrationSettingsInput) =>
     request<IntegrationSettings>("/api/integrations/settings", {
       method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  registerHueBridge: (input: HueRegistrationInput) =>
+    request<HueRegistrationResult>("/api/integrations/hue/register", {
+      method: "POST",
       body: JSON.stringify(input),
     }),
   matterCommissioning: () =>

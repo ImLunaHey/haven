@@ -178,6 +178,57 @@ pub struct WledDeviceSettingsInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
+pub struct HueBridgeSettings {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub app_key_configured: bool,
+    pub client_key_configured: bool,
+    pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HueIntegrationSettings {
+    pub enabled: bool,
+    #[ts(type = "number")]
+    pub poll_seconds: u64,
+    #[ts(type = "number")]
+    pub reconnect_seconds: u64,
+    #[ts(type = "number")]
+    pub timeout_seconds: u64,
+    pub bridges: Vec<HueBridgeSettings>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HueBridgeSettingsInput {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub app_key: Option<String>,
+    pub client_key: Option<String>,
+    pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HueRegistrationInput {
+    pub base_url: String,
+    pub verify_tls: bool,
+    #[ts(type = "number")]
+    pub timeout_seconds: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct HueRegistrationResult {
+    pub app_key: String,
+    pub client_key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
     pub zigbee: ZigbeeIntegrationSettings,
@@ -189,6 +240,7 @@ pub struct IntegrationSettings {
     pub tasmota: TasmotaIntegrationSettings,
     pub esphome: EspHomeIntegrationSettings,
     pub wled: WledIntegrationSettings,
+    pub hue: HueIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -257,5 +309,15 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         timeout_seconds: u64,
         devices: Vec<WledDeviceSettingsInput>,
+    },
+    Hue {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        reconnect_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        bridges: Vec<HueBridgeSettingsInput>,
     },
 }

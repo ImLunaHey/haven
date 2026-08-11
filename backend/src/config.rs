@@ -8,6 +8,7 @@ mod esphome;
 mod generic_camera;
 mod homekit;
 mod household;
+mod hue;
 mod local_sensors;
 mod matter;
 mod moon;
@@ -31,6 +32,7 @@ pub use esphome::*;
 pub use generic_camera::*;
 pub use homekit::*;
 pub use household::*;
+pub use hue::*;
 pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
@@ -75,6 +77,7 @@ pub struct Config {
     pub tasmota: TasmotaConfig,
     pub esphome: EspHomeConfig,
     pub wled: WledConfig,
+    pub hue: HueConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -256,6 +259,7 @@ impl Config {
         tasmota::validate(&self.tasmota, path)?;
         esphome::validate(&self.esphome, path)?;
         wled::validate(&self.wled, path)?;
+        hue::validate(&self.hue, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()

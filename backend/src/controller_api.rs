@@ -13,6 +13,8 @@ pub(crate) async fn integration_controllers(
     let esphome_devices = config.esphome.devices.len();
     let wled_enabled = config.wled.enabled;
     let wled_devices = config.wled.devices.len();
+    let hue_enabled = config.hue.enabled;
+    let hue_bridges = config.hue.bridges.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -23,6 +25,7 @@ pub(crate) async fn integration_controllers(
     let tasmota_status = s.tasmota_status.read().await.clone();
     let esphome_status = s.esphome_status.read().await.clone();
     let wled_status = s.wled_status.read().await.clone();
+    let hue_status = s.hue_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -98,6 +101,13 @@ pub(crate) async fn integration_controllers(
             enabled: wled_enabled,
             status: wled_status,
             detail: format!("{wled_devices} local WLED controller(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "hue".into(),
+            name: "Philips Hue Bridge".into(),
+            enabled: hue_enabled,
+            status: hue_status,
+            detail: format!("{hue_bridges} native Hue bridge(s) configured."),
         },
     ])
 }

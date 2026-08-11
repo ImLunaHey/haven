@@ -1,0 +1,55 @@
+import { Check, KeyRound, Lightbulb, Link, LoaderCircle, Plus, RadioTower, Trash2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useRegisterHueBridge } from "../queries/useRegisterHueBridge";
+import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
+import type { IntegrationSettings } from "../types";
+
+type BridgeDraft = IntegrationSettings["hue"]["bridges"][number] & { app_key: string; client_key: string };
+
+export default function HueIntegrationForm({ settings, onCancel, onSaved }: { settings: IntegrationSettings["hue"]; onCancel: () => void; onSaved: () => void }) {
+  const update = useUpdateIntegrationSettings();
+  const register = useRegisterHueBridge();
+  const [enabled, setEnabled] = useState(settings.enabled);
+  const [bridges, setBridges] = useState<BridgeDraft[]>(settings.bridges.map((bridge) => ({ ...bridge, app_key: "", client_key: "" })));
+  const [pollSeconds, setPollSeconds] = useState(settings.poll_seconds);
+  const [reconnectSeconds, setReconnectSeconds] = useState(settings.reconnect_seconds);
+  const [timeoutSeconds, setTimeoutSeconds] = useState(settings.timeout_seconds);
+  const change = <K extends keyof BridgeDraft>(index: number, key: K, value: BridgeDraft[K]) => setBridges((current) => current.map((bridge, candidate) => candidate === index ? { ...bridge, [key]: value } : bridge));
+  const add = () => {
+    const number = bridges.length + 1;
+    setBridges((current) => [...current, { id: `hue-${number}`, name: `Hue bridge ${number}`, base_url: "https://", app_key: "", client_key: "", app_key_configured: false, client_key_configured: false, verify_tls: false }]);
+  };
+  const connect = async (index: number) => {
+    const bridge = bridges[index];
+    const result = await register.mutateAsync({ base_url: bridge.base_url.trim(), verify_tls: bridge.verify_tls, timeout_seconds: timeoutSeconds });
+    setBridges((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, app_key: result.app_key, client_key: result.client_key, app_key_configured: true, client_key_configured: Boolean(result.client_key) } : candidate));
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    update.mutate({ integration: "hue", enabled, poll_seconds: pollSeconds, reconnect_seconds: reconnectSeconds, timeout_seconds: timeoutSeconds, bridges: bridges.map(({ id, name, base_url, app_key, client_key, verify_tls }) => ({ id: id.trim(), name: name.trim(), base_url: base_url.trim(), app_key: app_key || null, client_key: client_key || null, verify_tls })) }, { onSuccess: onSaved });
+  };
+  const complete = bridges.every((bridge) => bridge.id.trim() && bridge.name.trim() && /^https?:\/\/[^/]+\/?$/.test(bridge.base_url.trim()) && (bridge.app_key_configured || bridge.app_key));
+
+  return <form className="grid gap-5 p-5" onSubmit={submit}>
+    <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Lightbulb className="size-4.5" /></span>
+      <span className="min-w-0 flex-1"><b className="block text-xs">Native Philips Hue v2 API</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Lights, rooms, scenes, motion, temperature, contact, buttons and battery state stay on your local network with a live event stream.</small></span>
+      <input aria-label="Native Philips Hue v2 API" checked={enabled} className="peer sr-only" onChange={(event) => setEnabled(event.target.checked)} type="checkbox" />
+      <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-[var(--separator-strong)] transition peer-checked:bg-[var(--accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
+    </label>
+
+    <div className="rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4"><div className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Link className="size-3.5" /></span><div><b className="block text-[11px]">Link-button registration</b><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">Add the bridge address, press the round button on top of the physical bridge, then select Connect. Haven stores the generated keys only in your local config.</p></div></div></div>
+    <div className="flex items-center justify-between gap-3"><div><h3 className="m-0 text-xs font-semibold">Hue bridges</h3><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Use a DHCP-reserved bridge address for dependable local events.</p></div><button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-[10px] font-semibold" onClick={add} type="button"><Plus className="size-3.5" />Add bridge</button></div>
+    {bridges.length === 0 && <button className="grid min-h-28 place-items-center rounded-xl border border-dashed border-[var(--separator-strong)] bg-[var(--surface-muted)] text-center" onClick={add} type="button"><span><RadioTower className="mx-auto mb-2 size-5 text-[var(--text-muted)]" /><b className="block text-xs">Connect your Hue Bridge</b><small className="mt-1 block text-[9px] text-[var(--text-muted)]">The bridge remains the local Zigbee radio; Haven talks to it directly.</small></span></button>}
+    <div className="grid gap-3">{bridges.map((bridge, index) => <fieldset className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4" key={`${bridge.id}-${index}`}><legend className="sr-only">Hue bridge {index + 1}</legend>
+      <div className="flex items-center gap-3"><span className="grid size-8 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><RadioTower className="size-3.5" /></span><div className="min-w-0 flex-1"><b className="block truncate text-[11px]">{bridge.name || `Hue bridge ${index + 1}`}</b><small className="flex items-center gap-1 truncate text-[9px] text-[var(--text-muted)]">{bridge.app_key_configured && <Check className="size-2.5 text-[var(--success)]" />}{bridge.app_key_configured ? "Registered locally" : bridge.base_url || "Bridge address required"}</small></div><button aria-label={`Remove ${bridge.name || `Hue bridge ${index + 1}`}`} className="grid size-8 place-items-center rounded-lg border border-[var(--separator)] text-[var(--text-muted)] hover:text-[var(--danger)]" onClick={() => setBridges((current) => current.filter((_, candidate) => candidate !== index))} type="button"><Trash2 className="size-3.5" /></button></div>
+      <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1"><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Display name<input aria-label={`Hue bridge ${index + 1} name`} className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs" value={bridge.name} onChange={(event) => change(index, "name", event.target.value)} /></label><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Stable ID<input aria-label={`Hue bridge ${index + 1} ID`} className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 font-mono text-[10px]" value={bridge.id} onChange={(event) => change(index, "id", event.target.value)} /></label></div>
+      <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Local bridge URL<input aria-label={`Hue bridge ${index + 1} URL`} className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 font-mono text-[10px]" placeholder="https://10.0.0.30" value={bridge.base_url} onChange={(event) => change(index, "base_url", event.target.value)} /></label>
+      <div className="flex flex-wrap items-center gap-3"><button className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-[10px] font-semibold text-white disabled:opacity-50" disabled={!/^https?:\/\/[^/]+\/?$/.test(bridge.base_url.trim()) || register.isPending} onClick={() => void connect(index)} type="button">{register.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}{bridge.app_key_configured ? "Register again" : "Connect after pressing button"}</button><label className="flex items-center gap-2 text-[9px] text-[var(--text-muted)]"><input checked={bridge.verify_tls} onChange={(event) => change(index, "verify_tls", event.target.checked)} type="checkbox" />Verify bridge certificate</label></div>
+      {register.isError && <p role="alert" className="m-0 text-[9px] text-[var(--danger)]">{register.error.message}</p>}
+    </fieldset>)}</div>
+    <details className="rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4"><summary className="cursor-pointer text-[10px] font-semibold">Event stream recovery</summary><div className="mt-4 grid grid-cols-3 gap-3 max-sm:grid-cols-1"><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Safety poll<input className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs" max={3600} min={5} type="number" value={pollSeconds} onChange={(event) => setPollSeconds(event.target.valueAsNumber)} /></label><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Reconnect delay<input className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs" max={300} min={1} type="number" value={reconnectSeconds} onChange={(event) => setReconnectSeconds(event.target.valueAsNumber)} /></label><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Request timeout<input className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs" max={60} min={1} type="number" value={timeoutSeconds} onChange={(event) => setTimeoutSeconds(event.target.valueAsNumber)} /></label></div></details>
+    {update.isError && <p role="alert" className="m-0 rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-[10px] text-[var(--danger)]">{update.error.message}</p>}
+    <div className="flex justify-end gap-2 border-t border-[var(--separator)] pt-4"><button className="min-h-10 rounded-lg border border-[var(--separator)] px-4 text-xs font-medium" onClick={onCancel} type="button">Cancel</button><button className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-xs font-semibold text-white disabled:opacity-50" disabled={update.isPending || (enabled && (!bridges.length || !complete))} type="submit">{update.isPending && <LoaderCircle className="size-4 animate-spin" />}{update.isPending ? "Applying…" : "Save Hue setup"}</button></div>
+  </form>;
+}

@@ -43,6 +43,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         tasmota: tasmota_snapshot(&config.tasmota),
         esphome: esphome_snapshot(&config.esphome),
         wled: wled_snapshot(&config.wled),
+        hue: hue_snapshot(&config.hue),
     }
 }
 
@@ -118,6 +119,27 @@ fn wled_snapshot(config: &config::WledConfig) -> WledIntegrationSettings {
                 name: device.name.clone(),
                 base_url: device.base_url.clone(),
                 verify_tls: device.verify_tls,
+            })
+            .collect(),
+    }
+}
+
+fn hue_snapshot(config: &config::HueConfig) -> HueIntegrationSettings {
+    HueIntegrationSettings {
+        enabled: config.enabled,
+        poll_seconds: config.poll_seconds,
+        reconnect_seconds: config.reconnect_seconds,
+        timeout_seconds: config.timeout_seconds,
+        bridges: config
+            .bridges
+            .iter()
+            .map(|bridge| HueBridgeSettings {
+                id: bridge.id.clone(),
+                name: bridge.name.clone(),
+                base_url: bridge.base_url.clone(),
+                app_key_configured: !bridge.app_key.is_empty(),
+                client_key_configured: !bridge.client_key.is_empty(),
+                verify_tls: bridge.verify_tls,
             })
             .collect(),
     }

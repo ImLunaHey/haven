@@ -11,6 +11,7 @@ use crate::{
     helper_runtime::helper_clock_engine,
     homekit::{self, HomeKitRuntimeEvent},
     household_runtime::context_engine,
+    hue_runtime::hue_adapter,
     integration_ingest::{
         homekit_observation_engine, matter_observation_engine, zigbee_observation_engine,
         zwave_observation_engine,
@@ -136,4 +137,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(tasmota_adapter(state.clone()));
     tokio::spawn(esphome_adapter(state.clone()));
     tokio::spawn(wled_adapter(state.clone()));
+    tokio::spawn(hue_adapter(state.clone()));
 }

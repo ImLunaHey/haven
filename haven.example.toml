@@ -369,6 +369,22 @@ timeout_seconds = 8
 # base_url = "http://wled-tv.local"
 # verify_tls = true
 
+# Native Philips Hue v2 API. Press the bridge link button and complete setup in
+# Settings to generate the local application/client keys.
+[hue]
+enabled = false
+poll_seconds = 60
+reconnect_seconds = 5
+timeout_seconds = 10
+
+# [[hue.bridges]]
+# id = "home"
+# name = "Home bridge"
+# base_url = "https://10.0.0.30"
+# app_key = "generated-by-link-button-registration"
+# client_key = "generated-entertainment-client-key"
+# verify_tls = false # Hue bridges normally use their own certificate
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

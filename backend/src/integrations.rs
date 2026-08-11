@@ -1,6 +1,7 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
 pub mod esphome;
 pub mod generic_camera;
+pub mod hue;
 pub mod jellyfin;
 pub mod local_sensors;
 mod matter;

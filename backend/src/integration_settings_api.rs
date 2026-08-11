@@ -24,6 +24,22 @@ pub(crate) async fn update_integration_settings(
     Ok(Json(integration_settings_snapshot::snapshot(&saved, true)))
 }
 
+pub(crate) async fn register_hue_bridge(
+    Json(input): Json<HueRegistrationInput>,
+) -> Result<Json<HueRegistrationResult>, (StatusCode, String)> {
+    let registration = integrations::hue::HueClient::register(
+        input.base_url.trim(),
+        input.verify_tls,
+        input.timeout_seconds,
+    )
+    .await
+    .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))?;
+    Ok(Json(HueRegistrationResult {
+        app_key: registration.app_key,
+        client_key: registration.client_key,
+    }))
+}
+
 fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusCode, String)> {
     state.config_path.as_ref().map(|path| path.as_ref().clone()).ok_or_else(|| {
         (

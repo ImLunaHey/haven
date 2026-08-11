@@ -39,6 +39,7 @@ vi.mock("../api", () => ({
     integrationControllers: vi.fn(),
     integrationSettings: vi.fn(),
     updateIntegrationSettings: vi.fn(),
+    registerHueBridge: vi.fn(),
     zigbeeCommissioning: vi.fn(),
     startZigbeeCommissioning: vi.fn(),
     stopZigbeeCommissioning: vi.fn(),
@@ -480,7 +481,9 @@ beforeEach(() => {
     tasmota: { enabled: false, poll_seconds: 10, timeout_seconds: 8, devices: [] },
     esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
     wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
+    hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
   });
+  vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,
     state: "ready",

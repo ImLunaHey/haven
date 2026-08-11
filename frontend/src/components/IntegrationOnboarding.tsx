@@ -1,4 +1,4 @@
-import { Bluetooth, Check, ChevronRight, CircuitBoard, Cpu, Gauge, HousePlug, Lightbulb, LoaderCircle, Radio, RadioTower, Unplug, Wifi, X } from "lucide-react";
+import { Bluetooth, Check, ChevronRight, CircuitBoard, Cpu, Gauge, HousePlug, Lightbulb, LoaderCircle, Radio, RadioTower, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -11,8 +11,9 @@ import ShellyIntegrationForm from "./ShellyIntegrationForm";
 import TasmotaIntegrationForm from "./TasmotaIntegrationForm";
 import EspHomeIntegrationForm from "./EspHomeIntegrationForm";
 import WledIntegrationForm from "./WledIntegrationForm";
+import HueIntegrationForm from "./HueIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
@@ -24,6 +25,7 @@ const integrations = [
   { id: "tasmota" as const, name: "Tasmota", summary: "Local HTTP relays, lights, shutters, fans and meters", icon: Gauge },
   { id: "esphome" as const, name: "ESPHome", summary: "Encrypted Native API with live entity discovery and control", icon: CircuitBoard },
   { id: "wled" as const, name: "WLED", summary: "Live LED segments, presets, effects, palettes and colour", icon: Lightbulb },
+  { id: "hue" as const, name: "Philips Hue", summary: "Native bridge lights, remotes, motion sensors and scenes", icon: Zap },
 ];
 
 export default function IntegrationOnboarding() {
@@ -111,6 +113,7 @@ export default function IntegrationOnboarding() {
             {selected === "tasmota" && <TasmotaIntegrationForm settings={settings.tasmota} onCancel={close} onSaved={close} />}
             {selected === "esphome" && <EspHomeIntegrationForm settings={settings.esphome} onCancel={close} onSaved={close} />}
             {selected === "wled" && <WledIntegrationForm settings={settings.wled} onCancel={close} onSaved={close} />}
+            {selected === "hue" && <HueIntegrationForm settings={settings.hue} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}
