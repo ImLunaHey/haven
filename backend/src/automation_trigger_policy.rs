@@ -163,18 +163,24 @@ pub(crate) fn trigger_matches(
         AutomationTrigger::EventReceived {
             capability_id: id,
             value: expected,
-        } => {
-            *id == capability_id
-                && expected
-                    .as_ref()
-                    .is_none_or(|expected| value == &CapabilityValue::Text(expected.clone()))
-        }
+        } => *id == capability_id && event_value_matches(expected.as_deref(), value),
         AutomationTrigger::Time { .. }
         | AutomationTrigger::Manual
         | AutomationTrigger::HouseholdModeChanged { .. }
         | AutomationTrigger::CameraEvent { .. }
         | AutomationTrigger::MediaPlayback { .. } => false,
     }
+}
+
+fn event_value_matches(expected: Option<&str>, value: &CapabilityValue) -> bool {
+    let CapabilityValue::Text(actual) = value else {
+        return false;
+    };
+    expected.is_none_or(|expected| {
+        expected
+            .strip_suffix('*')
+            .map_or(actual == expected, |prefix| actual.starts_with(prefix))
+    })
 }
 
 #[cfg(test)]
@@ -344,6 +350,30 @@ mod tests {
             id,
             &CapabilityValue::Text("double_press".into()),
             &CapabilityValue::Text("long_press".into()),
+        ));
+    }
+
+    #[test]
+    fn rotary_event_patterns_match_direction_without_losing_tick_count() {
+        let id = Uuid::new_v4();
+        let clockwise = AutomationTrigger::EventReceived {
+            capability_id: id,
+            value: Some("clockwise_*".into()),
+        };
+
+        assert!(trigger_matches(
+            &clockwise,
+            true,
+            id,
+            &CapabilityValue::Text("clockwise_2".into()),
+            &CapabilityValue::Text("clockwise_14".into()),
+        ));
+        assert!(!trigger_matches(
+            &clockwise,
+            true,
+            id,
+            &CapabilityValue::Text("clockwise_2".into()),
+            &CapabilityValue::Text("counterclockwise_14".into()),
         ));
     }
 }

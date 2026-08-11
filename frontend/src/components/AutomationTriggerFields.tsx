@@ -80,6 +80,7 @@ export default function AutomationTriggerFields(props: AutomationTriggerFieldsPr
       : triggerType === "event_received"
         ? eventSensors
         : numericSensors;
+  const selectedEventCapability = eventSensors.find(({ capability }) => capability.id === triggerCapability)?.capability;
 
   return (
     <div className="rule-line">
@@ -175,7 +176,15 @@ export default function AutomationTriggerFields(props: AutomationTriggerFieldsPr
             <input aria-label="Threshold" type="number" value={threshold} onChange={(event) => props.onThresholdChange(Number(event.target.value))} />
           )}
           {triggerType === "event_received" && (
-            <input aria-label="Event value" onChange={(event) => props.onEventValueChange(event.target.value)} placeholder="any event" value={eventValue} />
+            selectedEventCapability?.kind === "dimmer_event" ? (
+              <select aria-label="Event value" onChange={(event) => props.onEventValueChange(event.target.value)} value={["", "clockwise_*", "counterclockwise_*"].includes(eventValue) ? eventValue : ""}>
+                <option value="">turns either direction</option>
+                <option value="clockwise_*">turns clockwise</option>
+                <option value="counterclockwise_*">turns counterclockwise</option>
+              </select>
+            ) : (
+              <input aria-label="Event value" onChange={(event) => props.onEventValueChange(event.target.value)} placeholder="any event" value={eventValue} />
+            )
           )}
         </>
       ) : <span>from Haven</span>}

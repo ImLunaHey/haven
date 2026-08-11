@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AutomationTriggerFields from "./AutomationTriggerFields";
+import type { AutomationSensor } from "./automationEditorModel";
 
 afterEach(cleanup);
 
@@ -51,5 +52,19 @@ describe("AutomationTriggerFields", () => {
     expect(values.onTriggerTypeChange).toHaveBeenCalledWith("manual");
     expect(values.onTimeChange).toHaveBeenCalledWith("21:00");
     expect(values.onDaysChange).toHaveBeenCalledWith(["mon", "tue"]);
+  });
+
+  it("offers natural direction choices for rotary automation triggers", () => {
+    const values = props();
+    const rotary = {
+      room: { id: "office", home_id: "home", area_id: null, name: "Office", devices: [] },
+      device: { id: "wheel", room_id: "office", name: "Scroll wheel", available: true, metadata: { protocol: "matter", integration: "matter", address: "matter:7", manufacturer: "IKEA", model: "BILRESA", last_seen: null, energy_role: null, helper: null }, capabilities: [] },
+      capability: { id: "dial", name: "Channel 1 dial", kind: "dimmer_event", writable: false, unit: null, value: "clockwise_3", state_class: null, options: [], constraints: null },
+    } as AutomationSensor;
+    render(<AutomationTriggerFields {...values} triggerType="event_received" triggerCapability="dial" eventSensors={[rotary]} />);
+
+    expect(screen.getByRole("option", { name: "turns either direction" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Event value"), { target: { value: "counterclockwise_*" } });
+    expect(values.onEventValueChange).toHaveBeenCalledWith("counterclockwise_*");
   });
 });
