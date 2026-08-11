@@ -1,7 +1,9 @@
 use crate::{
     config::{GenericCameraTargetConfig, OnvifCameraConfig},
     domain::CameraDevice,
-    integrations::onvif::{MediaProfile, PtzPreset, ServiceClient, ServiceEndpoints},
+    integrations::onvif::{
+        ImagingSnapshot, MediaProfile, PtzPreset, ServiceClient, ServiceEndpoints,
+    },
 };
 use reqwest::Url;
 use std::{
@@ -21,6 +23,9 @@ pub(crate) struct OnvifRuntimeCamera {
     pub(crate) profile: MediaProfile,
     pub(crate) profiles: Vec<MediaProfile>,
     pub(crate) presets: Vec<PtzPreset>,
+    pub(crate) imaging: Option<ImagingSnapshot>,
+    pub(crate) auxiliary_commands: Vec<String>,
+    pub(crate) wiper_active: Option<bool>,
     pub(crate) snapshot_uri: Option<Url>,
     pub(crate) stream_uri: Option<Url>,
     pub(crate) device: CameraDevice,
@@ -83,14 +88,36 @@ impl OnvifState {
         self.inner.read().await.cameras.get(id).cloned()
     }
 
-    pub(crate) async fn upsert(&self, camera: OnvifRuntimeCamera) -> bool {
+    pub(crate) async fn upsert(&self, mut camera: OnvifRuntimeCamera) -> bool {
         let mut inner = self.inner.write().await;
+        if let Some(previous) = inner.cameras.get(&camera.id)
+            && camera.wiper_active.is_some()
+        {
+            camera.wiper_active = previous.wiper_active;
+        }
         let changed = inner
             .cameras
             .get(&camera.id)
             .is_none_or(|previous| previous.device != camera.device);
         inner.cameras.insert(camera.id.clone(), camera);
         changed
+    }
+
+    pub(crate) async fn update_controls(
+        &self,
+        id: &str,
+        imaging: Option<ImagingSnapshot>,
+        wiper_active: Option<bool>,
+    ) -> Option<OnvifRuntimeCamera> {
+        let mut inner = self.inner.write().await;
+        let camera = inner.cameras.get_mut(id)?;
+        if let Some(imaging) = imaging {
+            camera.imaging = Some(imaging);
+        }
+        if let Some(wiper_active) = wiper_active {
+            camera.wiper_active = Some(wiper_active);
+        }
+        Some(camera.clone())
     }
 
     pub(crate) async fn mark_offline(&self, id: &str) -> bool {
@@ -155,6 +182,9 @@ mod tests {
             profile: MediaProfile::default(),
             profiles: vec![],
             presets: vec![],
+            imaging: None,
+            auxiliary_commands: vec![],
+            wiper_active: None,
             snapshot_uri: None,
             stream_uri: None,
             device: CameraDevice {

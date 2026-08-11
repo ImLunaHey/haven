@@ -11,6 +11,7 @@ mod local_network;
 mod mqtt;
 mod native;
 mod nut;
+mod onvif;
 mod recipe;
 mod roku;
 mod shelly;
@@ -32,6 +33,7 @@ pub(super) async fn dispatch(
         || lifx::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?
         || nut::dispatch(state, target, value).await?
+        || onvif::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
         || sonos::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?

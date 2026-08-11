@@ -1,6 +1,10 @@
 mod camera;
+mod capabilities;
+mod controls;
 mod discovery;
 mod events;
+
+pub(crate) use controls::apply as apply_control;
 
 use crate::{
     AppState, config::OnvifConfig, domain::RealtimeEvent, integration_ingest::ingest_availability,
@@ -88,9 +92,11 @@ async fn supervise_camera(
     loop {
         match camera::inspect(&config, &target).await {
             Ok(runtime) => {
-                camera::ingest(&state, &runtime).await;
                 if state.onvif.upsert(runtime).await {
                     let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+                }
+                if let Some(runtime) = state.onvif.camera(&id).await {
+                    camera::ingest(&state, &runtime).await;
                 }
                 health.write().await.insert(target.id.clone(), true);
             }

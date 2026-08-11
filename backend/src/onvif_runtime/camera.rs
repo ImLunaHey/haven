@@ -1,3 +1,4 @@
+use super::capabilities;
 use crate::{
     AppState,
     config::{OnvifCameraConfig, OnvifConfig},
@@ -38,27 +39,16 @@ pub(super) async fn inspect(
         .context("ONVIF camera does not expose the Media service")?;
     let profiles = onvif::profiles(&client, media_endpoint).await?;
     let profile = select_profile(&profiles, &target.preferred_profile)?.clone();
-    let snapshot_uri = onvif::snapshot_uri(&client, media_endpoint, &profile.token)
-        .await
-        .ok();
-    let stream_uri = onvif::stream_uri(&client, media_endpoint, &profile.token)
-        .await
-        .ok();
+    let ((snapshot_uri, stream_uri), (presets, auxiliary_commands), imaging) = tokio::join!(
+        media_uris(&client, media_endpoint, &profile.token),
+        ptz_details(&client, &endpoints, &profile),
+        imaging_details(&client, &endpoints, &profile),
+    );
     anyhow::ensure!(
         snapshot_uri.is_some() || stream_uri.is_some(),
         "ONVIF camera did not provide a usable snapshot or stream URI"
     );
-    let presets = if profile.ptz_configuration_token.is_some() {
-        if let Some(endpoint) = endpoints.ptz.as_ref() {
-            onvif::ptz_presets(&client, endpoint, &profile.token)
-                .await
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        }
-    } else {
-        Vec::new()
-    };
+    let wiper_active = capabilities::supports_wiper(&auxiliary_commands).then_some(false);
     let id = onvif::address(&target.id);
     let camera = camera_device(
         &id,
@@ -79,10 +69,69 @@ pub(super) async fn inspect(
         profile,
         profiles,
         presets,
+        imaging,
+        auxiliary_commands,
+        wiper_active,
         snapshot_uri,
         stream_uri,
         device: camera,
     })
+}
+
+async fn media_uris(
+    client: &onvif::ServiceClient,
+    endpoint: &Url,
+    profile_token: &str,
+) -> (Option<Url>, Option<Url>) {
+    tokio::join!(
+        async {
+            onvif::snapshot_uri(client, endpoint, profile_token)
+                .await
+                .ok()
+        },
+        async {
+            onvif::stream_uri(client, endpoint, profile_token)
+                .await
+                .ok()
+        },
+    )
+}
+
+async fn ptz_details(
+    client: &onvif::ServiceClient,
+    endpoints: &onvif::ServiceEndpoints,
+    profile: &onvif::MediaProfile,
+) -> (Vec<onvif::PtzPreset>, Vec<String>) {
+    let Some(endpoint) = endpoints.ptz.as_ref() else {
+        return (Vec::new(), Vec::new());
+    };
+    let presets = async {
+        if profile.ptz_configuration_token.is_some() {
+            onvif::ptz_presets(client, endpoint, &profile.token)
+                .await
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    };
+    let auxiliary = async {
+        onvif::ptz_auxiliary_commands(client, endpoint)
+            .await
+            .unwrap_or_default()
+    };
+    tokio::join!(presets, auxiliary)
+}
+
+async fn imaging_details(
+    client: &onvif::ServiceClient,
+    endpoints: &onvif::ServiceEndpoints,
+    profile: &onvif::MediaProfile,
+) -> Option<onvif::ImagingSnapshot> {
+    let endpoint = endpoints.imaging.as_ref()?;
+    let source_token = profile.video_source_token.as_deref()?;
+    onvif::imaging_snapshot(client, endpoint, source_token)
+        .await
+        .ok()
 }
 
 pub(super) async fn ingest(state: &AppState, camera: &OnvifRuntimeCamera) {
@@ -94,7 +143,7 @@ pub(super) async fn ingest(state: &AppState, camera: &OnvifRuntimeCamera) {
         None,
         camera.information.manufacturer.clone(),
         camera.information.model.clone(),
-        observations(camera),
+        capabilities::observations(camera),
     )
     .await;
 }
@@ -140,48 +189,6 @@ pub(super) async fn ingest_event_state(
         }],
     )
     .await;
-}
-
-fn observations(camera: &OnvifRuntimeCamera) -> Vec<ObservedCapability> {
-    let mut observations = vec![ObservedCapability {
-        name: None,
-        kind: CapabilityKind::Connectivity,
-        value: CapabilityValue::Boolean(true),
-        unit: None,
-        writable: false,
-        options: vec![],
-    }];
-    if camera.stream_uri.is_some() {
-        observations.push(ObservedCapability {
-            name: None,
-            kind: CapabilityKind::CameraStream,
-            value: CapabilityValue::Text(format!("/api/cameras/{}/stream", camera.id)),
-            unit: None,
-            writable: false,
-            options: vec![],
-        });
-    }
-    if camera.snapshot_uri.is_some() {
-        observations.push(ObservedCapability {
-            name: None,
-            kind: CapabilityKind::Snapshot,
-            value: CapabilityValue::Text(format!("/api/cameras/{}/snapshot", camera.id)),
-            unit: None,
-            writable: false,
-            options: vec![],
-        });
-    }
-    if camera.config.events_enabled && camera.endpoints.events.is_some() {
-        observations.push(ObservedCapability {
-            name: Some("Camera motion".into()),
-            kind: CapabilityKind::Motion,
-            value: CapabilityValue::Boolean(false),
-            unit: None,
-            writable: false,
-            options: vec![],
-        });
-    }
-    observations
 }
 
 fn select_profile<'a>(

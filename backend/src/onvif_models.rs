@@ -23,6 +23,37 @@ pub struct OnvifPtzPresetInfo {
     pub name: String,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum OnvifInfraredMode {
+    Auto,
+    Day,
+    Night,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct OnvifImagingRange {
+    pub value: f32,
+    pub minimum: f32,
+    pub maximum: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export)]
+pub struct OnvifImagingInfo {
+    pub brightness: Option<OnvifImagingRange>,
+    pub color_saturation: Option<OnvifImagingRange>,
+    pub contrast: Option<OnvifImagingRange>,
+    pub sharpness: Option<OnvifImagingRange>,
+    pub infrared_mode: Option<OnvifInfraredMode>,
+    pub infrared_modes: Vec<OnvifInfraredMode>,
+    pub autofocus_enabled: Option<bool>,
+    pub autofocus_supported: bool,
+    pub wiper_active: Option<bool>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 pub struct OnvifCameraCandidate {
@@ -31,7 +62,7 @@ pub struct OnvifCameraCandidate {
     pub device_service: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export)]
 pub struct OnvifCameraDetails {
     pub camera_id: String,
@@ -45,6 +76,7 @@ pub struct OnvifCameraDetails {
     pub ptz_supported: bool,
     pub snapshot_available: bool,
     pub stream_available: bool,
+    pub imaging: Option<OnvifImagingInfo>,
     pub profiles: Vec<OnvifMediaProfileInfo>,
     pub presets: Vec<OnvifPtzPresetInfo>,
 }
@@ -78,4 +110,17 @@ pub enum OnvifPtzInput {
         pan_tilt: bool,
         zoom: bool,
     },
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, TS)]
+#[ts(export)]
+#[serde(tag = "setting", rename_all = "snake_case")]
+pub enum OnvifImagingInput {
+    Brightness { value: f32 },
+    ColorSaturation { value: f32 },
+    Contrast { value: f32 },
+    Sharpness { value: f32 },
+    InfraredMode { mode: OnvifInfraredMode },
+    Autofocus { enabled: bool },
+    Wiper { enabled: bool },
 }

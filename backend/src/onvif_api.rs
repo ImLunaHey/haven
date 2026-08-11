@@ -3,10 +3,7 @@ use crate::{
     activity_runtime::record_activity,
     domain::RealtimeEvent,
     integrations::{generic_camera, onvif},
-    onvif_models::{
-        OnvifCameraCandidate, OnvifCameraDetails, OnvifMediaProfileInfo, OnvifPtzInput,
-        OnvifPtzPresetInfo,
-    },
+    onvif_models::{OnvifCameraCandidate, OnvifCameraDetails, OnvifImagingInput, OnvifPtzInput},
 };
 
 pub(crate) async fn discover() -> Result<Json<Vec<OnvifCameraCandidate>>, (StatusCode, String)> {
@@ -48,44 +45,11 @@ pub(crate) async fn details(
 ) -> Result<Json<OnvifCameraDetails>, StatusCode> {
     let camera = state.onvif.camera(&id).await.ok_or(StatusCode::NOT_FOUND)?;
     let event_connected = state.onvif.event_connected(&id).await;
-    Ok(Json(OnvifCameraDetails {
-        camera_id: id,
-        manufacturer: camera.information.manufacturer.clone(),
-        model: camera.information.model.clone(),
-        firmware_version: camera.information.firmware_version.clone(),
-        serial_number: camera.information.serial_number.clone(),
-        hardware_id: camera.information.hardware_id.clone(),
-        events_supported: camera.config.events_enabled && camera.endpoints.events.is_some(),
+    Ok(Json(crate::onvif_presenter::details(
+        id,
+        &camera,
         event_connected,
-        ptz_supported: camera.endpoints.ptz.is_some()
-            && camera.profile.ptz_configuration_token.is_some(),
-        snapshot_available: camera.snapshot_uri.is_some(),
-        stream_available: camera.stream_uri.is_some(),
-        profiles: camera
-            .profiles
-            .iter()
-            .map(|profile| OnvifMediaProfileInfo {
-                token: profile.token.clone(),
-                name: profile.name.clone(),
-                encoding: profile.encoding.clone(),
-                width: profile.width,
-                height: profile.height,
-                frame_rate: profile.frame_rate,
-                has_microphone: profile.audio_source_token.is_some(),
-                has_speaker: profile.audio_output_token.is_some(),
-                has_ptz: profile.ptz_configuration_token.is_some(),
-                selected: profile.token == camera.profile.token,
-            })
-            .collect(),
-        presets: camera
-            .presets
-            .iter()
-            .map(|preset| OnvifPtzPresetInfo {
-                token: preset.token.clone(),
-                name: preset.name.clone(),
-            })
-            .collect(),
-    }))
+    )))
 }
 
 pub(crate) async fn ptz(
@@ -117,6 +81,17 @@ pub(crate) async fn ptz(
         "Camera position changed".into(),
     )
     .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn imaging(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(input): Json<OnvifImagingInput>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    crate::onvif_runtime::apply_control(&state, &id, input)
+        .await
+        .map_err(|error| (error.status(), error.to_string()))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -286,6 +261,9 @@ mod tests {
                 token: "door".into(),
                 name: "Door".into(),
             }],
+            imaging: None,
+            auxiliary_commands: vec![],
+            wiper_active: None,
             snapshot_uri: None,
             stream_uri: None,
             device: CameraDevice {

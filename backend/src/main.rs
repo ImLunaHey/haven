@@ -81,6 +81,7 @@ mod notification_runtime;
 mod nut_runtime;
 mod onvif_api;
 mod onvif_models;
+mod onvif_presenter;
 mod onvif_runtime;
 mod onvif_state;
 mod radio_api;

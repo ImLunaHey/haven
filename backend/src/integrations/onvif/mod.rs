@@ -1,19 +1,27 @@
 //! ONVIF protocol boundary: discovery and SOAP details stay below this module.
 
+mod auxiliary;
 mod device;
 mod discovery;
 mod events;
+mod imaging;
 mod media;
 mod ptz;
 mod security;
 mod soap;
 mod xml;
 
+pub use auxiliary::{commands as ptz_auxiliary_commands, send as send_auxiliary_command};
 pub use device::{DeviceInformation, ServiceEndpoints, capabilities, information};
 pub use discovery::{DiscoveredCamera, discover};
 pub use events::{
     OnvifEvent, PullPointSubscription, create_pull_point, pull_messages, renew_pull_point,
     unsubscribe_pull_point,
+};
+pub use imaging::{
+    AutoFocusMode, FloatRange as ImagingFloatRange, ImagingOptions, ImagingSetting,
+    ImagingSettings, ImagingSnapshot, IrCutFilterMode, set as set_imaging,
+    snapshot as imaging_snapshot,
 };
 pub use media::{MediaProfile, profiles, snapshot_uri, stream_uri};
 pub use ptz::{PtzCommand, PtzPreset, PtzVector, command as ptz_command, presets as ptz_presets};

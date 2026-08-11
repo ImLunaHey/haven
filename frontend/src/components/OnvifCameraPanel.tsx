@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleStop, Focus, LoaderCircle, Radio, ScanSearch, Video, ZoomIn, ZoomOut } from "lucide-react";
 import { useOnvifCameraDetailsQuery } from "../queries/useOnvifCameraDetailsQuery";
 import { useOnvifPtz } from "../queries/useOnvifPtz";
+import OnvifImagingControls from "./OnvifImagingControls";
 
 export default function OnvifCameraPanel({ cameraId }: { cameraId: string }) {
   const details = useOnvifCameraDetailsQuery(cameraId);
@@ -23,5 +24,6 @@ export default function OnvifCameraPanel({ cameraId }: { cameraId: string }) {
         {ptz.isError && <p className="m-0 rounded-lg bg-[var(--danger-soft)] p-3 text-[9px] text-[var(--danger)]" role="alert">The camera rejected that movement. Its live view and events remain connected.</p>}
       </div> : <div className="grid min-h-40 place-items-center rounded-lg bg-[var(--surface-muted)] p-5 text-center"><span><ScanSearch className="mx-auto size-5 text-[var(--text-muted)]" /><b className="mt-3 block text-[10px]">Fixed-view camera</b><small className="mt-1 block text-[8px] leading-relaxed text-[var(--text-muted)]">This profile does not advertise a PTZ configuration. Live media and events still work normally.</small></span></div>}
     </div>
+    {camera.imaging && <OnvifImagingControls cameraId={cameraId} imaging={camera.imaging} />}
   </section>;
 }

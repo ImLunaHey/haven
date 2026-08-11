@@ -147,6 +147,9 @@ mod tests {
             profile: MediaProfile::default(),
             profiles: vec![],
             presets: vec![],
+            imaging: None,
+            auxiliary_commands: vec![],
+            wiper_active: None,
             snapshot_uri: Some(endpoint),
             stream_uri: None,
             device: crate::domain::CameraDevice {

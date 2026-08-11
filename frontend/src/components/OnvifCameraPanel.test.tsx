@@ -11,7 +11,7 @@ describe("OnvifCameraPanel", () => {
   afterEach(cleanup);
   beforeEach(() => {
     vi.mocked(api.onvifPtz).mockReset().mockResolvedValue();
-    vi.mocked(api.onvifCameraDetails).mockReset().mockResolvedValue({ camera_id: "onvif:front", manufacturer: "Acme", model: "PTZ One", firmware_version: "1.2", serial_number: "ABC", hardware_id: "HW", events_supported: true, event_connected: true, ptz_supported: true, snapshot_available: true, stream_available: true, profiles: [{ token: "main", name: "Main", encoding: "H264", width: 1920, height: 1080, frame_rate: 25, has_microphone: true, has_speaker: false, has_ptz: true, selected: true }], presets: [{ token: "door", name: "Front Door" }] });
+    vi.mocked(api.onvifCameraDetails).mockReset().mockResolvedValue({ camera_id: "onvif:front", manufacturer: "Acme", model: "PTZ One", firmware_version: "1.2", serial_number: "ABC", hardware_id: "HW", events_supported: true, event_connected: true, ptz_supported: true, snapshot_available: true, stream_available: true, imaging: null, profiles: [{ token: "main", name: "Main", encoding: "H264", width: 1920, height: 1080, frame_rate: 25, has_microphone: true, has_speaker: false, has_ptz: true, selected: true }], presets: [{ token: "door", name: "Front Door" }] });
   });
 
   it("shows negotiated services and sends bounded PTZ commands", async () => {

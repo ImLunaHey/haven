@@ -82,6 +82,7 @@ import type {
   TtsSynthesis,
   OnvifCameraDetails,
   OnvifCameraCandidate,
+  OnvifImagingInput,
   OnvifPtzInput,
   SonosOverview,
   SonosFavoriteSummary,
@@ -175,6 +176,12 @@ export const api = {
   onvifPtz: (id: string, input: OnvifPtzInput) =>
     requestStatus(`/api/cameras/${encodeURIComponent(id)}/onvif/ptz`, {
       method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  updateOnvifImaging: (id: string, input: OnvifImagingInput) =>
+    requestStatus(`/api/cameras/${encodeURIComponent(id)}/onvif/imaging`, {
+      method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input),
     }),
