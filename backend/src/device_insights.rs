@@ -32,7 +32,9 @@ pub(crate) fn build_device_diagnostics(
             detail: "Haven is waiting for this device to report again.".into(),
         });
     }
-    if let Some(last_seen) = device.metadata.last_seen {
+    if crate::availability_runtime::requires_fresh_telemetry(device)
+        && let Some(last_seen) = device.metadata.last_seen
+    {
         let elapsed = (now - last_seen).num_seconds().max(0);
         if elapsed > availability_timeout_seconds {
             diagnostics.push(DeviceDiagnostic {
@@ -317,6 +319,19 @@ mod tests {
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].code, "healthy");
         assert_eq!(diagnostics[0].severity, DeviceDiagnosticSeverity::Info);
+    }
+
+    #[test]
+    fn virtual_devices_do_not_report_transport_staleness() {
+        let mut device = seed::seed().0.rooms[0].devices[0].clone();
+        device.available = true;
+        device.metadata.integration = Some("virtual".into());
+        device.metadata.last_seen = Some(Utc::now() - chrono::Duration::hours(1));
+
+        let diagnostics = build_device_diagnostics(&device, Utc::now(), 180, None);
+
+        assert!(diagnostics.iter().all(|issue| issue.code != "stale"));
+        assert!(diagnostics.iter().any(|issue| issue.code == "healthy"));
     }
 
     #[test]

@@ -20,7 +20,8 @@ pub(crate) async fn availability_monitor(state: AppState) {
                 .iter_mut()
                 .flat_map(|room| &mut room.devices)
                 .filter_map(|device| {
-                    let stale = device.available
+                    let stale = requires_fresh_telemetry(device)
+                        && device.available
                         && device
                             .metadata
                             .last_seen
@@ -94,6 +95,10 @@ fn is_device_stale(last_seen: DateTime<Utc>, now: DateTime<Utc>, timeout_seconds
     now - last_seen > Duration::seconds(timeout_seconds)
 }
 
+pub(crate) fn requires_fresh_telemetry(device: &crate::domain::Device) -> bool {
+    device.metadata.integration.as_deref() != Some("virtual")
+}
+
 fn stale_presence_capability(device: &crate::domain::Device) -> Option<Uuid> {
     (device.metadata.protocol.as_deref() == Some("ibeacon"))
         .then(|| {
@@ -129,5 +134,22 @@ mod tests {
 
         device.metadata.protocol = Some("bthome_v2".into());
         assert_eq!(stale_presence_capability(&device), None);
+    }
+
+    #[test]
+    fn virtual_devices_remain_available_without_a_transport_heartbeat() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        device.metadata.integration = Some("virtual".into());
+        device.metadata.last_seen = Some(Utc::now() - Duration::hours(1));
+
+        assert!(!requires_fresh_telemetry(&device));
+        assert!(is_device_stale(
+            device.metadata.last_seen.expect("last seen"),
+            Utc::now(),
+            180,
+        ));
+
+        device.metadata.integration = Some("lifx".into());
+        assert!(requires_fresh_telemetry(&device));
     }
 }
