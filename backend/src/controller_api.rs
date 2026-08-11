@@ -7,6 +7,8 @@ pub(crate) async fn integration_controllers(
     let bluetooth_enabled = config.bluetooth.enabled;
     let shelly_enabled = config.shelly.enabled;
     let shelly_devices = config.shelly.devices.len();
+    let tasmota_enabled = config.tasmota.enabled;
+    let tasmota_devices = config.tasmota.devices.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -14,6 +16,7 @@ pub(crate) async fn integration_controllers(
     let zwave = s.zwave.status().await;
     let bluetooth_status = s.bluetooth_status.read().await.clone();
     let shelly_status = s.shelly_status.read().await.clone();
+    let tasmota_status = s.tasmota_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -68,6 +71,13 @@ pub(crate) async fn integration_controllers(
             enabled: shelly_enabled,
             status: shelly_status,
             detail: format!("{shelly_devices} local Shelly device(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "tasmota".into(),
+            name: "Tasmota HTTP".into(),
+            enabled: tasmota_enabled,
+            status: tasmota_status,
+            detail: format!("{tasmota_devices} local Tasmota device(s) configured."),
         },
     ])
 }

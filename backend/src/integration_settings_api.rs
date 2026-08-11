@@ -56,6 +56,24 @@ fn snapshot(config: &Config, config_writable: bool) -> IntegrationSettings {
                 })
                 .collect(),
         },
+        tasmota: TasmotaIntegrationSettings {
+            enabled: config.tasmota.enabled,
+            poll_seconds: config.tasmota.poll_seconds,
+            timeout_seconds: config.tasmota.timeout_seconds,
+            devices: config
+                .tasmota
+                .devices
+                .iter()
+                .map(|device| TasmotaDeviceSettings {
+                    id: device.id.clone(),
+                    name: device.name.clone(),
+                    base_url: device.base_url.clone(),
+                    username: device.username.clone(),
+                    password_configured: !device.password.is_empty(),
+                    verify_tls: device.verify_tls,
+                })
+                .collect(),
+        },
     }
 }
 
@@ -174,7 +192,49 @@ fn apply_update(config: &mut Config, input: UpdateIntegrationSettingsInput) {
             timeout_seconds,
             devices,
         ),
+        UpdateIntegrationSettingsInput::Tasmota {
+            enabled,
+            poll_seconds,
+            timeout_seconds,
+            devices,
+        } => apply_tasmota(
+            &mut config.tasmota,
+            enabled,
+            poll_seconds,
+            timeout_seconds,
+            devices,
+        ),
     }
+}
+
+fn apply_tasmota(
+    config: &mut config::TasmotaConfig,
+    enabled: bool,
+    poll_seconds: u64,
+    timeout_seconds: u64,
+    devices: Vec<TasmotaDeviceSettingsInput>,
+) {
+    let passwords = config
+        .devices
+        .iter()
+        .map(|device| (device.id.clone(), device.password.clone()))
+        .collect::<std::collections::HashMap<_, _>>();
+    config.enabled = enabled;
+    config.poll_seconds = poll_seconds;
+    config.timeout_seconds = timeout_seconds;
+    config.devices = devices
+        .into_iter()
+        .map(|device| config::TasmotaDeviceConfig {
+            password: device
+                .password
+                .unwrap_or_else(|| passwords.get(&device.id).cloned().unwrap_or_default()),
+            id: device.id.trim().into(),
+            name: device.name.trim().into(),
+            base_url: device.base_url.trim().trim_end_matches('/').into(),
+            username: device.username.trim().into(),
+            verify_tls: device.verify_tls,
+        })
+        .collect();
 }
 
 fn apply_shelly(
@@ -331,5 +391,33 @@ mod tests {
         );
         assert_eq!(config.devices[0].password, "secret");
         assert_eq!(config.devices[0].base_url, "http://10.0.0.42");
+    }
+
+    #[test]
+    fn tasmota_update_preserves_omitted_passwords() {
+        let mut config = config::TasmotaConfig {
+            devices: vec![config::TasmotaDeviceConfig {
+                id: "plug".into(),
+                password: "secret".into(),
+                ..config::TasmotaDeviceConfig::default()
+            }],
+            ..config::TasmotaConfig::default()
+        };
+        apply_tasmota(
+            &mut config,
+            true,
+            10,
+            8,
+            vec![TasmotaDeviceSettingsInput {
+                id: "plug".into(),
+                name: "Plug".into(),
+                base_url: "http://10.0.0.50/".into(),
+                username: "admin".into(),
+                password: None,
+                verify_tls: true,
+            }],
+        );
+        assert_eq!(config.devices[0].password, "secret");
+        assert_eq!(config.devices[0].base_url, "http://10.0.0.50");
     }
 }

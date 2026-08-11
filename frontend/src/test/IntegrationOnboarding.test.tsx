@@ -11,6 +11,7 @@ import HomeKitIntegrationForm from "../components/HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "../components/ZigbeeIntegrationForm";
 import ZWaveIntegrationForm from "../components/ZWaveIntegrationForm";
 import ShellyIntegrationForm from "../components/ShellyIntegrationForm";
+import TasmotaIntegrationForm from "../components/TasmotaIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -49,6 +50,7 @@ const settings: IntegrationSettings = {
   homekit: { enabled: false, pairing_storage: "data/homekit/controller.json" },
   zwave: { enabled: false, serial_port: "/dev/ttyACM0", driver_script: "../zwave-driver/driver.mjs", cache_dir: "data/zwave/cache", security_keys_configured: false },
   shelly: { enabled: false, poll_seconds: 15, timeout_seconds: 8, devices: [] },
+  tasmota: { enabled: false, poll_seconds: 10, timeout_seconds: 8, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -71,13 +73,14 @@ describe("native integration onboarding", () => {
       { id: "homekit", name: "HomeKit Controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zwave", name: "Z-Wave controller", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "shelly", name: "Shelly", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "tasmota", name: "Tasmota", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 6 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 7 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -114,6 +117,23 @@ describe("native integration onboarding", () => {
       poll_seconds: 15,
       timeout_seconds: 8,
       devices: [{ id: "shelly-1", name: "Kitchen relay", base_url: "http://10.0.0.42", password: "local-secret", verify_tls: true }],
+    }));
+  });
+
+  it("adds an authenticated local Tasmota module", async () => {
+    renderWithQuery(<TasmotaIntegrationForm settings={settings.tasmota} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct Tasmota devices" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add device" }));
+    await userEvent.clear(screen.getByLabelText("Tasmota 1 name"));
+    await userEvent.type(screen.getByLabelText("Tasmota 1 name"), "Laundry plug");
+    await userEvent.clear(screen.getByLabelText("Tasmota 1 URL"));
+    await userEvent.type(screen.getByLabelText("Tasmota 1 URL"), "http://10.0.0.50");
+    await userEvent.type(screen.getByLabelText("Tasmota 1 username"), "admin");
+    await userEvent.type(screen.getByLabelText("Tasmota 1 password"), "secret");
+    await userEvent.click(screen.getByRole("button", { name: "Save Tasmota setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "tasmota", enabled: true, poll_seconds: 10, timeout_seconds: 8,
+      devices: [{ id: "tasmota-1", name: "Laundry plug", base_url: "http://10.0.0.50", username: "admin", password: "secret", verify_tls: true }],
     }));
   });
 

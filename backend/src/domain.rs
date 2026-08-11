@@ -1085,6 +1085,37 @@ pub struct ShellyDeviceSettingsInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
+pub struct TasmotaDeviceSettings {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub username: String,
+    pub password_configured: bool,
+    pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct TasmotaIntegrationSettings {
+    pub enabled: bool,
+    pub poll_seconds: u64,
+    pub timeout_seconds: u64,
+    pub devices: Vec<TasmotaDeviceSettings>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct TasmotaDeviceSettingsInput {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub username: String,
+    pub password: Option<String>,
+    pub verify_tls: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
     pub zigbee: ZigbeeIntegrationSettings,
@@ -1093,6 +1124,7 @@ pub struct IntegrationSettings {
     pub homekit: HomeKitIntegrationSettings,
     pub zwave: ZWaveIntegrationSettings,
     pub shelly: ShellyIntegrationSettings,
+    pub tasmota: TasmotaIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -1133,6 +1165,12 @@ pub enum UpdateIntegrationSettingsInput {
         poll_seconds: u64,
         timeout_seconds: u64,
         devices: Vec<ShellyDeviceSettingsInput>,
+    },
+    Tasmota {
+        enabled: bool,
+        poll_seconds: u64,
+        timeout_seconds: u64,
+        devices: Vec<TasmotaDeviceSettingsInput>,
     },
 }
 

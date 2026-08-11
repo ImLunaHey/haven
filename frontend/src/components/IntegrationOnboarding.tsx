@@ -1,4 +1,4 @@
-import { Bluetooth, Check, ChevronRight, Cpu, HousePlug, LoaderCircle, Radio, RadioTower, Unplug, Wifi, X } from "lucide-react";
+import { Bluetooth, Check, ChevronRight, Cpu, Gauge, HousePlug, LoaderCircle, Radio, RadioTower, Unplug, Wifi, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -8,8 +8,9 @@ import HomeKitIntegrationForm from "./HomeKitIntegrationForm";
 import ZigbeeIntegrationForm from "./ZigbeeIntegrationForm";
 import ZWaveIntegrationForm from "./ZWaveIntegrationForm";
 import ShellyIntegrationForm from "./ShellyIntegrationForm";
+import TasmotaIntegrationForm from "./TasmotaIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
@@ -18,6 +19,7 @@ const integrations = [
   { id: "homekit" as const, name: "HomeKit", summary: "Direct local HAP accessories over IP and Bluetooth", icon: HousePlug },
   { id: "zwave" as const, name: "Z-Wave", summary: "Direct USB radio with S2, SmartStart and Long Range", icon: Radio },
   { id: "shelly" as const, name: "Shelly", summary: "Direct local relays, lights, covers, sensors and energy", icon: Wifi },
+  { id: "tasmota" as const, name: "Tasmota", summary: "Local HTTP relays, lights, shutters, fans and meters", icon: Gauge },
 ];
 
 export default function IntegrationOnboarding() {
@@ -102,6 +104,7 @@ export default function IntegrationOnboarding() {
             {selected === "homekit" && <HomeKitIntegrationForm settings={settings.homekit} onCancel={close} onSaved={close} />}
             {selected === "zwave" && <ZWaveIntegrationForm settings={settings.zwave} onCancel={close} onSaved={close} />}
             {selected === "shelly" && <ShellyIntegrationForm settings={settings.shelly} onCancel={close} onSaved={close} />}
+            {selected === "tasmota" && <TasmotaIntegrationForm settings={settings.tasmota} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}
