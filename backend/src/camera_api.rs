@@ -74,6 +74,7 @@ fn virtual_cameras(home: &Home) -> Vec<CameraDevice> {
                     .clone()
                     .unwrap_or_else(|| "Virtual camera".into()),
                 integration: "virtual".into(),
+                live_stream_url: None,
                 online: device.available,
                 recording: recording_mode != Some("never"),
                 recording_mode: match recording_mode {
@@ -467,6 +468,41 @@ pub(crate) async fn camera_snapshot(
         .header(header::CONTENT_TYPE, "image/jpeg")
         .header(header::CACHE_CONTROL, "no-store, max-age=0")
         .body(Body::from(bytes))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+pub(crate) async fn camera_stream(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, StatusCode> {
+    let config = s.config.load();
+    if !config.generic_camera.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let target = config
+        .generic_camera
+        .cameras
+        .iter()
+        .find(|target| integrations::generic_camera::camera_id(&target.id) == id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    drop(config);
+    let response = integrations::generic_camera::request_stream(&target)
+        .await
+        .map_err(|error| {
+            tracing::warn!(camera = %target.id, %error, "generic camera MJPEG stream failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+    let content_type = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .cloned()
+        .ok_or(StatusCode::BAD_GATEWAY)?;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from_stream(response.bytes_stream()))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 

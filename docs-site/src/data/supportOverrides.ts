@@ -878,7 +878,7 @@ const implementedClaims = {
   generic: {
     level: "partial",
     summary:
-      "Hot-reloaded HTTP(S) snapshot cameras support private proxying, Basic/bearer authentication, custom headers, health and room discovery; RTSP/MJPEG streaming and digest authentication remain.",
+      "Hot-reloaded HTTP(S) snapshot and stream-only MJPEG cameras support private same-origin proxying, Basic/bearer authentication, custom headers, health and room discovery; RTSP transcoding and digest authentication remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   roomba: {

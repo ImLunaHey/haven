@@ -8,6 +8,7 @@ export default function CameraLivePreview({
   intervalMs = 1_500,
   width = 1280,
   height = 720,
+  streamUrl,
 }: {
   cameraId: string;
   cameraName: string;
@@ -15,6 +16,7 @@ export default function CameraLivePreview({
   intervalMs?: number;
   width?: number;
   height?: number;
+  streamUrl?: string | null;
 }) {
   const [frame, setFrame] = useState(() => Date.now());
   const [loaded, setLoaded] = useState(false);
@@ -22,9 +24,10 @@ export default function CameraLivePreview({
 
   useEffect(() => {
     if (!online) return;
+    if (streamUrl) return;
     const timer = window.setInterval(() => setFrame(Date.now()), intervalMs);
     return () => window.clearInterval(timer);
-  }, [intervalMs, online]);
+  }, [intervalMs, online, streamUrl]);
 
   if (!online) {
     return <div className="grid h-full place-items-center bg-black text-zinc-500"><span className="grid justify-items-center gap-2 text-[10px]"><Camera className="size-6" />Camera unavailable</span></div>;
@@ -35,7 +38,7 @@ export default function CameraLivePreview({
       {!loaded && !failed && <LoaderCircle className="absolute left-1/2 top-1/2 z-1 size-5 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/60" aria-label="Loading camera preview" />}
       {failed && <div className="absolute inset-0 grid place-items-center text-zinc-500"><span className="grid justify-items-center gap-2 text-[10px]"><Camera className="size-6" />Preview reconnecting…</span></div>}
       <img
-        src={`/api/cameras/${encodeURIComponent(cameraId)}/snapshot?width=${width}&height=${height}&frame=${frame}`}
+        src={streamUrl ?? `/api/cameras/${encodeURIComponent(cameraId)}/snapshot?width=${width}&height=${height}&frame=${frame}`}
         alt={`${cameraName} live preview`}
         className={`h-full w-full object-cover transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
         onLoad={() => { setLoaded(true); setFailed(false); }}

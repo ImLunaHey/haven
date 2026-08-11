@@ -1,8 +1,8 @@
 use crate::{
     AppState,
     camera_api::{
-        camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, cameras,
-        protect_diagnostics, update_camera_recording,
+        camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, camera_stream,
+        cameras, protect_diagnostics, update_camera_recording,
     },
     dlna_api::{dlna_browse, dlna_servers},
     media_api::{
@@ -25,6 +25,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(protect_diagnostics),
         )
         .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
+        .route("/api/cameras/{id}/stream", get(camera_stream))
         .route("/api/cameras/{id}/recording", put(update_camera_recording))
         .route("/api/camera-events", get(camera_events))
         .route(

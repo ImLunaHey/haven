@@ -815,6 +815,7 @@ pub struct CameraDevice {
     pub name: String,
     pub model: String,
     pub integration: String,
+    pub live_stream_url: Option<String>,
     pub online: bool,
     pub recording: bool,
     pub recording_mode: CameraRecordingMode,

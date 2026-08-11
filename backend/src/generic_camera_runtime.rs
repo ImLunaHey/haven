@@ -75,7 +75,12 @@ async fn poll_cameras(state: &AppState, config: &GenericCameraConfig) {
 }
 
 async fn poll_camera(target: &GenericCameraTargetConfig) -> (CameraDevice, bool) {
-    let online = match generic_camera::request_snapshot(target).await {
+    let health = if target.snapshot_url.is_empty() {
+        generic_camera::request_stream(target).await
+    } else {
+        generic_camera::request_snapshot(target).await
+    };
+    let online = match health {
         Ok(response) => {
             drop(response);
             true
@@ -86,12 +91,15 @@ async fn poll_camera(target: &GenericCameraTargetConfig) -> (CameraDevice, bool)
         }
     };
     let id = generic_camera::camera_id(&target.id);
+    let live_stream_url =
+        (!target.stream_url.is_empty()).then(|| format!("/api/cameras/{id}/stream"));
     (
         CameraDevice {
             id,
             name: target.name.clone(),
             model: "Generic HTTP camera".into(),
             integration: "generic_camera".into(),
+            live_stream_url,
             online,
             recording: false,
             recording_mode: CameraRecordingMode::Never,
@@ -109,7 +117,12 @@ async fn poll_camera(target: &GenericCameraTargetConfig) -> (CameraDevice, bool)
             last_seen: online.then(Utc::now),
             channels: vec![CameraChannel {
                 id: 0,
-                name: "Snapshot".into(),
+                name: if target.stream_url.is_empty() {
+                    "Snapshot"
+                } else {
+                    "Live MJPEG"
+                }
+                .into(),
                 width: target.width,
                 height: target.height,
                 fps: target.fps,
@@ -137,7 +150,11 @@ async fn ingest_camera(
             ObservedCapability {
                 name: None,
                 kind: CapabilityKind::CameraStream,
-                value: CapabilityValue::Text(format!("/api/cameras/{id}/snapshot")),
+                value: CapabilityValue::Text(if target.stream_url.is_empty() {
+                    format!("/api/cameras/{id}/snapshot")
+                } else {
+                    format!("/api/cameras/{id}/stream")
+                }),
                 unit: None,
                 writable: false,
                 options: vec![],

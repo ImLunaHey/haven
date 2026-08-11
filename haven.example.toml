@@ -309,7 +309,7 @@ season_type = "meteorological" # or astronomical
 # format = "%H:%M"
 
 [generic_camera]
-# Proxy local HTTP(S) snapshot cameras without exposing source URLs or
+# Proxy local HTTP(S) snapshot and MJPEG cameras without exposing source URLs or
 # credentials to browsers. Changes hot-reload. These cameras appear in the
 # Cameras page immediately and can also be claimed into a room from discovery.
 enabled = false
@@ -319,6 +319,7 @@ poll_seconds = 15
 # id = "hallway"
 # name = "Hallway camera"
 # snapshot_url = "http://10.0.0.30/snapshot.jpg"
+# stream_url = "http://10.0.0.30/live.mjpg" # optional continuous MJPEG feed
 # username = "camera-user"
 # password = "change-me"
 # bearer_token = "" # use either bearer auth or username/password

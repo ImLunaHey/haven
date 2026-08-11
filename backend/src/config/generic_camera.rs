@@ -30,6 +30,7 @@ pub struct GenericCameraTargetConfig {
     pub id: String,
     pub name: String,
     pub snapshot_url: String,
+    pub stream_url: String,
     pub username: String,
     pub password: String,
     pub bearer_token: String,
@@ -46,6 +47,7 @@ impl Default for GenericCameraTargetConfig {
             id: String::new(),
             name: String::new(),
             snapshot_url: String::new(),
+            stream_url: String::new(),
             username: String::new(),
             password: String::new(),
             bearer_token: String::new(),
@@ -76,8 +78,14 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
                 && ids.insert(camera.id.to_ascii_lowercase())
                 && !camera.name.trim().is_empty()
                 && camera.name.len() <= 100
-                && Url::parse(&camera.snapshot_url)
-                    .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+                && (!camera.snapshot_url.is_empty() || !camera.stream_url.is_empty())
+                && [&camera.snapshot_url, &camera.stream_url]
+                    .iter()
+                    .all(|value| {
+                        value.is_empty()
+                            || Url::parse(value)
+                                .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+                    })
                 && camera.username.is_empty() == camera.password.is_empty()
                 && (camera.bearer_token.is_empty() || camera.username.is_empty())
                 && (160..=7680).contains(&camera.width)
@@ -90,7 +98,7 @@ pub(super) fn validate(config: &GenericCameraConfig, path: &Path) -> Result<()> 
                         && HeaderName::from_bytes(name.as_bytes()).is_ok()
                         && HeaderValue::from_str(value).is_ok()
                 }),
-            "{}: generic cameras require a unique safe id, name, HTTP(S) snapshot URL, one authentication method, valid dimensions and safe headers",
+            "{}: generic cameras require a unique safe id, name, at least one HTTP(S) snapshot or MJPEG URL, one authentication method, valid dimensions and safe headers",
             path.display()
         );
     }
@@ -112,6 +120,7 @@ enabled = true
 id = "front-door"
 name = "Front Door"
 snapshot_url = "https://camera.local/snapshot.jpg"
+stream_url = "https://camera.local/live.mjpg"
 bearer_token = "secret"
 width = 1920
 height = 1080
@@ -134,5 +143,17 @@ bearer_token = "also-secret""#,
         )
         .expect("valid TOML shape");
         assert!(config.validate(Path::new("test.toml")).is_err());
+    }
+
+    #[test]
+    fn accepts_stream_only_camera() {
+        let config: Config = toml::from_str(
+            r#"[[generic_camera.cameras]]
+id = "garage"
+name = "Garage"
+stream_url = "http://camera.local/live.mjpg""#,
+        )
+        .expect("valid TOML shape");
+        assert!(config.validate(Path::new("test.toml")).is_ok());
     }
 }

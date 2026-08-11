@@ -310,6 +310,10 @@ describe("page components", () => {
     wrap(<CameraLivePreview cameraId={protectCamera.id} cameraName={protectCamera.name} online />);
     expect(screen.getByRole("img", { name: "Balcony camera live preview" })).toHaveAttribute("src", expect.stringContaining("/api/cameras/protect-camera/snapshot"));
   });
+  it("uses a continuous MJPEG source without snapshot polling", () => {
+    wrap(<CameraLivePreview cameraId={genericCamera.id} cameraName={genericCamera.name} online streamUrl={genericCamera.live_stream_url} />);
+    expect(screen.getByRole("img", { name: "Hallway camera live preview" })).toHaveAttribute("src", genericCamera.live_stream_url);
+  });
   it("changes Protect recording through the backend", async () => {
     wrap(<CameraRecordingControls camera={protectCamera} />);
     await userEvent.click(screen.getByRole("button", { name: "Detections" }));
@@ -338,7 +342,7 @@ describe("page components", () => {
   it("shows generic camera provenance without unsupported Protect controls", () => {
     wrap(<CameraDetailModal camera={genericCamera} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Hallway camera" });
-    expect(dialog).toHaveTextContent("Snapshot");
+    expect(dialog).toHaveTextContent("Live MJPEG");
     expect(dialog).toHaveTextContent("Direct local HTTP");
     expect(within(dialog).queryByRole("heading", { name: "Recording" })).not.toBeInTheDocument();
     expect(dialog).not.toHaveTextContent("Protect diagnostics");
