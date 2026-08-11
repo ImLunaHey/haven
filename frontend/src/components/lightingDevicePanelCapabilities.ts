@@ -3,6 +3,7 @@ import type { Capability, Device } from "../types";
 const controlKinds = new Set([
   "switch",
   "brightness",
+  "infrared_brightness",
   "color_temperature",
   "color_hue",
   "color_saturation",

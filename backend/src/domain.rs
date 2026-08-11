@@ -73,6 +73,7 @@ pub enum CapabilityKind {
     Occupancy,
     Motion,
     Illuminance,
+    InfraredBrightness,
     Battery,
     AirQuality,
     Power,
@@ -295,6 +296,7 @@ impl Capability {
                 if matches!(
                     self.kind,
                     CapabilityKind::Brightness
+                        | CapabilityKind::InfraredBrightness
                         | CapabilityKind::Battery
                         | CapabilityKind::Humidity
                         | CapabilityKind::CoverPosition

@@ -8,6 +8,7 @@ export type NumericControlSpec = {
 
 const percentageKinds = new Set<Capability["kind"]>([
   "brightness",
+  "infrared_brightness",
   "color_saturation",
   "fan_percentage",
   "cover_position",

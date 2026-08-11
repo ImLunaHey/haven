@@ -38,7 +38,12 @@ pub struct ComponentBatch {
     pub observations: Vec<ObservedCapability>,
 }
 
-pub(super) fn map(id: &str, configured_name: &str, state: &LightState) -> ComponentBatch {
+pub(super) fn map(
+    id: &str,
+    configured_name: &str,
+    state: &LightState,
+    infrared: Option<f64>,
+) -> ComponentBatch {
     let name = if state.label.is_empty() {
         configured_name
     } else {
@@ -80,6 +85,15 @@ pub(super) fn map(id: &str, configured_name: &str, state: &LightState) -> Compon
             CapabilityKind::ColorTemperature,
             CapabilityValue::Number((1_000_000.0 / f64::from(state.kelvin)).clamp(153.0, 500.0)),
             Some("mired"),
+            true,
+        ));
+    }
+    if let Some(infrared) = infrared {
+        observations.push(observation(
+            "Night vision",
+            CapabilityKind::InfraredBrightness,
+            CapabilityValue::Number(infrared),
+            Some("%"),
             true,
         ));
     }
@@ -128,5 +142,29 @@ mod tests {
         assert_eq!(state.hue, 360.0);
         assert!(state.power);
         assert_eq!(state.label, "Floor lamp");
+    }
+
+    #[test]
+    fn infrared_capability_exists_only_on_supported_products() {
+        let state = LightState {
+            hue: 0.0,
+            saturation: 0.0,
+            brightness: 100.0,
+            kelvin: 4_000,
+            power: true,
+            label: "Camera light".into(),
+        };
+        assert!(
+            map("camera", "Camera light", &state, Some(75.0))
+                .observations
+                .iter()
+                .any(|capability| capability.kind == CapabilityKind::InfraredBrightness)
+        );
+        assert!(
+            !map("plain", "Plain light", &state, None)
+                .observations
+                .iter()
+                .any(|capability| capability.kind == CapabilityKind::InfraredBrightness)
+        );
     }
 }

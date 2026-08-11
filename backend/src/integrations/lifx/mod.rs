@@ -23,9 +23,10 @@ pub struct Observation {
 }
 
 pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<Observation> {
-    let state = client.light_state().await?;
+    let (state, infrared) = tokio::join!(client.light_state(), client.infrared_state());
+    let state = state?;
     Ok(Observation {
-        batch: state::map(&device.id, &device.name, &state),
+        batch: state::map(&device.id, &device.name, &state, infrared.unwrap_or(None)),
         state,
     })
 }

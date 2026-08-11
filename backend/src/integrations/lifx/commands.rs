@@ -5,6 +5,7 @@ use anyhow::{Context, Result};
 pub(super) enum Command {
     Power(Vec<u8>),
     Color(Vec<u8>),
+    Infrared(Vec<u8>),
 }
 
 pub(super) fn encode(
@@ -25,6 +26,10 @@ pub(super) fn encode(
         );
         payload.extend_from_slice(&transition_ms.to_le_bytes());
         return Ok(Command::Power(payload));
+    }
+    if *kind == CapabilityKind::InfraredBrightness {
+        let level = scaled(number(value, 0.0, 100.0, "infrared brightness")?, 100.0);
+        return Ok(Command::Infrared(level.to_le_bytes().to_vec()));
     }
     let mut hue = state.hue;
     let mut saturation = state.saturation;
@@ -85,5 +90,27 @@ mod tests {
         };
         assert_eq!(u16::from_le_bytes([payload[7], payload[8]]), 4000);
         assert!(u16::from_le_bytes([payload[5], payload[6]]) > 52_000);
+    }
+
+    #[test]
+    fn infrared_brightness_uses_the_full_protocol_range() {
+        let state = LightState {
+            hue: 0.0,
+            saturation: 0.0,
+            brightness: 100.0,
+            kelvin: 4_000,
+            power: true,
+            label: String::new(),
+        };
+        let Command::Infrared(payload) = encode(
+            &state,
+            &CapabilityKind::InfraredBrightness,
+            &CapabilityValue::Number(50.0),
+            300,
+        )
+        .expect("infrared") else {
+            panic!("infrared command")
+        };
+        assert_eq!(payload, 32_768_u16.to_le_bytes());
     }
 }
