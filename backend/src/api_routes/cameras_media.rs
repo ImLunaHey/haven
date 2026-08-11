@@ -11,6 +11,7 @@ use crate::{
     },
     onvif_api,
     radio_api::{radio_facets, radio_playback, radio_stations},
+    sonos_api,
     tts_api::{google_tts_info, synthesize_speech},
 };
 use axum::{
@@ -44,6 +45,33 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/media/dlna/servers", get(dlna_servers))
         .route("/api/media/dlna/servers/{id}/browse", get(dlna_browse))
         .route("/api/media/dlna/play", post(dlna_play))
+        .route("/api/media/sonos", get(sonos_api::overview))
+        .route("/api/media/sonos/favorites", get(sonos_api::favorites))
+        .route(
+            "/api/media/sonos/favorites/{id}/artwork",
+            get(sonos_api::favorite_artwork),
+        )
+        .route(
+            "/api/media/sonos/favorites/{id}/play",
+            post(sonos_api::play_favorite),
+        )
+        .route(
+            "/api/media/sonos/groups/{id}/queue",
+            get(sonos_api::queue).post(sonos_api::add_queue_item),
+        )
+        .route(
+            "/api/media/sonos/groups/{id}/command",
+            post(sonos_api::group_command),
+        )
+        .route(
+            "/api/media/sonos/players/{id}/group",
+            post(sonos_api::group_player),
+        )
+        .route("/api/media/sonos/alarms", post(sonos_api::create_alarm))
+        .route(
+            "/api/media/sonos/alarms/{id}",
+            put(sonos_api::update_alarm).delete(sonos_api::delete_alarm),
+        )
         .route("/api/media/radio/stations", get(radio_stations))
         .route("/api/media/radio/facets", get(radio_facets))
         .route(

@@ -3,6 +3,7 @@ use crate::{
     domain::{CapabilityKind, CapabilityValue},
     integrations::{ObservedCapability, upnp},
 };
+use anyhow::{Context, Result};
 use std::collections::HashMap;
 
 pub async fn observe(
@@ -10,7 +11,8 @@ pub async fn observe(
     player: &upnp::UpnpDevice,
     coordinator: &upnp::UpnpDevice,
     group: &SonosGroup,
-) -> Vec<ObservedCapability> {
+) -> Result<Vec<ObservedCapability>> {
+    ensure_player_reachable(client, player).await?;
     let mut observations = upnp::observe(client, player).await;
     observations.retain(|observation| {
         matches!(
@@ -38,7 +40,25 @@ pub async fn observe(
     add_transport_details(client, coordinator, &mut observations).await;
     add_rendering_details(client, player, &mut observations).await;
     add_queue_count(client, coordinator, &mut observations).await;
-    observations
+    Ok(observations)
+}
+
+async fn ensure_player_reachable(
+    client: &reqwest::Client,
+    player: &upnp::UpnpDevice,
+) -> Result<()> {
+    let service = player
+        .rendering_control_service()
+        .context("Sonos player has no RenderingControl service")?;
+    upnp::soap_action(
+        client,
+        service,
+        "GetVolume",
+        &[("InstanceID", "0"), ("Channel", "Master")],
+    )
+    .await
+    .context("Sonos player did not answer a rendering-state request")?;
+    Ok(())
 }
 
 fn add_group_observations(

@@ -41,6 +41,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "wiz": state.wiz_status.read().await.clone(),
             "lifx": state.lifx_status.read().await.clone(),
             "upnp": state.upnp.status().await,
+            "sonos": state.sonos.status().await,
             "nut": state.nut_status.read().await.clone(),
             "onvif": state.onvif.status().await,
     });

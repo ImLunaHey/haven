@@ -1,12 +1,15 @@
 use super::upnp::UpnpDevice;
 
 mod alarms;
+mod command_authoring;
 mod commands;
+mod favorites;
 mod state;
 mod topology;
 
-pub use alarms::{SonosAlarm, list_alarms};
-pub use commands::{SonosCommand, SonosPlayMode, execute};
+pub use alarms::{SonosAlarm, SonosAlarmSpec, destroy_alarm, list_alarms, save_alarm};
+pub use commands::{SonosCommand, SonosPlayMode, execute, queue_url};
+pub use favorites::{SonosFavorite, list_favorites};
 pub use state::observe;
 pub use topology::{SonosGroup, SonosMember, SonosTopology, topology};
 

@@ -14,6 +14,7 @@ mod nut;
 mod recipe;
 mod roku;
 mod shelly;
+mod sonos;
 mod tasmota;
 mod upnp;
 mod wiz;
@@ -32,6 +33,7 @@ pub(super) async fn dispatch(
         || local_network::dispatch(state, target, value).await?
         || nut::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
+        || sonos::dispatch(state, target, value).await?
         || tasmota::dispatch(state, target, value).await?
         || upnp::dispatch(state, target, value).await?
         || wled::dispatch(state, target, value).await?

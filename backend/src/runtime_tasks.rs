@@ -32,6 +32,7 @@ use crate::{
     schedule_runtime::schedule_engine,
     service_monitor_runtime::service_monitor_adapter,
     shelly_runtime::shelly_adapter,
+    sonos_runtime::sonos_adapter,
     state_engine::{ControllerCommand, controller_command_engine},
     sun_runtime::sun_adapter,
     system_monitor_runtime::system_monitor_adapter,
@@ -155,5 +156,6 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));
     tokio::spawn(upnp_adapter(state.clone()));
+    tokio::spawn(sonos_adapter(state.clone()));
     tokio::spawn(onvif_adapter(state.clone()));
 }

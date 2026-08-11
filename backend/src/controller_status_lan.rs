@@ -5,6 +5,7 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
         lifx_enabled,
         lifx_devices,
         upnp_enabled,
+        sonos_enabled,
         cast_enabled,
         roku_enabled,
         rpi_power_enabled,
@@ -16,6 +17,7 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
             config.lifx.enabled,
             config.lifx.devices.len(),
             config.upnp.enabled,
+            config.sonos.enabled,
             config.google_cast.enabled,
             config.roku.enabled,
             config.rpi_power.enabled,
@@ -40,6 +42,15 @@ pub(crate) async fn statuses(state: &AppState) -> Vec<IntegrationControllerStatu
                 "Automatic local discovery, gateway telemetry and {} realtime event subscription(s).",
                 state.upnp.subscription_count()
             ),
+        },
+        IntegrationControllerStatus {
+            id: "sonos".into(),
+            name: "Sonos".into(),
+            enabled: sonos_enabled,
+            status: state.sonos.status().await,
+            detail:
+                "Automatic local players, grouping, queues, favourites, alarms and sound controls."
+                    .into(),
         },
         IntegrationControllerStatus {
             id: "onvif".into(),

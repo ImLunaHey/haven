@@ -96,6 +96,10 @@ mod schedule_runtime;
 mod seed;
 mod service_monitor_runtime;
 mod shelly_runtime;
+mod sonos_api;
+mod sonos_models;
+mod sonos_runtime;
+mod sonos_state;
 mod state;
 mod state_engine;
 mod storage;
@@ -160,6 +164,7 @@ pub(crate) use radio_models::*;
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS};
 use runtime_tasks::{RuntimeReceivers, spawn_runtime_tasks};
 use scene_engine::{activate_scene, valid_restore_key};
+pub(crate) use sonos_models::*;
 use state::{capability_display_name, reconcile_device_observations};
 use std::{
     collections::{HashMap, HashSet},
