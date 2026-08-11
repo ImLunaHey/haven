@@ -796,6 +796,12 @@ const implementedClaims = {
       "Native local JSON and WebSocket support discovers controllers and LED segments, streams state, reads effects, palettes and presets, and sends typed light commands; untrusted WSS and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  hue: {
+    level: "partial",
+    summary:
+      "Native v2 bridge registration, physical-device discovery, room/group lights, scenes, sensors, SSE state and typed light commands are implemented; entertainment streaming, automatic bridge discovery and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   generic: {
     level: "partial",
     summary:
