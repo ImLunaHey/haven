@@ -39,13 +39,8 @@ pub(crate) fn reconcile_device_observations(
     let targets = observations
         .iter()
         .filter_map(|observation| {
-            let position = device.capabilities.iter().position(|capability| {
-                capability.kind == observation.kind
-                    && observation
-                        .name
-                        .as_ref()
-                        .is_none_or(|name| capability.name == *name)
-            });
+            let (position, renamed) = matching_capability(device, observation);
+            structure_changed |= renamed;
             let position = position.unwrap_or_else(|| {
                 structure_changed = true;
                 device
@@ -72,6 +67,38 @@ pub(crate) fn reconcile_device_observations(
         })
         .collect();
     (structure_changed, targets)
+}
+
+fn matching_capability(
+    device: &mut Device,
+    observation: &ObservedCapability,
+) -> (Option<usize>, bool) {
+    let exact = device.capabilities.iter().position(|capability| {
+        capability.kind == observation.kind
+            && observation
+                .name
+                .as_ref()
+                .is_none_or(|name| capability.name == *name)
+    });
+    if exact.is_some() || observation.name.is_none() {
+        return (exact, false);
+    }
+    let matching = device
+        .capabilities
+        .iter()
+        .enumerate()
+        .filter(|(_, capability)| capability.kind == observation.kind)
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    let Some(&position) = matching.first().filter(|_| matching.len() == 1) else {
+        return (None, false);
+    };
+    let capability = &mut device.capabilities[position];
+    if capability.name != capability_display_name(&capability.kind) {
+        return (None, false);
+    }
+    capability.name = observation.name.clone().unwrap_or_default();
+    (Some(position), true)
 }
 
 pub(crate) fn capability_from_observation(observation: &ObservedCapability) -> Capability {
@@ -159,6 +186,38 @@ mod tests {
         assert!(!added_again);
         assert_eq!(targets_again.len(), 2);
         assert_eq!(device.capabilities.len(), 2);
+    }
+
+    #[test]
+    fn upgrades_a_single_default_capability_to_its_discovered_name() {
+        let mut device = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        device.capabilities.clear();
+        device.capabilities.push(Capability {
+            id: Uuid::new_v4(),
+            name: "Switch".into(),
+            kind: CapabilityKind::Switch,
+            writable: true,
+            unit: None,
+            value: CapabilityValue::Boolean(true),
+            state_class: None,
+            options: vec![],
+            constraints: None,
+        });
+        let observations = [ObservedCapability {
+            name: Some("Display".into()),
+            kind: CapabilityKind::Switch,
+            value: CapabilityValue::Boolean(true),
+            unit: None,
+            writable: true,
+            options: vec![],
+        }];
+
+        let (changed, targets) = reconcile_device_observations(&mut device, &observations);
+
+        assert!(changed);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(device.capabilities.len(), 1);
+        assert_eq!(device.capabilities[0].name, "Display");
     }
 
     #[test]
