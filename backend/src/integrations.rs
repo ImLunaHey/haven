@@ -2,6 +2,7 @@
 pub mod esphome;
 pub mod generic_camera;
 pub mod google_cast;
+pub mod google_translate;
 pub mod hue;
 pub mod jellyfin;
 pub mod lifx;

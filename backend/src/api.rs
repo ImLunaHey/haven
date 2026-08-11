@@ -4,6 +4,7 @@ use crate::{
     api_routes,
     auth_api::{auth_status, authorize_request, login, logout},
     health_api::health,
+    tts_api::tts_audio,
 };
 use axum::{
     Router, middleware,
@@ -28,6 +29,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/auth/status", get(auth_status))
         .route("/api/auth/login", post(login))
         .route("/api/auth/logout", post(logout))
+        .route("/api/media/tts/audio/{id}", get(tts_audio))
         .route("/api/integrations/events", post(adapter_event))
         .route(
             "/api/integrations/recipes/{id}/events",

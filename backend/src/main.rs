@@ -93,6 +93,8 @@ mod sun_models;
 mod sun_runtime;
 mod system_monitor_runtime;
 mod tasmota_runtime;
+mod tts_api;
+mod tts_models;
 mod unifi_client;
 mod unifi_runtime;
 mod unifi_snapshot;
@@ -145,6 +147,7 @@ use std::{
 use structure_api::valid_structure_name;
 pub(crate) use sun_models::*;
 use tokio::sync::{Mutex, broadcast, mpsc};
+pub(crate) use tts_models::*;
 use uuid::Uuid;
 
 #[tokio::main]

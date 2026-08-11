@@ -38,6 +38,8 @@ vi.mock("../api", () => ({
     radioStations: vi.fn(),
     radioFacets: vi.fn(),
     radioPlayback: vi.fn(),
+    googleTts: vi.fn(),
+    synthesizeSpeech: vi.fn(),
     mediaCommand: vi.fn(),
     mediaAutomationReadiness: vi.fn(),
     createMediaAutomationPreset: vi.fn(),
@@ -477,6 +479,20 @@ beforeEach(() => {
     countries: [{ value: "GB", label: "United Kingdom", station_count: 80 }],
   });
   vi.mocked(api.radioPlayback).mockResolvedValue({ url: "https://radio.example/live.mp3", mime_type: "audio/mpeg" });
+  vi.mocked(api.googleTts).mockResolvedValue({
+    enabled: true,
+    default_language: "en-gb",
+    default_tld: "co.uk",
+    supported_languages: ["en", "en-gb", "fr-ca"],
+    suggested_tlds: ["com", "co.uk", "ca"],
+    renderer_automation_ready: true,
+  });
+  vi.mocked(api.synthesizeSpeech).mockResolvedValue({
+    id: "4beed829-2021-4747-b435-b375016069a7",
+    audio_url: "/api/media/tts/audio/4beed829-2021-4747-b435-b375016069a7",
+    mime_type: "audio/mpeg",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
   vi.mocked(api.mediaCommand).mockResolvedValue();
   vi.mocked(api.mediaAutomationReadiness).mockResolvedValue({ location_configured: true, scenes_available: true, players_available: true, cameras_available: true });
   vi.mocked(api.createMediaAutomationPreset).mockResolvedValue([]);

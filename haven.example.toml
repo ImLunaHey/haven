@@ -10,6 +10,16 @@ scan_seconds = 300
 search_seconds = 3
 timeout_seconds = 5
 
+[google_translate]
+# Optional cloud speech generation. Audio is requested only when a person or
+# automation asks Haven to speak; generated clips expire after one hour.
+enabled = false
+language = "en-gb"
+tld = "co.uk"
+cache_entries = 32
+# Required for unattended playback: a LAN/Tailscale URL renderers can reach.
+# public_url = "http://10.0.0.2:8080"
+
 [auth]
 # Authentication is opt-in for local development. Enable it before exposing
 # Haven to a shared LAN or tailnet, then add at least one owner below.

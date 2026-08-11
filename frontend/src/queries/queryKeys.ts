@@ -16,6 +16,7 @@ export const queryKeys = {
   dlnaBrowse: (serverId?: string, objectId = "0") => ["dlna-servers", serverId, "browse", objectId] as const,
   radioStations: (filter: RadioStationFilter) => ["radio-stations", filter] as const,
   radioFacets: ["radio-facets"] as const,
+  googleTts: ["google-tts"] as const,
   mediaAutomationReadiness: ["media-automation-readiness"] as const,
   integrationControllers: ["integration-controllers"] as const,
   integrationSettings: ["integration-settings"] as const,

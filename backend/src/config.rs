@@ -7,6 +7,7 @@ mod bluetooth;
 mod esphome;
 mod generic_camera;
 mod google_cast;
+mod google_translate;
 mod homekit;
 mod household;
 mod hue;
@@ -35,6 +36,7 @@ pub use bluetooth::*;
 pub use esphome::*;
 pub use generic_camera::*;
 pub use google_cast::*;
+pub use google_translate::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
@@ -77,6 +79,7 @@ pub struct Config {
     pub system_monitor: SystemMonitorConfig,
     pub generic_camera: GenericCameraConfig,
     pub google_cast: GoogleCastConfig,
+    pub google_translate: GoogleTranslateConfig,
     pub rest: RestConfig,
     pub nut: NutConfig,
     pub moon: MoonConfig,
@@ -275,6 +278,7 @@ impl Config {
         wiz::validate(&self.wiz, path)?;
         lifx::validate(&self.lifx, path)?;
         google_cast::validate(&self.google_cast, path)?;
+        google_translate::validate(&self.google_translate, path)?;
         upnp::validate(&self.upnp, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(

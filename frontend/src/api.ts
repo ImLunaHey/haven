@@ -72,6 +72,9 @@ import type {
   RadioFacets,
   RadioPlayback,
   RadioStationFilter,
+  GoogleTtsInfo,
+  TtsSynthesisInput,
+  TtsSynthesis,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -167,6 +170,9 @@ export const api = {
   radioFacets: () => request<RadioFacets>("/api/media/radio/facets"),
   radioPlayback: (stationId: string) =>
     request<RadioPlayback>(`/api/media/radio/stations/${encodeURIComponent(stationId)}/playback`, { method: "POST" }),
+  googleTts: () => request<GoogleTtsInfo>("/api/media/tts"),
+  synthesizeSpeech: (input: TtsSynthesisInput) =>
+    request<TtsSynthesis>("/api/media/tts", { method: "POST", body: JSON.stringify(input) }),
   mediaCommand: (sessionId: string, command: MediaCommand) =>
     requestStatus(`/api/media/sessions/${sessionId}/command`, {
       method: "POST",

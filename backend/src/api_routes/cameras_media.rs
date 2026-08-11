@@ -10,6 +10,7 @@ use crate::{
         media_library, media_session_command,
     },
     radio_api::{radio_facets, radio_playback, radio_stations},
+    tts_api::{google_tts_info, synthesize_speech},
 };
 use axum::{
     Router,
@@ -37,6 +38,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/media/dlna/servers/{id}/browse", get(dlna_browse))
         .route("/api/media/radio/stations", get(radio_stations))
         .route("/api/media/radio/facets", get(radio_facets))
+        .route(
+            "/api/media/tts",
+            get(google_tts_info).post(synthesize_speech),
+        )
         .route(
             "/api/media/radio/stations/{id}/playback",
             post(radio_playback),

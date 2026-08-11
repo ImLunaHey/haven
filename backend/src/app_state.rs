@@ -65,6 +65,7 @@ pub(crate) struct AppState {
     pub(crate) google_cast_status: Arc<RwLock<String>>,
     pub(crate) google_cast_devices:
         Arc<RwLock<HashMap<String, integrations::google_cast::GoogleCastDevice>>>,
+    pub(crate) google_tts: integrations::google_translate::GoogleTtsStore,
     pub(crate) rest_status: Arc<RwLock<String>>,
     pub(crate) shelly_status: Arc<RwLock<String>>,
     pub(crate) tasmota_status: Arc<RwLock<String>>,
@@ -146,6 +147,7 @@ impl AppState {
             generic_camera_status: status(),
             google_cast_status: status(),
             google_cast_devices: Arc::new(RwLock::new(HashMap::new())),
+            google_tts: integrations::google_translate::GoogleTtsStore::default(),
             rest_status: status(),
             shelly_status: status(),
             tasmota_status: status(),

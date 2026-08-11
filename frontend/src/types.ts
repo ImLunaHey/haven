@@ -127,6 +127,9 @@ export type { RadioStation } from "../../shared/generated/RadioStation";
 export type { RadioFacet } from "../../shared/generated/RadioFacet";
 export type { RadioFacets } from "../../shared/generated/RadioFacets";
 export type { RadioPlayback } from "../../shared/generated/RadioPlayback";
+export type { GoogleTtsInfo } from "../../shared/generated/GoogleTtsInfo";
+export type { TtsSynthesisInput } from "../../shared/generated/TtsSynthesisInput";
+export type { TtsSynthesis } from "../../shared/generated/TtsSynthesis";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";

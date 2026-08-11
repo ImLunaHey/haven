@@ -4,11 +4,12 @@ use chrono::Utc;
 use serde::Serialize;
 
 pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
-    let (local_config, weather_config, brrr_enabled) = {
+    let (local_config, weather_config, google_tts_enabled, brrr_enabled) = {
         let config = state.config.load();
         (
             config.local_sensors.clone(),
             config.weather.clone(),
+            config.google_translate.enabled,
             config.notifications.brrr.enabled,
         )
     };
@@ -21,16 +22,13 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
         (astronomy.moon_status.clone(), astronomy.sun_status.clone())
     };
     let weather_status = state.weather_status.read().await.clone();
-    Json(serde_json::json!({
-        "status": "ok",
-        "database": if state.pool.is_some() { "connected" } else { "degraded" },
-        "uptime_seconds": (Utc::now() - state.started_at).num_seconds().max(0),
-        "integrations": {
+    let mut integrations = serde_json::json!({
             "mqtt": state.mqtt_status.read().await.clone(),
             "unifi": state.unifi_status.read().await.clone(),
             "protect": state.protect_status.read().await.clone(),
             "generic_camera": state.generic_camera_status.read().await.clone(),
             "google_cast": state.google_cast_status.read().await.clone(),
+            "google_translate": if google_tts_enabled { "configured" } else { "disabled" },
             "rest": state.rest_status.read().await.clone(),
             "shelly": state.shelly_status.read().await.clone(),
             "tasmota": state.tasmota_status.read().await.clone(),
@@ -41,6 +39,8 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "lifx": state.lifx_status.read().await.clone(),
             "upnp": state.upnp_status.read().await.clone(),
             "nut": state.nut_status.read().await.clone(),
+    });
+    let integration_tail = serde_json::json!({
             "moon": moon_status,
             "sun": sun_status,
             "uptime": local_status_for(local_config.enabled && local_config.uptime, &local_status),
@@ -63,7 +63,17 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "zwave": serialized_state(zwave.state),
             "bluetooth": state.bluetooth_status.read().await.clone(),
             "brrr": if brrr_enabled { "configured" } else { "disabled" },
-        }
+    });
+    if let (Some(integrations), Some(tail)) =
+        (integrations.as_object_mut(), integration_tail.as_object())
+    {
+        integrations.extend(tail.clone());
+    }
+    Json(serde_json::json!({
+        "status": "ok",
+        "database": if state.pool.is_some() { "connected" } else { "degraded" },
+        "uptime_seconds": (Utc::now() - state.started_at).num_seconds().max(0),
+        "integrations": integrations,
     }))
 }
 
