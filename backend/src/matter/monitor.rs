@@ -170,12 +170,20 @@ pub(super) async fn publish_reports(
         }
         return;
     }
-    tracing::debug!(
-        node = %address,
-        report_count,
-        capability_count = observations.len(),
-        "mapped Matter attribute reports"
-    );
+    if report_count > 1 {
+        tracing::info!(
+            node = %address,
+            report_count,
+            capability_count = observations.len(),
+            "mapped initial Matter attributes"
+        );
+    } else {
+        tracing::debug!(
+            node = %address,
+            capability_count = observations.len(),
+            "mapped Matter attribute report"
+        );
+    }
     let _ = sender.send(RuntimeEvent::Observations(MatterObservationBatch {
         address: address.into(),
         name: identity.name(info.label.as_deref(), info.node_id),
