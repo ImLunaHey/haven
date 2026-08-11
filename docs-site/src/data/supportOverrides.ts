@@ -631,8 +631,8 @@ const implementedClaims = {
   sun: {
     level: "supported",
     summary:
-      "Local latitude/longitude drives sunrise, sunset and solar-offset automation conditions without a cloud service.",
-    evidence: "SUPPORT.md#automation-feature-parity",
+      "High-accuracy local solar positioning publishes horizon state, elevation, azimuth, rising direction and the complete dawn/noon/sunset/midnight event set to automations and a rich Planner surface.",
+    evidence: "SUPPORT.md#integrations-and-transports",
   },
   systemmonitor: {
     level: "supported",
