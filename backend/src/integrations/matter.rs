@@ -216,6 +216,17 @@ mod tests {
     }
 
     #[test]
+    fn decodes_the_occupancy_bitmap_as_live_motion() {
+        let clear = attribute_observation(1, 0x0406, 0, &matter_codec::Value::Uint(0))
+            .expect("clear occupancy observation");
+        let detected = attribute_observation(1, 0x0406, 0, &matter_codec::Value::Uint(1))
+            .expect("detected occupancy observation");
+
+        assert_eq!(clear.value, CapabilityValue::Boolean(false));
+        assert_eq!(detected.value, CapabilityValue::Boolean(true));
+    }
+
+    #[test]
     fn marks_level_control_writable() {
         let level = attribute_observation(1, 0x0008, 0, &matter_codec::Value::Uint(127))
             .expect("level observation");

@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::atomic::Ordering};
 
-use matter_controller::{AttributePath, ReadPath, Subscription, SubscriptionEvent};
+use matter_controller::{AttributePath, Subscription, SubscriptionEvent};
 use tokio::sync::{RwLock, mpsc};
 use tokio::time::{Duration, MissedTickBehavior, interval, timeout};
 
@@ -62,7 +62,7 @@ pub(super) async fn run(mut subscription: Subscription, context: Context<'_>) {
                     tracing::warn!(node = %context.address, dropped, "Matter reports were dropped; refreshing state");
                     if let Ok(Ok(report)) = timeout(
                         REFRESH_TIMEOUT,
-                        context.node.read(&[ReadPath::all()]),
+                        context.node.read(&super::read_plan::capability_paths()),
                     ).await {
                         publish_reports(
                             context.sender,

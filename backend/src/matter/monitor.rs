@@ -52,7 +52,7 @@ async fn monitor_node(
     let mut attempt = 0;
     while generation.load(Ordering::SeqCst) == expected_generation {
         let node = controller.node(info.node_id);
-        monitor_session(MonitorSession {
+        let had_subscription = monitor_session(MonitorSession {
             node: &node,
             address: &address,
             info: &info,
@@ -60,6 +60,7 @@ async fn monitor_node(
             command_paths: &command_paths,
             generation: &generation,
             expected_generation,
+            announce_failures: attempt == 0,
         })
         .await;
         if generation.load(Ordering::SeqCst) != expected_generation {
@@ -67,9 +68,17 @@ async fn monitor_node(
         }
         send_availability(&sender, &address, false);
         let delay = reconnect_delay(attempt);
-        tracing::info!(node = %address, ?delay, "Matter monitor will retry after disconnect");
+        if attempt == 0 || had_subscription {
+            tracing::info!(node = %address, ?delay, "Matter monitor will retry after disconnect");
+        } else {
+            tracing::debug!(node = %address, ?delay, "Matter monitor will retry after disconnect");
+        }
         sleep(delay).await;
-        attempt = attempt.saturating_add(1);
+        attempt = if had_subscription {
+            0
+        } else {
+            attempt.saturating_add(1)
+        };
     }
 }
 
@@ -81,9 +90,10 @@ struct MonitorSession<'a> {
     command_paths: &'a RwLock<std::collections::HashMap<String, AttributePath>>,
     generation: &'a std::sync::atomic::AtomicU64,
     expected_generation: u64,
+    announce_failures: bool,
 }
 
-async fn monitor_session(context: MonitorSession<'_>) {
+async fn monitor_session(context: MonitorSession<'_>) -> bool {
     let MonitorSession {
         node,
         address,
@@ -92,12 +102,13 @@ async fn monitor_session(context: MonitorSession<'_>) {
         command_paths,
         generation,
         expected_generation,
+        announce_failures,
     } = context;
     let mut identity = DeviceIdentity::default();
     let initial_read = async {
         let report = node.read(&[ReadPath::all()]).await?;
         if report.is_empty() {
-            node.read(&super::read_plan::initial_paths()).await
+            node.read(&super::read_plan::capability_paths()).await
         } else {
             Ok(report)
         }
@@ -107,15 +118,20 @@ async fn monitor_session(context: MonitorSession<'_>) {
             publish_reports(sender, command_paths, address, info, &mut identity, report).await;
         }
         Ok(Err(error)) => {
-            tracing::warn!(node = %address, %error, "could not read initial Matter attributes");
+            log_attempt_failure(address, "initial attribute read", &error, announce_failures);
         }
         Err(_) => {
-            tracing::warn!(node = %address, "timed out reading initial Matter attributes");
+            log_attempt_timeout(address, "initial attribute read", announce_failures);
         }
     }
     let subscription = match timeout(
         Duration::from_secs(30),
-        node.subscribe(&[ReadPath::all()], &[switch_event_path()], 1, 60),
+        node.subscribe(
+            &super::read_plan::capability_paths(),
+            &[switch_event_path()],
+            1,
+            60,
+        ),
     )
     .await
     {
@@ -125,14 +141,14 @@ async fn monitor_session(context: MonitorSession<'_>) {
             subscription
         }
         Ok(Err(error)) => {
-            tracing::warn!(node = %address, %error, "could not subscribe to Matter attributes");
+            log_attempt_failure(address, "attribute subscription", &error, announce_failures);
             send_availability(sender, address, false);
-            return;
+            return false;
         }
         Err(_) => {
-            tracing::warn!(node = %address, "timed out subscribing to Matter attributes");
+            log_attempt_timeout(address, "attribute subscription", announce_failures);
             send_availability(sender, address, false);
-            return;
+            return false;
         }
     };
     super::subscription::run(
@@ -149,10 +165,32 @@ async fn monitor_session(context: MonitorSession<'_>) {
         },
     )
     .await;
+    true
+}
+
+fn log_attempt_failure(
+    address: &str,
+    operation: &str,
+    error: &matter_controller::Error,
+    announce: bool,
+) {
+    if announce {
+        tracing::warn!(node = %address, operation, %error, "Matter monitor attempt failed");
+    } else {
+        tracing::debug!(node = %address, operation, %error, "Matter monitor attempt failed");
+    }
+}
+
+fn log_attempt_timeout(address: &str, operation: &str, announce: bool) {
+    if announce {
+        tracing::warn!(node = %address, operation, "Matter monitor attempt timed out");
+    } else {
+        tracing::debug!(node = %address, operation, "Matter monitor attempt timed out");
+    }
 }
 
 fn reconnect_delay(attempt: u32) -> Duration {
-    Duration::from_secs(2_u64.saturating_mul(1_u64 << attempt.min(4)).min(30))
+    Duration::from_secs(2_u64.saturating_mul(1_u64 << attempt.min(2)).min(5))
 }
 
 pub(super) async fn publish_reports(
@@ -312,9 +350,9 @@ mod tests {
     }
 
     #[test]
-    fn monitor_retries_quickly_then_caps_backoff() {
+    fn monitor_keeps_retrying_inside_a_sleepy_devices_wake_window() {
         assert_eq!(reconnect_delay(0), Duration::from_secs(2));
-        assert_eq!(reconnect_delay(3), Duration::from_secs(16));
-        assert_eq!(reconnect_delay(10), Duration::from_secs(30));
+        assert_eq!(reconnect_delay(1), Duration::from_secs(4));
+        assert_eq!(reconnect_delay(10), Duration::from_secs(5));
     }
 }
