@@ -3,6 +3,16 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
+mod capability_validation;
+mod lighting;
+
+pub(crate) use capability_validation::valid_datetime_helper;
+pub use lighting::{
+    LightColor, LightMatrix, LightMatrixTile, LightingEffect, LightingEffectDirection,
+    LightingEffectMode,
+};
+pub(crate) use lighting::{valid_light_matrix, valid_lighting_effect};
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
@@ -39,79 +49,6 @@ pub enum CapabilityValue {
     LightColors(Vec<LightColor>),
     LightMatrix(LightMatrix),
     LightingEffect(LightingEffect),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[ts(export)]
-pub struct LightColor {
-    pub hue: f64,
-    pub saturation: f64,
-    pub brightness: f64,
-    pub kelvin: u16,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[ts(export)]
-pub struct LightMatrix {
-    pub tiles: Vec<LightMatrixTile>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[ts(export)]
-pub struct LightMatrixTile {
-    pub index: u8,
-    pub width: u8,
-    pub height: u8,
-    pub x: f64,
-    pub y: f64,
-    pub colors: Vec<LightColor>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
-#[ts(export)]
-#[serde(rename_all = "snake_case")]
-pub enum LightingEffectMode {
-    Off,
-    Move,
-    Morph,
-    Flame,
-    SkySunrise,
-    SkySunset,
-    SkyClouds,
-}
-
-impl LightingEffectMode {
-    fn as_str(&self) -> &'static str {
-        match self {
-            Self::Off => "off",
-            Self::Move => "move",
-            Self::Morph => "morph",
-            Self::Flame => "flame",
-            Self::SkySunrise => "sky_sunrise",
-            Self::SkySunset => "sky_sunset",
-            Self::SkyClouds => "sky_clouds",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
-#[ts(export)]
-#[serde(rename_all = "snake_case")]
-pub enum LightingEffectDirection {
-    Forward,
-    Reverse,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[ts(export)]
-pub struct LightingEffect {
-    pub mode: LightingEffectMode,
-    pub speed_ms: u32,
-    /// The requested run time when commanding an effect, and the time left when observed.
-    /// Zero means that the effect should continue until explicitly stopped.
-    pub remaining_seconds: u64,
-    pub direction: Option<LightingEffectDirection>,
-    pub palette: Vec<LightColor>,
 }
 
 impl CapabilityValue {
@@ -364,179 +301,7 @@ pub struct CapabilityConstraints {
 
 impl Capability {
     pub fn accepts(&self, value: &CapabilityValue) -> bool {
-        let same_type = matches!(
-            (&self.value, value),
-            (CapabilityValue::Number(_), CapabilityValue::Number(_))
-                | (CapabilityValue::Boolean(_), CapabilityValue::Boolean(_))
-                | (CapabilityValue::Text(_), CapabilityValue::Text(_))
-                | (CapabilityValue::TextList(_), CapabilityValue::TextList(_))
-                | (
-                    CapabilityValue::LightColors(_),
-                    CapabilityValue::LightColors(_)
-                )
-                | (
-                    CapabilityValue::LightMatrix(_),
-                    CapabilityValue::LightMatrix(_)
-                )
-                | (
-                    CapabilityValue::LightingEffect(_),
-                    CapabilityValue::LightingEffect(_)
-                )
-        );
-        if !same_type {
-            return false;
-        }
-        match value {
-            CapabilityValue::Number(number) if !number.is_finite() => false,
-            CapabilityValue::Number(number)
-                if matches!(
-                    self.kind,
-                    CapabilityKind::Brightness
-                        | CapabilityKind::InfraredBrightness
-                        | CapabilityKind::Battery
-                        | CapabilityKind::Humidity
-                        | CapabilityKind::CoverPosition
-                        | CapabilityKind::CoverTilt
-                        | CapabilityKind::ValvePosition
-                        | CapabilityKind::FanPercentage
-                        | CapabilityKind::TargetHumidity
-                        | CapabilityKind::ColorSaturation
-                        | CapabilityKind::MediaVolume
-                        | CapabilityKind::UpdateProgress
-                ) =>
-            {
-                (0.0..=100.0).contains(number)
-            }
-            CapabilityValue::Number(number) if self.kind == CapabilityKind::ColorTemperature => {
-                (153.0..=500.0).contains(number)
-            }
-            CapabilityValue::Number(number) if self.kind == CapabilityKind::ColorHue => {
-                (0.0..=360.0).contains(number)
-            }
-            CapabilityValue::Number(number)
-                if matches!(self.kind, CapabilityKind::ColorX | CapabilityKind::ColorY) =>
-            {
-                (0.0..=1.0).contains(number)
-            }
-            CapabilityValue::Text(value) if !self.options.is_empty() => {
-                self.options.iter().any(|option| option == value)
-            }
-            CapabilityValue::Number(number) if self.constraints.is_some() => {
-                let constraints = self.constraints.as_ref().expect("checked above");
-                constraints.minimum.is_none_or(|minimum| *number >= minimum)
-                    && constraints.maximum.is_none_or(|maximum| *number <= maximum)
-                    && constraints.step.is_none_or(|step| {
-                        let origin = constraints.minimum.unwrap_or(0.0);
-                        ((*number - origin) / step - ((*number - origin) / step).round()).abs()
-                            < 1e-7
-                    })
-            }
-            CapabilityValue::Text(value) if self.constraints.is_some() => {
-                let constraints = self.constraints.as_ref().expect("checked above");
-                constraints
-                    .minimum_length
-                    .is_none_or(|minimum| value.chars().count() >= minimum)
-                    && constraints
-                        .maximum_length
-                        .is_none_or(|maximum| value.chars().count() <= maximum)
-                    && constraints.pattern.as_ref().is_none_or(|pattern| {
-                        regex::Regex::new(pattern).is_ok_and(|regex| regex.is_match(value))
-                    })
-                    && valid_datetime_helper(value, constraints)
-            }
-            CapabilityValue::TextList(values) => {
-                !values.is_empty()
-                    && values.len() <= 32
-                    && values.iter().all(|value| {
-                        value.len() <= 128
-                            && (self.options.is_empty() || self.options.contains(value))
-                    })
-                    && values
-                        .iter()
-                        .enumerate()
-                        .all(|(index, value)| !values[..index].contains(value))
-            }
-            CapabilityValue::LightColors(colors) => {
-                !colors.is_empty()
-                    && colors.len() <= u16::MAX as usize
-                    && colors.iter().all(|color| {
-                        color.hue.is_finite()
-                            && (0.0..=360.0).contains(&color.hue)
-                            && color.saturation.is_finite()
-                            && (0.0..=100.0).contains(&color.saturation)
-                            && color.brightness.is_finite()
-                            && (0.0..=100.0).contains(&color.brightness)
-                            && (1_500..=9_000).contains(&color.kelvin)
-                    })
-            }
-            CapabilityValue::LightMatrix(matrix) => valid_light_matrix(matrix),
-            CapabilityValue::LightingEffect(effect) => {
-                valid_lighting_effect(effect)
-                    && (self.options.is_empty()
-                        || self
-                            .options
-                            .iter()
-                            .any(|option| option == effect.mode.as_str()))
-            }
-            _ => true,
-        }
-    }
-}
-
-fn valid_light_color(color: &LightColor) -> bool {
-    color.hue.is_finite()
-        && (0.0..=360.0).contains(&color.hue)
-        && color.saturation.is_finite()
-        && (0.0..=100.0).contains(&color.saturation)
-        && color.brightness.is_finite()
-        && (0.0..=100.0).contains(&color.brightness)
-        && (1_500..=9_000).contains(&color.kelvin)
-}
-
-pub(crate) fn valid_lighting_effect(effect: &LightingEffect) -> bool {
-    (100..=3_600_000).contains(&effect.speed_ms)
-        && effect.remaining_seconds <= 31_536_000
-        && effect.palette.len() <= 16
-        && effect.palette.iter().all(valid_light_color)
-        && match effect.mode {
-            LightingEffectMode::Off => true,
-            LightingEffectMode::Move => effect.direction.is_some() && effect.palette.is_empty(),
-            LightingEffectMode::Morph => !effect.palette.is_empty(),
-            LightingEffectMode::Flame => effect.palette.is_empty(),
-            LightingEffectMode::SkySunrise
-            | LightingEffectMode::SkySunset
-            | LightingEffectMode::SkyClouds => effect.palette.len() >= 6,
-        }
-}
-
-pub(crate) fn valid_light_matrix(matrix: &LightMatrix) -> bool {
-    !matrix.tiles.is_empty()
-        && matrix.tiles.len() <= 16
-        && matrix.tiles.iter().enumerate().all(|(position, tile)| {
-            tile.index as usize == position
-                && (1..=8).contains(&tile.width)
-                && (1..=8).contains(&tile.height)
-                && tile.x.is_finite()
-                && tile.y.is_finite()
-                && tile.colors.len() == usize::from(tile.width) * usize::from(tile.height)
-                && tile.colors.iter().all(|color| {
-                    color.hue.is_finite()
-                        && (0.0..=360.0).contains(&color.hue)
-                        && color.saturation.is_finite()
-                        && (0.0..=100.0).contains(&color.saturation)
-                        && color.brightness.is_finite()
-                        && (0.0..=100.0).contains(&color.brightness)
-                        && (1_500..=9_000).contains(&color.kelvin)
-                })
-        })
-}
-
-pub(crate) fn valid_datetime_helper(value: &str, constraints: &CapabilityConstraints) -> bool {
-    match (constraints.has_date, constraints.has_time) {
-        (true, true) => chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M").is_ok(),
-        (true, false) => chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").is_ok(),
-        (false, true) => chrono::NaiveTime::parse_from_str(value, "%H:%M").is_ok(),
-        (false, false) => true,
+        capability_validation::accepts(self, value)
     }
 }
 
