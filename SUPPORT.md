@@ -40,7 +40,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Vacuum / lawn mower | ✅ | ✅ | Typed activity, start/pause/stop/dock, spot cleaning, locate, fan speed and multi-room jobs work through the normal command/event/automation pipeline. Explicit virtual devices, external adapters and Home Assistant-style MQTT discovery are tested; room names remain protocol-independent |
 | Device tracker / person / zone | 🟡 | ✅ | Named people can be mapped to stable UniFi clients in hot-reloaded config; network and room signals are fused with sleep/offline grace, unknown confidence and real Home/Away/Night automation transitions. GPS geofencing, arbitrary zones and non-UniFi trackers remain |
 | Remote / update | 🟡 | ✅ | Command, version, install state and progress are typed; firmware transport pending |
-| Weather | ✅ | ✅ | Typed current conditions plus bounded real Open-Meteo hourly temperature, daily low, precipitation probability, wind and WMO condition series with responsive UI; provider outages retain the last good forecast instead of fabricating data |
+| Weather | ✅ | ✅ | A hot-reloaded provider choice supplies bounded real hourly temperature, daily low, precipitation, wind, humidity, pressure, cloud cover, dew point, UV and visibility where available; the responsive UI is provider-neutral and outages retain the last good forecast instead of fabricating data |
 | Calendar / todo | ✅ | ✅ | Persisted CRUD APIs, realtime updates, responsive Planner UI and backup/restore work locally |
 | Conversation | ✅ | ✅ | Local typed intents query state and calendars, create to-dos, activate scenes and command devices through the normal backend path |
 | Voice assist | 🟡 | ✅ | Conversation/intent API works; wake-word, speech-to-text and text-to-speech audio pipeline pending |
@@ -53,6 +53,7 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | brrr notifications | 🟡 | N/A | Secret-safe in-app configuration writes and hot-reloads the local config without returning the bearer key. Internal-first persistence, quiet-hour routing, keyword-based time-sensitive/critical interruption levels, critical volume, APNs expiration, bounded exponential retry, webhook removal and an in-app delivery test are implemented; live Apple-device verification requires a user webhook key |
 | Native Bluetooth scanner | ✅ | ✅ | Local adapter discovery, guided Settings onboarding and atomically hot-reloaded configuration |
 | Open-Meteo | ✅ | ✅ | Native keyless UTC hourly forecasts, WMO condition mapping, bounded caching and realtime refresh replace the old synthetic weather endpoint. The real API and Haven endpoint are acceptance-tested; enabling it requires household coordinates |
+| Met.no | ✅ | ✅ | Native keyless Locationforecast 2.0 compact polling honours Met.no's identifying User-Agent policy and maps symbol conditions, temperature, daily lows, precipitation, humidity, pressure, cloud cover, dew point, UV, visibility and metric wind into the same bounded realtime forecast contract. Provider and coordinates hot-reload |
 | Ping (ICMP) | ✅ | ✅ | Hot-reloaded targets publish reachability and round-trip latency through native discovery and the normal state/history/realtime pipeline. Cross-platform parser tests and the live Haven adapter path are acceptance-tested |
 | Wake on LAN | ✅ | ✅ | Native UDP magic packets, configurable broadcast/port, optional SecureOn bytes, optional Ping-backed connectivity, typed Wake actions and automation/scene command routing work without an external service. Packet construction and real UDP delivery are tested |
 | System Monitor | ✅ | ✅ | CPU, memory, disk, load and uptime are sampled locally with typed capabilities, hot-reloaded polling, native discovery and the normal state/history/realtime pipeline |
@@ -159,7 +160,6 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | OPNsense | ✅ | ✅ | Direct local API-key authentication publishes firewall status and connectivity |
 | Syncthing | ✅ | ✅ | Direct API-key polling publishes node identity, uptime and connectivity |
 | qBittorrent | ✅ | ✅ | Native Web API login retains its session and publishes application version and connectivity |
-| Met.no | ✅ | ✅ | Direct compact-forecast polling publishes temperature, humidity, pressure and wind state |
 | OpenWeatherMap | ✅ | ✅ | Direct API-key polling publishes temperature, humidity, pressure and wind state |
 | AccuWeather | ✅ | ✅ | Direct API-key polling publishes metric temperature, humidity, pressure and wind state |
 | Tomorrow.io | ✅ | ✅ | Direct API-key polling publishes realtime temperature, humidity, pressure and wind state |

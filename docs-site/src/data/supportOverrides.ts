@@ -418,7 +418,8 @@ const implementedClaims = {
   },
   met: {
     level: "supported",
-    summary: "Direct compact-forecast polling publishes temperature, humidity, pressure and wind state.",
+    summary:
+      "Native Locationforecast 2.0 compact polling maps detailed hourly conditions, climate, precipitation, clouds, UV, visibility and metric wind into Haven's provider-neutral realtime forecast UI.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   openweathermap: {
