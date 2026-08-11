@@ -1,8 +1,8 @@
 use crate::{
     GoogleCastIntegrationSettings, IppIntegrationSettings, LifxDeviceSettingsInput,
-    LifxIntegrationSettings, OnvifCameraSettingsInput, OnvifIntegrationSettings,
-    RokuIntegrationSettings, RpiPowerIntegrationSettings, SonosIntegrationSettings,
-    UpnpIntegrationSettings,
+    LifxIntegrationSettings, MatterIntegrationSettings, OnvifCameraSettingsInput,
+    OnvifIntegrationSettings, RokuIntegrationSettings, RpiPowerIntegrationSettings,
+    SonosIntegrationSettings, UpnpIntegrationSettings,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -23,20 +23,6 @@ pub struct BluetoothIntegrationSettings {
     pub active_scan: bool,
     pub encrypted_device_count: usize,
     pub gatt_device_count: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
-#[ts(export)]
-pub struct MatterIntegrationSettings {
-    pub enabled: bool,
-    pub production_attestation: bool,
-    pub allow_test_roots: bool,
-    pub paa_roots: String,
-    pub cd_roots: String,
-    pub paa_roots_configured: bool,
-    pub cd_roots_configured: bool,
-    pub thread_credentials_configured: bool,
-    pub wifi_credentials_configured: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]

@@ -4,8 +4,9 @@ use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
     UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_hue,
     integration_settings_ipp, integration_settings_lan, integration_settings_lifx,
-    integration_settings_onvif, integration_settings_roku, integration_settings_rpi_power,
-    integration_settings_snapshot, integration_settings_sonos, integration_settings_wiz,
+    integration_settings_matter, integration_settings_onvif, integration_settings_roku,
+    integration_settings_rpi_power, integration_settings_snapshot, integration_settings_sonos,
+    integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -19,11 +20,11 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             apply_bluetooth(&mut config.bluetooth, enabled, adapter, active_scan);
         }
         UpdateIntegrationSettingsInput::Matter { enabled, allow_test_roots, paa_roots, cd_roots, thread_dataset_hex, wifi_ssid, wifi_password } => {
-            apply_matter(
+            integration_settings_matter::apply(
                 &mut config.matter,
                 enabled,
                 allow_test_roots,
-                MatterSecrets {
+                integration_settings_matter::MatterSecrets {
                     paa_roots,
                     cd_roots,
                     thread_dataset_hex,
@@ -230,39 +231,6 @@ fn apply_shelly(
             verify_tls: device.verify_tls,
         })
         .collect();
-}
-
-struct MatterSecrets {
-    paa_roots: Option<String>,
-    cd_roots: Option<String>,
-    thread_dataset_hex: Option<String>,
-    wifi_ssid: Option<String>,
-    wifi_password: Option<String>,
-}
-
-fn apply_matter(
-    config: &mut config::MatterConfig,
-    enabled: bool,
-    allow_test_roots: bool,
-    secrets: MatterSecrets,
-) {
-    config.enabled = enabled;
-    config.allow_test_roots = allow_test_roots;
-    if let Some(value) = secrets.paa_roots {
-        config.paa_roots = value.trim().to_owned();
-    }
-    if let Some(value) = secrets.cd_roots {
-        config.cd_roots = value.trim().to_owned();
-    }
-    if let Some(value) = secrets.thread_dataset_hex {
-        config.thread_dataset_hex = value.trim().to_owned();
-    }
-    if let Some(value) = secrets.wifi_ssid {
-        config.wifi_ssid = value.trim().to_owned();
-    }
-    if let Some(value) = secrets.wifi_password {
-        config.wifi_password = value;
-    }
 }
 
 fn apply_zwave(

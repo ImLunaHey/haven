@@ -15,19 +15,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
             encrypted_device_count: config.bluetooth.keys.len(),
             gatt_device_count: config.bluetooth.gatt_devices.len(),
         },
-        matter: MatterIntegrationSettings {
-            enabled: config.matter.enabled,
-            production_attestation: !config.matter.allow_test_roots
-                && !config.matter.paa_roots.trim().is_empty()
-                && !config.matter.cd_roots.trim().is_empty(),
-            allow_test_roots: config.matter.allow_test_roots,
-            paa_roots: config.matter.paa_roots.clone(),
-            cd_roots: config.matter.cd_roots.clone(),
-            paa_roots_configured: !config.matter.paa_roots.trim().is_empty(),
-            cd_roots_configured: !config.matter.cd_roots.trim().is_empty(),
-            thread_credentials_configured: !config.matter.thread_dataset_hex.trim().is_empty(),
-            wifi_credentials_configured: !config.matter.wifi_ssid.trim().is_empty(),
-        },
+        matter: crate::integration_settings_matter::snapshot(&config.matter),
         homekit: HomeKitIntegrationSettings {
             enabled: config.homekit.enabled,
             pairing_storage: config.homekit.pairing_storage.clone(),
