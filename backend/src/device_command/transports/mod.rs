@@ -8,6 +8,7 @@ mod mqtt;
 mod native;
 mod recipe;
 mod shelly;
+mod tasmota;
 
 pub(super) async fn dispatch(
     state: &AppState,
@@ -17,6 +18,7 @@ pub(super) async fn dispatch(
     if native::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?
         || shelly::dispatch(state, target, value).await?
+        || tasmota::dispatch(state, target, value).await?
         || recipe::dispatch(state, target, value).await?
         || mqtt::dispatch(state, target, value).await?
     {

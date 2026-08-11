@@ -26,6 +26,7 @@ use crate::{
     shelly_runtime::shelly_adapter,
     state_engine::{ControllerCommand, controller_command_engine},
     system_monitor_runtime::system_monitor_adapter,
+    tasmota_runtime::tasmota_adapter,
     unifi_runtime::unifi_adapter,
     virtual_runtime::virtual_device_engine,
     weather_runtime::{moon_adapter, open_meteo_adapter},
@@ -130,4 +131,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(local_sensors_adapter(state.clone()));
     tokio::spawn(service_monitor_adapter(state.clone()));
     tokio::spawn(shelly_adapter(state.clone()));
+    tokio::spawn(tasmota_adapter(state.clone()));
 }

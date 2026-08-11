@@ -17,6 +17,7 @@ mod rest;
 mod services;
 mod shelly;
 mod system_monitor;
+mod tasmota;
 mod unifi;
 mod wake_on_lan;
 mod weather;
@@ -37,6 +38,7 @@ pub use rest::*;
 pub use services::*;
 pub use shelly::*;
 pub use system_monitor::*;
+pub use tasmota::*;
 pub use unifi::*;
 pub use wake_on_lan::*;
 pub use weather::*;
@@ -66,6 +68,7 @@ pub struct Config {
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
     pub shelly: ShellyConfig,
+    pub tasmota: TasmotaConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -244,6 +247,7 @@ impl Config {
         notifications::validate(&self.notifications, path)?;
         services::validate(&self.services, path)?;
         shelly::validate(&self.shelly, path)?;
+        tasmota::validate(&self.tasmota, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()

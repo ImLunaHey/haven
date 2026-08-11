@@ -327,6 +327,21 @@ timeout_seconds = 8
 # password = "" # optional; Shelly RPC user is always admin
 # verify_tls = true
 
+[tasmota]
+# Direct local Tasmota HTTP command/state API. Relays, lights, fans, shutters,
+# environmental sensors and power meters use the normal Haven event pipeline.
+enabled = false
+poll_seconds = 10
+timeout_seconds = 8
+
+# [[tasmota.devices]]
+# id = "laundry-plug"
+# name = "Laundry plug"
+# base_url = "http://10.0.0.50"
+# username = "" # optional Web Admin username
+# password = "" # optional Web Admin password
+# verify_tls = true
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

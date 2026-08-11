@@ -14,6 +14,7 @@ pub mod rest;
 pub mod service_monitor;
 pub mod shelly;
 pub mod system_monitor;
+pub mod tasmota;
 pub mod unifi;
 pub mod unifi_protect;
 mod units;

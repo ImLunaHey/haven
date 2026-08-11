@@ -70,6 +70,7 @@ mod state_engine;
 mod storage;
 mod structure_api;
 mod system_monitor_runtime;
+mod tasmota_runtime;
 mod unifi_client;
 mod unifi_runtime;
 mod unifi_snapshot;
