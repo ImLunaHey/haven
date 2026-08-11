@@ -13,6 +13,7 @@ apis-saltans-hw = "0.13"
 apis-saltans-zcl = "0.9"
 ashv2 = { version = "12", features = ["ezsp"] }
 async-trait = "0.1.91"
+async-snmp = { version = "0.17.0", default-features = false, features = ["crypto-rustcrypto"] }
 axum = { version = "0.8", features = ["ws"] }
 btleplug = "0.11"
 bytes = "1"

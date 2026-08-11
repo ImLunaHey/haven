@@ -26,6 +26,7 @@ mod roku;
 mod rpi_power;
 mod services;
 mod shelly;
+mod snmp;
 mod sonos;
 mod system_monitor;
 mod tasmota;
@@ -62,6 +63,7 @@ pub use roku::*;
 pub use rpi_power::*;
 pub use services::*;
 pub use shelly::*;
+pub use snmp::*;
 pub use sonos::*;
 pub use system_monitor::*;
 pub use tasmota::*;
@@ -96,6 +98,7 @@ pub struct Config {
     pub google_cast: GoogleCastConfig,
     pub google_translate: GoogleTranslateConfig,
     pub rest: RestConfig,
+    pub snmp: SnmpConfig,
     pub rpi_power: RpiPowerConfig,
     pub roku: RokuConfig,
     pub nut: NutConfig,
@@ -348,6 +351,7 @@ impl Config {
         system_monitor::validate(&self.system_monitor, path)?;
         generic_camera::validate(&self.generic_camera, path)?;
         rest::validate(&self.rest, path)?;
+        snmp::validate(&self.snmp, path)?;
         rpi_power::validate(&self.rpi_power, path)?;
         roku::validate(&self.roku, path)?;
         apple_tv::validate(&self.apple_tv, path)?;
