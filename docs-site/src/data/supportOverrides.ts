@@ -632,7 +632,7 @@ const implementedClaims = {
   matter: {
     level: "partial",
     summary:
-      "Haven owns a persistent Matter fabric with reproducibly synced production attestation, IP/BLE commissioning, multi-admin, live subscriptions, human Basic Information identity, typed commands and standard instantaneous/cumulative energy measurements. The apartment controller is ready and awaits an Apple Home multi-admin code for the IKEA GRILLPLATS; broader real-device certification remains.",
+      "Haven owns a persistent Matter fabric with reproducibly synced production attestation, automatic bounded commissionable-device discovery, IP/BLE commissioning, multi-admin, live subscriptions, human Basic Information identity, typed commands and standard instantaneous/cumulative energy measurements. The IKEA GRILLPLATS is hardware-verified alongside Apple Home for restart recovery, switching and electrical telemetry; broader product-family certification remains.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   mqtt: {
