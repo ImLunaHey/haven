@@ -44,6 +44,12 @@ const implementedClaims = {
       "Native Raspberry Pi voltage and firmware diagnostics publish current and sticky under-voltage, throttling, frequency and thermal state through discovery, automations, realtime updates and a rich power-health panel.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  roku: {
+    level: "supported",
+    summary:
+      "Native local ECP discovery, device/app/playback state, app launching, TV power and volume keys, media transport, full navigation and a responsive remote work without a Roku account or cloud dependency.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   homekit_controller: {
     level: "partial",
     summary:

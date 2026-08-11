@@ -65,3 +65,5 @@ Virtual devices, native BTHome, native Zigbee, native Z-Wave, UniFi Network/Prot
 Internal alerts are always persisted locally. Optional brrr delivery is configured under `[notifications.brrr]`; its webhook key hot-reloads and is sent in the `Authorization` header rather than a logged URL. Settings includes a delivery test. See the [brrr webhook documentation](https://brrr.now/docs/) for obtaining a shared or device-specific key.
 
 On Raspberry Pi hosts, `[rpi_power]` enables direct kernel/firmware power diagnostics. It creates a normal claimable device only when the host exposes a supported voltage interface, and its current and historical fault flags can drive notifications and automations without a bridge.
+
+`[roku]` enables automatic local ECP discovery for Roku players and TVs. Haven reads installed/active apps and playback directly, then routes power, application, transport, navigation and TV volume commands through the same state/event path as every other device; no Roku account is involved.
