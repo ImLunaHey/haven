@@ -1,5 +1,6 @@
 use crate::AppState;
 use axum::{Json, extract::State};
+use chrono::Utc;
 use serde::Serialize;
 
 pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
@@ -17,12 +18,13 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
     Json(serde_json::json!({
         "status": "ok",
         "database": if state.pool.is_some() { "connected" } else { "degraded" },
-        "uptime_seconds": state.started.elapsed().as_secs(),
+        "uptime_seconds": (Utc::now() - state.started_at).num_seconds().max(0),
         "integrations": {
             "mqtt": state.mqtt_status.read().await.clone(),
             "unifi": state.unifi_status.read().await.clone(),
             "protect": state.protect_status.read().await.clone(),
             "generic_camera": state.generic_camera_status.read().await.clone(),
+            "google_cast": state.google_cast_status.read().await.clone(),
             "rest": state.rest_status.read().await.clone(),
             "shelly": state.shelly_status.read().await.clone(),
             "tasmota": state.tasmota_status.read().await.clone(),

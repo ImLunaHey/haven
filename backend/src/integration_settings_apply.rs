@@ -3,12 +3,13 @@ use std::collections::HashMap;
 use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
     UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_hue,
-    integration_settings_lifx, integration_settings_snapshot, integration_settings_upnp,
+    integration_settings_lan, integration_settings_lifx, integration_settings_snapshot,
     integration_settings_wiz,
 };
 
 #[rustfmt::skip]
 pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettingsInput) {
+    integration_settings_lan::apply(config, &input);
     match input {
         UpdateIntegrationSettingsInput::Zigbee { enabled, transport, channel } => {
             apply_zigbee(&mut config.zigbee, enabled, transport, channel);
@@ -82,9 +83,8 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Lifx { enabled, poll_seconds, timeout_seconds, transition_ms, devices } => {
             integration_settings_lifx::apply(&mut config.lifx, enabled, poll_seconds, timeout_seconds, transition_ms, devices);
         }
-        UpdateIntegrationSettingsInput::Upnp { enabled, scan_seconds, search_seconds, timeout_seconds } => {
-            integration_settings_upnp::apply(&mut config.upnp, enabled, scan_seconds, search_seconds, timeout_seconds);
-        }
+        UpdateIntegrationSettingsInput::GoogleCast { .. } => {}
+        UpdateIntegrationSettingsInput::Upnp { .. } => {}
     }
 }
 

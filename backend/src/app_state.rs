@@ -13,7 +13,6 @@ use std::{
     collections::{HashMap, VecDeque},
     path::PathBuf,
     sync::{Arc, atomic::AtomicBool},
-    time::Instant,
 };
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 use uuid::Uuid;
@@ -53,7 +52,6 @@ pub(crate) struct AppState {
     pub(crate) controller_tx: mpsc::UnboundedSender<ControllerCommand>,
     pub(crate) adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
     pub(crate) pool: Option<PgPool>,
-    pub(crate) started: Instant,
     pub(crate) started_at: DateTime<Utc>,
     pub(crate) config: Arc<ArcSwap<config::Config>>,
     pub(crate) config_path: Option<Arc<PathBuf>>,
@@ -64,6 +62,9 @@ pub(crate) struct AppState {
     pub(crate) unifi_status: Arc<RwLock<String>>,
     pub(crate) protect_status: Arc<RwLock<String>>,
     pub(crate) generic_camera_status: Arc<RwLock<String>>,
+    pub(crate) google_cast_status: Arc<RwLock<String>>,
+    pub(crate) google_cast_devices:
+        Arc<RwLock<HashMap<String, integrations::google_cast::GoogleCastDevice>>>,
     pub(crate) rest_status: Arc<RwLock<String>>,
     pub(crate) shelly_status: Arc<RwLock<String>>,
     pub(crate) tasmota_status: Arc<RwLock<String>>,
@@ -133,7 +134,6 @@ impl AppState {
             controller_tx: services.controller,
             adapter_tx: services.adapter,
             pool: bootstrap.pool,
-            started: Instant::now(),
             started_at: Utc::now(),
             config: Arc::new(ArcSwap::from_pointee(bootstrap.config)),
             config_path: bootstrap.config_path.map(Arc::new),
@@ -144,6 +144,8 @@ impl AppState {
             unifi_status: status(),
             protect_status: status(),
             generic_camera_status: status(),
+            google_cast_status: status(),
+            google_cast_devices: Arc::new(RwLock::new(HashMap::new())),
             rest_status: status(),
             shelly_status: status(),
             tasmota_status: status(),

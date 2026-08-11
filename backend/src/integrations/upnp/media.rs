@@ -20,7 +20,13 @@ pub(super) async fn observe_transport(
             value: CapabilityValue::Text(playback_state(state).into()),
             unit: None,
             writable: true,
-            options: vec!["play".into(), "pause".into(), "stop".into()],
+            options: vec![
+                "play".into(),
+                "pause".into(),
+                "stop".into(),
+                "previous".into(),
+                "next".into(),
+            ],
         });
     }
     if let Ok(values) =

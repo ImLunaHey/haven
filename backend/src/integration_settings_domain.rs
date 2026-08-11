@@ -1,4 +1,7 @@
-use crate::{LifxDeviceSettingsInput, LifxIntegrationSettings, UpnpIntegrationSettings};
+use crate::{
+    GoogleCastIntegrationSettings, LifxDeviceSettingsInput, LifxIntegrationSettings,
+    UpnpIntegrationSettings,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -273,6 +276,7 @@ pub struct IntegrationSettings {
     pub hue: HueIntegrationSettings,
     pub wiz: WizIntegrationSettings,
     pub lifx: LifxIntegrationSettings,
+    pub google_cast: GoogleCastIntegrationSettings,
     pub upnp: UpnpIntegrationSettings,
 }
 
@@ -369,6 +373,13 @@ pub enum UpdateIntegrationSettingsInput {
         timeout_seconds: u64,
         transition_ms: u32,
         devices: Vec<LifxDeviceSettingsInput>,
+    },
+    GoogleCast {
+        enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
     },
     Upnp {
         enabled: bool,

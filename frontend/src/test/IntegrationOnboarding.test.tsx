@@ -63,6 +63,7 @@ const settings: IntegrationSettings = {
   hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
   wiz: { enabled: false, poll_seconds: 5, timeout_seconds: 3, devices: [] },
   lifx: { enabled: false, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
+  google_cast: { enabled: false, scan_seconds: 30, search_seconds: 3 },
   upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
 };
 
@@ -93,6 +94,7 @@ describe("native integration onboarding", () => {
       { id: "hue", name: "Philips Hue Bridge", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "wiz", name: "WiZ Local UDP", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "lifx", name: "LIFX LAN", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "google_cast", name: "Google Cast", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "upnp", name: "UPnP / IGD", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
@@ -100,7 +102,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 13 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 14 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();

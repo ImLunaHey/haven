@@ -4,6 +4,7 @@ use super::CapabilityCommandTarget;
 
 mod adapter;
 mod esphome;
+mod google_cast;
 mod hue;
 mod lifx;
 mod local_network;
@@ -23,6 +24,7 @@ pub(super) async fn dispatch(
 ) -> Result<bool, StatusCode> {
     if native::dispatch(state, target, value).await?
         || esphome::dispatch(state, target, value).await?
+        || google_cast::dispatch(state, target, value).await?
         || hue::dispatch(state, target, value).await?
         || lifx::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?

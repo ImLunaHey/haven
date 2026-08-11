@@ -488,6 +488,7 @@ beforeEach(() => {
     hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
     wiz: { enabled: false, poll_seconds: 5, timeout_seconds: 3, devices: [] },
     lifx: { enabled: false, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
+    google_cast: { enabled: false, scan_seconds: 30, search_seconds: 3 },
     upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
   });
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });

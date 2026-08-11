@@ -6,6 +6,7 @@ mod authentication;
 mod bluetooth;
 mod esphome;
 mod generic_camera;
+mod google_cast;
 mod homekit;
 mod household;
 mod hue;
@@ -33,6 +34,7 @@ pub use authentication::*;
 pub use bluetooth::*;
 pub use esphome::*;
 pub use generic_camera::*;
+pub use google_cast::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
@@ -74,6 +76,7 @@ pub struct Config {
     pub wake_on_lan: WakeOnLanConfig,
     pub system_monitor: SystemMonitorConfig,
     pub generic_camera: GenericCameraConfig,
+    pub google_cast: GoogleCastConfig,
     pub rest: RestConfig,
     pub nut: NutConfig,
     pub moon: MoonConfig,
@@ -271,6 +274,7 @@ impl Config {
         hue::validate(&self.hue, path)?;
         wiz::validate(&self.wiz, path)?;
         lifx::validate(&self.lifx, path)?;
+        google_cast::validate(&self.google_cast, path)?;
         upnp::validate(&self.upnp, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
