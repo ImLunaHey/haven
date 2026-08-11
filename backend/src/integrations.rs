@@ -15,6 +15,7 @@ mod model;
 pub mod moon;
 pub mod notifications;
 pub mod nut;
+pub mod onvif;
 pub mod open_meteo;
 pub mod ping;
 pub mod radio_browser;

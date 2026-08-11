@@ -440,6 +440,7 @@ dependencies = [
  "rust_cast",
  "serde",
  "serde_json",
+ "sha1",
  "sha2",
  "solar-positioning",
  "sqlx",
