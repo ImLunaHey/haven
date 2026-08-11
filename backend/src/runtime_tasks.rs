@@ -29,6 +29,7 @@ use crate::{
     rest_runtime::rest_adapter,
     roku_runtime::roku_adapter,
     rpi_power_runtime::rpi_power_adapter,
+    samsung_tv_runtime::samsung_tv_adapter,
     schedule_runtime::schedule_engine,
     service_monitor_runtime::service_monitor_adapter,
     shelly_runtime::shelly_adapter,
@@ -177,6 +178,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(ipp_adapter(state.clone()));
     tokio::spawn(rpi_power_adapter(state.clone()));
     tokio::spawn(roku_adapter(state.clone()));
+    tokio::spawn(samsung_tv_adapter(state.clone()));
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));
     tokio::spawn(upnp_adapter(state.clone()));

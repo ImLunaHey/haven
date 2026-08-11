@@ -15,6 +15,7 @@ mod nut;
 mod onvif;
 mod recipe;
 mod roku;
+mod samsung_tv;
 mod shelly;
 mod snmp;
 mod sonos;
@@ -46,6 +47,7 @@ pub(super) async fn dispatch(
         || wiz::dispatch(state, target, value).await?
         || recipe::dispatch(state, target, value).await?
         || roku::dispatch(state, target, value).await?
+        || samsung_tv::dispatch(state, target, value).await?
         || mqtt::dispatch(state, target, value).await?
     {
         return Ok(true);

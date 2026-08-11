@@ -100,6 +100,8 @@ mod rest_runtime;
 mod roku_runtime;
 mod rpi_power_runtime;
 mod runtime_tasks;
+mod samsung_tv_api;
+mod samsung_tv_runtime;
 mod scene_api;
 mod scene_engine;
 mod schedule_runtime;

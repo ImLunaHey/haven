@@ -45,7 +45,7 @@ pub(super) fn validate(config: &SamsungTvConfig, path: &Path) -> Result<()> {
             && (1..=10).contains(&config.search_seconds)
             && (1..=60).contains(&config.timeout_seconds)
             && config.search_seconds < config.scan_seconds
-            && !config.token_storage.trim().is_empty(),
+            && crate::integrations::samsung_tv::token_storage_path(&config.token_storage).is_ok(),
         "{}: Samsung TV timing or token-storage settings are invalid",
         path.display()
     );

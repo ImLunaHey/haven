@@ -24,30 +24,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
         (astronomy.moon_status.clone(), astronomy.sun_status.clone())
     };
     let weather_status = state.weather_status.read().await.clone();
-    let mut integrations = serde_json::json!({
-            "mqtt": state.mqtt_status.read().await.clone(),
-            "unifi": state.unifi_status.read().await.clone(),
-            "protect": state.protect_status.read().await.clone(),
-            "generic_camera": state.generic_camera_status.read().await.clone(),
-            "google_cast": state.google_cast_status.read().await.clone(),
-            "google_translate": if google_tts_enabled { "configured" } else { "disabled" },
-            "rest": state.rest_status.read().await.clone(),
-            "snmp": state.snmp_status.read().await.clone(),
-            "shelly": state.shelly_status.read().await.clone(),
-            "tasmota": state.tasmota_status.read().await.clone(),
-            "esphome": state.esphome_status.read().await.clone(),
-            "wled": state.wled_status.read().await.clone(),
-            "hue": state.hue_status.read().await.clone(),
-            "ipp": state.ipp_status.read().await.clone(),
-            "rpi_power": state.rpi_power_status.read().await.clone(),
-            "roku": state.roku_status.read().await.clone(),
-            "wiz": state.wiz_status.read().await.clone(),
-            "lifx": state.lifx_status.read().await.clone(),
-            "upnp": state.upnp.status().await,
-            "sonos": state.sonos.status().await,
-            "nut": state.nut_status.read().await.clone(),
-            "onvif": state.onvif.status().await,
-    });
+    let mut integrations = primary_integration_statuses(&state, google_tts_enabled).await;
     let integration_tail = serde_json::json!({
             "moon": moon_status,
             "sun": sun_status,
@@ -85,6 +62,37 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
         "uptime_seconds": (Utc::now() - state.started_at).num_seconds().max(0),
         "integrations": integrations,
     }))
+}
+
+async fn primary_integration_statuses(
+    state: &AppState,
+    google_tts_enabled: bool,
+) -> serde_json::Value {
+    serde_json::json!({
+        "mqtt": state.mqtt_status.read().await.clone(),
+        "unifi": state.unifi_status.read().await.clone(),
+        "protect": state.protect_status.read().await.clone(),
+        "generic_camera": state.generic_camera_status.read().await.clone(),
+        "google_cast": state.google_cast_status.read().await.clone(),
+        "google_translate": if google_tts_enabled { "configured" } else { "disabled" },
+        "rest": state.rest_status.read().await.clone(),
+        "snmp": state.snmp_status.read().await.clone(),
+        "shelly": state.shelly_status.read().await.clone(),
+        "tasmota": state.tasmota_status.read().await.clone(),
+        "esphome": state.esphome_status.read().await.clone(),
+        "wled": state.wled_status.read().await.clone(),
+        "hue": state.hue_status.read().await.clone(),
+        "ipp": state.ipp_status.read().await.clone(),
+        "rpi_power": state.rpi_power_status.read().await.clone(),
+        "roku": state.roku_status.read().await.clone(),
+        "samsung_tv": state.samsung_tv.status().await,
+        "wiz": state.wiz_status.read().await.clone(),
+        "lifx": state.lifx_status.read().await.clone(),
+        "upnp": state.upnp.status().await,
+        "sonos": state.sonos.status().await,
+        "nut": state.nut_status.read().await.clone(),
+        "onvif": state.onvif.status().await,
+    })
 }
 
 fn local_status_for(enabled: bool, status: &str) -> &str {

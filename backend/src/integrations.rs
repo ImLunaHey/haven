@@ -23,6 +23,7 @@ pub mod recipe_monitor;
 pub mod rest;
 pub mod roku;
 pub mod rpi_power;
+pub mod samsung_tv;
 pub mod service_monitor;
 pub mod shelly;
 pub mod snmp;

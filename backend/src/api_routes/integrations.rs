@@ -1,5 +1,6 @@
 use crate::{
-    AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, thread_api::*,
+    AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, samsung_tv_api::*,
+    thread_api::*,
 };
 use axum::{
     Router,
@@ -41,6 +42,15 @@ pub(crate) fn routes() -> Router<AppState> {
             post(finish_apple_tv_pairing),
         )
         .route("/api/integrations/apple-tv/forget", post(forget_apple_tv))
+        .route("/api/integrations/samsung-tv", get(samsung_tv_devices))
+        .route(
+            "/api/integrations/samsung-tv/authorize",
+            post(authorize_samsung_tv),
+        )
+        .route(
+            "/api/integrations/samsung-tv/forget",
+            post(forget_samsung_tv_authorization),
+        )
         .route(
             "/api/integrations/homekit",
             get(homekit_status).post(discover_homekit),
