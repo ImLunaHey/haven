@@ -2,6 +2,7 @@ use crate::domain::{CapabilityKind, CapabilityValue};
 
 use super::ObservedCapability;
 
+mod bilresa;
 mod energy;
 mod profiles;
 mod switch;
@@ -85,9 +86,10 @@ pub fn event_observation(
 pub fn profile_observation(
     vendor_id: Option<u16>,
     product_id: Option<u16>,
+    endpoint: u16,
     observation: ObservedCapability,
 ) -> ObservedCapability {
-    profiles::apply(vendor_id, product_id, observation)
+    profiles::apply(vendor_id, product_id, endpoint, observation)
 }
 
 fn decode_value(kind: &CapabilityKind, value: &matter_codec::Value) -> Option<DecodedValue> {

@@ -219,8 +219,12 @@ pub(super) async fn publish_reports(
             ));
             continue;
         };
-        let observation =
-            integrations::matter_profile_observation(info.vendor_id, info.product_id, observation);
+        let observation = integrations::matter_profile_observation(
+            info.vendor_id,
+            info.product_id,
+            path.endpoint,
+            observation,
+        );
         let key = command_key(address, &observation.kind);
         if observation.writable {
             command_paths.write().await.insert(key.clone(), path);
@@ -297,6 +301,12 @@ pub(super) async fn publish_event(
     else {
         return;
     };
+    let observation = integrations::matter_profile_observation(
+        info.vendor_id,
+        info.product_id,
+        endpoint,
+        observation,
+    );
     let _ = sender.send(RuntimeEvent::Observations(MatterObservationBatch {
         address: address.into(),
         name: identity.name(info.label.as_deref(), info.node_id),
