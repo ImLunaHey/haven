@@ -1,3 +1,4 @@
+use crate::matter::{MatterCommissionInput, MatterCommissioningStatus};
 use crate::*;
 
 pub(crate) async fn integration_controllers(

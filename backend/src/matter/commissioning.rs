@@ -3,7 +3,7 @@ use matter_controller::{MatterController, NetworkCredentials, ThreadDataset, WiF
 use super::{MatterService, MatterServiceError, status_for_config};
 use crate::{
     config::MatterConfig,
-    domain::{
+    matter::{
         MatterCommissionInput, MatterCommissionTransport, MatterCommissioningStatus,
         MatterControllerState,
     },

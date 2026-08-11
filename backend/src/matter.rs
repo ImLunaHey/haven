@@ -1,8 +1,4 @@
-use crate::{
-    config::MatterConfig,
-    domain::{MatterCommissioningStatus, MatterControllerState, MatterNodeSummary},
-    integrations,
-};
+use crate::{config::MatterConfig, integrations};
 use arc_swap::ArcSwap;
 use matter_controller::{
     AttestationTrust, AttributePath, FabricConfig, FileStore, MatterController, MatterTime,
@@ -152,6 +148,8 @@ mod monitor;
 pub(crate) use monitor::RuntimeEvent as MatterRuntimeEvent;
 mod commands;
 mod metadata;
+mod models;
+pub(crate) use models::*;
 mod subscription;
 use commands::command_key;
 mod commissioning;
