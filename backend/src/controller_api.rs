@@ -15,6 +15,8 @@ pub(crate) async fn integration_controllers(
     let wled_devices = config.wled.devices.len();
     let hue_enabled = config.hue.enabled;
     let hue_bridges = config.hue.bridges.len();
+    let wiz_enabled = config.wiz.enabled;
+    let wiz_devices = config.wiz.devices.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -26,6 +28,7 @@ pub(crate) async fn integration_controllers(
     let esphome_status = s.esphome_status.read().await.clone();
     let wled_status = s.wled_status.read().await.clone();
     let hue_status = s.hue_status.read().await.clone();
+    let wiz_status = s.wiz_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -108,6 +111,13 @@ pub(crate) async fn integration_controllers(
             enabled: hue_enabled,
             status: hue_status,
             detail: format!("{hue_bridges} native Hue bridge(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "wiz".into(),
+            name: "WiZ Local UDP".into(),
+            enabled: wiz_enabled,
+            status: wiz_status,
+            detail: format!("{wiz_devices} direct WiZ light(s) configured."),
         },
     ])
 }

@@ -32,6 +32,7 @@ use crate::{
     unifi_runtime::unifi_adapter,
     virtual_runtime::virtual_device_engine,
     weather_runtime::{moon_adapter, open_meteo_adapter},
+    wiz_runtime::wiz_adapter,
     wled_runtime::wled_adapter,
     zigbee::{self, RuntimeEvent as ZigbeeRuntimeEvent},
     zwave::{self, ZWaveRuntimeEvent},
@@ -138,4 +139,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(esphome_adapter(state.clone()));
     tokio::spawn(wled_adapter(state.clone()));
     tokio::spawn(hue_adapter(state.clone()));
+    tokio::spawn(wiz_adapter(state.clone()));
 }

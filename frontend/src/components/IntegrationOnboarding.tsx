@@ -12,8 +12,9 @@ import TasmotaIntegrationForm from "./TasmotaIntegrationForm";
 import EspHomeIntegrationForm from "./EspHomeIntegrationForm";
 import WledIntegrationForm from "./WledIntegrationForm";
 import HueIntegrationForm from "./HueIntegrationForm";
+import WizIntegrationForm from "./WizIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue";
+type IntegrationId = "bluetooth" | "zigbee" | "matter" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz";
 
 const integrations = [
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome sensors and local GATT devices", icon: Bluetooth },
@@ -26,6 +27,7 @@ const integrations = [
   { id: "esphome" as const, name: "ESPHome", summary: "Encrypted Native API with live entity discovery and control", icon: CircuitBoard },
   { id: "wled" as const, name: "WLED", summary: "Live LED segments, presets, effects, palettes and colour", icon: Lightbulb },
   { id: "hue" as const, name: "Philips Hue", summary: "Native bridge lights, remotes, motion sensors and scenes", icon: Zap },
+  { id: "wiz" as const, name: "WiZ", summary: "Direct UDP lights with colour, white temperature and scenes", icon: Lightbulb },
 ];
 
 export default function IntegrationOnboarding() {
@@ -114,6 +116,7 @@ export default function IntegrationOnboarding() {
             {selected === "esphome" && <EspHomeIntegrationForm settings={settings.esphome} onCancel={close} onSaved={close} />}
             {selected === "wled" && <WledIntegrationForm settings={settings.wled} onCancel={close} onSaved={close} />}
             {selected === "hue" && <HueIntegrationForm settings={settings.hue} onCancel={close} onSaved={close} />}
+            {selected === "wiz" && <WizIntegrationForm settings={settings.wiz} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

@@ -385,6 +385,18 @@ timeout_seconds = 10
 # client_key = "generated-entertainment-client-key"
 # verify_tls = false # Hue bridges normally use their own certificate
 
+# Direct local WiZ UDP control; give each light a DHCP reservation.
+[wiz]
+enabled = false
+poll_seconds = 5
+timeout_seconds = 3
+
+# [[wiz.devices]]
+# id = "floor-lamp"
+# name = "Floor lamp"
+# host = "10.0.0.60"
+# port = 38899
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

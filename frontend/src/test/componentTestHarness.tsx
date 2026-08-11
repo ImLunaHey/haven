@@ -482,6 +482,7 @@ beforeEach(() => {
     esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
     wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
     hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
+    wiz: { enabled: false, poll_seconds: 5, timeout_seconds: 3, devices: [] },
   });
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({

@@ -23,6 +23,7 @@ mod tasmota;
 mod unifi;
 mod wake_on_lan;
 mod weather;
+mod wiz;
 mod wled;
 mod zigbee;
 mod zwave;
@@ -47,6 +48,7 @@ pub use tasmota::*;
 pub use unifi::*;
 pub use wake_on_lan::*;
 pub use weather::*;
+pub use wiz::*;
 pub use wled::*;
 pub use zigbee::*;
 pub use zwave::*;
@@ -78,6 +80,7 @@ pub struct Config {
     pub esphome: EspHomeConfig,
     pub wled: WledConfig,
     pub hue: HueConfig,
+    pub wiz: WizConfig,
     pub zigbee: ZigbeeConfig,
     pub matter: MatterConfig,
     pub homekit: HomeKitConfig,
@@ -260,6 +263,7 @@ impl Config {
         esphome::validate(&self.esphome, path)?;
         wled::validate(&self.wled, path)?;
         hue::validate(&self.hue, path)?;
+        wiz::validate(&self.wiz, path)?;
         if self.adapters.enabled {
             anyhow::ensure!(
                 !self.adapters.tokens.is_empty()

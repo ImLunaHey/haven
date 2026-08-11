@@ -44,6 +44,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         esphome: esphome_snapshot(&config.esphome),
         wled: wled_snapshot(&config.wled),
         hue: hue_snapshot(&config.hue),
+        wiz: wiz_snapshot(&config.wiz),
     }
 }
 
@@ -140,6 +141,24 @@ fn hue_snapshot(config: &config::HueConfig) -> HueIntegrationSettings {
                 app_key_configured: !bridge.app_key.is_empty(),
                 client_key_configured: !bridge.client_key.is_empty(),
                 verify_tls: bridge.verify_tls,
+            })
+            .collect(),
+    }
+}
+
+fn wiz_snapshot(config: &config::WizConfig) -> WizIntegrationSettings {
+    WizIntegrationSettings {
+        enabled: config.enabled,
+        poll_seconds: config.poll_seconds,
+        timeout_seconds: config.timeout_seconds,
+        devices: config
+            .devices
+            .iter()
+            .map(|device| WizDeviceSettings {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                host: device.host.clone(),
+                port: device.port,
             })
             .collect(),
     }

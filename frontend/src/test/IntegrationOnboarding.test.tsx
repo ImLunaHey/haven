@@ -15,6 +15,7 @@ import TasmotaIntegrationForm from "../components/TasmotaIntegrationForm";
 import EspHomeIntegrationForm from "../components/EspHomeIntegrationForm";
 import WledIntegrationForm from "../components/WledIntegrationForm";
 import HueIntegrationForm from "../components/HueIntegrationForm";
+import WizIntegrationForm from "../components/WizIntegrationForm";
 import type { IntegrationSettings } from "../types";
 
 vi.mock("../api", () => ({
@@ -58,6 +59,7 @@ const settings: IntegrationSettings = {
   esphome: { enabled: false, reconnect_seconds: 5, connect_timeout_seconds: 10, devices: [] },
   wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
   hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
+  wiz: { enabled: false, poll_seconds: 5, timeout_seconds: 3, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -85,13 +87,14 @@ describe("native integration onboarding", () => {
       { id: "esphome", name: "ESPHome Native API", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "wled", name: "WLED JSON API", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "hue", name: "Philips Hue Bridge", enabled: false, status: "disabled", detail: "Disabled" },
+      { id: "wiz", name: "WiZ Local UDP", enabled: false, status: "disabled", detail: "Disabled" },
     ]);
   });
 
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 10 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 11 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -199,6 +202,20 @@ describe("native integration onboarding", () => {
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
       integration: "hue", enabled: true, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10,
       bridges: [{ id: "hue-1", name: "Home bridge", base_url: "https://10.0.0.30", app_key: "hue-app-key", client_key: "hue-client-key", verify_tls: false }],
+    }));
+  });
+
+  it("adds a bridge-free local WiZ light", async () => {
+    renderWithQuery(<WizIntegrationForm settings={settings.wiz} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct WiZ local control" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add light" }));
+    await userEvent.clear(screen.getByLabelText("WiZ light 1 name"));
+    await userEvent.type(screen.getByLabelText("WiZ light 1 name"), "Floor lamp");
+    await userEvent.type(screen.getByLabelText("WiZ light 1 host"), "10.0.0.60");
+    await userEvent.click(screen.getByRole("button", { name: "Save WiZ setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "wiz", enabled: true, poll_seconds: 5, timeout_seconds: 3,
+      devices: [{ id: "wiz-1", name: "Floor lamp", host: "10.0.0.60", port: 38_899 }],
     }));
   });
 

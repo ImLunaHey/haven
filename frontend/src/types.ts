@@ -111,6 +111,8 @@ export type { HueIntegrationSettings } from "../../shared/generated/HueIntegrati
 export type { HueBridgeSettings } from "../../shared/generated/HueBridgeSettings";
 export type { HueRegistrationInput } from "../../shared/generated/HueRegistrationInput";
 export type { HueRegistrationResult } from "../../shared/generated/HueRegistrationResult";
+export type { WizIntegrationSettings } from "../../shared/generated/WizIntegrationSettings";
+export type { WizDeviceSettings } from "../../shared/generated/WizDeviceSettings";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";
