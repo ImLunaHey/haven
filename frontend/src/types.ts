@@ -74,6 +74,15 @@ export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutom
 export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
 export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
 export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
+export type { AppleTvIntegrationSettings } from "../../shared/generated/AppleTvIntegrationSettings";
+export type { AppleTvControllerState } from "../../shared/generated/AppleTvControllerState";
+export type { AppleTvControllerStatus } from "../../shared/generated/AppleTvControllerStatus";
+export type { AppleTvDevice } from "../../shared/generated/AppleTvDevice";
+export type { AppleTvPairStartInput } from "../../shared/generated/AppleTvPairStartInput";
+export type { AppleTvPairStartResult } from "../../shared/generated/AppleTvPairStartResult";
+export type { AppleTvPairFinishInput } from "../../shared/generated/AppleTvPairFinishInput";
+export type { AppleTvPairFinishResult } from "../../shared/generated/AppleTvPairFinishResult";
+export type { AppleTvForgetInput } from "../../shared/generated/AppleTvForgetInput";
 export type { HomeKitAccessorySummary } from "../../shared/generated/HomeKitAccessorySummary";
 export type { HomeKitControllerState } from "../../shared/generated/HomeKitControllerState";
 export type { HomeKitControllerStatus } from "../../shared/generated/HomeKitControllerStatus";

@@ -22,10 +22,12 @@ import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import SonosIntegrationForm from "./SonosIntegrationForm";
+import AppleTvIntegrationForm from "./AppleTvIntegrationForm";
 
-type IntegrationId = "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos";
+type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos";
 
 const integrations = [
+  { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
   { id: "bluetooth" as const, name: "Bluetooth", summary: "BTHome, iBeacon, and local GATT devices", icon: Bluetooth },
   { id: "zigbee" as const, name: "Zigbee", summary: "Direct coordinator, sensors, lights and energy", icon: RadioTower },
   { id: "matter" as const, name: "Matter", summary: "Apple Home multi-admin, Thread and Wi-Fi", icon: Cpu },
@@ -125,6 +127,7 @@ export default function IntegrationOnboarding() {
               <button aria-label="Close" className="grid size-9 place-items-center rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={close} type="button"><X className="size-4" /></button>
             </header>
             {selected === "bluetooth" && <BluetoothIntegrationForm settings={settings.bluetooth} onCancel={close} onSaved={close} />}
+            {selected === "apple_tv" && <AppleTvIntegrationForm settings={settings.apple_tv} onCancel={close} onSaved={close} />}
             {selected === "zigbee" && <ZigbeeIntegrationForm settings={settings.zigbee} onCancel={close} onSaved={close} />}
             {selected === "matter" && <MatterIntegrationForm settings={settings.matter} onCancel={close} onSaved={close} />}
             {selected === "thread" && <ThreadIntegrationForm settings={settings.thread} onCancel={close} onSaved={close} />}

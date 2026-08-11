@@ -118,3 +118,22 @@ it("invalidates solar data when the local ephemeris advances", () => {
 
   expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.sun });
 });
+
+it("invalidates Apple media state when the controller publishes a snapshot", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(
+    <QueryClientProvider client={client}>
+      <DataStatus />
+    </QueryClientProvider>,
+  );
+
+  act(() => {
+    FakeWebSocket.instances[0].onmessage?.(
+      new MessageEvent("message", { data: JSON.stringify({ type: "apple_tv_changed" }) }),
+    );
+  });
+
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.appleTvController });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.homeShell });
+});

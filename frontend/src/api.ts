@@ -97,6 +97,12 @@ import type {
   UpnpGatewayOverview,
   UpnpPortMappingInput,
   DeleteUpnpPortMappingInput,
+  AppleTvControllerState,
+  AppleTvPairStartInput,
+  AppleTvPairStartResult,
+  AppleTvPairFinishInput,
+  AppleTvPairFinishResult,
+  AppleTvForgetInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -290,6 +296,23 @@ export const api = {
     }),
   integrationControllers: () => request<IntegrationControllerStatus[]>("/api/integrations/controllers"),
   integrationSettings: () => request<IntegrationSettings>("/api/integrations/settings"),
+  appleTvController: () => request<AppleTvControllerState>("/api/integrations/apple-tv"),
+  startAppleTvPairing: (input: AppleTvPairStartInput) =>
+    request<AppleTvPairStartResult>("/api/integrations/apple-tv/pair/start", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  finishAppleTvPairing: (input: AppleTvPairFinishInput) =>
+    request<AppleTvPairFinishResult>("/api/integrations/apple-tv/pair/finish", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  forgetAppleTv: (input: AppleTvForgetInput) =>
+    requestStatus("/api/integrations/apple-tv/forget", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
   updateIntegrationSettings: (input: UpdateIntegrationSettingsInput) =>
     request<IntegrationSettings>("/api/integrations/settings", {
       method: "PUT",

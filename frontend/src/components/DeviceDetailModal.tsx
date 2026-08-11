@@ -17,7 +17,7 @@ import DeviceFirmwareUpdate from "./DeviceFirmwareUpdate";
 import DeviceCertificationPanel from "./DeviceCertificationPanel";
 import PrinterStatusPanel from "./PrinterStatusPanel";
 import HostPowerPanel from "./HostPowerPanel";
-import RokuRemotePanel from "./RokuRemotePanel";
+import MediaRemotePanel from "./MediaRemotePanel";
 import LightingDevicePanel from "./LightingDevicePanel";
 import UpsStatusPanel from "./UpsStatusPanel";
 import SanitisingCyclePanel from "./SanitisingCyclePanel";
@@ -110,7 +110,7 @@ export default function DeviceDetailModal({
 
           {device.capabilities.some((capability) => capability.name.toLowerCase() === "printer state") && <PrinterStatusPanel device={device} />}
           {device.capabilities.some((capability) => capability.name.toLowerCase() === "under-voltage detected") && <HostPowerPanel device={device} />}
-          {device.capabilities.some((capability) => capability.kind === "remote_command" && capability.name.toLowerCase() === "remote") && <RokuRemotePanel device={device} />}
+          {device.capabilities.some((capability) => capability.kind === "remote_command" && capability.name.toLowerCase() === "remote") && <MediaRemotePanel device={device} />}
           {hasLightingPanel && <LightingDevicePanel device={device} />}
           {device.metadata.protocol === "nut" && <UpsStatusPanel device={device} />}
           {device.capabilities.some((capability) => capability.kind === "sanitising_cycle") && <SanitisingCyclePanel device={device} />}

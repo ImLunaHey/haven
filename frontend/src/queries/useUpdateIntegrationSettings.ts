@@ -11,6 +11,7 @@ export function useUpdateIntegrationSettings() {
     onSuccess: (settings) => {
       client.setQueryData(queryKeys.integrationSettings, settings);
       void client.invalidateQueries({ queryKey: queryKeys.integrationControllers });
+      void client.invalidateQueries({ queryKey: queryKeys.appleTvController });
       void client.invalidateQueries({ queryKey: queryKeys.health });
       void client.invalidateQueries({ queryKey: queryKeys.matterCommissioning });
       void client.invalidateQueries({ queryKey: queryKeys.matterDiscovery });

@@ -12,6 +12,8 @@ const device = {
     { id: "source", kind: "media_source", name: "Source", writable: true, unit: null, value: "http://media.local/movie.mp4", state_class: null, options: [] },
     { id: "position", kind: "media_position", name: "Position", writable: false, unit: "s", value: 25, state_class: null, options: [] },
     { id: "duration", kind: "duration", name: "Duration", writable: false, unit: "s", value: 100, state_class: null, options: [] },
+    { id: "title", kind: "media_title", name: "Title", writable: false, unit: null, value: "Arrival", state_class: null, options: [] },
+    { id: "artist", kind: "media_artist", name: "Artist", writable: false, unit: null, value: "Jóhann Jóhannsson", state_class: null, options: [] },
   ],
 } as Device;
 
@@ -20,6 +22,8 @@ describe("HomeMediaRendererCard", () => {
     render(<QueryClientProvider client={new QueryClient()}><HomeMediaRendererCard device={device} /></QueryClientProvider>);
     expect(screen.getByRole("heading", { name: "Lounge receiver" })).toBeInTheDocument();
     expect(screen.getByText("media.local/movie.mp4")).toBeInTheDocument();
+    expect(screen.getByText("Arrival")).toBeInTheDocument();
+    expect(screen.getByText("Jóhann Jóhannsson")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lounge receiver pause" })).toBeInTheDocument();
   });
 });
