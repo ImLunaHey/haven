@@ -634,7 +634,7 @@ describe("shared components", () => {
   });
   it("renders structured weather forecasts", async () => {
     wrap(<WeatherPanel />);
-    expect(await screen.findByText("15.2°C")).toBeInTheDocument();
+    expect(await screen.findAllByText("15.2°C")).toHaveLength(2);
     expect(api.weather).toHaveBeenCalledWith(48);
   });
   it("commands DeviceRow", async () => {

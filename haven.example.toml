@@ -209,12 +209,15 @@ api_key = ""
 poll_seconds = 10
 
 [weather]
-# Real hourly forecasts from Open-Meteo. No API key is required. Haven uses
-# household.latitude/longitude above and retains the last good forecast during
-# a provider outage. Changes hot-reload without restarting Haven.
+# Real hourly forecasts from Open-Meteo or Met.no. Neither provider needs an API
+# key. Haven uses household.latitude/longitude above and retains the last good
+# forecast during an outage. Changes hot-reload without restarting Haven.
 enabled = false
+# Use "met_no" for the Norwegian Meteorological Institute Locationforecast API.
 provider = "open_meteo"
 poll_seconds = 900
+# Met.no requires a descriptive User-Agent with a project URL or contact address.
+user_agent = "Haven/0.1.0 (+https://github.com/imlunahey/home-automation)"
 
 [ping]
 # Native reachability and round-trip observations. Targets appear in Settings

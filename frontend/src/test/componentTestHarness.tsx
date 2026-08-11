@@ -608,7 +608,22 @@ beforeEach(() => {
   vi.mocked(api.weather).mockResolvedValue({
     generated_at: new Date().toISOString(),
     unit: "°C",
-    points: [{ timestamp: new Date().toISOString(), condition: "partly_cloudy", temperature: 15.2, temperature_low: 12.8, precipitation_probability: 20, wind_speed: 9, wind_bearing: 215 }],
+    points: [{
+      timestamp: new Date().toISOString(),
+      condition: "partly_cloudy",
+      temperature: 15.2,
+      temperature_low: 12.8,
+      precipitation_probability: 20,
+      wind_speed: 9,
+      wind_bearing: 215,
+      humidity: 74,
+      pressure: 1024,
+      cloud_coverage: 43,
+      precipitation: 0,
+      dew_point: 11,
+      uv_index: 0,
+      visibility: 20_000,
+    }],
   });
   vi.mocked(api.sun).mockResolvedValue(null);
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);

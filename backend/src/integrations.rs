@@ -7,6 +7,7 @@ pub mod jellyfin;
 pub mod lifx;
 pub mod local_sensors;
 mod matter;
+pub mod met_no;
 mod model;
 pub mod moon;
 pub mod notifications;

@@ -6,11 +6,11 @@ use crate::{
 };
 use std::time::{Duration, Instant};
 
-pub(crate) async fn open_meteo_adapter(state: AppState) {
+pub(crate) async fn weather_adapter(state: AppState) {
     let client = match weather_client() {
         Ok(client) => client,
         Err(error) => {
-            tracing::error!(%error, "could not create Open-Meteo client");
+            tracing::error!(%error, "could not create weather client");
             *state.weather_status.write().await = "error".into();
             return;
         }
@@ -34,7 +34,15 @@ pub(crate) async fn open_meteo_adapter(state: AppState) {
                     .is_none_or(|last| last.elapsed() >= Duration::from_secs(weather.poll_seconds))
             {
                 last_poll = Some(Instant::now());
-                poll_weather(&state, &client, latitude, longitude).await;
+                poll_weather(
+                    &state,
+                    &client,
+                    &weather.provider,
+                    &weather.user_agent,
+                    latitude,
+                    longitude,
+                )
+                .await;
             }
         } else {
             *state.weather_status.write().await = "unconfigured".into();
@@ -57,8 +65,20 @@ async fn disable_weather(state: &AppState, config_changed: bool) {
     }
 }
 
-async fn poll_weather(state: &AppState, client: &reqwest::Client, latitude: f64, longitude: f64) {
-    match integrations::open_meteo::fetch(client, latitude, longitude).await {
+async fn poll_weather(
+    state: &AppState,
+    client: &reqwest::Client,
+    provider: &str,
+    user_agent: &str,
+    latitude: f64,
+    longitude: f64,
+) {
+    let result = match provider {
+        "open_meteo" => integrations::open_meteo::fetch(client, latitude, longitude).await,
+        "met_no" => integrations::met_no::fetch(client, latitude, longitude, user_agent).await,
+        provider => Err(anyhow::anyhow!("unsupported weather provider {provider}")),
+    };
+    match result {
         Ok(forecast) => {
             *state.weather_forecast.write().await = Some(forecast);
             *state.weather_status.write().await = "connected".into();
@@ -66,7 +86,7 @@ async fn poll_weather(state: &AppState, client: &reqwest::Client, latitude: f64,
         }
         Err(error) => {
             *state.weather_status.write().await = "error".into();
-            tracing::warn!(%error, "Open-Meteo forecast update failed; retaining the last forecast");
+            tracing::warn!(%error, %provider, "weather forecast update failed; retaining the last forecast");
         }
     }
 }

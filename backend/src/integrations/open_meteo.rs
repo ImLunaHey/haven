@@ -19,6 +19,13 @@ struct HourlyForecast {
     weather_code: Vec<u16>,
     wind_speed_10m: Vec<f64>,
     wind_direction_10m: Vec<f64>,
+    relative_humidity_2m: Vec<f64>,
+    surface_pressure: Vec<f64>,
+    cloud_cover: Vec<f64>,
+    precipitation: Vec<f64>,
+    dew_point_2m: Vec<f64>,
+    uv_index: Vec<f64>,
+    visibility: Vec<f64>,
 }
 
 pub async fn fetch(
@@ -33,7 +40,7 @@ pub async fn fetch(
             ("longitude", longitude.to_string()),
             (
                 "hourly",
-                "temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m".into(),
+                "temperature_2m,relative_humidity_2m,surface_pressure,cloud_cover,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,dew_point_2m,uv_index,visibility".into(),
             ),
             ("forecast_hours", "168".into()),
             ("timezone", "UTC".into()),
@@ -59,7 +66,14 @@ fn parse(response: OpenMeteoResponse) -> Result<WeatherForecast> {
             && hourly.precipitation_probability.len() == count
             && hourly.weather_code.len() == count
             && hourly.wind_speed_10m.len() == count
-            && hourly.wind_direction_10m.len() == count,
+            && hourly.wind_direction_10m.len() == count
+            && hourly.relative_humidity_2m.len() == count
+            && hourly.surface_pressure.len() == count
+            && hourly.cloud_cover.len() == count
+            && hourly.precipitation.len() == count
+            && hourly.dew_point_2m.len() == count
+            && hourly.uv_index.len() == count
+            && hourly.visibility.len() == count,
         "Open-Meteo hourly arrays have inconsistent lengths"
     );
 
@@ -87,6 +101,13 @@ fn parse(response: OpenMeteoResponse) -> Result<WeatherForecast> {
             precipitation_probability: hourly.precipitation_probability[index].clamp(0.0, 100.0),
             wind_speed: hourly.wind_speed_10m[index].max(0.0),
             wind_bearing: hourly.wind_direction_10m[index].rem_euclid(360.0),
+            humidity: finite(hourly.relative_humidity_2m[index]),
+            pressure: finite(hourly.surface_pressure[index]),
+            cloud_coverage: finite(hourly.cloud_cover[index]),
+            precipitation: finite(hourly.precipitation[index]),
+            dew_point: finite(hourly.dew_point_2m[index]),
+            uv_index: finite(hourly.uv_index[index]),
+            visibility: finite(hourly.visibility[index]),
         })
         .collect();
     Ok(WeatherForecast {
@@ -94,6 +115,10 @@ fn parse(response: OpenMeteoResponse) -> Result<WeatherForecast> {
         unit: "°C".into(),
         points,
     })
+}
+
+fn finite(value: f64) -> Option<f64> {
+    value.is_finite().then_some(value)
 }
 
 fn condition(code: u16) -> &'static str {
@@ -133,6 +158,13 @@ mod tests {
                 weather_code: vec![0],
                 wind_speed_10m: vec![3.0],
                 wind_direction_10m: vec![180.0],
+                relative_humidity_2m: vec![70.0],
+                surface_pressure: vec![1_015.0],
+                cloud_cover: vec![10.0],
+                precipitation: vec![0.0],
+                dew_point_2m: vec![8.0],
+                uv_index: vec![1.0],
+                visibility: vec![10_000.0],
             },
         });
         assert!(result.is_err());

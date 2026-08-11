@@ -35,7 +35,7 @@ use crate::{
     unifi_runtime::unifi_adapter,
     upnp_runtime::upnp_adapter,
     virtual_runtime::virtual_device_engine,
-    weather_runtime::{moon_adapter, open_meteo_adapter},
+    weather_runtime::{moon_adapter, weather_adapter},
     wiz_runtime::wiz_adapter,
     wled_runtime::wled_adapter,
     zigbee::{self, RuntimeEvent as ZigbeeRuntimeEvent},
@@ -133,7 +133,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(nut_adapter(state.clone()));
     tokio::spawn(moon_adapter(state.clone()));
     tokio::spawn(jellyfin_adapter(state.clone()));
-    tokio::spawn(open_meteo_adapter(state.clone()));
+    tokio::spawn(weather_adapter(state.clone()));
     tokio::spawn(ping_adapter(state.clone()));
     tokio::spawn(wake_on_lan_adapter(state.clone()));
     tokio::spawn(system_monitor_adapter(state.clone()));

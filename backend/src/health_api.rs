@@ -4,10 +4,11 @@ use chrono::Utc;
 use serde::Serialize;
 
 pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
-    let (local_config, brrr_enabled) = {
+    let (local_config, weather_config, brrr_enabled) = {
         let config = state.config.load();
         (
             config.local_sensors.clone(),
+            config.weather.clone(),
             config.notifications.brrr.enabled,
         )
     };
@@ -19,6 +20,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
         let astronomy = state.astronomy.read().await;
         (astronomy.moon_status.clone(), astronomy.sun_status.clone())
     };
+    let weather_status = state.weather_status.read().await.clone();
     Json(serde_json::json!({
         "status": "ok",
         "database": if state.pool.is_some() { "connected" } else { "degraded" },
@@ -49,7 +51,9 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "worldclock": local_status_for(local_config.enabled && !local_config.worldclocks.is_empty(), &local_status),
             "services": state.service_monitor_status.read().await.clone(),
             "jellyfin": state.jellyfin_status.read().await.clone(),
-            "open_meteo": state.weather_status.read().await.clone(),
+            "weather": weather_status,
+            "open_meteo": provider_status_for(&weather_config.provider, "open_meteo", &weather_status),
+            "met_no": provider_status_for(&weather_config.provider, "met_no", &weather_status),
             "ping": state.ping_status.read().await.clone(),
             "wake_on_lan": state.wake_on_lan_status.read().await.clone(),
             "system_monitor": state.system_monitor_status.read().await.clone(),
@@ -67,6 +71,14 @@ fn local_status_for(enabled: bool, status: &str) -> &str {
     if enabled { status } else { "disabled" }
 }
 
+fn provider_status_for<'a>(selected: &str, provider: &str, status: &'a str) -> &'a str {
+    if selected == provider {
+        status
+    } else {
+        "disabled"
+    }
+}
+
 fn serialized_state<T: Serialize>(state: T) -> String {
     serde_json::to_value(state)
         .ok()
@@ -82,5 +94,17 @@ mod tests {
     fn disabled_local_sensor_reports_disabled_instead_of_shared_runtime_status() {
         assert_eq!(local_status_for(false, "connected"), "disabled");
         assert_eq!(local_status_for(true, "connected"), "connected");
+    }
+
+    #[test]
+    fn only_the_selected_weather_provider_reports_runtime_status() {
+        assert_eq!(
+            provider_status_for("met_no", "met_no", "connected"),
+            "connected"
+        );
+        assert_eq!(
+            provider_status_for("met_no", "open_meteo", "connected"),
+            "disabled"
+        );
     }
 }

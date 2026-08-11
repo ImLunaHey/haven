@@ -1324,6 +1324,13 @@ pub struct WeatherForecastPoint {
     pub precipitation_probability: f64,
     pub wind_speed: f64,
     pub wind_bearing: f64,
+    pub humidity: Option<f64>,
+    pub pressure: Option<f64>,
+    pub cloud_coverage: Option<f64>,
+    pub precipitation: Option<f64>,
+    pub dew_point: Option<f64>,
+    pub uv_index: Option<f64>,
+    pub visibility: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
