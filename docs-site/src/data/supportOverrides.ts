@@ -26,6 +26,12 @@ const implementedClaims = {
       "BTHome v2 discovery, the current object table, encrypted advertisements and replay protection work natively.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  ibeacon: {
+    level: "supported",
+    summary:
+      "Native Apple manufacturer-data scanning uses stable UUID/major/minor identities and publishes presence, RSSI and calibrated distance through discovery, history, automations and realtime UI without a bridge.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   homekit_controller: {
     level: "partial",
     summary:
