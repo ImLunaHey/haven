@@ -6,7 +6,8 @@ use crate::{
     integration_settings_hue, integration_settings_ipp, integration_settings_lan,
     integration_settings_lifx, integration_settings_matter, integration_settings_onvif,
     integration_settings_roku, integration_settings_rpi_power, integration_settings_snapshot,
-    integration_settings_sonos, integration_settings_thread, integration_settings_wiz,
+    integration_settings_snmp, integration_settings_sonos, integration_settings_thread,
+    integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -108,6 +109,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         }
         UpdateIntegrationSettingsInput::Sonos { enabled, scan_seconds, search_seconds, poll_seconds, timeout_seconds } => {
             integration_settings_sonos::apply(&mut config.sonos, integration_settings_sonos::SonosIntegrationSettings { enabled, scan_seconds, search_seconds, poll_seconds, timeout_seconds });
+        }
+        UpdateIntegrationSettingsInput::Snmp { enabled, poll_seconds, timeout_seconds, devices } => {
+            integration_settings_snmp::apply(&mut config.snmp, enabled, poll_seconds, timeout_seconds, devices);
         }
     }
 }

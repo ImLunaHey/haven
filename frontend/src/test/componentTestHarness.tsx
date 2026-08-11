@@ -537,6 +537,7 @@ beforeEach(() => {
     upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
     onvif: { enabled: false, discovery_enabled: true, scan_seconds: 300, search_seconds: 3, poll_seconds: 30, event_pull_seconds: 10, subscription_seconds: 300, timeout_seconds: 15, ffmpeg_path: "ffmpeg", cameras: [] },
     sonos: { enabled: false, scan_seconds: 300, search_seconds: 3, poll_seconds: 5, timeout_seconds: 5 },
+    snmp: { enabled: false, poll_seconds: 30, timeout_seconds: 5, devices: [] },
   });
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });
   vi.mocked(api.discoverHueBridges).mockResolvedValue([]);

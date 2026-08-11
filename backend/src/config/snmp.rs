@@ -3,6 +3,7 @@ use anyhow::{Context, Result};
 use async_snmp::Oid;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::Path};
+use ts_rs::TS;
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
@@ -62,7 +63,8 @@ impl Default for SnmpDeviceConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SnmpVersion {
     V1,
@@ -70,7 +72,8 @@ pub enum SnmpVersion {
     V3,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SnmpAuthProtocol {
     Md5,
@@ -81,7 +84,8 @@ pub enum SnmpAuthProtocol {
     Sha512,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SnmpPrivacyProtocol {
     Des,
@@ -117,7 +121,8 @@ fn default_scale() -> f64 {
     1.0
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SnmpValueType {
     Number,
@@ -136,7 +141,8 @@ pub struct SnmpCommandConfig {
     pub false_value: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SnmpWriteType {
     Integer,

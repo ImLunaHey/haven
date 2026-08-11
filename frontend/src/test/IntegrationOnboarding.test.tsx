@@ -18,6 +18,7 @@ import HueIntegrationForm from "../components/HueIntegrationForm";
 import WizIntegrationForm from "../components/WizIntegrationForm";
 import LifxIntegrationForm from "../components/LifxIntegrationForm";
 import type { IntegrationSettings } from "../types";
+import SnmpIntegrationForm from "../components/SnmpIntegrationForm";
 
 vi.mock("../api", () => ({
   api: {
@@ -75,6 +76,7 @@ const settings: IntegrationSettings = {
   upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
   onvif: { enabled: false, discovery_enabled: true, scan_seconds: 300, search_seconds: 3, poll_seconds: 30, event_pull_seconds: 10, subscription_seconds: 300, timeout_seconds: 15, ffmpeg_path: "ffmpeg", cameras: [] },
   sonos: { enabled: false, scan_seconds: 300, search_seconds: 3, poll_seconds: 5, timeout_seconds: 5 },
+  snmp: { enabled: false, poll_seconds: 30, timeout_seconds: 5, devices: [] },
 };
 
 function renderWithQuery(node: ReactNode) {
@@ -117,10 +119,30 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 21 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 22 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
+  });
+
+  it("maps a secure local SNMP agent into typed home capabilities", async () => {
+    renderWithQuery(<SnmpIntegrationForm settings={settings.snmp} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Native SNMP devices" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add agent" }));
+    await userEvent.clear(screen.getByLabelText("SNMP device 1 name"));
+    await userEvent.type(screen.getByLabelText("SNMP device 1 name"), "Office UPS");
+    await userEvent.type(screen.getByLabelText("SNMP device 1 host"), "ups.local");
+    await userEvent.type(screen.getByLabelText("SNMP device 1 community"), "private");
+    await userEvent.clear(screen.getByLabelText("SNMP device 1 capability 1 name"));
+    await userEvent.type(screen.getByLabelText("SNMP device 1 capability 1 name"), "Load");
+    await userEvent.selectOptions(screen.getByLabelText("SNMP device 1 capability 1 kind"), "load_percentage");
+    await userEvent.type(screen.getByLabelText("SNMP device 1 capability 1 OID"), "1.3.6.1.2.1.33.1.4.4.1.5.1");
+    await userEvent.click(screen.getByRole("button", { name: "Save SNMP setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith(expect.objectContaining({
+      integration: "snmp",
+      enabled: true,
+      devices: [expect.objectContaining({ name: "Office UPS", community: "private", capabilities: [expect.objectContaining({ kind: "load_percentage" })] })],
+    })));
   });
 
   it("enables the native HomeKit controller with local pairing storage", async () => {

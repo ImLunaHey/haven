@@ -20,6 +20,8 @@ pub(crate) async fn integration_controllers(
     let hue_bridges = config.hue.bridges.len();
     let wiz_enabled = config.wiz.enabled;
     let wiz_devices = config.wiz.devices.len();
+    let snmp_enabled = config.snmp.enabled;
+    let snmp_devices = config.snmp.devices.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -32,6 +34,7 @@ pub(crate) async fn integration_controllers(
     let wled_status = s.wled_status.read().await.clone();
     let hue_status = s.hue_status.read().await.clone();
     let wiz_status = s.wiz_status.read().await.clone();
+    let snmp_status = s.snmp_status.read().await.clone();
     let mut statuses = vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -121,6 +124,13 @@ pub(crate) async fn integration_controllers(
             enabled: wiz_enabled,
             status: wiz_status,
             detail: format!("{wiz_devices} direct WiZ light(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "snmp".into(),
+            name: "SNMP".into(),
+            enabled: snmp_enabled,
+            status: snmp_status,
+            detail: format!("{snmp_devices} local SNMP agent(s) configured."),
         },
     ];
     statuses.extend(lan_statuses);

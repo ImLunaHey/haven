@@ -1,5 +1,6 @@
 export type { CapabilityValue as Value } from "../../shared/generated/CapabilityValue";
 export type { Capability } from "../../shared/generated/Capability";
+export type { CapabilityKind } from "../../shared/generated/CapabilityKind";
 export type { ButtonConfiguration } from "../../shared/generated/ButtonConfiguration";
 export type { LightColor } from "../../shared/generated/LightColor";
 export type { LightMatrix } from "../../shared/generated/LightMatrix";
@@ -74,6 +75,16 @@ export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutom
 export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
 export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
 export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
+export type { SnmpIntegrationSettings } from "../../shared/generated/SnmpIntegrationSettings";
+export type { SnmpDeviceSettings } from "../../shared/generated/SnmpDeviceSettings";
+export type { SnmpDeviceSettingsInput } from "../../shared/generated/SnmpDeviceSettingsInput";
+export type { SnmpCapabilitySettings } from "../../shared/generated/SnmpCapabilitySettings";
+export type { SnmpCommandSettings } from "../../shared/generated/SnmpCommandSettings";
+export type { SnmpVersion } from "../../shared/generated/SnmpVersion";
+export type { SnmpAuthProtocol } from "../../shared/generated/SnmpAuthProtocol";
+export type { SnmpPrivacyProtocol } from "../../shared/generated/SnmpPrivacyProtocol";
+export type { SnmpValueType } from "../../shared/generated/SnmpValueType";
+export type { SnmpWriteType } from "../../shared/generated/SnmpWriteType";
 export type { AppleTvIntegrationSettings } from "../../shared/generated/AppleTvIntegrationSettings";
 export type { AppleTvControllerState } from "../../shared/generated/AppleTvControllerState";
 export type { AppleTvControllerStatus } from "../../shared/generated/AppleTvControllerStatus";

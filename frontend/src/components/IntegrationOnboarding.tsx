@@ -23,8 +23,9 @@ import RokuIntegrationForm from "./RokuIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import SonosIntegrationForm from "./SonosIntegrationForm";
 import AppleTvIntegrationForm from "./AppleTvIntegrationForm";
+import SnmpIntegrationForm from "./SnmpIntegrationForm";
 
-type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos";
+type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos" | "snmp";
 
 const integrations = [
   { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
@@ -48,6 +49,7 @@ const integrations = [
   { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health and owner-managed port mappings", icon: Router },
   { id: "onvif" as const, name: "ONVIF cameras", summary: "Native discovery, private live video, events and PTZ", icon: Cctv },
   { id: "sonos" as const, name: "Sonos", summary: "Direct local groups, queues, favourites, alarms and sound", icon: Speaker },
+  { id: "snmp" as const, name: "SNMP", summary: "Local UPS, NAS, PDU and network telemetry with secure control", icon: RadioTower },
 ];
 
 export default function IntegrationOnboarding() {
@@ -147,6 +149,7 @@ export default function IntegrationOnboarding() {
             {selected === "upnp" && <UpnpIntegrationForm settings={settings.upnp} onCancel={close} onSaved={close} />}
             {selected === "onvif" && <OnvifIntegrationForm settings={settings.onvif} onCancel={close} onSaved={close} />}
             {selected === "sonos" && <SonosIntegrationForm settings={settings.sonos} onCancel={close} onSaved={close} />}
+            {selected === "snmp" && <SnmpIntegrationForm settings={settings.snmp} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

@@ -1,4 +1,5 @@
 use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
+use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
 use crate::{
     BluetoothIntegrationSettings, EspHomeDeviceSettingsInput, EspHomeIntegrationSettings,
     GoogleCastIntegrationSettings, HomeKitIntegrationSettings, HueBridgeSettingsInput,
@@ -14,7 +15,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export)]
 pub struct IntegrationSettings {
     pub config_writable: bool,
@@ -39,9 +40,10 @@ pub struct IntegrationSettings {
     pub upnp: UpnpIntegrationSettings,
     pub onvif: OnvifIntegrationSettings,
     pub sonos: SonosIntegrationSettings,
+    pub snmp: SnmpIntegrationSettings,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export)]
 #[serde(tag = "integration", rename_all = "snake_case")]
 pub enum UpdateIntegrationSettingsInput {
@@ -234,5 +236,13 @@ pub enum UpdateIntegrationSettingsInput {
         poll_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
+    },
+    Snmp {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        devices: Vec<SnmpDeviceSettingsInput>,
     },
 }
