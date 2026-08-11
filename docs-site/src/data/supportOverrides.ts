@@ -848,7 +848,7 @@ const implementedClaims = {
   lifx: {
     level: "partial",
     summary:
-      "Official tagged LAN discovery plus native packets provide direct power and HSBK state, acknowledged commands, smooth device-side transitions and availability; multizone/tile effects, infrared control and physical certification remain.",
+      "Official tagged LAN discovery plus native packets provide direct power, HSBK and infrared state, acknowledged commands, smooth device-side transitions and availability; multizone/tile effects and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   cast: {
