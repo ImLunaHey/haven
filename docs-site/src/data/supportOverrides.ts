@@ -872,7 +872,7 @@ const implementedClaims = {
   dlna_dms: {
     level: "partial",
     summary:
-      "Native ContentDirectory BrowseDirectChildren and BrowseMetadata decode DIDL-Lite containers, media metadata, artwork and typed multi-format resources into a responsive TanStack-backed Network library whose backend negotiates playback on claimed renderers; search, sorting, write operations, server-side transcoding and physical certification remain.",
+      "Native ContentDirectory browse and metadata decode DIDL-Lite containers, artwork and typed resources. Advertised search/sort capabilities now drive bounded title/artist/album Search actions, native title ordering and responsive TanStack controls; write operations, server-side transcoding and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   sonos: {

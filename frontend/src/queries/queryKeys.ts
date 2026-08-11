@@ -1,4 +1,4 @@
-import type { RadioStationFilter } from "../types";
+import type { DlnaSortOrder, RadioStationFilter } from "../types";
 
 export const queryKeys = {
   authStatus: ["auth-status"] as const,
@@ -20,7 +20,7 @@ export const queryKeys = {
   sonosGroupsRoot: ["sonos", "groups"] as const,
   sonosQueue: (groupId?: string) => ["sonos", "groups", groupId, "queue"] as const,
   dlnaServers: ["dlna-servers"] as const,
-  dlnaBrowse: (serverId?: string, objectId = "0") => ["dlna-servers", serverId, "browse", objectId] as const,
+  dlnaBrowse: (serverId?: string, objectId = "0", search = "", sort: DlnaSortOrder = "default") => ["dlna-servers", serverId, "browse", objectId, search, sort] as const,
   radioStations: (filter: RadioStationFilter) => ["radio-stations", filter] as const,
   radioFacets: ["radio-facets"] as const,
   googleTts: ["google-tts"] as const,

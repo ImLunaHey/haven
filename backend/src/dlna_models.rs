@@ -9,6 +9,18 @@ pub struct DlnaServer {
     pub name: String,
     pub manufacturer: Option<String>,
     pub model: Option<String>,
+    pub search_capabilities: Vec<String>,
+    pub sort_capabilities: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum DlnaSortOrder {
+    #[default]
+    Default,
+    TitleAscending,
+    TitleDescending,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq, TS)]

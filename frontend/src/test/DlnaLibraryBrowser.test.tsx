@@ -20,13 +20,16 @@ const track = { id: "track", parent_id: "0", title: "Midnight", kind: "audio", c
 describe("DlnaLibraryBrowser", () => {
   it("browses a discovered server and starts a resource on a claimed renderer", async () => {
     vi.mocked(api.home).mockResolvedValueOnce({ ...data.home, rooms: data.home.rooms.map((room, index) => index === 0 ? { ...room, devices: [...room.devices, renderer] } : room) });
-    vi.mocked(api.dlnaServers).mockResolvedValueOnce([{ id: "upnp:server", name: "Storage library", manufacturer: "Synology", model: "Media Server" }]);
-    vi.mocked(api.dlnaBrowse).mockResolvedValueOnce({ server_id: "upnp:server", object_id: "0", number_returned: 1, total_matches: 1, items: [track] });
+    vi.mocked(api.dlnaServers).mockResolvedValueOnce([{ id: "upnp:server", name: "Storage library", manufacturer: "Synology", model: "Media Server", search_capabilities: ["dc:title", "upnp:artist", "upnp:album"], sort_capabilities: ["dc:title"] }]);
+    vi.mocked(api.dlnaBrowse).mockResolvedValue({ server_id: "upnp:server", object_id: "0", number_returned: 1, total_matches: 1, items: [track] });
     wrap(<DlnaLibraryBrowser />);
     expect(await screen.findByRole("option", { name: "Storage library" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Midnight" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("combobox", { name: "DLNA target renderer" })).toHaveValue("renderer"));
     await userEvent.click(screen.getByRole("button", { name: "Play on renderer" }));
     await waitFor(() => expect(api.playDlnaResource).toHaveBeenCalledWith({ server_id: "upnp:server", renderer_id: "renderer", object_id: "track" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Search network library" }), "Midnight");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(api.dlnaBrowse).toHaveBeenCalledWith("upnp:server", "0", 0, 100, "Midnight", "default"));
   });
 });

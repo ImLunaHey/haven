@@ -41,6 +41,8 @@ pub(crate) async fn queue(
         "Q:0",
         query.start,
         query.count,
+        None,
+        crate::DlnaSortOrder::Default,
     )
     .await
     .map_err(protocol_error)?;

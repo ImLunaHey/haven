@@ -72,6 +72,7 @@ import type {
   DlnaBrowseResult,
   DlnaPlaybackInput,
   DlnaPlaybackResult,
+  DlnaSortOrder,
   RadioStation,
   RadioFacets,
   RadioPlayback,
@@ -241,8 +242,10 @@ export const api = {
       body: JSON.stringify({ enabled }),
     }),
   dlnaServers: () => request<DlnaServer[]>("/api/media/dlna/servers"),
-  dlnaBrowse: (serverId: string, objectId = "0", start = 0, count = 100) => {
+  dlnaBrowse: (serverId: string, objectId = "0", start = 0, count = 100, search = "", sort: DlnaSortOrder = "default") => {
     const params = new URLSearchParams({ object_id: objectId, start: String(start), count: String(count) });
+    if (search.trim()) params.set("search", search.trim());
+    if (sort !== "default") params.set("sort", sort);
     return request<DlnaBrowseResult>(`/api/media/dlna/servers/${encodeURIComponent(serverId)}/browse?${params}`);
   },
   playDlnaResource: (input: DlnaPlaybackInput) =>

@@ -29,14 +29,24 @@ pub fn media_server(device: &UpnpDevice) -> Option<crate::DlnaServer> {
     content::server(device)
 }
 
+pub async fn media_server_capabilities(
+    client: &reqwest::Client,
+    device: &UpnpDevice,
+    server: &mut crate::DlnaServer,
+) {
+    content::server_capabilities(client, device, server).await;
+}
+
 pub async fn browse_media_server(
     client: &reqwest::Client,
     device: &UpnpDevice,
     object_id: &str,
     start: u32,
     count: u32,
+    search: Option<&str>,
+    sort: crate::DlnaSortOrder,
 ) -> Result<crate::DlnaBrowseResult> {
-    content::browse(client, device, object_id, start, count).await
+    content::browse(client, device, object_id, start, count, search, sort).await
 }
 
 pub(crate) async fn play_media_object(

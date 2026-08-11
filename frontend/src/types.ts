@@ -156,6 +156,7 @@ export type { SonosAlarmEnabledInput } from "../../shared/generated/SonosAlarmEn
 export type { RpiPowerIntegrationSettings } from "../../shared/generated/RpiPowerIntegrationSettings";
 export type { RokuIntegrationSettings } from "../../shared/generated/RokuIntegrationSettings";
 export type { DlnaServer } from "../../shared/generated/DlnaServer";
+export type { DlnaSortOrder } from "../../shared/generated/DlnaSortOrder";
 export type { DlnaObject } from "../../shared/generated/DlnaObject";
 export type { DlnaObjectKind } from "../../shared/generated/DlnaObjectKind";
 export type { DlnaResource } from "../../shared/generated/DlnaResource";

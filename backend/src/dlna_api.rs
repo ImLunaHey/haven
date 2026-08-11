@@ -1,6 +1,6 @@
 use crate::{
     AppState, Device, DlnaBrowseResult, DlnaPlaybackInput, DlnaPlaybackResult, DlnaServer,
-    integration_ingest::ingest_observations_with_metadata, integrations::upnp,
+    DlnaSortOrder, integration_ingest::ingest_observations_with_metadata, integrations::upnp,
 };
 use axum::{
     Json,
@@ -10,13 +10,17 @@ use axum::{
 use serde::Deserialize;
 
 pub(crate) async fn dlna_servers(State(state): State<AppState>) -> Json<Vec<DlnaServer>> {
-    let mut servers = state
-        .upnp
-        .devices()
-        .await
-        .iter()
-        .filter_map(upnp::media_server)
-        .collect::<Vec<_>>();
+    let devices = state.upnp.devices().await;
+    let client = upnp::client(&state.config.load().upnp).ok();
+    let mut servers = Vec::new();
+    for device in &devices {
+        if let Some(mut server) = upnp::media_server(device) {
+            if let Some(client) = &client {
+                upnp::media_server_capabilities(client, device, &mut server).await;
+            }
+            servers.push(server);
+        }
+    }
     servers.sort_by_key(|server| server.name.to_lowercase());
     Json(servers)
 }
@@ -29,6 +33,9 @@ pub(crate) struct DlnaBrowseQuery {
     start: u32,
     #[serde(default = "default_count")]
     count: u32,
+    search: Option<String>,
+    #[serde(default)]
+    sort: DlnaSortOrder,
 }
 
 fn root_object() -> String {
@@ -43,7 +50,13 @@ pub(crate) async fn dlna_browse(
     Path(id): Path<String>,
     Query(query): Query<DlnaBrowseQuery>,
 ) -> Result<Json<DlnaBrowseResult>, (StatusCode, String)> {
-    if query.count == 0 || query.count > 200 || query.object_id.len() > 512 {
+    if query.count == 0
+        || query.count > 200
+        || query.object_id.len() > 512
+        || query.search.as_deref().is_some_and(|search| {
+            !(2..=120).contains(&search.trim().len()) || search.chars().any(char::is_control)
+        })
+    {
         return Err((
             StatusCode::UNPROCESSABLE_ENTITY,
             "Invalid browse range or object id".into(),
@@ -62,16 +75,24 @@ pub(crate) async fn dlna_browse(
         ));
     }
     let client = upnp::client(&config).map_err(internal_error)?;
-    upnp::browse_media_server(&client, &device, &query.object_id, query.start, query.count)
-        .await
-        .map(Json)
-        .map_err(|error| {
-            tracing::warn!(%error, server = %device.name, "DLNA browse failed");
-            (
-                StatusCode::BAD_GATEWAY,
-                "The media server rejected the browse request".into(),
-            )
-        })
+    upnp::browse_media_server(
+        &client,
+        &device,
+        &query.object_id,
+        query.start,
+        query.count,
+        query.search.as_deref(),
+        query.sort,
+    )
+    .await
+    .map(Json)
+    .map_err(|error| {
+        tracing::warn!(%error, server = %device.name, "DLNA browse failed");
+        (
+            StatusCode::BAD_GATEWAY,
+            "The media server rejected the browse request".into(),
+        )
+    })
 }
 
 pub(crate) async fn dlna_play(
@@ -178,6 +199,11 @@ mod tests {
     fn browse_defaults_are_bounded() {
         assert_eq!(root_object(), "0");
         assert_eq!(default_count(), 100);
+    }
+
+    #[test]
+    fn sort_defaults_to_server_order() {
+        assert_eq!(DlnaSortOrder::default(), DlnaSortOrder::Default);
     }
 
     #[test]

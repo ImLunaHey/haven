@@ -235,7 +235,17 @@ async fn add_queue_count(
     device: &upnp::UpnpDevice,
     observations: &mut Vec<ObservedCapability>,
 ) {
-    if let Ok(queue) = upnp::browse_media_server(client, device, "Q:0", 0, 1).await {
+    if let Ok(queue) = upnp::browse_media_server(
+        client,
+        device,
+        "Q:0",
+        0,
+        1,
+        None,
+        crate::DlnaSortOrder::Default,
+    )
+    .await
+    {
         observations.push(observation(
             "Queue",
             CapabilityKind::MediaQueueCount,
