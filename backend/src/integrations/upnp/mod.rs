@@ -12,6 +12,7 @@ mod description;
 mod didl;
 mod eventing;
 mod http;
+mod igd;
 mod media;
 mod renderer_state;
 mod soap;
@@ -22,6 +23,7 @@ pub use eventing::{
     EventLease, EventNotification, renew as renew_events, subscribe as subscribe_events,
     unsubscribe as unsubscribe_events, validate_notification,
 };
+pub(crate) use igd::{add_mapping, delete_mapping, describe_gateway};
 
 pub fn media_server(device: &UpnpDevice) -> Option<crate::DlnaServer> {
     content::server(device)

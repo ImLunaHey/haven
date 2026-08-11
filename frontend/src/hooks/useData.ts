@@ -104,6 +104,7 @@ export default function useAppData(enabled = true) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.todos });
         if (e.type === "network_changed") {
           void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.upnpGateways });
           void queryClient.invalidateQueries({ queryKey: queryKeys.energyOverview });
         }
         if (e.type === "cameras_changed")
@@ -143,6 +144,7 @@ export default function useAppData(enabled = true) {
         setConnected(true);
         void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
         void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.upnpGateways });
       };
       ws.onmessage = handleMessage;
       ws.onclose = () => {

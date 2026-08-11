@@ -5,6 +5,7 @@ export const queryKeys = {
   homeShell: ["home-shell"] as const,
   energyOverview: ["energy-overview"] as const,
   networkOverview: ["network-overview"] as const,
+  upnpGateways: ["network", "upnp-gateways"] as const,
   cameras: ["cameras"] as const,
   onvifCameraDetails: (cameraId?: string) => ["cameras", cameraId, "onvif"] as const,
   onvifCameraDiscovery: ["onvif-camera-discovery"] as const,

@@ -41,7 +41,7 @@ const integrations = [
   { id: "ipp" as const, name: "Printers", summary: "Automatic local IPP status, jobs, and supplies", icon: Printer },
   { id: "rpi_power" as const, name: "Raspberry Pi power", summary: "Native under-voltage, throttling and thermal diagnostics", icon: Cpu },
   { id: "roku" as const, name: "Roku", summary: "Automatic local players, TVs, apps and full remote control", icon: Tv },
-  { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health, rates and traffic counters", icon: Router },
+  { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health and owner-managed port mappings", icon: Router },
   { id: "onvif" as const, name: "ONVIF cameras", summary: "Native discovery, private live video, events and PTZ", icon: Cctv },
   { id: "sonos" as const, name: "Sonos", summary: "Direct local groups, queues, favourites, alarms and sound", icon: Speaker },
 ];

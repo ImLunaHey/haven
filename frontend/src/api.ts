@@ -90,6 +90,9 @@ import type {
   SonosQueueAddInput,
   SonosAlarmInput,
   SonosAlarmSummary,
+  UpnpGatewayOverview,
+  UpnpPortMappingInput,
+  DeleteUpnpPortMappingInput,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -154,6 +157,17 @@ export const api = {
     requestStatus(`/api/virtual-devices/${id}`, { method: "DELETE" }),
   energy: () => request<EnergyOverview>("/api/energy"),
   network: () => request<NetworkOverview>("/api/network"),
+  upnpGateways: () => request<UpnpGatewayOverview>("/api/network/upnp-gateways"),
+  createUpnpPortMapping: (gatewayId: string, input: UpnpPortMappingInput) =>
+    request<UpnpGatewayOverview>(`/api/network/upnp-gateways/${encodeURIComponent(gatewayId)}/port-mappings`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  deleteUpnpPortMapping: (gatewayId: string, input: DeleteUpnpPortMappingInput) =>
+    request<UpnpGatewayOverview>(`/api/network/upnp-gateways/${encodeURIComponent(gatewayId)}/port-mappings`, {
+      method: "DELETE",
+      body: JSON.stringify(input),
+    }),
   cameras: () => request<CameraDevice[]>("/api/cameras"),
   onvifCameraDetails: (id: string) =>
     request<OnvifCameraDetails>(`/api/cameras/${encodeURIComponent(id)}/onvif`),

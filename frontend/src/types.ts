@@ -127,6 +127,12 @@ export type { WizDeviceSettings } from "../../shared/generated/WizDeviceSettings
 export type { LifxIntegrationSettings } from "../../shared/generated/LifxIntegrationSettings";
 export type { LifxDeviceSettings } from "../../shared/generated/LifxDeviceSettings";
 export type { UpnpIntegrationSettings } from "../../shared/generated/UpnpIntegrationSettings";
+export type { UpnpGatewayOverview } from "../../shared/generated/UpnpGatewayOverview";
+export type { UpnpGateway } from "../../shared/generated/UpnpGateway";
+export type { UpnpPortMapping } from "../../shared/generated/UpnpPortMapping";
+export type { UpnpPortMappingInput } from "../../shared/generated/UpnpPortMappingInput";
+export type { DeleteUpnpPortMappingInput } from "../../shared/generated/DeleteUpnpPortMappingInput";
+export type { UpnpPortProtocol } from "../../shared/generated/UpnpPortProtocol";
 export type { OnvifIntegrationSettings } from "../../shared/generated/OnvifIntegrationSettings";
 export type { OnvifCameraSettings } from "../../shared/generated/OnvifCameraSettings";
 export type { OnvifCameraDetails } from "../../shared/generated/OnvifCameraDetails";

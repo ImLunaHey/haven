@@ -860,7 +860,7 @@ const implementedClaims = {
   upnp: {
     level: "partial",
     summary:
-      "Automatic SSDP discovery plus origin-locked native GENA subscriptions provide immediate authoritative WAN availability, address, uptime, access type, maximum link rates, byte totals and packet totals through the shared event pipeline. Random callback tokens, bounded leases, renewal, cleanup and strict NOTIFY validation are implemented; IPv6 discovery, port mappings and physical certification remain.",
+      "Automatic SSDP discovery plus origin-locked native GENA subscriptions provide immediate authoritative WAN telemetry through the shared event pipeline. Owner-only bounded port mapping enumeration, private-LAN add/delete commands, activity records and a responsive live Network surface are implemented; IPv6 discovery and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   dlna_dmr: {

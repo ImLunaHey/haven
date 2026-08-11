@@ -117,6 +117,8 @@ mod unifi_runtime;
 mod unifi_snapshot;
 mod upnp_event_api;
 mod upnp_event_runtime;
+mod upnp_igd_api;
+mod upnp_igd_models;
 mod upnp_runtime;
 mod upnp_state;
 mod virtual_runtime;
@@ -174,6 +176,7 @@ use structure_api::valid_structure_name;
 pub(crate) use sun_models::*;
 use tokio::sync::{Mutex, broadcast, mpsc};
 pub(crate) use tts_models::*;
+pub(crate) use upnp_igd_models::*;
 use uuid::Uuid;
 
 #[tokio::main]

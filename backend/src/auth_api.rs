@@ -202,6 +202,7 @@ pub(crate) fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool 
                 && path != "/api/integrations/zwave/backup/export"
                 && !(method == Method::POST && path.ends_with("/firmware"))
                 && !path.ends_with("/recording")
+                && !(method != Method::GET && path.starts_with("/api/network/upnp-gateways"))
         }
         UserRole::Viewer => {
             matches!(method, &Method::GET | &Method::HEAD | &Method::OPTIONS)
@@ -291,6 +292,11 @@ mod tests {
             &UserRole::Member,
             &Method::PUT,
             "/api/integrations/settings"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::POST,
+            "/api/network/upnp-gateways/upnp:gateway/port-mappings"
         ));
         assert!(role_allows(&UserRole::Viewer, &Method::GET, "/api/home"));
         assert!(!role_allows(

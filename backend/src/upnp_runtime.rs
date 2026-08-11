@@ -122,6 +122,12 @@ async fn scan(
                 .collect::<HashMap<_, _>>(),
         )
         .await;
+    if devices
+        .iter()
+        .any(|device| device.connection_service().is_some())
+    {
+        let _ = state.tx.send(crate::domain::RealtimeEvent::NetworkChanged);
+    }
     *known = seen;
     Ok(devices.len())
 }
@@ -138,6 +144,9 @@ async fn refresh_from_event(state: &AppState, config: &crate::config::UpnpConfig
         }
     };
     ingest_device(state, &client, &device).await;
+    if device.connection_service().is_some() {
+        let _ = state.tx.send(crate::domain::RealtimeEvent::NetworkChanged);
+    }
 }
 
 async fn ingest_device(state: &AppState, client: &reqwest::Client, device: &upnp::UpnpDevice) {
