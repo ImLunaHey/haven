@@ -45,6 +45,12 @@ const implementedClaims = {
       "Native Raspberry Pi voltage and firmware diagnostics publish current and sticky under-voltage, throttling, frequency and thermal state through discovery, automations, realtime updates and a rich power-health panel.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  snmp: {
+    level: "supported",
+    summary:
+      "Native SNMPv1/v2c/v3 polling supports authenticated and encrypted scalar reads, typed transforms, the complete RFC1902 SET wire-type surface, and bounded MAC-table presence walks. Secret-safe hot-reload setup, availability, history, automations, realtime state and a real local UDP-agent acceptance test cover the full integration boundary.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   roku: {
     level: "supported",
     summary:

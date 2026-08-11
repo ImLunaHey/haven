@@ -56,6 +56,56 @@ storage_path = "data/apple-tv.json"
 scan_seconds = 30
 search_seconds = 5
 
+# Native SNMP monitoring and control. Settings can also manage this entire
+# section without exposing stored community strings or SNMPv3 keys. Configuration
+# validates and hot-reloads atomically; every reading, command and presence result
+# follows Haven's normal history, automation and realtime path.
+[snmp]
+enabled = false
+poll_seconds = 30
+timeout_seconds = 5
+
+# [[snmp.devices]]
+# id = "office-ups"
+# name = "Office UPS"
+# host = "10.0.0.20"
+# port = 161
+# version = "v3" # v1, v2c or v3
+# username = "haven"
+# auth_protocol = "sha256"
+# auth_password = "replace-me"
+# privacy_protocol = "aes128"
+# privacy_password = "replace-me"
+# context_name = ""
+#
+# [[snmp.devices.capabilities]]
+# name = "Load"
+# kind = "load_percentage"
+# oid = "1.3.6.1.2.1.33.1.4.4.1.5.1"
+# value_type = "number"
+# unit = "%"
+# scale = 1.0
+# offset = 0.0
+#
+# [[snmp.devices.capabilities]]
+# name = "Outlet"
+# kind = "switch"
+# oid = "1.3.6.1.4.1.9999.1.0"
+# value_type = "boolean"
+# true_value = "1"
+# false_value = "2"
+# [snmp.devices.capabilities.command]
+# value_type = "integer"
+# true_value = "1"
+# false_value = "2"
+#
+# A MAC-table walk creates a normal presence device for the configured target.
+# [[snmp.devices.trackers]]
+# id = "phone"
+# name = "Phone"
+# base_oid = "1.3.6.1.2.1.4.22.1.2"
+# mac = "00:11:22:aa:bb:cc"
+
 [google_translate]
 # Optional cloud speech generation. Audio is requested only when a person or
 # automation asks Haven to speak; generated clips expire after one hour.
