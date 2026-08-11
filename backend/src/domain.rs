@@ -79,6 +79,7 @@ pub enum CapabilityKind {
     TemperatureDelta,
     Humidity,
     Switch,
+    SwitchChannel,
     Brightness,
     Occupancy,
     Motion,

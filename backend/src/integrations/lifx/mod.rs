@@ -12,6 +12,7 @@ mod discovery;
 mod hev;
 mod multizone;
 mod product_registry;
+mod relay;
 mod state;
 
 pub use client::LifxClient;
@@ -28,6 +29,27 @@ pub struct Observation {
 
 pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<Observation> {
     let profile = client.device_profile().await?;
+    if profile.features.relays {
+        let (label, relays) = tokio::join!(client.label(), client.relay_states(device.relay_count));
+        let label = label?;
+        let mut observations = relays?
+            .into_iter()
+            .map(relay::observation)
+            .collect::<Vec<_>>();
+        observations.extend(profile.observations());
+        return Ok(Observation {
+            batch: ComponentBatch {
+                address: address(&device.id),
+                name: if label.is_empty() {
+                    device.name.clone()
+                } else {
+                    label
+                },
+                observations,
+            },
+            profile,
+        });
+    }
     let (state, infrared, hev) = tokio::join!(
         client.light_state(),
         async {
@@ -65,10 +87,23 @@ pub async fn observe(client: &LifxClient, device: &LifxDeviceConfig) -> Result<O
 
 pub async fn command(
     client: &LifxClient,
+    capability_name: &str,
     kind: &CapabilityKind,
     value: &CapabilityValue,
 ) -> Result<()> {
     let profile = client.device_profile().await?;
+    if *kind == CapabilityKind::SwitchChannel {
+        anyhow::ensure!(
+            profile.features.relays,
+            "LIFX product does not support relays"
+        );
+        return client
+            .send_command(commands::Command::Relay(relay::command(
+                relay::index_from_name(capability_name)?,
+                value,
+            )?))
+            .await;
+    }
     let state = client.light_state().await?;
     let hev = if matches!(
         kind,

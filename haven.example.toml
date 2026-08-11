@@ -471,6 +471,8 @@ transition_ms = 300
 # host = "10.0.0.61"
 # port = 56700
 # target = "d0:73:d5:12:34:56"
+# Optional for LIFX Switch products. Omit to probe channels safely.
+# relay_count = 4
 
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and

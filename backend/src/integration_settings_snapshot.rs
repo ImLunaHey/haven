@@ -216,6 +216,7 @@ fn lifx_snapshot(config: &config::LifxConfig) -> LifxIntegrationSettings {
                 host: device.host.clone(),
                 port: device.port,
                 target: device.target.clone(),
+                relay_count: device.relay_count,
             })
             .collect(),
     }

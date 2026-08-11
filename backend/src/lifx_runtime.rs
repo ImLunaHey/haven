@@ -176,6 +176,7 @@ mod tests {
             host: "10.0.0.61".into(),
             port: 56_700,
             target: "d0:73:d5:12:34:56".into(),
+            relay_count: None,
         };
         let discovered = crate::config::LifxDeviceConfig {
             id: "auto-d073d5123456".into(),
@@ -183,6 +184,7 @@ mod tests {
             host: "10.0.0.61".into(),
             port: 56_700,
             target: "d0:73:d5:12:34:56".into(),
+            relay_count: None,
         };
         assert_eq!(
             merged_devices(std::slice::from_ref(&configured), &[discovered]),

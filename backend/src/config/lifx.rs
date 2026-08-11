@@ -44,6 +44,7 @@ pub struct LifxDeviceConfig {
     pub host: String,
     pub port: u16,
     pub target: String,
+    pub relay_count: Option<u8>,
 }
 
 impl Default for LifxDeviceConfig {
@@ -54,6 +55,7 @@ impl Default for LifxDeviceConfig {
             host: String::new(),
             port: 56_700,
             target: String::new(),
+            relay_count: None,
         }
     }
 }
@@ -86,6 +88,9 @@ pub(super) fn validate(config: &LifxConfig, path: &Path) -> Result<()> {
                 && device.host.parse::<IpAddr>().is_ok()
                 && device.port > 0
                 && parse_target(&device.target).is_some()
+                && device
+                    .relay_count
+                    .is_none_or(|count| (1..=8).contains(&count))
                 && targets.insert(device.target.to_ascii_lowercase()),
             "{}: LIFX devices require a unique safe id, name, literal IP and six-byte target MAC",
             path.display()

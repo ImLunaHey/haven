@@ -11,6 +11,7 @@ pub struct LifxDeviceSettings {
     pub host: String,
     pub port: u16,
     pub target: String,
+    pub relay_count: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -39,6 +40,7 @@ pub struct LifxDeviceSettingsInput {
     pub host: String,
     pub port: u16,
     pub target: String,
+    pub relay_count: Option<u8>,
 }
 
 pub(crate) struct Update {
@@ -73,6 +75,7 @@ pub(crate) fn apply(config: &mut config::LifxConfig, update: Update) {
             host: device.host.trim().into(),
             port: device.port,
             target: device.target.trim().to_ascii_lowercase(),
+            relay_count: device.relay_count,
         })
         .collect();
 }
@@ -100,11 +103,13 @@ mod tests {
                     host: " 10.0.0.61 ".into(),
                     port: 56_700,
                     target: " D0:73:D5:12:34:56 ".into(),
+                    relay_count: Some(4),
                 }],
             },
         );
         assert_eq!(config.devices[0].id, "lamp");
         assert_eq!(config.devices[0].target, "d0:73:d5:12:34:56");
+        assert_eq!(config.devices[0].relay_count, Some(4));
         assert_eq!(config.broadcast_address.to_string(), "192.168.1.255");
     }
 }

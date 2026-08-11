@@ -23,12 +23,17 @@ pub(super) async fn dispatch(
         .find(|device| device.id == id)
         .ok_or(StatusCode::NOT_FOUND)?;
     let client = lifx::client(device, &config).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    lifx::command(&client, &target.capability.kind, value)
-        .await
-        .map_err(|error| {
-            tracing::warn!(%error, device = id, "LIFX command failed");
-            StatusCode::BAD_GATEWAY
-        })?;
+    lifx::command(
+        &client,
+        &target.capability.name,
+        &target.capability.kind,
+        value,
+    )
+    .await
+    .map_err(|error| {
+        tracing::warn!(%error, device = id, "LIFX command failed");
+        StatusCode::BAD_GATEWAY
+    })?;
     let observation = lifx::observe(&client, device).await.map_err(|error| {
         tracing::warn!(%error, device = id, "LIFX command refresh failed");
         StatusCode::BAD_GATEWAY

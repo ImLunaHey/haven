@@ -66,6 +66,7 @@ fn parse_response(bytes: &[u8], host: String) -> Result<LifxDeviceConfig> {
         host,
         port,
         target,
+        relay_count: None,
     })
 }
 

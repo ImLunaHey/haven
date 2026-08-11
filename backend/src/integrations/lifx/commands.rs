@@ -8,6 +8,7 @@ pub(super) enum Command {
     Infrared(Vec<u8>),
     HevCycle(Vec<u8>),
     HevConfiguration(Vec<u8>),
+    Relay(Vec<u8>),
     MultiZone {
         extended: bool,
         payloads: Vec<Vec<u8>>,

@@ -43,6 +43,15 @@ impl LifxClient {
     pub(super) async fn light_state(&self) -> Result<LightState> {
         LightState::decode(&self.request(101, &[], 107, false).await?.payload)
     }
+    pub(super) async fn label(&self) -> Result<String> {
+        let packet = self.request(23, &[], 25, false).await?;
+        Ok(
+            String::from_utf8_lossy(&packet.payload[..packet.payload.len().min(32)])
+                .trim_end_matches('\0')
+                .trim()
+                .to_owned(),
+        )
+    }
     pub(super) async fn device_profile(&self) -> Result<DeviceProfile> {
         let (version, firmware, wifi, info) = tokio::join!(
             self.request(32, &[], 33, false),
@@ -123,6 +132,7 @@ impl LifxClient {
             Command::Infrared(payload) => (122, payload),
             Command::HevCycle(payload) => (143, payload),
             Command::HevConfiguration(payload) => (146, payload),
+            Command::Relay(payload) => (817, payload),
             Command::MultiZone { extended, payloads } => {
                 let message_type = if extended { 510 } else { 501 };
                 for payload in payloads {
@@ -152,7 +162,7 @@ impl LifxClient {
         Ok(packet)
     }
 
-    async fn request_response(
+    pub(super) async fn request_response(
         &self,
         message_type: u16,
         payload: &[u8],
@@ -232,6 +242,7 @@ mod tests {
             host: endpoint.ip().to_string(),
             port: endpoint.port(),
             target: "d0:73:d5:12:34:56".into(),
+            relay_count: None,
         };
         let value = LifxClient::new(&device, &config)
             .expect("client")
@@ -283,6 +294,7 @@ mod tests {
             host: endpoint.ip().to_string(),
             port: endpoint.port(),
             target: "d0:73:d5:12:34:56".into(),
+            relay_count: None,
         };
         let status = LifxClient::new(&device, &config)
             .expect("client")
@@ -334,6 +346,7 @@ mod tests {
             host: endpoint.ip().to_string(),
             port: endpoint.port(),
             target: "d0:73:d5:12:34:56".into(),
+            relay_count: None,
         };
         let colors = LifxClient::new(&device, &config)
             .expect("client")
