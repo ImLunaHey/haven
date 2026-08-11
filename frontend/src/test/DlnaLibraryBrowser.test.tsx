@@ -27,7 +27,6 @@ describe("DlnaLibraryBrowser", () => {
     expect(await screen.findByRole("heading", { name: "Midnight" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("combobox", { name: "DLNA target renderer" })).toHaveValue("renderer"));
     await userEvent.click(screen.getByRole("button", { name: "Play on renderer" }));
-    await waitFor(() => expect(api.command).toHaveBeenNthCalledWith(1, "renderer", "source", "http://media.local/midnight.flac"));
-    expect(api.command).toHaveBeenNthCalledWith(2, "renderer", "playback", "play");
+    await waitFor(() => expect(api.playDlnaResource).toHaveBeenCalledWith({ server_id: "upnp:server", renderer_id: "renderer", object_id: "track" }));
   });
 });

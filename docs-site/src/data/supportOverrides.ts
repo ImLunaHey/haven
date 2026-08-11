@@ -866,13 +866,13 @@ const implementedClaims = {
   dlna_dmr: {
     level: "partial",
     summary:
-      "Native AVTransport and RenderingControl state plus play, pause, stop, previous, next, volume, mute and HTTP(S) media-URI commands work with dedicated Media-page controls. GENA callbacks now refresh renderer state immediately; DIDL-Lite metadata, ConnectionManager negotiation and physical certification remain.",
+      "Native AVTransport, RenderingControl and GENA state plus tactile renderer controls are joined by end-to-end library playback: Haven negotiates ConnectionManager sink formats, selects the best resource, authors DIDL-Lite metadata, loads it and reconciles resulting state through the shared pipeline. Explicit PrepareForConnection lifecycles and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   dlna_dms: {
     level: "partial",
     summary:
-      "Native ContentDirectory browsing decodes DIDL-Lite containers, media metadata, artwork and resources into a responsive TanStack-backed Network library that can play on claimed renderers; search, sorting, write operations, transcoding negotiation and physical certification remain.",
+      "Native ContentDirectory BrowseDirectChildren and BrowseMetadata decode DIDL-Lite containers, media metadata, artwork and typed multi-format resources into a responsive TanStack-backed Network library whose backend negotiates playback on claimed renderers; search, sorting, write operations, server-side transcoding and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   generic: {

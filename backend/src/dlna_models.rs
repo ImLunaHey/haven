@@ -1,5 +1,6 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, TS)]
 #[ts(export)]
@@ -56,4 +57,29 @@ pub struct DlnaBrowseResult {
     pub number_returned: u32,
     pub total_matches: u32,
     pub items: Vec<DlnaObject>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct DlnaPlaybackInput {
+    pub server_id: String,
+    pub renderer_id: Uuid,
+    pub object_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, TS)]
+#[ts(export)]
+pub struct DlnaPlaybackResult {
+    pub renderer_id: Uuid,
+    pub title: String,
+    pub resource_url: String,
+    pub mime_type: Option<String>,
+    pub protocol_info: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct DlnaPlaybackSelection {
+    pub title: String,
+    pub resource: DlnaResource,
+    pub protocol_info: String,
 }

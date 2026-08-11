@@ -6,11 +6,14 @@ use crate::{
 use anyhow::Result;
 use std::collections::HashMap;
 
+mod connection;
 mod content;
 mod description;
+mod didl;
 mod eventing;
 mod http;
 mod media;
+mod renderer_state;
 mod soap;
 mod ssdp;
 
@@ -32,6 +35,16 @@ pub async fn browse_media_server(
     count: u32,
 ) -> Result<crate::DlnaBrowseResult> {
     content::browse(client, device, object_id, start, count).await
+}
+
+pub(crate) async fn play_media_object(
+    client: &reqwest::Client,
+    server: &UpnpDevice,
+    renderer: &UpnpDevice,
+    object_id: &str,
+) -> Result<crate::DlnaPlaybackSelection> {
+    let object = content::metadata(client, server, object_id).await?;
+    media::play_object(client, renderer, object).await
 }
 
 pub async fn discover(config: &UpnpConfig) -> Result<Vec<UpnpDevice>> {
@@ -77,10 +90,10 @@ pub async fn observe(client: &reqwest::Client, device: &UpnpDevice) -> Vec<Obser
         add_interface_observations(client, service, &mut observations).await;
     }
     if let Some(service) = device.av_transport_service() {
-        media::observe_transport(client, service, &mut observations).await;
+        renderer_state::observe_transport(client, service, &mut observations).await;
     }
     if let Some(service) = device.rendering_control_service() {
-        media::observe_rendering(client, service, &mut observations).await;
+        renderer_state::observe_rendering(client, service, &mut observations).await;
     }
     observations
 }

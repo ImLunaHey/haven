@@ -134,6 +134,8 @@ export type { DlnaObject } from "../../shared/generated/DlnaObject";
 export type { DlnaObjectKind } from "../../shared/generated/DlnaObjectKind";
 export type { DlnaResource } from "../../shared/generated/DlnaResource";
 export type { DlnaBrowseResult } from "../../shared/generated/DlnaBrowseResult";
+export type { DlnaPlaybackInput } from "../../shared/generated/DlnaPlaybackInput";
+export type { DlnaPlaybackResult } from "../../shared/generated/DlnaPlaybackResult";
 export type { RadioStation } from "../../shared/generated/RadioStation";
 export type { RadioFacet } from "../../shared/generated/RadioFacet";
 export type { RadioFacets } from "../../shared/generated/RadioFacets";

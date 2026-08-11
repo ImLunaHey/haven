@@ -3172,8 +3172,11 @@ html[data-theme="dark"] .energy-breakdown-head > span {
   --accent: #006fff;
   --accent-soft: #e8f2ff;
   --success: #138a5b;
+  --success-soft: #e8f6ef;
   --warning: #a96800;
+  --warning-soft: #fff4dd;
   --danger: #d63d47;
+  --danger-soft: #fdecee;
   --control-radius: 6px;
   --panel-radius: 8px;
   --panel-shadow: 0 1px 2px #1118270a;
@@ -3192,8 +3195,11 @@ html[data-theme="dark"] {
   --accent: #4c96ff;
   --accent-soft: #202f44;
   --success: #4fc48b;
+  --success-soft: #1e352c;
   --warning: #e2a64d;
+  --warning-soft: #3a2d1a;
   --danger: #ef7a82;
+  --danger-soft: #3a2427;
   --panel-shadow: 0 1px 2px #0005;
 }
 

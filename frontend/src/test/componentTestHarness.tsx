@@ -35,6 +35,7 @@ vi.mock("../api", () => ({
     mediaLibrary: vi.fn(),
     dlnaServers: vi.fn(),
     dlnaBrowse: vi.fn(),
+    playDlnaResource: vi.fn(),
     radioStations: vi.fn(),
     radioFacets: vi.fn(),
     radioPlayback: vi.fn(),
@@ -477,6 +478,7 @@ beforeEach(() => {
   vi.mocked(api.mediaLibrary).mockResolvedValue(mediaLibrary);
   vi.mocked(api.dlnaServers).mockResolvedValue([]);
   vi.mocked(api.dlnaBrowse).mockResolvedValue({ server_id: "server", object_id: "0", number_returned: 0, total_matches: 0, items: [] });
+  vi.mocked(api.playDlnaResource).mockResolvedValue({ renderer_id: "renderer", title: "Track", resource_url: "http://media.local/track.mp3", mime_type: "audio/mpeg", protocol_info: "http-get:*:audio/mpeg:*" });
   vi.mocked(api.radioStations).mockResolvedValue([]);
   vi.mocked(api.radioFacets).mockResolvedValue({
     tags: [{ value: "pop", label: "Pop", station_count: 100 }],

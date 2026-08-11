@@ -41,6 +41,10 @@ impl UpnpDevice {
     pub fn content_directory_service(&self) -> Option<&Service> {
         service_matching(&self.services, &["ContentDirectory"])
     }
+
+    pub fn connection_manager_service(&self) -> Option<&Service> {
+        service_matching(&self.services, &["ConnectionManager"])
+    }
 }
 
 fn service_matching<'a>(services: &'a [Service], names: &[&str]) -> Option<&'a Service> {

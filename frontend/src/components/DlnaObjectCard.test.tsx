@@ -15,4 +15,10 @@ describe("DlnaObjectCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Play on renderer" }));
     expect(play).toHaveBeenCalledOnce();
   });
+
+  it("summarises multi-format resources and exposes negotiation progress", () => {
+    render(<DlnaObjectCard item={{ ...item, resources: [...item.resources, { ...item.resources[0], url: "http://media/movie.webm", mime_type: "video/webm" }] }} canPlay playing onOpen={vi.fn()} onPlay={vi.fn()} />);
+    expect(screen.getByText(/2 compatible formats/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Negotiating…" })).toBeDisabled();
+  });
 });

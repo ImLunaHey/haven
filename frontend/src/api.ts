@@ -70,6 +70,8 @@ import type {
   ShellyCandidate,
   DlnaServer,
   DlnaBrowseResult,
+  DlnaPlaybackInput,
+  DlnaPlaybackResult,
   RadioStation,
   RadioFacets,
   RadioPlayback,
@@ -161,6 +163,11 @@ export const api = {
     const params = new URLSearchParams({ object_id: objectId, start: String(start), count: String(count) });
     return request<DlnaBrowseResult>(`/api/media/dlna/servers/${encodeURIComponent(serverId)}/browse?${params}`);
   },
+  playDlnaResource: (input: DlnaPlaybackInput) =>
+    request<DlnaPlaybackResult>("/api/media/dlna/play", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   radioStations: (filter: RadioStationFilter = {}) => {
     const params = new URLSearchParams();
     Object.entries(filter).forEach(([key, value]) => {
