@@ -383,6 +383,12 @@ pub enum UpdateIntegrationSettingsInput {
     },
     Lifx {
         enabled: bool,
+        discovery_enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+        broadcast_address: String,
         #[ts(type = "number")]
         poll_seconds: u64,
         #[ts(type = "number")]

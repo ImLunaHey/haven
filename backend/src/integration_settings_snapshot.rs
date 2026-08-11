@@ -200,6 +200,10 @@ fn wiz_snapshot(config: &config::WizConfig) -> WizIntegrationSettings {
 fn lifx_snapshot(config: &config::LifxConfig) -> LifxIntegrationSettings {
     LifxIntegrationSettings {
         enabled: config.enabled,
+        discovery_enabled: config.discovery_enabled,
+        scan_seconds: config.scan_seconds,
+        search_seconds: config.search_seconds,
+        broadcast_address: config.broadcast_address.to_string(),
         poll_seconds: config.poll_seconds,
         timeout_seconds: config.timeout_seconds,
         transition_ms: config.transition_ms,

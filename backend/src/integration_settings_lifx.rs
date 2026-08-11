@@ -17,6 +17,12 @@ pub struct LifxDeviceSettings {
 #[ts(export)]
 pub struct LifxIntegrationSettings {
     pub enabled: bool,
+    pub discovery_enabled: bool,
+    #[ts(type = "number")]
+    pub scan_seconds: u64,
+    #[ts(type = "number")]
+    pub search_seconds: u64,
+    pub broadcast_address: String,
     #[ts(type = "number")]
     pub poll_seconds: u64,
     #[ts(type = "number")]
@@ -35,19 +41,31 @@ pub struct LifxDeviceSettingsInput {
     pub target: String,
 }
 
-pub(crate) fn apply(
-    config: &mut config::LifxConfig,
-    enabled: bool,
-    poll_seconds: u64,
-    timeout_seconds: u64,
-    transition_ms: u32,
-    devices: Vec<LifxDeviceSettingsInput>,
-) {
-    config.enabled = enabled;
-    config.poll_seconds = poll_seconds;
-    config.timeout_seconds = timeout_seconds;
-    config.transition_ms = transition_ms;
-    config.devices = devices
+pub(crate) struct Update {
+    pub enabled: bool,
+    pub discovery_enabled: bool,
+    pub scan_seconds: u64,
+    pub search_seconds: u64,
+    pub broadcast_address: String,
+    pub poll_seconds: u64,
+    pub timeout_seconds: u64,
+    pub transition_ms: u32,
+    pub devices: Vec<LifxDeviceSettingsInput>,
+}
+
+pub(crate) fn apply(config: &mut config::LifxConfig, update: Update) {
+    config.enabled = update.enabled;
+    config.discovery_enabled = update.discovery_enabled;
+    config.scan_seconds = update.scan_seconds;
+    config.search_seconds = update.search_seconds;
+    if let Ok(address) = update.broadcast_address.trim().parse() {
+        config.broadcast_address = address;
+    }
+    config.poll_seconds = update.poll_seconds;
+    config.timeout_seconds = update.timeout_seconds;
+    config.transition_ms = update.transition_ms;
+    config.devices = update
+        .devices
         .into_iter()
         .map(|device| config::LifxDeviceConfig {
             id: device.id.trim().into(),
@@ -67,19 +85,26 @@ mod tests {
         let mut config = config::LifxConfig::default();
         apply(
             &mut config,
-            true,
-            5,
-            3,
-            300,
-            vec![LifxDeviceSettingsInput {
-                id: " lamp ".into(),
-                name: " Desk lamp ".into(),
-                host: " 10.0.0.61 ".into(),
-                port: 56_700,
-                target: " D0:73:D5:12:34:56 ".into(),
-            }],
+            Update {
+                enabled: true,
+                discovery_enabled: true,
+                scan_seconds: 60,
+                search_seconds: 3,
+                broadcast_address: "192.168.1.255".into(),
+                poll_seconds: 5,
+                timeout_seconds: 3,
+                transition_ms: 300,
+                devices: vec![LifxDeviceSettingsInput {
+                    id: " lamp ".into(),
+                    name: " Desk lamp ".into(),
+                    host: " 10.0.0.61 ".into(),
+                    port: 56_700,
+                    target: " D0:73:D5:12:34:56 ".into(),
+                }],
+            },
         );
         assert_eq!(config.devices[0].id, "lamp");
         assert_eq!(config.devices[0].target, "d0:73:d5:12:34:56");
+        assert_eq!(config.broadcast_address.to_string(), "192.168.1.255");
     }
 }

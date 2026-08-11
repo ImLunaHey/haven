@@ -81,8 +81,8 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Wiz { enabled, discovery_enabled, scan_seconds, search_seconds, broadcast_address, poll_seconds, timeout_seconds, devices } => {
             integration_settings_wiz::apply(&mut config.wiz, integration_settings_wiz::Update { enabled, discovery_enabled, scan_seconds, search_seconds, broadcast_address, poll_seconds, timeout_seconds, devices });
         }
-        UpdateIntegrationSettingsInput::Lifx { enabled, poll_seconds, timeout_seconds, transition_ms, devices } => {
-            integration_settings_lifx::apply(&mut config.lifx, enabled, poll_seconds, timeout_seconds, transition_ms, devices);
+        UpdateIntegrationSettingsInput::Lifx { enabled, discovery_enabled, scan_seconds, search_seconds, broadcast_address, poll_seconds, timeout_seconds, transition_ms, devices } => {
+            integration_settings_lifx::apply(&mut config.lifx, integration_settings_lifx::Update { enabled, discovery_enabled, scan_seconds, search_seconds, broadcast_address, poll_seconds, timeout_seconds, transition_ms, devices });
         }
         UpdateIntegrationSettingsInput::GoogleCast { .. } => {}
         UpdateIntegrationSettingsInput::Ipp { enabled, discovery_seconds, search_seconds, timeout_seconds, verify_tls } => {

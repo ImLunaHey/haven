@@ -452,10 +452,15 @@ timeout_seconds = 3
 # Native LIFX LAN protocol. Use the target MAC printed by the device/router.
 [lifx]
 enabled = false
+discovery_enabled = true
+scan_seconds = 60
+search_seconds = 3
+broadcast_address = "255.255.255.255"
 poll_seconds = 5
 timeout_seconds = 3
 transition_ms = 300
 
+# Manual entries are optional overrides for segmented networks or custom names.
 # [[lifx.devices]]
 # id = "desk-lamp"
 # name = "Desk lamp"

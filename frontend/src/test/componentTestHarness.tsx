@@ -514,7 +514,7 @@ beforeEach(() => {
     wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
     hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
     wiz: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, devices: [] },
-    lifx: { enabled: false, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
+    lifx: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
     google_cast: { enabled: false, scan_seconds: 30, search_seconds: 3 },
     ipp: { enabled: false, discovery_seconds: 300, search_seconds: 4, timeout_seconds: 8, verify_tls: false },
     rpi_power: { enabled: false, poll_seconds: 30 },

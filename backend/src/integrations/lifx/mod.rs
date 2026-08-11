@@ -7,10 +7,15 @@ use anyhow::Result;
 mod client;
 mod codec;
 mod commands;
+mod discovery;
 mod state;
 
 pub use client::LifxClient;
 pub use state::{ComponentBatch, LightState};
+
+pub async fn discover(config: &LifxConfig) -> Result<Vec<LifxDeviceConfig>> {
+    discovery::discover(config.broadcast_address, config.search_seconds).await
+}
 
 pub struct Observation {
     pub batch: ComponentBatch,

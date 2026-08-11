@@ -1,11 +1,19 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, net::IpAddr, path::Path};
+use std::{
+    collections::HashSet,
+    net::{IpAddr, Ipv4Addr},
+    path::Path,
+};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct LifxConfig {
     pub enabled: bool,
+    pub discovery_enabled: bool,
+    pub scan_seconds: u64,
+    pub search_seconds: u64,
+    pub broadcast_address: Ipv4Addr,
     pub poll_seconds: u64,
     pub timeout_seconds: u64,
     pub transition_ms: u32,
@@ -16,6 +24,10 @@ impl Default for LifxConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            discovery_enabled: true,
+            scan_seconds: 60,
+            search_seconds: 3,
+            broadcast_address: Ipv4Addr::BROADCAST,
             poll_seconds: 5,
             timeout_seconds: 3,
             transition_ms: 300,
@@ -49,6 +61,10 @@ impl Default for LifxDeviceConfig {
 pub(super) fn validate(config: &LifxConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
         (2..=3_600).contains(&config.poll_seconds)
+            && (10..=86_400).contains(&config.scan_seconds)
+            && (1..=10).contains(&config.search_seconds)
+            && config.search_seconds < config.scan_seconds
+            && !config.broadcast_address.is_unspecified()
             && (1..=30).contains(&config.timeout_seconds)
             && config.transition_ms <= 60_000,
         "{}: LIFX timing values are out of range",

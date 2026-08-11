@@ -62,7 +62,7 @@ const settings: IntegrationSettings = {
   wled: { enabled: false, poll_seconds: 30, reconnect_seconds: 5, timeout_seconds: 8, devices: [] },
   hue: { enabled: false, poll_seconds: 60, reconnect_seconds: 5, timeout_seconds: 10, bridges: [] },
   wiz: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, devices: [] },
-  lifx: { enabled: false, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
+  lifx: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [] },
   google_cast: { enabled: false, scan_seconds: 30, search_seconds: 3 },
   ipp: { enabled: false, discovery_seconds: 300, search_seconds: 4, timeout_seconds: 8, verify_tls: false },
   rpi_power: { enabled: false, poll_seconds: 30 },
@@ -286,8 +286,17 @@ describe("native integration onboarding", () => {
     await userEvent.type(screen.getByLabelText("LIFX light 1 target"), "d0:73:d5:12:34:56");
     await userEvent.click(screen.getByRole("button", { name: "Save LIFX setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
-      integration: "lifx", enabled: true, poll_seconds: 5, timeout_seconds: 3, transition_ms: 300,
+      integration: "lifx", enabled: true, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, transition_ms: 300,
       devices: [{ id: "lifx-1", name: "Desk glow", host: "10.0.0.61", port: 56_700, target: "d0:73:d5:12:34:56" }],
+    }));
+  });
+
+  it("enables automatic LIFX discovery without manual identity", async () => {
+    renderWithQuery(<LifxIntegrationForm settings={settings.lifx} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Native LIFX LAN protocol" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save LIFX setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "lifx", enabled: true, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, broadcast_address: "255.255.255.255", poll_seconds: 5, timeout_seconds: 3, transition_ms: 300, devices: [],
     }));
   });
 
