@@ -4,9 +4,12 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use crate::domain::{
-    Capability, CapabilityKind, Device, EnergyBreakdown, EnergyOverview, EnergyRole, EnergySource,
-    Home,
+    Capability, CapabilityKind, CapabilityStateClass, Device, EnergyBreakdown, EnergyOverview,
+    EnergyRole, EnergySource, Home,
 };
+
+mod daily;
+pub(crate) use daily::totals as daily_totals;
 
 #[derive(Clone)]
 pub(crate) struct PoeEnergyLoad {
@@ -47,17 +50,18 @@ fn energy_in_kwh(capability: &Capability, value: f64) -> f64 {
 
 #[cfg(test)]
 fn build_energy_overview(home: &Home) -> EnergyOverview {
-    build_energy_overview_with_poe(home, &[])
+    build_energy_overview_with_poe(home, &[], &HashMap::new())
 }
 
 pub(crate) fn build_energy_overview_with_poe(
     home: &Home,
     poe_loads: &[PoeEnergyLoad],
+    daily_energy: &HashMap<Uuid, f64>,
 ) -> EnergyOverview {
     let mut accumulator = EnergyAccumulator::default();
     for room in &home.rooms {
         for device in &room.devices {
-            accumulator.add_device(room.id, &room.name, device);
+            accumulator.add_device(room.id, &room.name, device, daily_energy);
         }
     }
     let claimed_addresses = home
@@ -92,7 +96,13 @@ struct EnergyAccumulator {
 }
 
 impl EnergyAccumulator {
-    fn add_device(&mut self, room_id: Uuid, room_name: &str, device: &Device) {
+    fn add_device(
+        &mut self,
+        room_id: Uuid,
+        room_name: &str,
+        device: &Device,
+        daily_energy: &HashMap<Uuid, f64>,
+    ) {
         let Some((power_capability, raw_power)) = capability_number(device, CapabilityKind::Power)
         else {
             return;
@@ -102,8 +112,20 @@ impl EnergyAccumulator {
         } else {
             0.0
         };
-        let energy_today_kwh = capability_number(device, CapabilityKind::Energy)
-            .map(|(capability, value)| energy_in_kwh(capability, value));
+        let energy_today_kwh =
+            capability_number(device, CapabilityKind::Energy).and_then(|(capability, value)| {
+                daily_energy
+                    .get(&capability.id)
+                    .copied()
+                    .map(|daily| energy_in_kwh(capability, daily))
+                    .or_else(|| {
+                        (!matches!(
+                            capability.state_class.as_ref(),
+                            Some(CapabilityStateClass::TotalIncreasing)
+                        ))
+                        .then(|| energy_in_kwh(capability, value))
+                    })
+            });
         let charge_percent =
             capability_number(device, CapabilityKind::Battery).map(|(_, value)| value);
         let role = device.metadata.energy_role.unwrap_or(EnergyRole::Load);
@@ -312,7 +334,7 @@ mod tests {
             room_id: room.id,
             room_name: room.name.clone(),
         };
-        let overview = build_energy_overview_with_poe(&home, &[load]);
+        let overview = build_energy_overview_with_poe(&home, &[load], &HashMap::new());
         assert!(
             overview
                 .devices

@@ -10,9 +10,13 @@ pub(crate) async fn home(State(state): State<AppState>) -> Json<Home> {
 }
 
 pub(crate) async fn energy(State(state): State<AppState>) -> Json<EnergyOverview> {
+    let home = state.home.read().await.clone();
+    let poe_loads = state.poe_loads.read().await.clone();
+    let daily_energy = crate::energy::daily_totals(&state, &home).await;
     Json(build_energy_overview_with_poe(
-        &*state.home.read().await,
-        &state.poe_loads.read().await,
+        &home,
+        &poe_loads,
+        &daily_energy,
     ))
 }
 
