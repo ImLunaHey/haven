@@ -146,7 +146,7 @@ fn numeric(kind: &CapabilityKind, value: &matter_codec::Value) -> Option<Decoded
         CapabilityKind::Power | CapabilityKind::ReactivePower | CapabilityKind::ApparentPower => {
             (number / 1_000.0, Some("W"))
         }
-        CapabilityKind::Frequency => (number / 1_000.0, Some("Hz")),
+        CapabilityKind::Frequency => (number, Some("Hz")),
         CapabilityKind::PowerFactor => (number / 100.0, None),
         _ => return None,
     };
@@ -208,5 +208,13 @@ mod tests {
             .expect("battery observation");
         assert_eq!(battery.kind, CapabilityKind::Battery);
         assert_eq!(battery.value, CapabilityValue::Number(75.0));
+    }
+
+    #[test]
+    fn electrical_frequency_is_reported_in_hertz() {
+        let frequency = attribute_observation(0x0090, 0x000E, &matter_codec::Value::Int(50))
+            .expect("frequency observation");
+        assert_eq!(frequency.value, CapabilityValue::Number(50.0));
+        assert_eq!(frequency.unit.as_deref(), Some("Hz"));
     }
 }

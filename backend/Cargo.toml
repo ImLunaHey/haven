@@ -32,8 +32,8 @@ hex = "0.4"
 hap-controller = { version = "3.1", features = ["ble"] }
 ezsp = { version = "15", features = ["apis-saltans"] }
 esphome-native-api = "3.0.0"
-matter-controller = { version = "0.4.1", features = ["ble"] }
-matter-codec = "0.2"
+matter-controller = { version = "0.5.0", default-features = false, features = ["ble"] }
+matter-codec = "0.3"
 mdns-sd = "0.20.3"
 rust_cast = { version = "0.21.0", features = ["thread_safe"] }
 serde = { version = "1", features = ["derive"] }

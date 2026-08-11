@@ -2,6 +2,7 @@ use std::{collections::HashSet, sync::Arc, sync::atomic::Ordering};
 
 use matter_controller::{AttributePath, MatterController, ReadPath, SubscriptionEvent, Value};
 use tokio::sync::{RwLock, mpsc};
+use tokio::time::{Duration, timeout};
 
 use super::{MatterObservationBatch, MatterService, command_key, metadata::DeviceIdentity};
 use crate::integrations;
@@ -46,16 +47,45 @@ async fn monitor_node(
 ) {
     let node = controller.node(info.node_id);
     let address = format!("matter:{:016X}", info.node_id);
-    if let Ok(report) = node.read(&[ReadPath::all()]).await {
-        publish_reports(&sender, &command_paths, &address, &info, report).await;
+    let mut identity = DeviceIdentity::default();
+    tracing::info!(node = %address, "starting Matter attribute monitor");
+    match timeout(Duration::from_secs(30), node.read(&[ReadPath::all()])).await {
+        Ok(Ok(report)) => {
+            publish_reports(
+                &sender,
+                &command_paths,
+                &address,
+                &info,
+                &mut identity,
+                report,
+            )
+            .await;
+        }
+        Ok(Err(error)) => {
+            tracing::warn!(node = %address, %error, "could not read initial Matter attributes");
+        }
+        Err(_) => {
+            tracing::warn!(node = %address, "timed out reading initial Matter attributes");
+        }
     }
-    let mut subscription = match node.subscribe(&[ReadPath::all()], &[], 1, 60).await {
-        Ok(subscription) => {
+    let mut subscription = match timeout(
+        Duration::from_secs(30),
+        node.subscribe(&[ReadPath::all()], &[], 1, 60),
+    )
+    .await
+    {
+        Ok(Ok(subscription)) => {
+            tracing::info!(node = %address, "Matter attribute subscription opened");
             send_availability(&sender, &address, true);
             subscription
         }
-        Err(error) => {
+        Ok(Err(error)) => {
             tracing::warn!(node = %address, %error, "could not subscribe to Matter attributes");
+            send_availability(&sender, &address, false);
+            return;
+        }
+        Err(_) => {
+            tracing::warn!(node = %address, "timed out subscribing to Matter attributes");
             send_availability(&sender, &address, false);
             return;
         }
@@ -68,19 +98,37 @@ async fn monitor_node(
                     &command_paths,
                     &address,
                     &info,
+                    &mut identity,
                     vec![(report.path, report.value)],
                 )
                 .await;
             }
             Some(SubscriptionEvent::Lagged { dropped }) => {
                 tracing::warn!(node = %address, dropped, "Matter reports were dropped; refreshing state");
-                if let Ok(report) = node.read(&[ReadPath::all()]).await {
-                    publish_reports(&sender, &command_paths, &address, &info, report).await;
+                if let Ok(Ok(report)) =
+                    timeout(Duration::from_secs(30), node.read(&[ReadPath::all()])).await
+                {
+                    publish_reports(
+                        &sender,
+                        &command_paths,
+                        &address,
+                        &info,
+                        &mut identity,
+                        report,
+                    )
+                    .await;
                 }
             }
             Some(SubscriptionEvent::Resubscribing { cause }) => {
                 tracing::info!(node = %address, %cause, "Matter subscription is reconnecting");
                 send_availability(&sender, &address, false);
+            }
+            Some(SubscriptionEvent::Established { subscription_id }) => {
+                tracing::info!(
+                    node = %address,
+                    subscription_id,
+                    "Matter attribute subscription established"
+                );
             }
             Some(_) => {}
             None => break,
@@ -95,11 +143,12 @@ async fn publish_reports(
     command_paths: &RwLock<std::collections::HashMap<String, AttributePath>>,
     address: &str,
     info: &matter_controller::NodeInfo,
+    identity: &mut DeviceIdentity,
     reports: Vec<(AttributePath, Value)>,
 ) {
+    let report_count = reports.len();
     let mut observations = Vec::new();
     let mut seen = HashSet::new();
-    let mut identity = DeviceIdentity::default();
     for (path, value) in reports {
         identity.observe(path.endpoint, path.cluster, path.attribute, &value);
         let Some(observation) =
@@ -121,8 +170,15 @@ async fn publish_reports(
         }
     }
     if observations.is_empty() {
+        tracing::debug!(node = %address, report_count, "Matter reports contained no mapped capabilities");
         return;
     }
+    tracing::debug!(
+        node = %address,
+        report_count,
+        capability_count = observations.len(),
+        "mapped Matter attribute reports"
+    );
     let _ = sender.send(RuntimeEvent::Observations(MatterObservationBatch {
         address: address.into(),
         name: identity.name(info.label.as_deref(), info.node_id),

@@ -2490,20 +2490,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
-name = "matter-bdx"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90642c30c3b505f602bd1e7561263aa91662c6b810eeb47bede33e68b115ee52"
-dependencies = [
- "bitflags 2.13.1",
- "thiserror 2.0.19",
-]
-
-[[package]]
 name = "matter-ble"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b262989272f6b350b314e069e0b7a0e43acc7eac9d2280441b8cd8499ae7a68"
+checksum = "8ac342545d9a3a60ad214e51e8f8cff8cafc8676f818ff202ace37d5de58426d"
 dependencies = [
  "bitflags 2.13.1",
  "btleplug 0.12.0",
@@ -2515,9 +2505,9 @@ dependencies = [
 
 [[package]]
 name = "matter-cert"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d3252f5bc65059b1d40af5d4c23ff281246e5d697ef0696147dd76e1ad569b3"
+checksum = "40173cd99ee3c24e8ff5a7a5830fd2802ed32736b35a433469e9100ee7aa94dd"
 dependencies = [
  "bitflags 2.13.1",
  "der",
@@ -2528,9 +2518,9 @@ dependencies = [
 
 [[package]]
 name = "matter-clusters"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b0ee8b5184df259033e0fe942d9e3aafb11d28835ffd067bd12772fa9de26f1"
+checksum = "bfd8056d420ba8111aeab55074818c5f0afe3f82fb8e7b5a577e7c6dd3872724"
 dependencies = [
  "bitflags 2.13.1",
  "matter-codec",
@@ -2539,18 +2529,18 @@ dependencies = [
 
 [[package]]
 name = "matter-codec"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f4212b9bc70680b2c81f812452232681f939bfd013e7643fae60e463d4f6990"
+checksum = "bb18dd9ee2aabcef3393df31f80b5f70c7c568436b00b4f1bb5d6debb08288f7"
 dependencies = [
  "thiserror 2.0.19",
 ]
 
 [[package]]
 name = "matter-commissioning"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c9e37753857342d86df887eb4397fb2872a55c980ea52fec29bbd58303a78a9"
+checksum = "fa20067ca293f43794cf8c971a6d64ac0040ba8e513ebde108684a096a44c4e0"
 dependencies = [
  "base64",
  "bitflags 2.13.1",
@@ -2571,11 +2561,10 @@ dependencies = [
 
 [[package]]
 name = "matter-controller"
-version = "0.4.1"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b28d439adbcc35da931657bbbb35c97a6bb01938a956424bad98b54e9c8b688"
+checksum = "d20686ad9576a306f2ac347d97b18b3be23f77ea0512d410286cfc8d8d193562"
 dependencies = [
- "matter-bdx",
  "matter-ble",
  "matter-cert",
  "matter-clusters",
@@ -2583,7 +2572,6 @@ dependencies = [
  "matter-commissioning",
  "matter-crypto",
  "matter-interaction",
- "matter-ota",
  "matter-transport",
  "thiserror 2.0.19",
  "tokio",
@@ -2592,9 +2580,9 @@ dependencies = [
 
 [[package]]
 name = "matter-crypto"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "952a5c175c4c85fa1f4c0ef9d2bab7b6e8f09103a8d5fd191ae6f30626957672"
+checksum = "705592bbd556837690ea663d25f962cfd35322eb5c0de4c7c7a573f1b6e76c76"
 dependencies = [
  "aes",
  "ccm",
@@ -2609,31 +2597,19 @@ dependencies = [
 
 [[package]]
 name = "matter-interaction"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6f023e0255449c5d6a013bd0f8b2bbf55f6b88ed04812038ec9746146903b51"
+checksum = "219c452cd224601d64142fbebacd4df98e436d54b9375ec0fee50f8a6dd91cbb"
 dependencies = [
  "matter-codec",
- "thiserror 2.0.19",
-]
-
-[[package]]
-name = "matter-ota"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee4b9640bc7173cbde13433281c1d8bdc4290394b00fd7d6a244de8f0eeae9dd"
-dependencies = [
- "matter-clusters",
- "matter-codec",
- "matter-interaction",
  "thiserror 2.0.19",
 ]
 
 [[package]]
 name = "matter-transport"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce2dda3eb362da46ace5a94148eb6473da5c878e12f5718db10bfa3dfee94df5"
+checksum = "34ad951e6f513dc1bdd67cfe7569df19b95f0f9dd62783815fc29294d8e20be2"
 dependencies = [
  "bitflags 2.13.1",
  "matter-codec",
