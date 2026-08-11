@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 mod apple_tv;
 mod authentication;
 mod bluetooth;
+mod energy;
 mod esphome;
 mod generic_camera;
 mod google_cast;
@@ -44,6 +45,7 @@ mod zwave;
 pub use apple_tv::*;
 pub use authentication::*;
 pub use bluetooth::*;
+pub use energy::*;
 pub use esphome::*;
 pub use generic_camera::*;
 pub use google_cast::*;
@@ -115,6 +117,7 @@ pub struct Config {
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,
     pub esphome: EspHomeConfig,
+    pub energy: EnergyConfig,
     pub wled: WledConfig,
     pub hue: HueConfig,
     pub wiz: WizConfig,
@@ -302,6 +305,7 @@ impl Config {
         shelly::validate(&self.shelly, path)?;
         tasmota::validate(&self.tasmota, path)?;
         esphome::validate(&self.esphome, path)?;
+        energy::validate(&self.energy, path)?;
         wled::validate(&self.wled, path)?;
         hue::validate(&self.hue, path)?;
         wiz::validate(&self.wiz, path)?;

@@ -256,6 +256,8 @@ export const data: AppData = {
 export const energyOverview: EnergyOverview = {
   generated_at: new Date().toISOString(),
   home_consumption_w: 204,
+  measured_consumption_w: 195,
+  estimated_consumption_w: 9,
   solar_generation_w: 1420,
   grid_import_w: 0,
   grid_export_w: 806,
@@ -264,8 +266,8 @@ export const energyOverview: EnergyOverview = {
   energy_today_kwh: 4.82,
   self_sufficiency_percent: 100,
   sources: [],
-  devices: [{ id: "rack", name: "Network Rack", power_w: 72, energy_today_kwh: 1.2, share_percent: 35.3 }],
-  rooms: [{ id: "r1", name: "Lounge", power_w: 204, energy_today_kwh: 4.82, share_percent: 100 }],
+  devices: [{ id: "rack", name: "Network Rack", power_w: 72, measured_power_w: 72, estimated_power_w: 0, energy_today_kwh: 1.2, share_percent: 35.3 }],
+  rooms: [{ id: "r1", name: "Lounge", power_w: 204, measured_power_w: 195, estimated_power_w: 9, energy_today_kwh: 4.82, share_percent: 100 }],
 };
 export const networkOverview: NetworkOverview = {
   generated_at: new Date().toISOString(),

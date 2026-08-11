@@ -2,4 +2,4 @@
 import type { EnergyBreakdown } from "./EnergyBreakdown";
 import type { EnergySource } from "./EnergySource";
 
-export type EnergyOverview = { generated_at: string, home_consumption_w: number, solar_generation_w: number, grid_import_w: number, grid_export_w: number, battery_power_w: number, battery_charge_percent: number | null, energy_today_kwh: number, self_sufficiency_percent: number | null, sources: Array<EnergySource>, devices: Array<EnergyBreakdown>, rooms: Array<EnergyBreakdown>, };
+export type EnergyOverview = { generated_at: string, home_consumption_w: number, measured_consumption_w: number, estimated_consumption_w: number, solar_generation_w: number, grid_import_w: number, grid_export_w: number, battery_power_w: number, battery_charge_percent: number | null, energy_today_kwh: number, self_sufficiency_percent: number | null, sources: Array<EnergySource>, devices: Array<EnergyBreakdown>, rooms: Array<EnergyBreakdown>, };

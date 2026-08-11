@@ -695,6 +695,25 @@ tokens = []
 # Native devices become unavailable when no observation arrives in this window.
 availability_timeout_seconds = 180
 
+[energy]
+# Add conservative live estimates for controllable devices without power meters.
+# Measured power always takes priority. Changes are applied without a restart.
+estimate_unmetered = true
+light_active_w = 9.0
+light_standby_w = 0.4
+fan_active_w = 35.0
+fan_standby_w = 0.5
+media_active_w = 15.0
+media_standby_w = 2.0
+
+# Override an assumption by device name, UUID, or protocol address. Use always_on
+# for known steady loads; otherwise Haven follows the device's current state.
+# [[energy.device_estimates]]
+# device = "Storage server"
+# active_power_w = 48.0
+# standby_power_w = 4.0
+# always_on = true
+
 [[schedules]]
 id = "good-night"
 name = "Good Night"

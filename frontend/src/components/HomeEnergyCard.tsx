@@ -28,7 +28,14 @@ export default function HomeEnergyCard() {
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[9px] font-bold uppercase tracking-[.12em] text-[var(--text-muted)]">{t("home.energyNow")}</p>
           <h2 className="m-0 mt-1 text-xl font-semibold tracking-[-.03em]">{formatPower(overview.home_consumption_w)}</h2>
-          <p className="m-0 text-[9px] text-[var(--text-muted)]">{t("home.homeConsumption")}</p>
+          <p className="m-0 text-[9px] text-[var(--text-muted)]">
+            {overview.estimated_consumption_w > 0
+              ? t("home.energyMeasuredEstimated", {
+                  measured: formatPower(overview.measured_consumption_w),
+                  estimated: formatPower(overview.estimated_consumption_w),
+                })
+              : t("home.homeConsumption")}
+          </p>
         </div>
         <HousePlug className="size-4 text-[var(--text-subtle)]" />
       </div>
@@ -36,7 +43,7 @@ export default function HomeEnergyCard() {
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[var(--separator)] pt-3 text-[9px] text-[var(--text-muted)]">
         <span className="flex min-w-0 items-center gap-1.5"><SourceIcon className="size-3.5 shrink-0" /><span className="truncate">{source.label}</span></span>
         <span className="truncate text-right">{t("home.energyToday", { energy: formatEnergy(overview.energy_today_kwh) })}</span>
-        {topLoad && <span className="col-span-2 truncate">{t("home.topEnergyLoad", { name: topLoad.name, power: formatPower(topLoad.power_w) })}</span>}
+        {topLoad && <span className="col-span-2 truncate">{t(topLoad.estimated_power_w > 0 ? "home.topEnergyLoadEstimated" : "home.topEnergyLoad", { name: topLoad.name, power: formatPower(topLoad.power_w) })}</span>}
       </div>
 
       <Link className="mt-auto inline-flex items-center gap-1 self-start pt-3 text-[10px] font-semibold text-[var(--accent)] no-underline" to="/energy">

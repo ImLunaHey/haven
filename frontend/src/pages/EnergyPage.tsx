@@ -22,6 +22,8 @@ export default function EnergyPage() {
     );
   }
   const overview = energy.data;
+  const estimatedLoads = overview.devices.filter((load) => load.estimated_power_w > 0).length;
+  const measuredLoads = overview.devices.filter((load) => load.measured_power_w > 0).length;
   const gridIsExporting = overview.grid_export_w > 0;
   const gridPower = gridIsExporting ? overview.grid_export_w : overview.grid_import_w;
   const batteryDetail = overview.battery_charge_percent == null
@@ -34,7 +36,9 @@ export default function EnergyPage() {
           icon={<HousePlug />}
           label="Home use"
           value={formatPower(overview.home_consumption_w)}
-          detail={`${formatEnergy(overview.energy_today_kwh)} today`}
+          detail={overview.estimated_consumption_w > 0
+            ? `${formatPower(overview.measured_consumption_w)} measured · ${formatPower(overview.estimated_consumption_w)} estimated`
+            : `${formatEnergy(overview.energy_today_kwh)} today`}
           tone="home"
         />
         <EnergySourceCard
@@ -61,7 +65,11 @@ export default function EnergyPage() {
       </div>
       <div className="energy-insight-row">
         <div><Leaf /><span><b>{overview.self_sufficiency_percent?.toFixed(0) ?? "—"}%</b><small>Self sufficient now</small></span></div>
-        <p>Haven is measuring {overview.devices.length} loads across {overview.rooms.length} rooms.</p>
+        <p>
+          Haven is measuring {measuredLoads} {measuredLoads === 1 ? "load" : "loads"}
+          {estimatedLoads > 0 && ` and estimating ${estimatedLoads}`} across {overview.rooms.length} rooms.
+          {estimatedLoads > 0 && " Estimates follow live device state and configured rated draw; a real meter always takes priority."}
+        </p>
       </div>
       <EnergyFlowDiagram energy={overview} />
       <div className="energy-breakdown-grid">

@@ -6,6 +6,8 @@ import EnergyFlowDiagram from "./EnergyFlowDiagram";
 const overview: EnergyOverview = {
   generated_at: "2026-08-09T12:00:00Z",
   home_consumption_w: 450,
+  measured_consumption_w: 430,
+  estimated_consumption_w: 20,
   solar_generation_w: 1200,
   grid_import_w: 0,
   grid_export_w: 350,
