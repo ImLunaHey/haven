@@ -41,6 +41,9 @@ it("renders each rotary channel with useful live gesture detail", () => {
   expect(screen.getByText("1 tick left")).toBeInTheDocument();
   expect(screen.getByText("double press")).toBeInTheDocument();
   expect(screen.getAllByText("Waiting for input")).toHaveLength(2);
+  expect(screen.getAllByText("Press wheel")).toHaveLength(3);
+  expect(screen.getAllByText("Wheel press")).toHaveLength(3);
+  expect(screen.getByText(/lower button only selects the active channel/i)).toBeInTheDocument();
 });
 
 it("stays hidden for devices without rotary capabilities", () => {
