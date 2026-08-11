@@ -11,6 +11,8 @@ pub(crate) async fn integration_controllers(
     let tasmota_devices = config.tasmota.devices.len();
     let esphome_enabled = config.esphome.enabled;
     let esphome_devices = config.esphome.devices.len();
+    let wled_enabled = config.wled.enabled;
+    let wled_devices = config.wled.devices.len();
     drop(config);
     let zigbee = s.zigbee.status().await;
     let matter = s.matter.status().await;
@@ -20,6 +22,7 @@ pub(crate) async fn integration_controllers(
     let shelly_status = s.shelly_status.read().await.clone();
     let tasmota_status = s.tasmota_status.read().await.clone();
     let esphome_status = s.esphome_status.read().await.clone();
+    let wled_status = s.wled_status.read().await.clone();
     Json(vec![
         IntegrationControllerStatus {
             id: "zigbee".into(),
@@ -88,6 +91,13 @@ pub(crate) async fn integration_controllers(
             enabled: esphome_enabled,
             status: esphome_status,
             detail: format!("{esphome_devices} direct ESPHome node(s) configured."),
+        },
+        IntegrationControllerStatus {
+            id: "wled".into(),
+            name: "WLED JSON API".into(),
+            enabled: wled_enabled,
+            status: wled_status,
+            detail: format!("{wled_devices} local WLED controller(s) configured."),
         },
     ])
 }

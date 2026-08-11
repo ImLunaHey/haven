@@ -355,6 +355,20 @@ connect_timeout_seconds = 10
 # port = 6053
 # encryption_key = "base64-noise-key" # optional for plaintext nodes
 
+# Direct WLED JSON API and WebSocket state stream. Each configured controller
+# and each of its segments becomes a capability-rich device.
+[wled]
+enabled = false
+poll_seconds = 30
+reconnect_seconds = 5
+timeout_seconds = 8
+
+# [[wled.devices]]
+# id = "tv-backlight"
+# name = "TV backlight"
+# base_url = "http://wled-tv.local"
+# verify_tls = true
+
 [nut]
 # Native Network UPS Tools (upsd) monitoring for servers, network racks and
 # storage. Each UPS is discovered as one capability-rich device. Config changes

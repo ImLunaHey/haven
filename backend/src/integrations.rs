@@ -20,6 +20,7 @@ pub mod unifi;
 pub mod unifi_protect;
 mod units;
 pub mod wake_on_lan;
+pub mod wled;
 mod zigbee2mqtt;
 mod zigbee_clusters;
 

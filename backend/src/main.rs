@@ -81,6 +81,7 @@ mod unifi_runtime;
 mod unifi_snapshot;
 mod virtual_runtime;
 mod weather_runtime;
+mod wled_runtime;
 mod zigbee;
 mod zwave;
 pub(crate) use api_models::*;
