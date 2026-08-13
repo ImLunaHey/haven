@@ -126,23 +126,21 @@ impl Connection {
         let length = u32::from_be_bytes([0, header[1], header[2], header[3]]) as usize;
         let mut payload = vec![0u8; length];
         self.stream.read_exact(&mut payload).await?;
-        if let Some(cipher) = &mut self.cipher {
-            if !payload.is_empty() {
-                let input_nonce = nonce(cipher.input_counter);
-                payload = cipher
-                    .input
-                    .decrypt(
-                        (&input_nonce).into(),
-                        Payload {
-                            msg: &payload,
-                            aad: &header,
-                        },
-                    )
-                    .map_err(|_| {
-                        Error::Protocol("could not authenticate Companion frame".into())
-                    })?;
-                cipher.input_counter = cipher.input_counter.wrapping_add(1);
-            }
+        if let Some(cipher) = &mut self.cipher
+            && !payload.is_empty()
+        {
+            let input_nonce = nonce(cipher.input_counter);
+            payload = cipher
+                .input
+                .decrypt(
+                    (&input_nonce).into(),
+                    Payload {
+                        msg: &payload,
+                        aad: &header,
+                    },
+                )
+                .map_err(|_| Error::Protocol("could not authenticate Companion frame".into()))?;
+            cipher.input_counter = cipher.input_counter.wrapping_add(1);
         }
         Ok((header[0], payload))
     }

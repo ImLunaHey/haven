@@ -112,31 +112,31 @@ impl CredentialStore {
         legacy_path: impl AsRef<Path>,
     ) -> Result<Self> {
         let mut store = Self::load(path).await?;
-        if store.data.devices.is_empty() {
-            if let Ok(bytes) = tokio::fs::read(legacy_path.as_ref()).await {
-                let legacy: LegacyStore = serde_json::from_slice(&bytes).map_err(|error| {
-                    Error::Storage(format!(
-                        "could not import legacy Apple TV pairings: {error}"
-                    ))
-                })?;
-                store.data.devices = legacy
-                    .devices
-                    .into_iter()
-                    .map(|device| {
-                        let identifiers = device
-                            .protocols
-                            .values()
-                            .filter_map(|protocol| protocol.identifier.clone())
-                            .collect();
-                        StoredDevice {
-                            identifiers,
-                            protocols: device.protocols,
-                        }
-                    })
-                    .collect();
-                if !store.data.devices.is_empty() {
-                    store.save().await?;
-                }
+        if store.data.devices.is_empty()
+            && let Ok(bytes) = tokio::fs::read(legacy_path.as_ref()).await
+        {
+            let legacy: LegacyStore = serde_json::from_slice(&bytes).map_err(|error| {
+                Error::Storage(format!(
+                    "could not import legacy Apple TV pairings: {error}"
+                ))
+            })?;
+            store.data.devices = legacy
+                .devices
+                .into_iter()
+                .map(|device| {
+                    let identifiers = device
+                        .protocols
+                        .values()
+                        .filter_map(|protocol| protocol.identifier.clone())
+                        .collect();
+                    StoredDevice {
+                        identifiers,
+                        protocols: device.protocols,
+                    }
+                })
+                .collect();
+            if !store.data.devices.is_empty() {
+                store.save().await?;
             }
         }
         Ok(store)

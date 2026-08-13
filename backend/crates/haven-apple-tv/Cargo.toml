@@ -2,6 +2,11 @@
 name = "haven-apple-tv"
 version = "0.1.0"
 edition = "2024"
+description = "In-process Rust discovery, pairing, and local control for Apple TV devices"
+readme = "README.md"
+documentation = "https://docs.rs/haven-apple-tv"
+keywords = ["apple-tv", "companion", "airplay", "home-automation"]
+categories = ["api-bindings", "network-programming"]
 
 [dependencies]
 apple-opack = "1.0"
