@@ -24,6 +24,9 @@ const ready: MatterCommissioningStatus = {
   supports_ble: true,
   thread_credentials_configured: true,
   wifi_credentials_configured: false,
+  live_subscriptions: 0,
+  required_subscriptions: 0,
+  recording_healthy: true,
 };
 
 function renderPanel() {
@@ -91,5 +94,22 @@ describe("MatterCommissioningPanel", () => {
     renderPanel();
     expect(await screen.findByText("Enable Matter in haven.toml.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add device" })).not.toBeInTheDocument();
+  });
+
+  it("shows recording degradation separately from fabric readiness", async () => {
+    vi.mocked(api.matterCommissioning).mockResolvedValue({
+      ...ready,
+      detail: "Matter fabric is ready, but only 0 of 2 device recording subscriptions are live.",
+      commissioned_nodes: [
+        { node_id: "1", fabric_id: "1", vendor_id: null, product_id: null, label: "Socket" },
+        { node_id: "2", fabric_id: "1", vendor_id: null, product_id: null, label: "Sensor" },
+      ],
+      live_subscriptions: 0,
+      required_subscriptions: 2,
+      recording_healthy: false,
+    });
+    renderPanel();
+    expect(await screen.findByText(/only 0 of 2 device recording subscriptions/)).toBeInTheDocument();
+    expect(screen.getByText("recording degraded")).toBeInTheDocument();
   });
 });

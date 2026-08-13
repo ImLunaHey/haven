@@ -20,8 +20,11 @@ export default function CamerasPage() {
   const online = cameras.data.filter((camera) => camera.online).length;
   const recording = cameras.data.filter((camera) => camera.recording).length;
   const smart = cameras.data.filter((camera) => camera.has_smart_detect).length;
-  const poe = cameras.data.reduce((total, camera) => total + (camera.poe_power_w ?? 0), 0);
-  const metrics = [[Video, "Cameras", `${online}/${cameras.data.length} online`], [CircleDot, "Recording", `${recording} active`], [Brain, "Smart detection", `${smart} capable`], [Zap, "Camera PoE", `${poe.toFixed(1)} W`]] as const;
+  const poeReadings = cameras.data.flatMap((camera) => camera.poe_power_w == null ? [] : [camera.poe_power_w]);
+  const poe = cameras.data.length > 0 && poeReadings.length === cameras.data.length
+    ? poeReadings.reduce((total, reading) => total + reading, 0)
+    : null;
+  const metrics = [[Video, "Cameras", `${online}/${cameras.data.length} online`], [CircleDot, "Recording", `${recording} active`], [Brain, "Smart detection", `${smart} capable`], [Zap, "Camera PoE", poe == null ? "—" : `${poe.toFixed(1)} W`]] as const;
   return (
     <Page title="Cameras" sub="Private live views and health from your local camera integrations">
       <section className="grid grid-cols-4 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] max-lg:grid-cols-2">

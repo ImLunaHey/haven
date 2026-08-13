@@ -57,6 +57,12 @@ const implementedClaims = {
       "Native local ECP discovery, device/app/playback state, app launching, TV power and volume keys, media transport, full navigation and a responsive remote work without a Roku account or cloud dependency.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  playstation_network: {
+    level: "partial",
+    summary:
+      "Read-only NPSSO authentication and bounded polling expose registered platforms, online state, current game, profile, Plus status and trophy progress through Haven's normal device pipeline. Live account certification remains.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   homekit_controller: {
     level: "partial",
     summary:
@@ -880,6 +886,12 @@ const implementedClaims = {
     level: "partial",
     summary:
       "Native AVTransport, RenderingControl and GENA state plus tactile renderer controls are joined by end-to-end library playback. Haven negotiates ConnectionManager sink formats and reads SCPD action catalogues; renderers advertising PrepareForConnection receive allocated transport/rendering instance IDs, single-owner lifecycle tracking and ConnectionComplete cleanup on replacement, failure or stop. Physical certification remains.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  xbox: {
+    level: "partial",
+    summary:
+      "Native local Xbox 360 dashboard presence uses Microsoft's NHED SSDP advertisements for stable discovery, renewable availability, dashboard version and claimable automation state. Exact foreground-title telemetry and physical console certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   dlna_dms: {

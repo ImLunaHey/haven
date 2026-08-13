@@ -1,6 +1,6 @@
 import { Cloudy, Droplets, Gauge, Sun, Thermometer, Wind } from "lucide-react";
 import { useState } from "react";
-import { capability, displayValue, numericValue, roomCapability } from "../domain";
+import { capability, displayValue, numericValue, roomCapability, roomCapabilityReading } from "../domain";
 import { formatCapabilityValue } from "../devicePresentation";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import type { Capability, Room } from "../types";
@@ -20,8 +20,9 @@ const metricKinds: Array<{ kind: Capability["kind"]; label: string; icon: typeof
 export default function RoomEnvironmentPanel({ room }: { room: Room }) {
   const command = useDeviceCommand();
   const availableMetrics = metricKinds
-    .map((metric) => ({ ...metric, capability: roomCapability(room, metric.kind) }))
-    .filter((metric): metric is typeof metric & { capability: Capability } => Boolean(metric.capability));
+    .map((metric) => ({ ...metric, reading: roomCapabilityReading(room, metric.kind) }))
+    .filter((metric): metric is typeof metric & { reading: NonNullable<typeof metric.reading> } => Boolean(metric.reading))
+    .map((metric) => ({ ...metric, capability: metric.reading.capability }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [range, setRange] = useState<HistoryRange>("24h");
   const [qualityOpen, setQualityOpen] = useState(false);
@@ -45,7 +46,7 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
       <div className="mb-4 flex min-w-0 items-start justify-between gap-4">
         <div>
           <h2 className="m-0 text-sm font-semibold">Environment</h2>
-          <p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Live local readings and trends</p>
+          <p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Local readings and recorded trends</p>
         </div>
         {quality && (
           <button aria-label={`Open air quality details: ${qualityPresentation?.label}`} className={`flex shrink-0 items-center gap-2 rounded-full border-0 px-3 py-1.5 text-[10px] font-semibold transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${qualityPresentation?.tone}`} onClick={() => setQualityOpen(true)} type="button">
@@ -61,7 +62,7 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
           const active = selected?.capability.id === metric.capability.id;
           return (
             <button
-              aria-label={`${metric.label}: ${displayValue(metric.capability)}`}
+              aria-label={`${metric.label}: ${displayValue(metric.capability)}${metric.reading.device.available ? "" : ", last recorded"}`}
               aria-pressed={active}
               className={`min-w-0 rounded-md border p-3 text-left transition ${active ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--separator)] bg-[var(--surface-muted)] hover:border-[var(--text-muted)]"}`}
               key={metric.capability.id}
@@ -70,6 +71,7 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
             >
               <span className="mb-2 flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]"><Icon className="size-3.5" />{metric.label}</span>
               <strong className="block truncate text-lg">{displayValue(metric.capability)}</strong>
+              {!metric.reading.device.available && <small className="mt-1 block text-[8px] font-medium text-amber-500">Last recorded</small>}
             </button>
           );
         })}

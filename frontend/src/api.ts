@@ -7,8 +7,10 @@ import type {
   Home,
   HouseholdContext,
   Notification,
-  NotificationDeliverySettings,
-  UpdateNotificationDeliveryInput,
+  NotificationPolicySettings,
+  NotificationDestinations,
+  UpdateNotificationPolicyInput,
+  UpsertNotificationDestinationInput,
   Scene,
   SceneInput,
   ScheduledRoutine,
@@ -31,6 +33,15 @@ import type {
   WeatherForecast,
   SunOverview,
   EnergyOverview,
+  EnergyMeterTopology,
+  EnergyMeterDetail,
+  UpdateEnergyMeterLinksInput,
+  UpdateEnergyMeterSetupInput,
+  EnergyForecast,
+  EnergyTariffSettings,
+  EnergyTariff,
+  EnergyTariffProvider,
+  UpdateEnergyTariffInput,
   NetworkOverview,
   DeviceDetail,
   DeviceCertification,
@@ -104,6 +115,8 @@ import type {
   AppleTvPairFinishInput,
   AppleTvPairFinishResult,
   AppleTvForgetInput,
+  SamsungTvAuthorizationInput,
+  SamsungTvDeviceSummary,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -167,6 +180,28 @@ export const api = {
   deleteVirtualDevice: (id: string) =>
     requestStatus(`/api/virtual-devices/${id}`, { method: "DELETE" }),
   energy: () => request<EnergyOverview>("/api/energy"),
+  energyMeterTopology: () => request<EnergyMeterTopology>("/api/energy/meters"),
+  energyMeterDetail: (id: string, range: "24h" | "7d" | "30d") =>
+    request<EnergyMeterDetail>(`/api/energy/meters/${encodeURIComponent(id)}?range=${range}`),
+  updateEnergyMeterTopology: (input: UpdateEnergyMeterLinksInput) =>
+    request<EnergyMeterTopology>("/api/energy/meters", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  setupEnergyMeter: (id: string, input: UpdateEnergyMeterSetupInput) =>
+    request<EnergyMeterTopology>(`/api/energy/meters/${encodeURIComponent(id)}/setup`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  energyForecast: () => request<EnergyForecast>("/api/energy/forecast"),
+  energyTariffSettings: () => request<EnergyTariffSettings>("/api/energy/settings"),
+  energyTariff: () => request<EnergyTariff>("/api/energy/tariff"),
+  energyTariffProviders: () => request<EnergyTariffProvider[]>("/api/energy/providers"),
+  updateEnergyTariffSettings: (input: UpdateEnergyTariffInput) =>
+    request<EnergyTariffSettings>("/api/energy/settings", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
   network: () => request<NetworkOverview>("/api/network"),
   upnpGateways: () => request<UpnpGatewayOverview>("/api/network/upnp-gateways"),
   createUpnpPortMapping: (gatewayId: string, input: UpnpPortMappingInput) =>
@@ -313,6 +348,18 @@ export const api = {
     requestStatus("/api/integrations/apple-tv/forget", {
       method: "POST",
       headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  samsungTvDevices: () =>
+    request<SamsungTvDeviceSummary[]>("/api/integrations/samsung-tv"),
+  authorizeSamsungTv: (input: SamsungTvAuthorizationInput) =>
+    request<SamsungTvDeviceSummary>("/api/integrations/samsung-tv/authorize", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  forgetSamsungTvAuthorization: (input: SamsungTvAuthorizationInput) =>
+    request<SamsungTvDeviceSummary>("/api/integrations/samsung-tv/forget", {
+      method: "POST",
       body: JSON.stringify(input),
     }),
   updateIntegrationSettings: (input: UpdateIntegrationSettingsInput) =>
@@ -485,14 +532,25 @@ export const api = {
     requestStatus(`/api/automations/${id}`, { method: "DELETE" }),
   runs: (id: string) => request<AutomationRun[]>(`/api/automations/${id}/runs`),
   notifications: () => request<Notification[]>("/api/notifications"),
-  notificationDeliverySettings: () => request<NotificationDeliverySettings>("/api/notifications/delivery"),
-  updateNotificationDeliverySettings: (input: UpdateNotificationDeliveryInput) =>
-    request<NotificationDeliverySettings>("/api/notifications/delivery", {
+  notificationPolicy: () => request<NotificationPolicySettings>("/api/notifications/policy"),
+  updateNotificationPolicy: (input: UpdateNotificationPolicyInput) =>
+    request<NotificationPolicySettings>("/api/notifications/policy", {
       method: "PUT",
       body: JSON.stringify(input),
     }),
-  testNotificationDelivery: () =>
-    requestStatus("/api/notifications/test", { method: "POST" }),
+  notificationDestinations: () =>
+    request<NotificationDestinations>("/api/notifications/destinations"),
+  upsertNotificationDestination: (id: string, input: UpsertNotificationDestinationInput) =>
+    request<NotificationDestinations>(`/api/notifications/destinations/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  deleteNotificationDestination: (id: string) =>
+    request<NotificationDestinations>(`/api/notifications/destinations/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  testNotificationDestination: (id: string) =>
+    requestStatus(`/api/notifications/destinations/${encodeURIComponent(id)}/test`, { method: "POST" }),
   activity: () => request<ActivityEntry[]>("/api/activity"),
   context: () => request<HouseholdContext>("/api/context"),
   setMode: (mode: HouseholdContext["mode"], durationMinutes?: number) =>

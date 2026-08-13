@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Cog,
   Cctv,
-  Film,
   History as HistoryIcon,
   Home as HomeIcon,
   HousePlug,
@@ -46,7 +45,6 @@ const nav = [
   [HousePlug, "rooms", "/rooms"],
   [Radio, "devices", "/devices"],
   [Workflow, "automations", "/automations"],
-  [Film, "scenes", "/scenes"],
   [BatteryCharging, "energy", "/energy"],
   [NetworkIcon, "network", "/network"],
   [Cctv, "cameras", "/cameras"],
@@ -269,7 +267,8 @@ export default function Shell() {
                       <Bell className="size-4" />
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <b className="text-xs">{item.message}</b>
+                      <span className="flex items-center gap-2"><b className="text-xs">{item.title}</b><small className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[8px] capitalize text-[var(--text-muted)]">{item.priority}</small></span>
+                      <span className="mt-1 text-[11px] text-[var(--text-muted)]">{item.message}</span>
                       <small className="mt-1 text-[10px] text-[var(--text-muted)]">
                         {new Date(item.created_at).toLocaleString([], {
                           dateStyle: "medium",

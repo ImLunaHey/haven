@@ -1,7 +1,8 @@
 import { Activity, Bell, House, Moon, Plane, ShieldCheck, Thermometer, Wind } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { displayValue, roomCapability } from "../domain";
-import type { Home, HouseholdContext, Notification } from "../types";
+import { AIR_QUALITY_LEVELS, airQualityLevel, normalizeAirQuality } from "./airQualityLevels";
+import { displayValue } from "../domain";
+import type { Capability, Home, HouseholdContext, Notification, Room } from "../types";
 
 const modePresentation = {
   home: House,
@@ -9,6 +10,53 @@ const modePresentation = {
   night: Moon,
   holiday: Plane,
 } as const;
+
+function isIndoorRoom(home: Home, room: Room) {
+  const area = home.areas.find((candidate) => candidate.id === room.area_id)?.name.toLowerCase();
+  return room.name.toLowerCase() !== "outside" && area !== "outside" && area !== "exterior";
+}
+
+function availableRoomCapability(room: Room, kind: Capability["kind"]) {
+  return room.devices
+    .filter((device) => device.available)
+    .flatMap((device) => device.capabilities)
+    .find((capability) => capability.kind === kind);
+}
+
+function averageIndoorTemperature(home: Home) {
+  const roomReadings = home.rooms
+    .filter((room) => isIndoorRoom(home, room))
+    .map((room) => room.devices
+      .filter((device) => device.available)
+      .flatMap((device) => device.capabilities)
+      .filter((capability) => capability.kind === "temperature" && typeof capability.value === "number"))
+    .filter((readings) => readings.length > 0)
+    .map((readings) => ({
+      value: readings.reduce((sum, reading) => sum + (reading.value as number), 0) / readings.length,
+      unit: readings[0].unit ?? "",
+    }));
+  if (roomReadings.length === 0) return null;
+  return {
+    value: roomReadings.reduce((sum, reading) => sum + reading.value, 0) / roomReadings.length,
+    unit: roomReadings[0].unit,
+  };
+}
+
+function worstIndoorAirQuality(home: Home): Capability | null {
+  const rank = new Map(AIR_QUALITY_LEVELS.map((level, index) => [level.id, index]));
+  const readings = home.rooms
+    .filter((room) => isIndoorRoom(home, room))
+    .flatMap((room) => room.devices)
+    .filter((device) => device.available)
+    .flatMap((device) => device.capabilities)
+    .filter((capability) => capability.kind === "air_quality" && typeof capability.value === "string");
+  return readings.reduce<Capability | null>((worst, reading) => {
+    if (!worst) return reading;
+    const readingRank = rank.get(normalizeAirQuality(reading.value as string)) ?? -1;
+    const worstRank = rank.get(normalizeAirQuality(worst.value as string)) ?? -1;
+    return readingRank > worstRank ? reading : worst;
+  }, null);
+}
 
 export default function HomeStatusCard({
   context,
@@ -23,25 +71,21 @@ export default function HomeStatusCard({
 }) {
   const { t } = useTranslation();
   const unread = notifications.filter((notification) => !notification.read).length;
-  const occupiedRoom = context?.occupied_rooms
-    .map((name) => home.rooms.find((room) => room.name === name))
-    .find((room) => room && roomCapability(room, "temperature"));
-  const insideRoom = occupiedRoom
-    ?? home.rooms.find((room) => room.name !== "Outside" && roomCapability(room, "temperature"));
+  const indoorTemperature = averageIndoorTemperature(home);
   const outsideRoom = home.rooms.find((room) => room.name === "Outside");
-  const airQuality = home.rooms
-    .flatMap((room) => room.devices)
-    .flatMap((device) => device.capabilities)
-    .find((capability) => capability.kind === "air_quality");
+  const outsideTemperature = outsideRoom
+    ? availableRoomCapability(outsideRoom, "temperature")
+    : undefined;
+  const airQuality = worstIndoorAirQuality(home);
   const highlights = [
-    insideRoom && roomCapability(insideRoom, "temperature")
-      ? { icon: Thermometer, label: insideRoom.name, value: displayValue(roomCapability(insideRoom, "temperature")) }
+    indoorTemperature
+      ? { icon: Thermometer, label: t("home.indoorAverage"), value: `${indoorTemperature.value.toFixed(1)}${indoorTemperature.unit}` }
       : null,
-    outsideRoom && roomCapability(outsideRoom, "temperature")
-      ? { icon: Wind, label: t("home.outside"), value: displayValue(roomCapability(outsideRoom, "temperature")) }
+    outsideTemperature
+      ? { icon: Wind, label: t("home.outside"), value: displayValue(outsideTemperature) }
       : null,
     airQuality
-      ? { icon: Activity, label: t("home.airQuality"), value: displayValue(airQuality) }
+      ? { icon: Activity, label: t("home.airQualityWorst"), value: airQualityLevel(String(airQuality.value)).label }
       : null,
     unread > 0
       ? { icon: Bell, label: t("home.alert", { count: unread }), value: String(unread) }

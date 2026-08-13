@@ -42,7 +42,7 @@ export default function HomeEnergyCard() {
 
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[var(--separator)] pt-3 text-[9px] text-[var(--text-muted)]">
         <span className="flex min-w-0 items-center gap-1.5"><SourceIcon className="size-3.5 shrink-0" /><span className="truncate">{source.label}</span></span>
-        <span className="truncate text-right">{t("home.energyToday", { energy: formatEnergy(overview.energy_today_kwh) })}</span>
+        <span className="truncate text-right">{t("home.energyToday", { energy: overview.energy_today_kwh == null ? "—" : formatEnergy(overview.energy_today_kwh) })}</span>
         {topLoad && <span className="col-span-2 truncate">{t(topLoad.estimated_power_w > 0 ? "home.topEnergyLoadEstimated" : "home.topEnergyLoad", { name: topLoad.name, power: formatPower(topLoad.power_w) })}</span>}
       </div>
 

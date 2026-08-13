@@ -14,6 +14,9 @@ const status: MatterCommissioningStatus = {
   supports_ble: true,
   thread_credentials_configured: true,
   wifi_credentials_configured: false,
+  live_subscriptions: 0,
+  required_subscriptions: 0,
+  recording_healthy: true,
 };
 const candidate: MatterCommissionableNode = {
   id: "socket._matterc._udp.local.", name: "Office Socket", discriminator: 3840,

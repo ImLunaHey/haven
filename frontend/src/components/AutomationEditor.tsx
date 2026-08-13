@@ -208,6 +208,8 @@ export default function AutomationEditor({
         action.type === "create_notification" || action.type === "log_event"
           ? action.message
           : "",
+      notificationTitle: action.type === "create_notification" ? action.title ?? "" : "",
+      notificationPriority: action.type === "create_notification" ? action.priority ?? "automatic" : "automatic",
       sceneId:
         action.type === "activate_scene" || action.type === "activate_scene_with_restore"
           ? action.scene_id
@@ -237,6 +239,8 @@ export default function AutomationEditor({
     type: "set_capability",
     capabilityId: controls[0]?.capability.id ?? "",
     message: "Haven took care of it.",
+    notificationTitle: "",
+    notificationPriority: "automatic",
     sceneId: data.scenes[0]?.id ?? "",
     restoreKey: "media_lounge",
     mediaDevice: media.data?.sessions[0]?.device_name ?? "",
@@ -350,6 +354,13 @@ export default function AutomationEditor({
         return [{ type: "control_media", device_name: action.mediaDevice || null, command: action.mediaCommand }];
       if (action.type === "speak_announcement")
         return [{ type: "speak_announcement", device_id: action.speechDeviceId, message: action.message, language: action.speechLanguage || null, slow: action.speechSlow }];
+      if (action.type === "create_notification")
+        return [{
+          type: "create_notification",
+          title: action.notificationTitle.trim() || null,
+          message: action.message,
+          priority: action.notificationPriority === "automatic" ? null : action.notificationPriority,
+        }];
       if (action.type === "delay") return [{ type: "delay", seconds: action.seconds }];
       const actionCondition: AutomationCondition = {
         type: "comparison",

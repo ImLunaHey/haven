@@ -1,8 +1,16 @@
 import type { Capability, Device, Home, Room } from "./types";
 export const capability = (device: Device, kind: string) =>
   device.capabilities.find((c) => c.kind === kind);
+export const roomCapabilityReading = (room: Room, kind: string) => {
+  const readings = room.devices.flatMap((device) =>
+    device.capabilities
+      .filter((candidate) => candidate.kind === kind)
+      .map((candidate) => ({ capability: candidate, device })),
+  );
+  return readings.find((reading) => reading.device.available) ?? readings[0];
+};
 export const roomCapability = (room: Room, kind: string) =>
-  room.devices.flatMap((d) => d.capabilities).find((c) => c.kind === kind);
+  roomCapabilityReading(room, kind)?.capability;
 export const numericValue = (item?: Capability) =>
   typeof item?.value === "number" ? item.value : 0;
 export const displayValue = (item?: Capability) =>

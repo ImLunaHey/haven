@@ -158,6 +158,28 @@ export default function AutomationActionsFields({
                 <label className="inline-check"><input checked={action.speechSlow} onChange={(event) => onUpdate(index, { speechSlow: event.target.checked })} type="checkbox" />Speak slowly</label>
               </>
             )}
+            {action.type === "create_notification" && (
+              <>
+                <input
+                  aria-label={`Action ${index + 1} notification title`}
+                  maxLength={80}
+                  placeholder="Default Haven title"
+                  value={action.notificationTitle}
+                  onChange={(event) => onUpdate(index, { notificationTitle: event.target.value })}
+                />
+                <select
+                  aria-label={`Action ${index + 1} notification priority`}
+                  value={action.notificationPriority}
+                  onChange={(event) => onUpdate(index, { notificationPriority: event.target.value as AutomationActionDraft["notificationPriority"] })}
+                >
+                  <option value="automatic">Automatic from alert content</option>
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </>
+            )}
             {(action.type === "create_notification" || action.type === "log_event" || action.type === "speak_announcement") && (
               <input
                 aria-label={`Action ${index + 1} message`}

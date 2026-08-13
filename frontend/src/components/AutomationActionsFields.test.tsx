@@ -10,6 +10,8 @@ function action(overrides: Partial<AutomationActionDraft> = {}): AutomationActio
     type: "create_notification",
     capabilityId: "",
     message: "The house needs attention",
+    notificationTitle: "Security alert",
+    notificationPriority: "high",
     sceneId: "",
     restoreKey: "",
     mediaDevice: "",
@@ -76,6 +78,28 @@ describe("AutomationActionsFields", () => {
 
     expect(onUpdate).toHaveBeenCalledWith(0, { message: "Updated" });
     expect(onRemove).toHaveBeenCalledWith(1);
+  });
+
+  it("edits rich notification fields", () => {
+    const onUpdate = vi.fn();
+    render(
+      <AutomationActionsFields
+        actions={[action()]}
+        controls={[]}
+        numericSensors={[]}
+        scenes={[]}
+        mediaSessions={[]}
+        speechDevices={[]}
+        speechLanguages={["en-gb"]}
+        onAdd={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdate={onUpdate}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Action 1 notification title"), { target: { value: "Leak detected" } });
+    fireEvent.change(screen.getByLabelText("Action 1 notification priority"), { target: { value: "critical" } });
+    expect(onUpdate).toHaveBeenCalledWith(0, { notificationTitle: "Leak detected" });
+    expect(onUpdate).toHaveBeenCalledWith(0, { notificationPriority: "critical" });
   });
 
   it("edits a spoken announcement with an explicit renderer and language", () => {

@@ -11,6 +11,7 @@ const overview: EnergyOverview = {
   solar_generation_w: 1200,
   grid_import_w: 0,
   grid_export_w: 350,
+  grid_power_calculated: false,
   battery_power_w: -400,
   battery_charge_percent: 72,
   energy_today_kwh: 5.4,

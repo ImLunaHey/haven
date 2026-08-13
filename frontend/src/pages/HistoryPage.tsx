@@ -1,66 +1,134 @@
-import { useCallback, useState } from "react";
-import { comfortLabel, displayValue, numericValue, roomCapability } from "../domain";
-import type { HistoryPoint, Room } from "../types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { displayValue } from "../domain";
+import type { Capability, HistoryPoint, Room } from "../types";
 import MiniChart from "../components/MiniChart";
 import Page from "../components/Page";
 import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
+
+type HistorySource = {
+  capability: Capability;
+  deviceName: string;
+  roomName: string;
+};
+
+function historySources(rooms: Room[]): HistorySource[] {
+  return rooms.flatMap((room) =>
+    room.devices.flatMap((device) =>
+      device.capabilities
+        .filter((capability) => typeof capability.value === "number")
+        .map((capability) => ({
+          capability,
+          deviceName: device.name,
+          roomName: room.name,
+        })),
+    ),
+  );
+}
+
+function initialSourceId(sources: HistorySource[]) {
+  return (
+    sources.find(
+      ({ capability, roomName }) =>
+        roomName === "Lounge" && capability.kind === "temperature",
+    )?.capability.id ?? sources[0]?.capability.id ?? ""
+  );
+}
+
+function statistic(value: number | undefined, unit?: string | null) {
+  return value == null ? "—" : `${value.toFixed(1)}${unit ?? ""}`;
+}
+
 export default function HistoryPage({ rooms }: { rooms: Room[] }) {
-  const lounge = rooms.find((r) => r.name === "Lounge")!;
-  const t = roomCapability(lounge, "temperature");
+  const sources = useMemo(() => historySources(rooms), [rooms]);
+  const [selectedId, setSelectedId] = useState(() => initialSourceId(sources));
   const [range, setRange] = useState<HistoryRange>("24h");
   const [points, setPoints] = useState<HistoryPoint[]>([]);
+  const source = sources.find(({ capability }) => capability.id === selectedId);
+
+  useEffect(() => {
+    if (!source) setSelectedId(initialSourceId(sources));
+  }, [source, sources]);
+
   const capture = useCallback((items: HistoryPoint[]) => setPoints(items), []);
-  const values = points.map((p) => p.value);
-  const min = values.length ? Math.min(...values) : numericValue(t);
-  const max = values.length ? Math.max(...values) : numericValue(t);
+  const recordedPoints = points.filter((point) => point.recording_state === "recorded" && point.value != null);
+  const values = recordedPoints.map((point) => point.value as number);
+  const min = values.length ? Math.min(...values) : undefined;
+  const max = values.length ? Math.max(...values) : undefined;
   const avg = values.length
-    ? values.reduce((a, b) => a + b, 0) / values.length
-    : numericValue(t);
+    ? values.reduce((total, value) => total + value, 0) / values.length
+    : undefined;
+
   return (
-    <Page title="History" sub="A calm view of how your home changes">
-      <section className="panel history-panel">
-        <div className="history-head">
-          <div>
-            <small>LOUNGE TEMPERATURE</small>
-            <h2>{displayValue(t)}</h2>
-            <p>Now · {comfortLabel(t)}</p>
-          </div>
-          <div className="ranges">
-            {HISTORY_RANGES.map(({ value, shortLabel, label }) => (
-              <button
-                aria-label={label}
-                aria-pressed={range === value}
-                key={value}
-                className={range === value ? "active" : ""}
-                onClick={() => setRange(value)}
-                title={label}
-                type="button"
+    <Page title="History" sub="Explore recorded readings from around your home">
+      {source ? (
+        <section className="panel history-panel">
+          <div className="history-source-bar">
+            <label>
+              Reading
+              <select
+                aria-label="History reading"
+                value={source.capability.id}
+                onChange={(event) => {
+                  setPoints([]);
+                  setSelectedId(event.target.value);
+                }}
               >
-                {shortLabel}
-              </button>
-            ))}
+                {sources.map(({ capability, deviceName, roomName }) => (
+                  <option key={capability.id} value={capability.id}>
+                    {roomName} · {deviceName} · {capability.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="ranges">
+              {HISTORY_RANGES.map(({ value, shortLabel, label }) => (
+                <button
+                  aria-label={label}
+                  aria-pressed={range === value}
+                  key={value}
+                  className={range === value ? "active" : ""}
+                  onClick={() => setRange(value)}
+                  title={label}
+                  type="button"
+                >
+                  {shortLabel}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <MiniChart capability={t} range={range} onData={capture} />
-        <div className="history-stats">
-          <div>
-            <b>{avg.toFixed(1)}°</b>
-            <small>Average</small>
+          <div className="history-head">
+            <div>
+              <small>{source.roomName.toUpperCase()} · {source.deviceName.toUpperCase()}</small>
+              <h2>{displayValue(source.capability)}</h2>
+              <p>{source.capability.name} · current reading</p>
+            </div>
           </div>
-          <div>
-            <b>{max.toFixed(1)}°</b>
-            <small>Maximum</small>
+          <MiniChart capability={source.capability} range={range} onData={capture} />
+          <div className="history-stats">
+            <div>
+              <b>{statistic(avg, source.capability.unit)}</b>
+              <small>Recorded average</small>
+            </div>
+            <div>
+              <b>{statistic(max, source.capability.unit)}</b>
+              <small>Recorded maximum</small>
+            </div>
+            <div>
+              <b>{statistic(min, source.capability.unit)}</b>
+              <small>Recorded minimum</small>
+            </div>
+            <div>
+              <b>{recordedPoints.length}</b>
+              <small>Recorded readings</small>
+            </div>
           </div>
-          <div>
-            <b>{min.toFixed(1)}°</b>
-            <small>Minimum</small>
-          </div>
-          <div>
-            <b>{points.length}</b>
-            <small>Readings</small>
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className="panel history-empty">
+          <h2>No numeric readings yet</h2>
+          <p>Temperature, humidity, power and other measured values will appear here once a device reports them.</p>
+        </section>
+      )}
     </Page>
   );
 }

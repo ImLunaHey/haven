@@ -1,11 +1,12 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
-import { displayValue, roomCapability } from "../domain";
+import { displayValue, roomCapabilityReading } from "../domain";
 import type { AppData } from "../appTypes";
 import DeviceRow from "../components/DeviceRow";
 import DeviceDetailModal from "../components/DeviceDetailModal";
 import RoomEnvironmentPanel from "../components/RoomEnvironmentPanel";
+import RoomPowerSummary from "../components/RoomPowerSummary";
 import SectionTitle from "../components/SectionTitle";
 import NotFoundPage from "./NotFoundPage";
 export default function RoomDetail({ data }: { data: AppData }) {
@@ -14,7 +15,9 @@ export default function RoomDetail({ data }: { data: AppData }) {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const selectedDevice = room?.devices.find((device) => device.id === selectedDeviceId);
   if (!room) return <NotFoundPage />;
-  const temp = roomCapability(room, "temperature");
+  const temp = roomCapabilityReading(room, "temperature");
+  const humidity = roomCapabilityReading(room, "humidity");
+  const retainedEnvironment = [temp, humidity].some((reading) => reading && !reading.device.available);
   return (
     <>
       <div className="-mx-[clamp(24px,3.2vw,48px)] -mt-7.5 mb-4.5 flex h-56 items-end gap-5 bg-[linear-gradient(15deg,#0c1423dd,#0c142344),linear-gradient(140deg,#bda58f,#4c5b50)] px-[clamp(24px,3.2vw,48px)] py-9 text-white max-[720px]:-mx-2.5 max-[720px]:mt-0 max-[720px]:h-47.5 max-[720px]:px-4 max-[720px]:py-6">
@@ -24,9 +27,11 @@ export default function RoomDetail({ data }: { data: AppData }) {
         <div>
           <p className="mb-1 text-[10px] tracking-widest">ROOM</p>
           <h1 className="mb-1 text-3xl font-semibold">{room.name}</h1>
-          <span className="text-sm">
-            {displayValue(temp)} ·{" "}
-            {displayValue(roomCapability(room, "humidity"))}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span>{displayValue(temp?.capability)} · {displayValue(humidity?.capability)}</span>
+            {retainedEnvironment && <span className="rounded bg-amber-950/55 px-1.5 py-0.5 text-[10px] font-medium text-amber-100">Last recorded</span>}
+            <span aria-hidden="true">·</span>
+            <RoomPowerSummary roomId={room.id} />
           </span>
         </div>
       </div>

@@ -31,7 +31,7 @@ export default function EspHomeIntegrationForm({ settings, onCancel, onSaved }: 
   return <form className="grid gap-5 p-5" onSubmit={submit}>
     <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Radio className="size-4.5" /></span>
-      <span className="min-w-0 flex-1"><b className="block text-xs">Direct ESPHome Native API</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Discover every entity on each node, stream changes immediately, and send commands locally without MQTT or Home Assistant.</small></span>
+      <span className="min-w-0 flex-1"><b className="block text-xs">Direct ESPHome Native API</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Discover every entity on each node, stream changes immediately, and send commands directly over the local network.</small></span>
       <input aria-label="Direct ESPHome Native API" checked={enabled} className="peer sr-only" onChange={(event) => setEnabled(event.target.checked)} type="checkbox" />
       <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-[var(--separator-strong)] transition peer-checked:bg-[var(--accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
     </label>

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 import type { ReactNode } from "react";
 import { api } from "../api";
 import type { AppData } from "../appTypes";
-import type { CameraDevice, CameraEvent, Capability, Device, EnergyOverview, MediaItem, MediaOverview, NetworkOverview, Room } from "../types";
+import type { CameraDevice, CameraEvent, Capability, Device, EnergyForecast, EnergyMeterDetail, EnergyOverview, EnergyTariff, EnergyTariffSettings, MediaItem, MediaOverview, NetworkOverview, NotificationDestinations, Room } from "../types";
 import "../i18n";
 vi.mock("../api", () => ({
   api: {
@@ -26,6 +26,15 @@ vi.mock("../api", () => ({
     createVirtualDevice: vi.fn(),
     deleteVirtualDevice: vi.fn(),
     energy: vi.fn(),
+    energyMeterTopology: vi.fn(),
+    energyMeterDetail: vi.fn(),
+    updateEnergyMeterTopology: vi.fn(),
+    setupEnergyMeter: vi.fn(),
+    energyForecast: vi.fn(),
+    energyTariffSettings: vi.fn(),
+    energyTariff: vi.fn(),
+    energyTariffProviders: vi.fn(),
+    updateEnergyTariffSettings: vi.fn(),
     network: vi.fn(),
     cameras: vi.fn(),
     protectDiagnostics: vi.fn(),
@@ -100,9 +109,12 @@ vi.mock("../api", () => ({
     deleteAutomation: vi.fn(),
     runs: vi.fn(),
     notifications: vi.fn(),
-    notificationDeliverySettings: vi.fn(),
-    updateNotificationDeliverySettings: vi.fn(),
-    testNotificationDelivery: vi.fn(),
+    notificationPolicy: vi.fn(),
+    updateNotificationPolicy: vi.fn(),
+    notificationDestinations: vi.fn(),
+    upsertNotificationDestination: vi.fn(),
+    deleteNotificationDestination: vi.fn(),
+    testNotificationDestination: vi.fn(),
     activity: vi.fn(),
     context: vi.fn(),
     setMode: vi.fn(),
@@ -262,13 +274,131 @@ export const energyOverview: EnergyOverview = {
   solar_generation_w: 1420,
   grid_import_w: 0,
   grid_export_w: 806,
+  grid_power_calculated: true,
   battery_power_w: -410,
   battery_charge_percent: 68,
   energy_today_kwh: 4.82,
   self_sufficiency_percent: 100,
   sources: [],
-  devices: [{ id: "rack", name: "Network Rack", power_w: 72, measured_power_w: 72, estimated_power_w: 0, energy_today_kwh: 1.2, share_percent: 35.3 }],
-  rooms: [{ id: "r1", name: "Lounge", power_w: 204, measured_power_w: 195, estimated_power_w: 9, energy_today_kwh: 4.82, share_percent: 100 }],
+  devices: [{ id: "rack", name: "Network Rack", power_w: 72, measured_power_w: 72, estimated_power_w: 0, energy_today_kwh: 1.2, share_percent: 35.3, home_contribution_w: 72, parent_device_id: null, parent_device_name: null, downstream_unmetered_w: 0, metering_warning: null }],
+  rooms: [{ id: "r1", name: "Lounge", power_w: 204, measured_power_w: 195, estimated_power_w: 9, energy_today_kwh: 4.82, share_percent: 100, home_contribution_w: 204, parent_device_id: null, parent_device_name: null, downstream_unmetered_w: 0, metering_warning: null }],
+};
+export const energyTariffSettings: EnergyTariffSettings = {
+  provider: "Octopus Energy",
+  unit_rate_pence_per_kwh: 24.5,
+  standing_charge_pence_per_day: 0,
+  monthly_budget_pence: null,
+  scheduled_rates: [],
+};
+export const energyMeterDetail: EnergyMeterDetail = {
+  device_id: "rack",
+  name: "Network Rack",
+  room_name: "Lounge",
+  available: true,
+  current_power_w: 72,
+  home_contribution_w: 72,
+  downstream_unmetered_w: 0,
+  parent: null,
+  children: [],
+  setup: { device_id: "rack", placement: "appliance", label: "Network Rack" },
+  status: "collecting",
+  status_message: "Collecting a baseline for comparisons and unusual-use detection.",
+  last_recorded_at: "2026-08-12T12:00:00Z",
+  range: "24h",
+  unit_rate_minor_per_kwh: 24.5,
+  currency: "GBP",
+  statistics: {
+    minimum_power_w: 68,
+    average_power_w: 71,
+    peak_power_w: 76,
+    always_on_power_w: 68,
+    energy_kwh: 1.7,
+    previous_energy_kwh: 1.6,
+    change_percent: 6.25,
+    usage_cost_minor: 41.65,
+    standby_cost_minor_per_month: 1199.52,
+    recorded_coverage_percent: 96,
+  },
+  points: [
+    { timestamp: "2026-08-12T11:00:00Z", measured_power_w: 70, estimated_power_w: null, duration_minutes: 15, recording_state: "recorded", missing_reason: null },
+    { timestamp: "2026-08-12T11:15:00Z", measured_power_w: null, estimated_power_w: null, duration_minutes: 15, recording_state: "missing", missing_reason: "source_unavailable" },
+    { timestamp: "2026-08-12T11:30:00Z", measured_power_w: 72, estimated_power_w: null, duration_minutes: 15, recording_state: "recorded", missing_reason: null },
+  ],
+  forecast: [{ timestamp: "2026-08-12T13:00:00Z", measured_power_w: null, estimated_power_w: 71, duration_minutes: 60, recording_state: "estimated", missing_reason: null }],
+  hierarchy_changes: [],
+  setup_changes: [],
+};
+export const energyTariff: EnergyTariff = {
+  provider_id: "Octopus Energy",
+  provider_name: "Octopus Energy",
+  kind: "manual",
+  currency: "GBP",
+  unit_rate_minor_per_kwh: 24.5,
+  standing_charge_minor_per_day: 0,
+  estimated: false,
+  status: null,
+  rates: [],
+  updated_at: new Date().toISOString(),
+};
+export const energyForecast: EnergyForecast = {
+  generated_at: new Date().toISOString(),
+  timezone: "Europe/London",
+  home: {
+    scope_id: "home",
+    name: "My Home",
+    confidence: "medium",
+    learned_days: 12,
+    next_24h_kwh: 8.4,
+    next_7d_kwh: 58.8,
+    next_30d_kwh: 252,
+    points: [
+      { timestamp: "2026-08-12T10:00:00Z", power_w: 195, measured_power_w: 195, estimated_power_w: null, lower_power_w: null, upper_power_w: null, duration_hours: 1, recording_state: "recorded", missing_reason: null },
+      { timestamp: "2026-08-12T11:00:00Z", power_w: 320, measured_power_w: null, estimated_power_w: 320, lower_power_w: 250, upper_power_w: 390, duration_hours: 1, recording_state: "estimated", missing_reason: null },
+      { timestamp: "2026-08-12T12:00:00Z", power_w: 180, measured_power_w: null, estimated_power_w: 180, lower_power_w: 140, upper_power_w: 220, duration_hours: 1, recording_state: "estimated", missing_reason: null },
+    ],
+    points_7d: [
+      { timestamp: "2026-08-12T14:00:00Z", power_w: 195, measured_power_w: 195, estimated_power_w: null, lower_power_w: null, upper_power_w: null, duration_hours: 4, recording_state: "recorded", missing_reason: null },
+      { timestamp: "2026-08-12T18:00:00Z", power_w: 300, measured_power_w: null, estimated_power_w: 300, lower_power_w: 240, upper_power_w: 360, duration_hours: 4, recording_state: "estimated", missing_reason: null },
+    ],
+    points_30d: [
+      { timestamp: "2026-08-12T22:00:00Z", power_w: 195, measured_power_w: 195, estimated_power_w: null, lower_power_w: null, upper_power_w: null, duration_hours: 12, recording_state: "recorded", missing_reason: null },
+      { timestamp: "2026-08-13T10:00:00Z", power_w: 180, measured_power_w: null, estimated_power_w: 180, lower_power_w: 140, upper_power_w: 220, duration_hours: 12, recording_state: "estimated", missing_reason: null },
+    ],
+  },
+  rooms: [{
+    scope_id: "r1",
+    name: "Lounge",
+    confidence: "medium",
+    learned_days: 12,
+    next_24h_kwh: 4.2,
+    next_7d_kwh: 29.4,
+    next_30d_kwh: 126,
+    points: [
+      { timestamp: "2026-08-12T10:00:00Z", power_w: 98, measured_power_w: 98, estimated_power_w: null, lower_power_w: null, upper_power_w: null, duration_hours: 1, recording_state: "recorded", missing_reason: null },
+      { timestamp: "2026-08-12T11:00:00Z", power_w: 160, measured_power_w: null, estimated_power_w: 160, lower_power_w: 120, upper_power_w: 200, duration_hours: 1, recording_state: "estimated", missing_reason: null },
+      { timestamp: "2026-08-12T12:00:00Z", power_w: 90, measured_power_w: null, estimated_power_w: 90, lower_power_w: 70, upper_power_w: 110, duration_hours: 1, recording_state: "estimated", missing_reason: null },
+    ],
+    points_7d: [
+      { timestamp: "2026-08-12T14:00:00Z", power_w: 98, measured_power_w: 98, estimated_power_w: null, lower_power_w: null, upper_power_w: null, duration_hours: 4, recording_state: "recorded", missing_reason: null },
+      { timestamp: "2026-08-12T18:00:00Z", power_w: 150, measured_power_w: null, estimated_power_w: 150, lower_power_w: 110, upper_power_w: 190, duration_hours: 4, recording_state: "estimated", missing_reason: null },
+    ],
+    points_30d: [
+      { timestamp: "2026-08-12T22:00:00Z", power_w: 98, measured_power_w: 98, estimated_power_w: null, lower_power_w: null, upper_power_w: null, duration_hours: 12, recording_state: "recorded", missing_reason: null },
+      { timestamp: "2026-08-13T10:00:00Z", power_w: 90, measured_power_w: null, estimated_power_w: 90, lower_power_w: 70, upper_power_w: 110, duration_hours: 12, recording_state: "estimated", missing_reason: null },
+    ],
+  }],
+  meters: [{
+    scope_id: "rack",
+    name: "Network Rack",
+    confidence: "low",
+    learned_days: 1,
+    next_24h_kwh: 1.72,
+    next_7d_kwh: 12.04,
+    next_30d_kwh: 51.6,
+    points: [{ timestamp: "2026-08-12T12:00:00Z", power_w: 72, measured_power_w: null, estimated_power_w: 72, lower_power_w: 50, upper_power_w: 94, duration_hours: 1, recording_state: "estimated", missing_reason: null }],
+    points_7d: [{ timestamp: "2026-08-12T16:00:00Z", power_w: 72, measured_power_w: null, estimated_power_w: 72, lower_power_w: 50, upper_power_w: 94, duration_hours: 4, recording_state: "estimated", missing_reason: null }],
+    points_30d: [{ timestamp: "2026-08-13T00:00:00Z", power_w: 72, measured_power_w: null, estimated_power_w: 72, lower_power_w: 50, upper_power_w: 94, duration_hours: 12, recording_state: "estimated", missing_reason: null }],
+  }],
 };
 export const networkOverview: NetworkOverview = {
   generated_at: new Date().toISOString(),
@@ -477,6 +607,36 @@ beforeEach(() => {
   vi.mocked(api.createVirtualDevice).mockResolvedValue(light);
   vi.mocked(api.deleteVirtualDevice).mockResolvedValue();
   vi.mocked(api.energy).mockResolvedValue(energyOverview);
+  vi.mocked(api.energyMeterTopology).mockResolvedValue({
+    config_writable: true,
+    meters: [{ device_id: "rack", name: "Network Rack", room_name: "Lounge", power_w: 72, available: true }],
+    links: [],
+    setups: [{ device_id: "rack", placement: "appliance", label: "Network Rack" }],
+    quality: [{ device_id: "rack", status: "ready", first_recorded_at: "2026-08-11T10:00:00Z", last_recorded_at: new Date().toISOString(), recording_coverage_percent: 100, suggested_parent: null }],
+    coverage: { score_percent: 100, live_measured_percent: 95.6, modelled_percent: 4.4, recording_coverage_percent: 100, assigned_percent: 35.3, unknown_power_w: 132, issues: [] },
+  });
+  vi.mocked(api.energyMeterDetail).mockResolvedValue(energyMeterDetail);
+  vi.mocked(api.updateEnergyMeterTopology).mockResolvedValue({
+    config_writable: true,
+    meters: [{ device_id: "rack", name: "Network Rack", room_name: "Lounge", power_w: 72, available: true }],
+    links: [],
+    setups: [{ device_id: "rack", placement: "appliance", label: "Network Rack" }],
+    quality: [{ device_id: "rack", status: "ready", first_recorded_at: "2026-08-11T10:00:00Z", last_recorded_at: new Date().toISOString(), recording_coverage_percent: 100, suggested_parent: null }],
+    coverage: { score_percent: 100, live_measured_percent: 95.6, modelled_percent: 4.4, recording_coverage_percent: 100, assigned_percent: 35.3, unknown_power_w: 132, issues: [] },
+  });
+  vi.mocked(api.setupEnergyMeter).mockImplementation(async (_id, input) => ({
+    config_writable: true,
+    meters: [{ device_id: "rack", name: "Network Rack", room_name: "Lounge", power_w: 72, available: true }],
+    links: input.parent_device_id ? [{ child_device_id: "rack", parent_device_id: input.parent_device_id }] : [],
+    setups: [{ device_id: "rack", placement: input.placement, label: input.label }],
+    quality: [{ device_id: "rack", status: "learning", first_recorded_at: new Date().toISOString(), last_recorded_at: new Date().toISOString(), recording_coverage_percent: 10, suggested_parent: null }],
+    coverage: { score_percent: 65, live_measured_percent: 100, modelled_percent: 0, recording_coverage_percent: 10, assigned_percent: 100, unknown_power_w: 0, issues: [] },
+  }));
+  vi.mocked(api.energyForecast).mockResolvedValue(energyForecast);
+  vi.mocked(api.energyTariffSettings).mockResolvedValue(energyTariffSettings);
+  vi.mocked(api.energyTariff).mockResolvedValue(energyTariff);
+  vi.mocked(api.energyTariffProviders).mockResolvedValue([]);
+  vi.mocked(api.updateEnergyTariffSettings).mockResolvedValue(energyTariffSettings);
   vi.mocked(api.network).mockResolvedValue(networkOverview);
   vi.mocked(api.cameras).mockResolvedValue([protectCamera]);
   vi.mocked(api.protectDiagnostics).mockResolvedValue({ enabled: true, status: "connected", camera_count: 1, online_camera_count: 1, live_view_available: true, event_timeline_available: true, management_access: "allowed", detail: "All local camera access is available." });
@@ -711,12 +871,43 @@ beforeEach(() => {
       capability_id: "temperature",
       timestamp: new Date().toISOString(),
       value: 22.1,
+      recording_state: "recorded",
+      missing_reason: null,
+      recovered_change: null,
     },
   ]);
   vi.mocked(api.notifications).mockResolvedValue([]);
-  vi.mocked(api.notificationDeliverySettings).mockResolvedValue({ config_writable: true, enabled: true, webhook_configured: true, title: "Haven", sound: "default", interruption_level: "active", quiet_hours_interruption_level: "passive", critical_volume: 1, max_attempts: 3, retry_seconds: 2, expiration_minutes: 15 });
-  vi.mocked(api.updateNotificationDeliverySettings).mockImplementation(async (input) => ({ config_writable: true, enabled: input.enabled, webhook_configured: !input.clear_webhook, title: input.title, sound: input.sound, interruption_level: input.interruption_level, quiet_hours_interruption_level: input.quiet_hours_interruption_level, critical_volume: input.critical_volume, max_attempts: input.max_attempts, retry_seconds: input.retry_seconds, expiration_minutes: input.expiration_minutes }));
-  vi.mocked(api.testNotificationDelivery).mockResolvedValue();
+  const notificationPolicy = { config_writable: true, title: "Haven", default_priority: "normal" as const, quiet_hours_priority: "low" as const, critical_keywords: ["smoke", "water leak"], high_priority_keywords: ["alarm"], sound: "default", critical_volume: 1, max_attempts: 3, retry_seconds: 2, expiration_minutes: 15 };
+  vi.mocked(api.notificationPolicy).mockResolvedValue(notificationPolicy);
+  vi.mocked(api.updateNotificationPolicy).mockImplementation(async (input) => ({ config_writable: true, ...input }));
+  const notificationDestinations: NotificationDestinations = {
+    config_writable: true,
+    destinations: [{
+      id: "brrr",
+      enabled: true,
+      kind: "brrr",
+      configured: true,
+      editable: true,
+      features: ["title", "priority", "sound", "expiry", "reliable_delivery"],
+      base_url: null,
+      recipient: null,
+      topic: null,
+    }, {
+      id: "family-chat",
+      enabled: true,
+      kind: "discord" as const,
+      configured: true,
+      editable: true,
+      features: ["title", "priority", "expiry", "reliable_delivery"],
+      base_url: null,
+      recipient: null,
+      topic: null,
+    }],
+  };
+  vi.mocked(api.notificationDestinations).mockResolvedValue(notificationDestinations);
+  vi.mocked(api.upsertNotificationDestination).mockResolvedValue(notificationDestinations);
+  vi.mocked(api.deleteNotificationDestination).mockResolvedValue({ config_writable: true, destinations: [] });
+  vi.mocked(api.testNotificationDestination).mockResolvedValue();
   vi.mocked(api.activity).mockResolvedValue([
     {
       id: "activity",

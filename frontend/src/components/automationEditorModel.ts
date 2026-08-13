@@ -1,5 +1,5 @@
 import type { AppData } from "../appTypes";
-import type { AutomationAction, MediaControlAction, Value } from "../types";
+import type { AutomationAction, MediaControlAction, NotificationPriority, Value } from "../types";
 
 type Room = AppData["home"]["rooms"][number];
 type Device = Room["devices"][number];
@@ -15,6 +15,8 @@ export type AutomationActionDraft = {
   type: AutomationAction["type"];
   capabilityId: string;
   message: string;
+  notificationTitle: string;
+  notificationPriority: NotificationPriority | "automatic";
   sceneId: string;
   restoreKey: string;
   mediaDevice: string;

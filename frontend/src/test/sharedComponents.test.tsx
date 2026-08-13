@@ -43,27 +43,57 @@ import NetworkClientTable from "../components/NetworkClientTable";
 import NetworkPortGrid from "../components/NetworkPortGrid";
 import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
-import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
+import NotificationPolicySettings from "../components/NotificationPolicySettings";
+import NotificationDestinations from "../components/NotificationDestinations";
 import { api } from "../api";
 import { comfortLabel } from "../domain";
 import type { Device, Room } from "../types";
 import { cap, data, light, lounge, metadata, networkOverview, protectCamera, wrap } from "./componentTestHarness";
 describe("shared components", () => {
-  it("sends a configured external notification test", async () => {
-    wrap(<NotificationDeliverySettings />);
-    expect(await screen.findByText("Connected")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Send test" }));
-    await waitFor(() => expect(api.testNotificationDelivery).toHaveBeenCalled());
-    expect(await screen.findByText("Test sent")).toBeInTheDocument();
+  it("saves one rich policy for every notification destination", async () => {
+    wrap(<NotificationPolicySettings />);
+    await screen.findByLabelText("Default title");
+    await userEvent.clear(screen.getByLabelText("Default title"));
+    await userEvent.type(screen.getByLabelText("Default title"), "Apartment");
+    await userEvent.selectOptions(screen.getByLabelText("Routine priority"), "high");
+    await userEvent.click(screen.getByRole("button", { name: "Save behavior" }));
+    await waitFor(() => expect(api.updateNotificationPolicy).toHaveBeenCalledWith(expect.objectContaining({ title: "Apartment", default_priority: "high" })));
   });
 
-  it("saves brrr settings without returning the existing webhook key", async () => {
-    wrap(<NotificationDeliverySettings />);
-    await screen.findByText("Connected");
-    await userEvent.clear(screen.getByLabelText("Notification title"));
-    await userEvent.type(screen.getByLabelText("Notification title"), "Apartment");
-    await userEvent.click(screen.getByRole("button", { name: "Save delivery" }));
-    await waitFor(() => expect(api.updateNotificationDeliverySettings).toHaveBeenCalledWith(expect.objectContaining({ title: "Apartment", webhook_key: null, clear_webhook: false })));
+  it("tests a single configured notification destination", async () => {
+    wrap(<NotificationDestinations />);
+    expect(await screen.findByText("family-chat")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Test family-chat" }));
+    await waitFor(() => expect(api.testNotificationDestination).toHaveBeenCalledWith("family-chat"));
+  });
+
+  it("manages brrr in the same destination list", async () => {
+    wrap(<NotificationDestinations />);
+    await screen.findByText("brrr");
+    await userEvent.click(screen.getByRole("button", { name: "Edit brrr" }));
+    expect(screen.getByLabelText("Webhook key")).toHaveValue("");
+    expect(screen.getByText("Deliver native rich alerts to Apple devices through a brrr webhook key.")).toBeInTheDocument();
+  });
+
+  it("adds Discord without exposing a stored webhook when it is edited", async () => {
+    wrap(<NotificationDestinations />);
+    await screen.findByText("family-chat");
+    await userEvent.click(screen.getByRole("button", { name: "Edit family-chat" }));
+    expect(screen.getByLabelText("Webhook URL")).toHaveValue("");
+    expect(screen.getByLabelText("Webhook URL")).toHaveAttribute("placeholder", "Configured — leave blank to keep");
+    await userEvent.click(screen.getByRole("button", { name: "Close destination editor" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await userEvent.type(screen.getByLabelText("Destination name"), "night-watch");
+    await userEvent.type(screen.getByLabelText("Webhook URL"), "https://discord.com/api/webhooks/id/token");
+    await userEvent.click(screen.getByRole("button", { name: "Save destination" }));
+    await waitFor(() => expect(api.upsertNotificationDestination).toHaveBeenCalledWith(
+      "night-watch",
+      expect.objectContaining({
+        enabled: true,
+        kind: "discord",
+        base_url: "https://discord.com/api/webhooks/id/token",
+      }),
+    ));
   });
 
   it("creates and removes explicit virtual devices", async () => {
@@ -139,7 +169,7 @@ describe("shared components", () => {
         expect.objectContaining({
           trigger: expect.objectContaining({ type: "numeric_above" }),
           actions: [
-            { type: "create_notification", message: "Open the windows" },
+            { type: "create_notification", title: null, message: "Open the windows", priority: null },
           ],
         }),
       ),
@@ -626,11 +656,15 @@ describe("shared components", () => {
     await userEvent.click(screen.getByRole("button", { name: /Add event/ }));
     await waitFor(() => expect(api.createCalendarEvent).toHaveBeenCalled());
   });
-  it("renders the planner page", () => {
+  it("keeps planner details available without crowding the Today view", async () => {
     wrap(<PlannerPage />);
-    expect(screen.getByText("Ask Haven")).toBeInTheDocument();
     expect(screen.getByText("To-do")).toBeInTheDocument();
     expect(screen.getByText("Calendar")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Ask Haven" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Weather & daylight/ }));
+    expect(await screen.findByText("Next 48 hours")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Ask Haven/ }));
+    expect(screen.getByRole("textbox", { name: "Ask Haven" })).toBeInTheDocument();
   });
   it("renders structured weather forecasts", async () => {
     wrap(<WeatherPanel />);

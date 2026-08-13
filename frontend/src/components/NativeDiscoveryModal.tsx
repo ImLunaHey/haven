@@ -48,7 +48,7 @@ export default function NativeDiscoveryModal({
         <form className="p-4" onSubmit={(event) => { event.preventDefault(); onClaim({ address: device.address, room_id: roomId, name: name.trim() }); }}>
           <div className="mb-5 flex gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-4">
             <Radio className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-            <div><strong className="block text-xs">Direct local connection</strong><p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">This device connects through Haven’s native {device.protocol} adapter. It does not require Home Assistant, Zigbee2MQTT, or a cloud account.</p></div>
+            <div><strong className="block text-xs">Direct local connection</strong><p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">This device connects through Haven’s native {device.protocol} adapter and joins the normal device, history, and automation pipeline.</p></div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">

@@ -30,6 +30,8 @@ describe("UpnpIntegrationForm", () => {
 
     expect(screen.getByText("Live GENA events")).toBeInTheDocument();
     expect(screen.getByText("Immediate state refresh")).toBeInTheDocument();
+    expect(screen.getByText("Xbox 360 presence")).toBeInTheDocument();
+    expect(screen.getByText("Power and availability")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Automatic UPnP discovery" }));
     await userEvent.clear(screen.getByLabelText("UPnP rescan interval"));
     await userEvent.type(screen.getByLabelText("UPnP rescan interval"), "120");

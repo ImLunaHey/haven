@@ -40,9 +40,9 @@ describe("CapabilityHistoryChart", () => {
 
   beforeEach(() => {
     vi.mocked(api.history).mockReset().mockResolvedValue([
-      { capability_id: "power", timestamp: "2026-08-11T15:20:00Z", value: 0 },
-      { capability_id: "power", timestamp: "2026-08-11T15:40:00Z", value: 68.4 },
-      { capability_id: "power", timestamp: "2026-08-11T15:50:00Z", value: 74.951 },
+      { capability_id: "power", timestamp: "2026-08-11T15:20:00Z", value: 0, recording_state: "recorded", missing_reason: null, recovered_change: null },
+      { capability_id: "power", timestamp: "2026-08-11T15:40:00Z", value: 68.4, recording_state: "recorded", missing_reason: null, recovered_change: null },
+      { capability_id: "power", timestamp: "2026-08-11T15:50:00Z", value: 74.951, recording_state: "recorded", missing_reason: null, recovered_change: null },
     ]);
   });
 
@@ -64,6 +64,35 @@ describe("CapabilityHistoryChart", () => {
     vi.mocked(api.history).mockResolvedValue([]);
     renderChart();
     expect(await screen.findByText("Collecting the first readings for this device.")).toBeInTheDocument();
+  });
+
+  it("uses only recorded values for statistics and labels missing reasons", async () => {
+    vi.mocked(api.history).mockResolvedValue([
+      { capability_id: "power", timestamp: "2026-08-11T15:20:00Z", value: 0, recording_state: "recorded", missing_reason: null, recovered_change: null },
+      { capability_id: "power", timestamp: "2026-08-11T15:30:00Z", value: null, recording_state: "missing", missing_reason: "device_unavailable", recovered_change: null },
+      { capability_id: "power", timestamp: "2026-08-11T15:40:00Z", value: 100, recording_state: "estimated", missing_reason: null, recovered_change: null },
+      { capability_id: "power", timestamp: "2026-08-11T15:50:00Z", value: 10, recording_state: "recorded", missing_reason: null, recovered_change: null },
+    ]);
+
+    renderChart();
+
+    expect(await screen.findByText("2 local readings")).toBeInTheDocument();
+    expect(screen.getByText("5W")).toBeInTheDocument();
+    expect(screen.getByLabelText("Recording continuity")).toHaveTextContent("Device was unavailable");
+  });
+
+  it("describes reconstructed cumulative change without drawing an instantaneous value", async () => {
+    vi.mocked(api.history).mockResolvedValue([
+      { capability_id: "power", timestamp: "2026-08-11T15:20:00Z", value: 10, recording_state: "recorded", missing_reason: null, recovered_change: null },
+      { capability_id: "power", timestamp: "2026-08-11T15:30:00Z", value: null, recording_state: "reconstructed", missing_reason: "haven_offline", recovered_change: 0.6 },
+      { capability_id: "power", timestamp: "2026-08-11T15:40:00Z", value: 10.6, recording_state: "recorded", missing_reason: null, recovered_change: null },
+    ]);
+
+    renderChart();
+
+    const continuity = await screen.findByLabelText("Recording continuity");
+    expect(continuity).toHaveTextContent("Haven was offline");
+    expect(continuity).toHaveTextContent("exact cumulative change recovered");
   });
 });
 

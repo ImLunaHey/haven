@@ -30,6 +30,9 @@ vi.mock("../api", () => ({
     discoverHueBridges: vi.fn(),
     discoverShellyDevices: vi.fn(),
     discoverOnvifCameras: vi.fn(),
+    samsungTvDevices: vi.fn(),
+    authorizeSamsungTv: vi.fn(),
+    forgetSamsungTvAuthorization: vi.fn(),
   },
 }));
 
@@ -99,6 +102,9 @@ describe("native integration onboarding", () => {
     vi.mocked(api.discoverHueBridges).mockReset().mockResolvedValue([]);
     vi.mocked(api.discoverShellyDevices).mockReset().mockResolvedValue([]);
     vi.mocked(api.discoverOnvifCameras).mockReset().mockResolvedValue([]);
+    vi.mocked(api.samsungTvDevices).mockReset().mockResolvedValue([]);
+    vi.mocked(api.authorizeSamsungTv).mockReset();
+    vi.mocked(api.forgetSamsungTvAuthorization).mockReset();
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -122,7 +128,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 23 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 24 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -141,6 +147,19 @@ describe("native integration onboarding", () => {
       timeout_seconds: 15,
     }));
     expect(screen.queryByText("0123456789abcdef0123456789abcdef")).not.toBeInTheDocument();
+  });
+
+  it("exposes the existing Samsung TV controller through setup", async () => {
+    renderWithQuery(<IntegrationOnboarding />);
+    await userEvent.click(await screen.findByRole("button", { name: "Configure Samsung TV" }));
+    expect(screen.getByRole("dialog", { name: "Set up Samsung TV" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct Samsung TV control" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Samsung TV setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith(expect.objectContaining({
+      integration: "samsung_tv",
+      enabled: true,
+      discovery_enabled: true,
+    })));
   });
 
   it("maps a secure local SNMP agent into typed home capabilities", async () => {

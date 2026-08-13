@@ -2,4 +2,4 @@
 import type { MatterControllerState } from "./MatterControllerState";
 import type { MatterNodeSummary } from "./MatterNodeSummary";
 
-export type MatterCommissioningStatus = { enabled: boolean, state: MatterControllerState, detail: string, commissioned_nodes: Array<MatterNodeSummary>, production_attestation: boolean, supports_ip: boolean, supports_ble: boolean, thread_credentials_configured: boolean, wifi_credentials_configured: boolean, };
+export type MatterCommissioningStatus = { enabled: boolean, state: MatterControllerState, detail: string, commissioned_nodes: Array<MatterNodeSummary>, production_attestation: boolean, supports_ip: boolean, supports_ble: boolean, thread_credentials_configured: boolean, wifi_credentials_configured: boolean, live_subscriptions: number, required_subscriptions: number, recording_healthy: boolean, };

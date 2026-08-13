@@ -13,14 +13,20 @@ import BackupControls from "../components/BackupControls";
 import IntegrationOnboarding from "../components/IntegrationOnboarding";
 import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
-import NotificationDeliverySettings from "../components/NotificationDeliverySettings";
+import NotificationPolicySettings from "../components/NotificationPolicySettings";
+import NotificationDestinations from "../components/NotificationDestinations";
 import ZigbeeCommissioningPanel from "../components/ZigbeeCommissioningPanel";
 import MatterCommissioningPanel from "../components/MatterCommissioningPanel";
 import HomeKitCommissioningPanel from "../components/HomeKitCommissioningPanel";
 import ZWaveCommissioningPanel from "../components/ZWaveCommissioningPanel";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
+import SettingsSectionNav from "../components/SettingsSectionNav";
+import { settingsSectionFromHash, type SettingsSection } from "../settingsSections";
+import { useLocation, useNavigate } from "react-router-dom";
 export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
   const { t } = useTranslation();
+  const route = useLocation();
+  const navigate = useNavigate();
   const { data: health } = useHealthQuery();
   const { data: auth } = useAuthStatusQuery();
   const logout = useLogout();
@@ -28,10 +34,46 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
   const uptime = health
     ? `${Math.floor(health.uptime_seconds / 60)} minutes`
     : "Checking…";
+  const section = settingsSectionFromHash(route.hash);
+  const integrationStatuses = Object.entries(health?.integrations ?? {}).filter(([name]) => name !== "brrr");
+  const inactiveStatuses = new Set(["disabled", "unconfigured", "empty"]);
+  const activeIntegrationStatuses = integrationStatuses.filter(([, status]) => !inactiveStatuses.has(status));
+  const readyIntegrations = activeIntegrationStatuses.filter(([, status]) => status === "connected" || status === "ready").length;
+  const selectSection = (next: SettingsSection) => {
+    navigate(next === "devices" ? "/settings" : `/settings#${next}`, { replace: true });
+  };
   return (
     <Page title="Settings" sub="Haven is designed to stay quietly dependable">
-      <div className="settings-grid">
+      <section className="mb-5 grid grid-cols-3 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] max-sm:grid-cols-1">
+        <div className="flex items-center justify-between gap-3 border-r border-[var(--separator)] px-4 py-3 max-sm:border-b max-sm:border-r-0"><span><b className="block text-[11px]">Haven service</b><small className="text-[9px] text-[var(--text-muted)]">Core and database</small></span><strong className={health?.status === "ok" ? "text-[11px] text-[var(--success)]" : "text-[11px] text-[var(--warning)]"}>{health?.status === "ok" ? "Operational" : "Checking…"}</strong></div>
+        <div className="flex items-center justify-between gap-3 border-r border-[var(--separator)] px-4 py-3 max-sm:border-b max-sm:border-r-0"><span><b className="block text-[11px]">Live updates</b><small className="text-[9px] text-[var(--text-muted)]">Realtime home state</small></span><strong className={connected ? "text-[11px] text-[var(--success)]" : "text-[11px] text-[var(--warning)]"}>{connected ? "Connected" : "Reconnecting"}</strong></div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3"><span><b className="block text-[11px]">Connections</b><small className="text-[9px] text-[var(--text-muted)]">Active controllers ready</small></span><strong className="text-[11px]">{readyIntegrations}/{activeIntegrationStatuses.length}</strong></div>
+      </section>
+
+      <SettingsSectionNav active={section} onChange={selectSection} />
+
+      {section === "devices" && <div className="settings-grid">
         <IntegrationOnboarding />
+        <section className="panel settings-section col-span-full">
+          <SectionTitle title="Active connection status" />
+          {activeIntegrationStatuses.map(([name, status]) => (
+            <SettingRow
+              key={name}
+              label={name === "mqtt" ? "MQTT" : name.charAt(0).toUpperCase() + name.slice(1)}
+              value={status.replaceAll("_", " ")}
+              good={status === "connected" || status === "ready"}
+            />
+          ))}
+          {!activeIntegrationStatuses.length && <p className="m-0 text-[10px] text-[var(--text-muted)]">No controllers are active yet. Choose one above to connect your first device.</p>}
+          {integrations.data?.zigbee.enabled && <ZigbeeCommissioningPanel />}
+          {integrations.data?.matter.enabled && <MatterCommissioningPanel />}
+          {integrations.data?.homekit.enabled && <HomeKitCommissioningPanel />}
+          {integrations.data?.zwave.enabled && <ZWaveCommissioningPanel />}
+          <NativeDiscovery rooms={rooms} />
+        </section>
+      </div>}
+
+      {section === "household" && <div className="settings-grid">
         <section className="panel settings-section">
           <SectionTitle title="Access" />
           <SettingRow
@@ -57,8 +99,14 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           )}
         </section>
         <HouseholdPresencePanel />
-        <VirtualDeviceLab rooms={rooms} />
-        <NotificationDeliverySettings />
+      </div>}
+
+      {section === "notifications" && <div className="settings-grid">
+        <NotificationPolicySettings />
+        <NotificationDestinations />
+      </div>}
+
+      {section === "appearance" && <div className="settings-grid">
         <section className="panel settings-section">
           <SectionTitle title={t("settings.appearance")} />
           <p className="setting-description">
@@ -70,6 +118,9 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           <SectionTitle title={t("settings.language")} />
           <LocalePicker />
         </section>
+      </div>}
+
+      {section === "system" && <div className="settings-grid">
         <section className="panel settings-section">
           <SectionTitle title={t("settings.system")} />
           <SettingRow
@@ -90,24 +141,8 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
           />
         </section>
         <section className="panel settings-section">
-          <SectionTitle title={t("settings.integrations")} />
-          {Object.entries(health?.integrations ?? {}).filter(([name]) => name !== "brrr").map(([name, status]) => (
-            <SettingRow
-              key={name}
-              label={name === "mqtt" ? "MQTT" : name.charAt(0).toUpperCase() + name.slice(1)}
-              value={status.replaceAll("_", " ")}
-              good={status === "connected"}
-            />
-          ))}
-          {integrations.data?.zigbee.enabled && <ZigbeeCommissioningPanel />}
-          {integrations.data?.matter.enabled && <MatterCommissioningPanel />}
-          {integrations.data?.homekit.enabled && <HomeKitCommissioningPanel />}
-          {integrations.data?.zwave.enabled && <ZWaveCommissioningPanel />}
-          <NativeDiscovery rooms={rooms} />
-        </section>
-        <section className="panel settings-section">
           <SectionTitle title={t("settings.network")} />
-          <SettingRow label="Frontend" value={location.host} />
+          <SettingRow label="Frontend" value={window.location.host} />
           <SettingRow label="API routing" value="Same-origin proxy" good />
           <SettingRow label="Access" value="Local network & Tailscale" good />
         </section>
@@ -122,7 +157,11 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
             canRestore={!auth?.enabled || auth.user?.role === "owner"}
           />
         </section>
-      </div>
+      </div>}
+
+      {section === "developer" && <div className="settings-grid">
+        <VirtualDeviceLab rooms={rooms} />
+      </div>}
     </Page>
   );
 }

@@ -29,7 +29,7 @@ export default function MatterCommissioningPanel() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <b className="text-xs">Add a Matter device</b>
             <span className="rounded-full bg-[var(--surface)] px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-              {data.state}
+              {data.state === "ready" && !data.recording_healthy ? "recording degraded" : data.state}
             </span>
           </div>
           <p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">{data.detail}</p>
