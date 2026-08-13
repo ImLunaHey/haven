@@ -17,6 +17,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/integrations/settings",
             get(integration_settings).put(update_integration_settings),
         )
+        .route("/api/integrations/psn", get(psn_overview))
         .route("/api/integrations/hue/discover", get(discover_hue_bridges))
         .route("/api/integrations/hue/register", post(register_hue_bridge))
         .route(

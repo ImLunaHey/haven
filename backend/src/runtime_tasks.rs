@@ -52,6 +52,8 @@ use crate::{
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
+mod psn;
+
 pub(crate) struct RuntimeReceivers {
     pub(crate) automation: mpsc::UnboundedReceiver<StateTransition>,
     pub(crate) controller: mpsc::UnboundedReceiver<ControllerCommand>,
@@ -178,6 +180,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(ipp_adapter(state.clone()));
     tokio::spawn(rpi_power_adapter(state.clone()));
     tokio::spawn(roku_adapter(state.clone()));
+    tokio::spawn(psn::adapter(state.clone()));
     tokio::spawn(samsung_tv_adapter(state.clone()));
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));

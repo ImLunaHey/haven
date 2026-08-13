@@ -103,6 +103,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Roku { enabled, scan_seconds, search_seconds, timeout_seconds } => {
             integration_settings_roku::apply(&mut config.roku, enabled, scan_seconds, search_seconds, timeout_seconds);
         }
+        UpdateIntegrationSettingsInput::Psn { enabled, npsso, poll_seconds, timeout_seconds } => {
+            crate::integration_settings_models::psn::apply(&mut config.psn, enabled, npsso, poll_seconds, timeout_seconds);
+        }
         UpdateIntegrationSettingsInput::SamsungTv { enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices } => {
             integration_settings_samsung_tv::apply(&mut config.samsung_tv, integration_settings_samsung_tv::Update { enabled, discovery_enabled, scan_seconds, search_seconds, timeout_seconds, token_storage, devices });
         }

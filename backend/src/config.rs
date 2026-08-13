@@ -22,6 +22,7 @@ mod notifications;
 mod nut;
 mod onvif;
 mod ping;
+mod psn;
 mod rest;
 mod roku;
 mod rpi_power;
@@ -62,6 +63,7 @@ pub use notifications::*;
 pub use nut::*;
 pub use onvif::*;
 pub use ping::*;
+pub use psn::*;
 pub use rest::*;
 pub use roku::*;
 pub use rpi_power::*;
@@ -98,6 +100,7 @@ pub struct Config {
     pub jellyfin: JellyfinConfig,
     pub weather: WeatherConfig,
     pub ping: PingConfig,
+    pub psn: PsnConfig,
     pub wake_on_lan: WakeOnLanConfig,
     pub system_monitor: SystemMonitorConfig,
     pub generic_camera: GenericCameraConfig,
@@ -356,6 +359,7 @@ impl Config {
         );
         weather::validate(&self.weather, path)?;
         ping::validate(&self.ping, path)?;
+        psn::validate(&self.psn, path)?;
         wake_on_lan::validate(&self.wake_on_lan, path)?;
         system_monitor::validate(&self.system_monitor, path)?;
         generic_camera::validate(&self.generic_camera, path)?;

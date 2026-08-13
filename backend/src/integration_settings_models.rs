@@ -18,6 +18,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub(crate) mod psn;
+pub(crate) use psn::PsnIntegrationSettings;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export)]
 pub struct IntegrationSettings {
@@ -40,6 +43,7 @@ pub struct IntegrationSettings {
     pub ipp: IppIntegrationSettings,
     pub rpi_power: RpiPowerIntegrationSettings,
     pub roku: RokuIntegrationSettings,
+    pub psn: PsnIntegrationSettings,
     pub samsung_tv: SamsungTvIntegrationSettings,
     pub upnp: UpnpIntegrationSettings,
     pub onvif: OnvifIntegrationSettings,
@@ -197,6 +201,14 @@ pub enum UpdateIntegrationSettingsInput {
         scan_seconds: u64,
         #[ts(type = "number")]
         search_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+    },
+    Psn {
+        enabled: bool,
+        npsso: Option<String>,
+        #[ts(type = "number")]
+        poll_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
     },

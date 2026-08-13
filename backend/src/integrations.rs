@@ -18,6 +18,7 @@ pub mod nut;
 pub mod onvif;
 pub mod open_meteo;
 pub mod ping;
+pub mod psn;
 pub mod radio_browser;
 pub mod recipe_monitor;
 pub mod rest;

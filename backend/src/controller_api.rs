@@ -1,6 +1,9 @@
 use crate::matter::{MatterCommissionInput, MatterCommissionableNode, MatterCommissioningStatus};
 use crate::*;
 
+mod psn;
+pub(crate) use psn::overview as psn_overview;
+
 pub(crate) async fn integration_controllers(
     State(s): State<AppState>,
 ) -> Json<Vec<IntegrationControllerStatus>> {
@@ -134,6 +137,7 @@ pub(crate) async fn integration_controllers(
         },
     ];
     statuses.extend(lan_statuses);
+    statuses.push(psn::status(&s).await);
     statuses.push(thread_status);
     Json(statuses)
 }
