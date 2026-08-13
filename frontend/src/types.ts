@@ -128,6 +128,7 @@ export type { AppleTvIntegrationSettings } from "../../shared/generated/AppleTvI
 export type { AppleTvControllerState } from "../../shared/generated/AppleTvControllerState";
 export type { AppleTvControllerStatus } from "../../shared/generated/AppleTvControllerStatus";
 export type { AppleTvDevice } from "../../shared/generated/AppleTvDevice";
+export type { AppleTvServiceInfo } from "../../shared/generated/AppleTvServiceInfo";
 export type { AppleTvPairStartInput } from "../../shared/generated/AppleTvPairStartInput";
 export type { AppleTvPairStartResult } from "../../shared/generated/AppleTvPairStartResult";
 export type { AppleTvPairFinishInput } from "../../shared/generated/AppleTvPairFinishInput";

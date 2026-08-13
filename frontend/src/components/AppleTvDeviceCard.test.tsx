@@ -33,24 +33,35 @@ beforeEach(() => {
 
 it("guides the owner through the PIN shown by Apple TV", async () => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><AppleTvDeviceCard device={device} /></QueryClientProvider>);
-  await userEvent.click(screen.getByRole("button", { name: "Pair Remote" }));
+  await userEvent.click(screen.getByRole("button", { name: "Start Remote pairing" }));
   await waitFor(() => expect(api.startAppleTvPairing).toHaveBeenCalledWith({ identifier: device.identifier, protocol: "companion" }));
-  expect(await screen.findByText("Enter the PIN now shown on your Apple TV.")).toBeInTheDocument();
+  expect(await screen.findByText(/should now show a PIN for Haven \(Remote\)/)).toBeInTheDocument();
   await userEvent.type(screen.getByRole("textbox", { name: "Lounge room pairing PIN" }), "2482");
-  await userEvent.click(screen.getByRole("button", { name: "Finish pairing" }));
+  await userEvent.click(screen.getByRole("button", { name: "Complete pairing" }));
   await waitFor(() => expect(api.finishAppleTvPairing).toHaveBeenCalledWith({ session_id: "pair-1", pin: "2482" }));
 });
 
 it("uses human-readable names for Apple TV pairing roles", () => {
   const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
-      <AppleTvDeviceCard device={{ ...device, required_pairing_protocols: ["companion", "airplay", "raop"] }} />
+      <AppleTvDeviceCard device={{
+        ...device,
+        required_pairing_protocols: ["companion", "airplay", "raop"],
+        services: [
+          ...device.services,
+          { protocol: "airplay", identifier: device.identifier, port: 7000, pairing: "mandatory", paired: false },
+          { protocol: "raop", identifier: device.identifier, port: 7001, pairing: "mandatory", paired: false },
+        ],
+      }} />
     </QueryClientProvider>,
   );
 
-  expect(within(container).getByRole("button", { name: "Pair Remote" })).toBeInTheDocument();
-  expect(within(container).getByRole("button", { name: "Pair AirPlay" })).toBeInTheDocument();
-  expect(within(container).getByRole("button", { name: "Pair Audio" })).toBeInTheDocument();
+  expect(within(container).getByRole("button", { name: "Start Remote pairing" })).toBeInTheDocument();
+  expect(within(container).getByRole("button", { name: "Start AirPlay pairing" })).toBeInTheDocument();
+  expect(within(container).getByRole("button", { name: "Start Audio pairing" })).toBeInTheDocument();
+  expect(within(container).getByText("Apple TV entry: Haven (Remote)")).toBeInTheDocument();
+  expect(within(container).getByText("Apple TV entry: Haven (AirPlay)")).toBeInTheDocument();
+  expect(within(container).getByText("Apple TV entry: Haven (Audio)")).toBeInTheDocument();
 });
 
 it("does not offer to forget a device that needs no stored credentials", () => {
@@ -67,6 +78,6 @@ it("does not offer to forget a device that needs no stored credentials", () => {
     </QueryClientProvider>,
   );
 
-  expect(screen.getByText("Local state ready")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Forget pairing" })).not.toBeInTheDocument();
+  expect(screen.getByText("Ready to control")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Remove pairings" })).not.toBeInTheDocument();
 });

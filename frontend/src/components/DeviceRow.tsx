@@ -2,8 +2,28 @@ import type { KeyboardEvent } from "react";
 import { deviceIcon, formatCapabilityValue } from "../devicePresentation";
 import type { Device } from "../types";
 import { supportsInlineCapabilityControl } from "./capabilityControlSpec";
+import AppleTvInlineControls from "./AppleTvInlineControls";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
+
+function appleTvStatus(device: Device) {
+  const power = device.capabilities.find((capability) => capability.kind === "switch" && capability.name.toLowerCase() === "power");
+  if (power?.value === false) return "Off";
+  const source = device.capabilities.find((capability) => capability.kind === "media_source");
+  const playback = device.capabilities.find((capability) => capability.kind === "media_state");
+  const title = device.capabilities.find((capability) => capability.kind === "media_title");
+  const media = title?.value || source?.value;
+  const playbackText = String(playback?.value ?? "").replaceAll("_", " ");
+  const playbackLabel = playbackText && !["idle", "unknown"].includes(playbackText.toLowerCase())
+    ? `${playbackText[0].toUpperCase()}${playbackText.slice(1)}`
+    : null;
+  const parts = [media, playbackLabel]
+    .filter((value) => value != null && String(value).trim() && String(value).toLowerCase() !== "unknown")
+    .map(String);
+  return parts.length ? parts.join(" · ") : "Ready";
+}
+
 export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?: () => void }) {
+  const isAppleTv = device.metadata.integration === "apple_tv" || device.metadata.protocol === "apple_tv";
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const controls = device.capabilities.filter(
     (capability) => capability.writable
@@ -59,7 +79,7 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
   const dualButtonStatus = buttonCount
     ? `${buttonCount} automation buttons${battery ? ` · ${formatCapabilityValue(battery)}` : ""}`
     : null;
-  const status = !device.available ? "Unavailable" : combinedSensorStatus ?? rotaryStatus ?? dualButtonStatus ?? defaultStatus;
+  const status = !device.available ? "Unavailable" : isAppleTv ? appleTvStatus(device) : combinedSensorStatus ?? rotaryStatus ?? dualButtonStatus ?? defaultStatus;
   const Icon = deviceIcon(device);
   const openWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -76,7 +96,11 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
         <b className="truncate text-[11px]">{device.name}</b>
         <small className="text-[9px] text-[var(--text-muted)]">{status}</small>
       </div>
-      {controls.length > 0 && (
+      {isAppleTv && controls.length > 0 ? (
+        <div className="ml-auto" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+          <AppleTvInlineControls device={device} showRemoteHint={Boolean(onOpen)} />
+        </div>
+      ) : controls.length > 0 && (
         <div className="device-controls ml-auto flex min-w-0 items-center gap-1.5" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
           {controls.map((capability) => (
             <DeviceCapabilityControl

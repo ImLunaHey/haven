@@ -120,3 +120,28 @@ it("summarises a BILRESA dual button as an automation controller", () => {
 
   expect(screen.getByText("2 automation buttons · 92%")).toBeInTheDocument();
 });
+
+it("keeps the Apple TV card compact with only its primary quick controls", () => {
+  const appleTv: Device = {
+    ...device,
+    id: "apple-tv",
+    name: "Lounge Apple TV",
+    metadata: { ...device.metadata, integration: "apple_tv", protocol: "apple_tv", model: "Apple TV 4K" },
+    capabilities: [
+      { ...capability, id: "power", name: "Power", kind: "switch", value: true },
+      { ...capability, id: "playback", name: "Playback", kind: "media_state", value: "playing", options: ["play", "pause", "stop", "previous", "next"] },
+      { ...capability, id: "source", name: "Application", kind: "media_source", value: "YouTube", options: ["Home", "YouTube"] },
+      { ...capability, id: "volume", name: "Volume", kind: "media_volume", value: 35, unit: "%" },
+    ],
+  };
+
+  wrap(<DeviceRow device={appleTv} onOpen={vi.fn()} />);
+
+  expect(screen.getByText("YouTube · Playing")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Lounge Apple TV power off" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Pause Lounge Apple TV" })).toBeInTheDocument();
+  expect(screen.getByText("Remote")).toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+
+});
