@@ -86,6 +86,7 @@ const settings: IntegrationSettings = {
   gdacs: { enabled: false, poll_seconds: 360, minimum_alert_level: "orange" },
   github: { enabled: false, owner: "", repository: "", token_configured: false, poll_seconds: 600 },
   tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
+  rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
   usgs_earthquakes: { enabled: false, poll_seconds: 60 },
 };
 
@@ -132,7 +133,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 28 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 29 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();

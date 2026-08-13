@@ -16,11 +16,34 @@ impl Default for TflConfig {
         Self {
             enabled: false,
             app_key: String::new(),
-            line_ids: vec!["victoria".into(), "central".into(), "jubilee".into()],
+            line_ids: DEFAULT_LINE_IDS.iter().map(ToString::to_string).collect(),
             poll_seconds: 30,
         }
     }
 }
+
+const DEFAULT_LINE_IDS: [&str; 20] = [
+    "bakerloo",
+    "central",
+    "circle",
+    "district",
+    "dlr",
+    "elizabeth",
+    "hammersmith-city",
+    "jubilee",
+    "liberty",
+    "lioness",
+    "metropolitan",
+    "mildmay",
+    "northern",
+    "piccadilly",
+    "suffragette",
+    "tram",
+    "victoria",
+    "waterloo-city",
+    "weaver",
+    "windrush",
+];
 
 pub(super) fn validate(config: &TflConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
@@ -34,8 +57,8 @@ pub(super) fn validate(config: &TflConfig, path: &Path) -> Result<()> {
         path.display()
     );
     anyhow::ensure!(
-        config.line_ids.len() <= 12,
-        "{}: tfl.line_ids supports at most 12 lines",
+        config.line_ids.len() <= 24,
+        "{}: tfl.line_ids supports at most 24 lines",
         path.display()
     );
     let mut unique = HashSet::new();
@@ -73,7 +96,9 @@ mod tests {
         let config = TflConfig::default();
         assert!(!config.enabled);
         assert_eq!(config.poll_seconds, 30);
+        assert_eq!(config.line_ids.len(), 20);
         assert!(config.line_ids.contains(&"victoria".into()));
+        assert!(config.line_ids.contains(&"windrush".into()));
         assert!(validate(&config, Path::new("test.toml")).is_ok());
     }
 

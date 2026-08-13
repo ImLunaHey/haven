@@ -11,6 +11,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     gdacs::validate(&config.gdacs, path)?;
     github::validate(&config.github, path)?;
     tfl::validate(&config.tfl, path)?;
+    rail::validate(&config.rail, path)?;
     usgs_earthquakes::validate(&config.usgs_earthquakes, path)?;
     shelly::validate(&config.shelly, path)?;
     tasmota::validate(&config.tasmota, path)?;

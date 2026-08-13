@@ -8,6 +8,7 @@ pub struct WorldOverview {
     pub generated_at: DateTime<Utc>,
     pub events: Vec<WorldEvent>,
     pub transport: Option<TflOverview>,
+    pub rail: Vec<RailOverview>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -74,6 +75,46 @@ pub struct TflVehicle {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct TflStopPrediction {
+    pub station_id: String,
+    pub station_name: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub time_to_station: i64,
+    pub expected_arrival: Option<DateTime<Utc>>,
+    pub platform_name: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[ts(export)]
+pub struct RailOverview {
+    pub provider_id: String,
+    pub provider_name: String,
+    pub attribution_url: String,
+    pub generated_at: DateTime<Utc>,
+    pub status: String,
+    pub vehicles: Vec<RailVehicle>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct RailVehicle {
+    pub id: String,
+    pub route_id: String,
+    pub route_name: String,
+    pub color: String,
+    pub station_name: String,
+    pub destination_name: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub time_to_station: i64,
+    pub expected_arrival: Option<DateTime<Utc>>,
+    pub position_basis: String,
+    pub route: Vec<RailStopPrediction>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct RailStopPrediction {
     pub station_id: String,
     pub station_name: String,
     pub latitude: f64,

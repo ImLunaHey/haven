@@ -1,5 +1,7 @@
 import type { TflLineStatus, TflVehicle } from "./types";
 
+type MappableVehicle = Pick<TflVehicle, "latitude" | "longitude" | "route">;
+
 export type TflMapStation = {
   id: string;
   station_name: string;
@@ -20,7 +22,7 @@ export type TflStationArrival = {
   expected_arrival: string | null;
 };
 
-export function estimatedVehiclePosition(vehicle: TflVehicle, generatedAt: string, now: number): [number, number] {
+export function estimatedVehiclePosition(vehicle: MappableVehicle, generatedAt: string, now: number): [number, number] {
   const elapsed = Math.max(0, (now - new Date(generatedAt).getTime()) / 1000);
   let previous = { latitude: vehicle.latitude, longitude: vehicle.longitude, time_to_station: 0 };
   for (const stop of vehicle.route) {
@@ -37,7 +39,7 @@ export function estimatedVehiclePosition(vehicle: TflVehicle, generatedAt: strin
   return [previous.latitude, previous.longitude];
 }
 
-export function estimatedVehicleHeading(vehicle: TflVehicle, generatedAt: string, now: number): number {
+export function estimatedVehicleHeading(vehicle: MappableVehicle, generatedAt: string, now: number): number {
   const [latitude, longitude] = estimatedVehiclePosition(vehicle, generatedAt, now);
   const [nextLatitude, nextLongitude] = estimatedVehiclePosition(vehicle, generatedAt, now + 10_000);
   const north = nextLatitude - latitude;

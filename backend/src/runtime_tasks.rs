@@ -29,6 +29,7 @@ use crate::{
     network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
     nut_runtime::nut_adapter,
     onvif_runtime::onvif_adapter,
+    rail_runtime::rail_adapter,
     recording_continuity,
     rest_runtime::rest_adapter,
     roku_runtime::roku_adapter,
@@ -171,6 +172,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(gdacs_adapter(state.clone()));
     tokio::spawn(github_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));
+    tokio::spawn(rail_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));
     tokio::spawn(rest_adapter(state.clone()));
     tokio::spawn(snmp_adapter(state.clone()));

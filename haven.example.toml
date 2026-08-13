@@ -299,6 +299,23 @@ repository = ""
 token = ""
 poll_seconds = 600
 
+[tfl]
+# Official live status, routes, station arrivals and estimated positions for all
+# current London Underground, DLR, Elizabeth line, Overground and Tram services.
+# A registered key is optional and is never returned by Haven's settings API.
+enabled = false
+app_key = ""
+line_ids = ["bakerloo", "central", "circle", "district", "dlr", "elizabeth", "hammersmith-city", "jubilee", "liberty", "lioness", "metropolitan", "mildmay", "northern", "piccadilly", "suffragette", "tram", "victoria", "waterloo-city", "weaver", "windrush"]
+poll_seconds = 30
+
+[rail]
+# Official keyless GTFS schedules plus GTFS-Realtime delays. Positions shown on
+# World are timetable estimates, not GPS. SNCF includes TGV, Intercités and TER.
+eurostar_enabled = false
+sncf_enabled = false
+poll_seconds = 30
+static_refresh_hours = 12
+
 [household]
 # Time without any room or trusted-person presence before Haven enters Away mode.
 away_grace_seconds = 900

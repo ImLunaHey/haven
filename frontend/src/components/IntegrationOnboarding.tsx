@@ -20,6 +20,7 @@ import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
 import GdacsIntegrationForm from "./GdacsIntegrationForm";
 import GithubIntegrationForm from "./GithubIntegrationForm";
 import TflIntegrationForm from "./TflIntegrationForm";
+import RailIntegrationForm from "./RailIntegrationForm";
 import IppIntegrationForm from "./IppIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
@@ -31,7 +32,7 @@ import SnmpIntegrationForm from "./SnmpIntegrationForm";
 import SamsungTvIntegrationForm from "./SamsungTvIntegrationForm";
 import UsgsEarthquakesIntegrationForm from "./UsgsEarthquakesIntegrationForm";
 
-type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "samsung_tv" | "upnp" | "onvif" | "sonos" | "snmp" | "gdacs" | "github" | "tfl" | "usgs_earthquakes";
+type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "samsung_tv" | "upnp" | "onvif" | "sonos" | "snmp" | "gdacs" | "github" | "tfl" | "rail" | "usgs_earthquakes";
 
 const integrations = [
   { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
@@ -61,6 +62,7 @@ const integrations = [
   { id: "gdacs" as const, name: "Global disaster alerts", summary: "Official multi-hazard alerts with configurable severity", icon: ShieldAlert },
   { id: "github" as const, name: "GitHub repository", summary: "Read-only repository health, activity, and metadata", icon: GitBranch },
   { id: "tfl" as const, name: "Transport for London", summary: "Live rail estimates, routes, and disruption status", icon: TrainFront },
+  { id: "rail" as const, name: "European rail", summary: "Live Eurostar, TGV, Intercités and TER estimates", icon: TrainFront },
   { id: "usgs_earthquakes" as const, name: "USGS Earthquakes", summary: "Official past-day hazard feed with magnitude, place and tsunami state", icon: Activity },
 ];
 
@@ -167,6 +169,7 @@ export default function IntegrationOnboarding() {
             {selected === "gdacs" && <GdacsIntegrationForm settings={settings.gdacs} onCancel={close} onSaved={close} />}
             {selected === "github" && <GithubIntegrationForm settings={settings.github} onCancel={close} onSaved={close} />}
             {selected === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={close} onSaved={close} />}
+            {selected === "rail" && <RailIntegrationForm settings={settings.rail} onCancel={close} onSaved={close} />}
             {selected === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={close} onSaved={close} />}
           </section>
         </div>

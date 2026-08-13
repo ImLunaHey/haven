@@ -1,6 +1,7 @@
 use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
 use crate::integration_settings_gdacs::GdacsIntegrationSettings;
 use crate::integration_settings_github::GithubIntegrationSettings;
+use crate::integration_settings_rail::RailIntegrationSettings;
 use crate::integration_settings_samsung_tv::{
     SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
 };
@@ -56,6 +57,7 @@ pub struct IntegrationSettings {
     pub gdacs: GdacsIntegrationSettings,
     pub github: GithubIntegrationSettings,
     pub tfl: TflIntegrationSettings,
+    pub rail: RailIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
 }
 
@@ -298,6 +300,14 @@ pub enum UpdateIntegrationSettingsInput {
         line_ids: Vec<String>,
         #[ts(type = "number")]
         poll_seconds: u64,
+    },
+    Rail {
+        eurostar_enabled: bool,
+        sncf_enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        static_refresh_hours: u64,
     },
     UsgsEarthquakes {
         enabled: bool,

@@ -16,6 +16,7 @@ pub(crate) async fn world(State(state): State<AppState>) -> Json<WorldOverview> 
         generated_at: Utc::now(),
         events,
         transport: state.tfl_overview.read().await.clone(),
+        rail: state.rail_overviews.read().await.clone(),
     })
 }
 

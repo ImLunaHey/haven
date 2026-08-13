@@ -25,6 +25,7 @@ mod nut;
 mod onvif;
 mod ping;
 mod psn;
+mod rail;
 mod rest;
 mod roku;
 mod rpi_power;
@@ -60,6 +61,7 @@ pub use nut::*;
 pub use onvif::*;
 pub use ping::*;
 pub use psn::*;
+pub use rail::*;
 pub use rest::*;
 pub use roku::*;
 pub use rpi_power::*;
@@ -119,6 +121,7 @@ pub struct Config {
     pub gdacs: GdacsConfig,
     pub github: GithubConfig,
     pub tfl: TflConfig,
+    pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,

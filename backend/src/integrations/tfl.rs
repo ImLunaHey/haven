@@ -324,7 +324,8 @@ fn line_color(line: &str) -> &'static str {
         "waterloo-city" => "#95CDBA",
         "dlr" => "#00A4A7",
         "elizabeth" | "elizabeth-line" => "#6950A1",
-        "london-overground" | "overground" => "#EE7C0E",
+        "liberty" | "lioness" | "london-overground" | "mildmay" | "overground" | "suffragette"
+        | "weaver" | "windrush" => "#EE7C0E",
         "tram" => "#84B817",
         _ => "#64748B",
     }

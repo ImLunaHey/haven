@@ -5,6 +5,7 @@ pub mod generic_camera;
 pub mod github;
 pub mod google_cast;
 pub mod google_translate;
+pub mod gtfs_rail;
 pub mod hue;
 pub mod ibeacon;
 pub mod ipp;

@@ -1,5 +1,6 @@
 use crate::{
-    SunOverview, TflOverview, apple_tv, automation_transition_runtime::StateTransition,
+    RailOverview, SunOverview, TflOverview, apple_tv,
+    automation_transition_runtime::StateTransition,
     automation_trigger_policy::AutomationTriggerMemory, bootstrap::Bootstrap, config, domain::*,
     energy::PoeEnergyLoad, history::HistoryPoint, homekit, integrations, matter,
     onvif_state::OnvifState, sonos_state::SonosState, state_engine::ControllerCommand, storage,
@@ -99,6 +100,7 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) github_status: Arc<RwLock<String>>,
     pub(crate) tfl_status: Arc<RwLock<String>>,
     pub(crate) tfl_overview: Arc<RwLock<Option<TflOverview>>>,
+    pub(crate) rail_overviews: Arc<RwLock<Vec<RailOverview>>>,
     pub(crate) google_cast_status: Arc<RwLock<String>>,
     pub(crate) google_cast_devices:
         Arc<RwLock<HashMap<String, integrations::google_cast::GoogleCastDevice>>>,
@@ -216,6 +218,7 @@ impl Default for IntegrationRuntimeState {
             github_status: status(),
             tfl_status: status(),
             tfl_overview: Arc::new(RwLock::new(None)),
+            rail_overviews: Arc::new(RwLock::new(Vec::new())),
             google_cast_status: status(),
             google_cast_devices: Arc::new(RwLock::new(HashMap::new())),
             google_tts: integrations::google_translate::GoogleTtsStore::default(),

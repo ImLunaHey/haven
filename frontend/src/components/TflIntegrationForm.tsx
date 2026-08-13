@@ -13,7 +13,7 @@ export default function TflIntegrationForm({ settings, onCancel, onSaved }: { se
   const [clearKey, setClearKey] = useState(false);
   const [pollSeconds, setPollSeconds] = useState(settings.poll_seconds);
   const lineIds = lines.split(",").map((line) => line.trim().toLowerCase()).filter(Boolean);
-  const validLines = lineIds.length > 0 && lineIds.length <= 12 && lineIds.every((line) => /^[a-z0-9-]{1,50}$/.test(line)) && new Set(lineIds).size === lineIds.length;
+  const validLines = lineIds.length > 0 && lineIds.length <= 24 && lineIds.every((line) => /^[a-z0-9-]{1,50}$/.test(line)) && new Set(lineIds).size === lineIds.length;
   const valid = (!enabled || validLines) && pollSeconds >= 15 && pollSeconds <= 300;
 
   const submit = (event: FormEvent) => {
@@ -38,7 +38,7 @@ export default function TflIntegrationForm({ settings, onCancel, onSaved }: { se
 
     <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Refresh interval (seconds)<input aria-label="TfL refresh interval" className={inputClass} max={300} min={15} onChange={(event) => setPollSeconds(Number(event.target.value))} type="number" value={pollSeconds} /><small>TfL predictions can change within 30 seconds. The default balances freshness and request volume.</small></label>
 
-    {!valid && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">Choose 1–12 unique line IDs and a refresh interval from 15 to 300 seconds.</p>}
+    {!valid && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">Choose 1–24 unique line IDs and a refresh interval from 15 to 300 seconds.</p>}
     {update.isError && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">{update.error instanceof Error ? update.error.message : "Could not save TfL settings."}</p>}
     <footer className="flex justify-end gap-2 border-t border-[var(--separator)] pt-4"><button className="button" onClick={onCancel} type="button">Cancel</button><button className="primary min-w-28" disabled={!valid || update.isPending} type="submit">{update.isPending ? <><LoaderCircle className="size-3.5 animate-spin" />Saving…</> : "Save TfL"}</button></footer>
   </form>;
