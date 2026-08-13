@@ -72,6 +72,8 @@ fn reconcile_device_availability(
     now: DateTime<Utc>,
     timeout_seconds: i64,
 ) -> Option<AvailabilityChange> {
+    // Home services report health on provider-owned polling schedules.
+    device.room_id?;
     let requires_fresh = requires_fresh_telemetry(device);
     let stale = requires_fresh
         && device.available
@@ -231,5 +233,21 @@ mod tests {
         assert!(change.available);
         assert_eq!(change.device_id, device.id);
         assert!(change.presence_capability.is_none());
+    }
+
+    #[test]
+    fn home_services_keep_provider_owned_availability_between_polls() {
+        let mut service = crate::seed::seed().0.rooms.remove(0).devices.remove(0);
+        service.room_id = None;
+        service.metadata.integration = Some("github".into());
+        service.metadata.protocol = Some("github".into());
+        service.metadata.last_seen = Some(Utc::now() - Duration::minutes(10));
+
+        assert!(reconcile_device_availability(&mut service, Utc::now(), 180).is_none());
+        assert!(service.available);
+
+        service.available = false;
+        assert!(reconcile_device_availability(&mut service, Utc::now(), 180).is_none());
+        assert!(!service.available);
     }
 }
