@@ -9,6 +9,7 @@ import type { IppIntegrationSettings } from "./IppIntegrationSettings";
 import type { LifxIntegrationSettings } from "./LifxIntegrationSettings";
 import type { MatterIntegrationSettings } from "./MatterIntegrationSettings";
 import type { OnvifIntegrationSettings } from "./OnvifIntegrationSettings";
+import type { PsnIntegrationSettings } from "./PsnIntegrationSettings";
 import type { RokuIntegrationSettings } from "./RokuIntegrationSettings";
 import type { RpiPowerIntegrationSettings } from "./RpiPowerIntegrationSettings";
 import type { SamsungTvIntegrationSettings } from "./SamsungTvIntegrationSettings";
@@ -23,4 +24,4 @@ import type { WledIntegrationSettings } from "./WledIntegrationSettings";
 import type { ZWaveIntegrationSettings } from "./ZWaveIntegrationSettings";
 import type { ZigbeeIntegrationSettings } from "./ZigbeeIntegrationSettings";
 
-export type IntegrationSettings = { config_writable: boolean, apple_tv: AppleTvIntegrationSettings, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, thread: ThreadIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, rpi_power: RpiPowerIntegrationSettings, roku: RokuIntegrationSettings, samsung_tv: SamsungTvIntegrationSettings, upnp: UpnpIntegrationSettings, onvif: OnvifIntegrationSettings, sonos: SonosIntegrationSettings, snmp: SnmpIntegrationSettings, };
+export type IntegrationSettings = { config_writable: boolean, apple_tv: AppleTvIntegrationSettings, zigbee: ZigbeeIntegrationSettings, bluetooth: BluetoothIntegrationSettings, matter: MatterIntegrationSettings, thread: ThreadIntegrationSettings, homekit: HomeKitIntegrationSettings, zwave: ZWaveIntegrationSettings, shelly: ShellyIntegrationSettings, tasmota: TasmotaIntegrationSettings, esphome: EspHomeIntegrationSettings, wled: WledIntegrationSettings, hue: HueIntegrationSettings, wiz: WizIntegrationSettings, lifx: LifxIntegrationSettings, google_cast: GoogleCastIntegrationSettings, ipp: IppIntegrationSettings, rpi_power: RpiPowerIntegrationSettings, roku: RokuIntegrationSettings, psn: PsnIntegrationSettings, samsung_tv: SamsungTvIntegrationSettings, upnp: UpnpIntegrationSettings, onvif: OnvifIntegrationSettings, sonos: SonosIntegrationSettings, snmp: SnmpIntegrationSettings, };

@@ -19,6 +19,7 @@ import WizIntegrationForm from "../components/WizIntegrationForm";
 import LifxIntegrationForm from "../components/LifxIntegrationForm";
 import type { IntegrationSettings } from "../types";
 import SnmpIntegrationForm from "../components/SnmpIntegrationForm";
+import PsnIntegrationForm from "../components/PsnIntegrationForm";
 
 vi.mock("../api", () => ({
   api: {
@@ -73,6 +74,7 @@ const settings: IntegrationSettings = {
   ipp: { enabled: false, discovery_seconds: 300, search_seconds: 4, timeout_seconds: 8, verify_tls: false },
   rpi_power: { enabled: false, poll_seconds: 30 },
   roku: { enabled: false, scan_seconds: 30, search_seconds: 3, timeout_seconds: 5 },
+  psn: { enabled: false, npsso_configured: false, poll_seconds: 60, timeout_seconds: 15 },
   upnp: { enabled: false, scan_seconds: 300, search_seconds: 3, timeout_seconds: 5 },
   onvif: { enabled: false, discovery_enabled: true, scan_seconds: 300, search_seconds: 3, poll_seconds: 30, event_pull_seconds: 10, subscription_seconds: 300, timeout_seconds: 15, ffmpeg_path: "ffmpeg", cameras: [] },
   sonos: { enabled: false, scan_seconds: 300, search_seconds: 3, poll_seconds: 5, timeout_seconds: 5 },
@@ -120,10 +122,25 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 22 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 23 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
+  });
+
+  it("configures read-only PlayStation activity without echoing the credential", async () => {
+    renderWithQuery(<PsnIntegrationForm settings={settings.psn} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "PlayStation Network activity" }));
+    await userEvent.type(screen.getByLabelText("PSN NPSSO credential"), "0123456789abcdef0123456789abcdef");
+    await userEvent.click(screen.getByRole("button", { name: "Save PlayStation setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({
+      integration: "psn",
+      enabled: true,
+      npsso: "0123456789abcdef0123456789abcdef",
+      poll_seconds: 60,
+      timeout_seconds: 15,
+    }));
+    expect(screen.queryByText("0123456789abcdef0123456789abcdef")).not.toBeInTheDocument();
   });
 
   it("maps a secure local SNMP agent into typed home capabilities", async () => {

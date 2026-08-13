@@ -27,6 +27,7 @@ export const queryKeys = {
   mediaAutomationReadiness: ["media-automation-readiness"] as const,
   integrationControllers: ["integration-controllers"] as const,
   integrationSettings: ["integration-settings"] as const,
+  psnOverview: ["psn-overview"] as const,
   appleTvController: ["apple-tv-controller"] as const,
   hueBridgeDiscovery: ["hue-bridge-discovery"] as const,
   shellyDeviceDiscovery: ["shelly-device-discovery"] as const,

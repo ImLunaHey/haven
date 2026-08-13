@@ -5,6 +5,7 @@ import ActivityFeed from "../components/ActivityFeed";
 import HomeAutomationCard from "../components/HomeAutomationCard";
 import HomeCameraCard from "../components/HomeCameraCard";
 import HomeEnergyCard from "../components/HomeEnergyCard";
+import HomePsnCard from "../components/HomePsnCard";
 import HomeRoomList from "../components/HomeRoomList";
 import HomeRoutineGrid from "../components/HomeRoutineGrid";
 import HomeStatusCard from "../components/HomeStatusCard";
@@ -78,6 +79,8 @@ export default function Dashboard({
         <HomeCameraCard />
         <HomeEnergyCard />
       </div>
+
+      <HomePsnCard />
 
       <MediaActivityCard />
 

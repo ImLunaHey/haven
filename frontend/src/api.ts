@@ -44,6 +44,7 @@ import type {
   MediaAutomationPresetInput,
   MediaAutomationReadiness,
   IntegrationControllerStatus,
+  PsnOverview,
   IntegrationSettings,
   UpdateIntegrationSettingsInput,
   ZigbeeCommissioningStatus,
@@ -295,6 +296,7 @@ export const api = {
       body: JSON.stringify(input),
     }),
   integrationControllers: () => request<IntegrationControllerStatus[]>("/api/integrations/controllers"),
+  psnOverview: () => request<PsnOverview | null>("/api/integrations/psn"),
   integrationSettings: () => request<IntegrationSettings>("/api/integrations/settings"),
   appleTvController: () => request<AppleTvControllerState>("/api/integrations/apple-tv"),
   startAppleTvPairing: (input: AppleTvPairStartInput) =>

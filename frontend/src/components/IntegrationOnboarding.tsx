@@ -1,4 +1,4 @@
-import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
+import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gamepad2, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -20,12 +20,13 @@ import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
 import IppIntegrationForm from "./IppIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
+import PsnIntegrationForm from "./PsnIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import SonosIntegrationForm from "./SonosIntegrationForm";
 import AppleTvIntegrationForm from "./AppleTvIntegrationForm";
 import SnmpIntegrationForm from "./SnmpIntegrationForm";
 
-type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "upnp" | "onvif" | "sonos" | "snmp";
+type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "upnp" | "onvif" | "sonos" | "snmp";
 
 const integrations = [
   { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
@@ -46,6 +47,7 @@ const integrations = [
   { id: "ipp" as const, name: "Printers", summary: "Automatic local IPP status, jobs, and supplies", icon: Printer },
   { id: "rpi_power" as const, name: "Raspberry Pi power", summary: "Native under-voltage, throttling and thermal diagnostics", icon: Cpu },
   { id: "roku" as const, name: "Roku", summary: "Automatic local players, TVs, apps and full remote control", icon: Tv },
+  { id: "psn" as const, name: "PlayStation Network", summary: "Distinct consoles plus account-wide activity and trophies", icon: Gamepad2 },
   { id: "upnp" as const, name: "UPnP / IGD", summary: "Automatic gateways, WAN health and owner-managed port mappings", icon: Router },
   { id: "onvif" as const, name: "ONVIF cameras", summary: "Native discovery, private live video, events and PTZ", icon: Cctv },
   { id: "sonos" as const, name: "Sonos", summary: "Direct local groups, queues, favourites, alarms and sound", icon: Speaker },
@@ -146,6 +148,7 @@ export default function IntegrationOnboarding() {
             {selected === "ipp" && <IppIntegrationForm settings={settings.ipp} onCancel={close} onSaved={close} />}
             {selected === "rpi_power" && <RpiPowerIntegrationForm settings={settings.rpi_power} onCancel={close} onSaved={close} />}
             {selected === "roku" && <RokuIntegrationForm settings={settings.roku} onCancel={close} onSaved={close} />}
+            {selected === "psn" && <PsnIntegrationForm settings={settings.psn} onCancel={close} onSaved={close} />}
             {selected === "upnp" && <UpnpIntegrationForm settings={settings.upnp} onCancel={close} onSaved={close} />}
             {selected === "onvif" && <OnvifIntegrationForm settings={settings.onvif} onCancel={close} onSaved={close} />}
             {selected === "sonos" && <SonosIntegrationForm settings={settings.sonos} onCancel={close} onSaved={close} />}
