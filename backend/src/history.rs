@@ -8,7 +8,13 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::AppState;
+use crate::{
+    AppState,
+    domain::{RecordingMissingReason, RecordingState},
+    recording_continuity,
+};
+
+mod continuity;
 
 const DEFAULT_BUCKET_SECONDS: i64 = 5 * 60;
 const LIFETIME_TARGET_BUCKETS: i64 = 400;
@@ -45,6 +51,16 @@ pub(crate) struct HistoryPoint {
     pub(crate) value: f64,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct HistoryResponsePoint {
+    pub(crate) capability_id: Uuid,
+    pub(crate) timestamp: DateTime<Utc>,
+    pub(crate) value: Option<f64>,
+    pub(crate) recording_state: RecordingState,
+    pub(crate) missing_reason: Option<RecordingMissingReason>,
+    pub(crate) recovered_change: Option<f64>,
+}
+
 #[derive(Deserialize)]
 pub(crate) struct HistoryQuery {
     capability_id: Option<Uuid>,
@@ -54,34 +70,51 @@ pub(crate) struct HistoryQuery {
 pub(crate) async fn get_history(
     State(state): State<AppState>,
     Query(query): Query<HistoryQuery>,
-) -> Json<Vec<HistoryPoint>> {
+) -> Json<Vec<HistoryResponsePoint>> {
     let range = history_range(query.range.as_deref());
     let now = Utc::now();
     let cutoff = range.cutoff(now);
-    if let Some(pool) = &state.pool {
+    let database_points = if let Some(pool) = &state.pool {
         match database_history(pool, query.capability_id, cutoff, range, now).await {
-            Ok(points) => return Json(points),
+            Ok(points) => Some(points),
             Err(error) => {
-                tracing::warn!(%error, "database history query failed; using memory window")
+                tracing::warn!(%error, "database history query failed; using memory window");
+                None
             }
         }
-    }
-    let points = state
-        .history
-        .read()
-        .await
-        .iter()
-        .filter(|point| {
-            cutoff.is_none_or(|cutoff| point.timestamp >= cutoff)
-                && query
-                    .capability_id
-                    .is_none_or(|id| id == point.capability_id)
-        })
-        .cloned()
-        .collect::<Vec<_>>();
+    } else {
+        None
+    };
+    let points = if let Some(points) = database_points {
+        points
+    } else {
+        state
+            .history
+            .read()
+            .await
+            .iter()
+            .filter(|point| {
+                cutoff.is_none_or(|cutoff| point.timestamp >= cutoff)
+                    && query
+                        .capability_id
+                        .is_none_or(|id| id == point.capability_id)
+            })
+            .cloned()
+            .collect::<Vec<_>>()
+    };
     let oldest = points.iter().map(|point| point.timestamp).min();
     let bucket_seconds = range.bucket_seconds(oldest, now);
-    Json(downsample_history(&points, bucket_seconds))
+    let points = downsample_history(&points, bucket_seconds);
+    let metadata = continuity::metadata(&state).await;
+    let continuity_start = cutoff.or(oldest).unwrap_or(now);
+    let continuity = recording_continuity::load(state.pool.as_ref(), continuity_start, now).await;
+    Json(continuity::annotate(
+        &points,
+        bucket_seconds,
+        now,
+        &metadata,
+        &continuity,
+    ))
 }
 
 async fn database_history(

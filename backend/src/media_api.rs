@@ -146,12 +146,14 @@ fn media_automation_preset_inputs(
             actions.push(AutomationAction::ActivateScene { scene_id });
         }
         actions.push(AutomationAction::CreateNotification {
+            title: Some("Person detected".into()),
             message: if player_can_control {
                 "A person was detected outside. Playback has been paused."
             } else {
                 "A person was detected outside. This player does not allow remote pause."
             }
             .into(),
+            priority: Some(NotificationPriority::High),
         });
         inputs.push(AutomationInput {
             name: "Pause media for balcony activity".into(),

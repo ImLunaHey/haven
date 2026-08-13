@@ -279,8 +279,14 @@ fn automation_action_is_valid(
                     .as_deref()
                     .is_none_or(crate::integrations::google_translate::supported_language)
         }
-        AutomationAction::CreateNotification { message }
-        | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
+        AutomationAction::CreateNotification { title, message, .. } => {
+            title
+                .as_ref()
+                .is_none_or(|title| !title.trim().is_empty() && title.chars().count() <= 80)
+                && !message.trim().is_empty()
+                && message.chars().count() <= 4_000
+        }
+        AutomationAction::LogEvent { message } => !message.trim().is_empty(),
         AutomationAction::Delay { seconds } => *seconds <= 86_400,
         AutomationAction::WaitUntil {
             condition,

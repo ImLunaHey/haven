@@ -17,6 +17,7 @@ pub(crate) struct UpnpState {
     callbacks: Arc<Mutex<HashMap<String, CallbackTarget>>>,
     event_tx: broadcast::Sender<String>,
     subscription_count: Arc<AtomicUsize>,
+    xbox_presence_count: Arc<AtomicUsize>,
 }
 
 #[derive(Debug, Clone)]
@@ -44,13 +45,19 @@ impl Default for UpnpState {
             callbacks: Arc::new(Mutex::new(HashMap::new())),
             event_tx,
             subscription_count: Arc::new(AtomicUsize::new(0)),
+            xbox_presence_count: Arc::new(AtomicUsize::new(0)),
         }
     }
 }
 
 impl UpnpState {
     pub(crate) async fn status(&self) -> String {
-        self.status.read().await.clone()
+        let status = self.status.read().await.clone();
+        match (status.as_str(), self.xbox_presence_count()) {
+            ("empty" | "disabled", count) if count > 0 => "connected".into(),
+            ("error", count) if count > 0 => "degraded".into(),
+            _ => status,
+        }
     }
 
     pub(crate) async fn set_status(&self, status: &str) {
@@ -152,6 +159,14 @@ impl UpnpState {
     pub(crate) fn subscription_count(&self) -> usize {
         self.subscription_count.load(Ordering::Relaxed)
     }
+
+    pub(crate) fn set_xbox_presence_count(&self, count: usize) {
+        self.xbox_presence_count.store(count, Ordering::Relaxed);
+    }
+
+    pub(crate) fn xbox_presence_count(&self) -> usize {
+        self.xbox_presence_count.load(Ordering::Relaxed)
+    }
 }
 
 #[cfg(test)]
@@ -208,5 +223,15 @@ mod tests {
             Some(connection)
         );
         assert_eq!(state.take_connection("upnp:renderer").await, None);
+    }
+
+    #[tokio::test]
+    async fn xbox_presence_makes_an_otherwise_empty_lan_controller_connected() {
+        let state = UpnpState::default();
+        state.set_status("empty").await;
+        state.set_xbox_presence_count(1);
+        assert_eq!(state.status().await, "connected");
+        state.set_xbox_presence_count(0);
+        assert_eq!(state.status().await, "empty");
     }
 }

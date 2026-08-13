@@ -1,6 +1,7 @@
 use crate::{
     AppState,
     activity_runtime::record_activity,
+    automation_runs::persist_platform_now,
     availability_runtime::record_availability_event,
     camera_event_runtime::reconcile_camera_events,
     domain::{
@@ -13,7 +14,7 @@ use crate::{
     unifi_snapshot::{UnifiSnapshot, fetch_shared_snapshot},
 };
 use chrono::{DateTime, Utc};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use uuid::Uuid;
 
 pub(crate) async fn unifi_adapter(state: AppState) {
@@ -37,12 +38,22 @@ async fn disable_unifi(state: &AppState) {
     *state.protect_status.write().await = "disabled".into();
     *state.protect_management_access.write().await = ProtectManagementAccess::Unknown;
     state.network.write().await.status = "disabled".into();
+    let mut poe_loads = state.poe_loads.write().await;
+    clear_unavailable_poe_loads(&mut poe_loads);
+    drop(poe_loads);
+    mark_unobserved_claimed_poe_devices(state, &HashSet::new(), "unifi_disabled").await;
 }
 
 async fn apply_snapshot(state: &AppState, snapshot: UnifiSnapshot) {
     *state.unifi_status.write().await = "connected".into();
     *state.protect_status.write().await = snapshot.protect_status;
     *state.protect_management_access.write().await = snapshot.protect_management_access;
+    let observed_addresses = snapshot
+        .readings
+        .iter()
+        .map(PoeReading::address)
+        .collect::<HashSet<_>>();
+    mark_unobserved_claimed_poe_devices(state, &observed_addresses, "unifi_snapshot").await;
     let network = snapshot.network;
     let poe_loads = {
         let home = state.home.read().await;
@@ -73,7 +84,64 @@ async fn mark_unifi_error(state: &AppState, error: anyhow::Error) {
     let mut network = state.network.write().await;
     network.status = "error".into();
     network.generated_at = Utc::now();
+    drop(network);
+    let mut poe_loads = state.poe_loads.write().await;
+    clear_unavailable_poe_loads(&mut poe_loads);
+    drop(poe_loads);
+    mark_unobserved_claimed_poe_devices(state, &HashSet::new(), "unifi_unavailable").await;
     tracing::warn!(%error, "UniFi network polling failed");
+}
+
+fn clear_unavailable_poe_loads(loads: &mut Vec<PoeEnergyLoad>) {
+    loads.clear();
+}
+
+async fn mark_unobserved_claimed_poe_devices(
+    state: &AppState,
+    observed_addresses: &HashSet<String>,
+    source: &str,
+) {
+    let timestamp = Utc::now();
+    let unavailable = {
+        let mut home = state.home.write().await;
+        mark_unobserved_claimed_poe_devices_in_home(&mut home, observed_addresses)
+    };
+    if unavailable.is_empty() {
+        return;
+    }
+    persist_platform_now(state).await;
+    for device_id in unavailable {
+        let _ = state.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
+            device_id,
+            available: false,
+            timestamp,
+        });
+        record_availability_event(state, device_id, false, source, timestamp).await;
+    }
+}
+
+fn mark_unobserved_claimed_poe_devices_in_home(
+    home: &mut Home,
+    observed_addresses: &HashSet<String>,
+) -> Vec<Uuid> {
+    home.rooms
+        .iter_mut()
+        .flat_map(|room| &mut room.devices)
+        .filter(|device| device.metadata.integration.as_deref() == Some("unifi"))
+        .filter(|device| {
+            device
+                .metadata
+                .address
+                .as_ref()
+                .is_some_and(|address| !observed_addresses.contains(address))
+        })
+        .filter_map(|device| {
+            device.available.then(|| {
+                device.available = false;
+                device.id
+            })
+        })
+        .collect()
 }
 
 async fn update_claimed_unifi_power(state: &AppState, reading: &PoeReading) {
@@ -274,5 +342,37 @@ mod tests {
                 .iter()
                 .all(|entry| entry.title != "UniFi PoE · Port 1 is unavailable")
         );
+    }
+
+    #[test]
+    fn a_missing_controller_snapshot_has_no_recordable_poe_value() {
+        let mut loads = vec![PoeEnergyLoad {
+            id: Uuid::new_v4(),
+            address: "unifi-poe:switch:1".into(),
+            name: "Access point".into(),
+            power_w: 7.5,
+            room_id: Uuid::new_v4(),
+            room_name: "Office".into(),
+        }];
+
+        clear_unavailable_poe_loads(&mut loads);
+
+        assert!(loads.is_empty());
+    }
+
+    #[test]
+    fn a_claimed_poe_device_missing_from_a_snapshot_becomes_unavailable() {
+        let mut home = seed::seed().0;
+        let device = &mut home.rooms[0].devices[0];
+        device.available = true;
+        device.metadata.integration = Some("unifi".into());
+        device.metadata.address = Some("unifi-poe:switch:1".into());
+        let device_id = device.id;
+
+        let changed = mark_unobserved_claimed_poe_devices_in_home(&mut home, &HashSet::new());
+
+        assert_eq!(changed, vec![device_id]);
+        assert!(!home.rooms[0].devices[0].available);
+        assert!(mark_unobserved_claimed_poe_devices_in_home(&mut home, &HashSet::new()).is_empty());
     }
 }

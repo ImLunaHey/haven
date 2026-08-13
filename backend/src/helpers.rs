@@ -259,29 +259,38 @@ fn bayesian(
 }
 
 fn utility_meter(samples: &[Observation]) -> Option<f64> {
-    Some(
-        samples
-            .windows(2)
-            .map(|pair| (pair[1].value - pair[0].value).max(0.0))
-            .sum(),
-    )
+    let threshold = recording_gap_threshold(samples);
+    let changes = samples
+        .windows(2)
+        .filter(|pair| is_recorded_pair(pair, threshold))
+        .map(|pair| (pair[1].value - pair[0].value).max(0.0))
+        .collect::<Vec<_>>();
+    (!changes.is_empty()).then(|| changes.into_iter().sum())
 }
 
 fn history_stats(mode: Option<&str>, samples: &[Observation]) -> Option<f64> {
+    if samples.is_empty() {
+        return None;
+    }
+    let threshold = recording_gap_threshold(samples);
+    let recorded_pairs = samples
+        .windows(2)
+        .filter(|pair| is_recorded_pair(pair, threshold))
+        .collect::<Vec<_>>();
     match mode.unwrap_or("ratio") {
-        "count" => Some(
-            samples
-                .windows(2)
+        "count" => (!recorded_pairs.is_empty()).then(|| {
+            recorded_pairs
+                .iter()
                 .filter(|pair| pair[0].value <= 0.0 && pair[1].value > 0.0)
-                .count() as f64,
-        ),
-        "time" => Some(
-            samples
-                .windows(2)
+                .count() as f64
+        }),
+        "time" => (!recorded_pairs.is_empty()).then(|| {
+            recorded_pairs
+                .iter()
                 .filter(|pair| pair[0].value > 0.0)
                 .map(|pair| (pair[1].timestamp - pair[0].timestamp).num_seconds().max(0) as f64)
-                .sum(),
-        ),
+                .sum()
+        }),
         _ => Some(
             samples.iter().filter(|sample| sample.value > 0.0).count() as f64 * 100.0
                 / samples.len() as f64,
@@ -355,6 +364,13 @@ fn aggregate(mode: Option<&str>, values: &[f64]) -> Option<f64> {
 }
 
 fn derivative(samples: &[Observation]) -> Option<f64> {
+    let threshold = recording_gap_threshold(samples);
+    if samples
+        .windows(2)
+        .any(|pair| !is_recorded_pair(pair, threshold))
+    {
+        return None;
+    }
     let first = samples.first()?;
     let last = samples.last()?;
     let seconds = (last.timestamp - first.timestamp).num_milliseconds() as f64 / 1_000.0;
@@ -371,16 +387,35 @@ fn integral(samples: &[Observation], time_unit: Option<&str>) -> Option<f64> {
         "days" => 86_400.0,
         _ => 3_600.0,
     };
-    Some(
-        samples
-            .windows(2)
-            .map(|pair| {
-                let seconds =
-                    (pair[1].timestamp - pair[0].timestamp).num_milliseconds() as f64 / 1_000.0;
-                (pair[0].value + pair[1].value) * 0.5 * seconds / divisor
-            })
-            .sum(),
-    )
+    let threshold = recording_gap_threshold(samples);
+    let areas = samples
+        .windows(2)
+        .filter(|pair| is_recorded_pair(pair, threshold))
+        .map(|pair| {
+            let seconds =
+                (pair[1].timestamp - pair[0].timestamp).num_milliseconds() as f64 / 1_000.0;
+            (pair[0].value + pair[1].value) * 0.5 * seconds / divisor
+        })
+        .collect::<Vec<_>>();
+    (!areas.is_empty()).then(|| areas.into_iter().sum())
+}
+
+fn recording_gap_threshold(samples: &[Observation]) -> chrono::Duration {
+    let mut intervals = samples
+        .windows(2)
+        .map(|pair| pair[1].timestamp - pair[0].timestamp)
+        .filter(|interval| *interval > chrono::Duration::zero())
+        .collect::<Vec<_>>();
+    intervals.sort();
+    if intervals.len() >= 2 {
+        (intervals[(intervals.len() - 1) / 2] * 3).max(chrono::Duration::minutes(15))
+    } else {
+        chrono::Duration::minutes(15)
+    }
+}
+
+fn is_recorded_pair(pair: &[Observation], threshold: chrono::Duration) -> bool {
+    pair[1].timestamp > pair[0].timestamp && pair[1].timestamp - pair[0].timestamp <= threshold
 }
 
 fn statistics(mode: Option<&str>, samples: &[Observation]) -> Option<f64> {
@@ -499,6 +534,44 @@ mod tests {
             evaluate(&helper, &current, &history),
             Some(CapabilityValue::Boolean(true))
         );
+    }
+
+    #[test]
+    fn time_based_helpers_do_not_bridge_missing_recordings() {
+        let start = Utc::now();
+        let samples = vec![
+            Observation {
+                timestamp: start,
+                value: 10.0,
+            },
+            Observation {
+                timestamp: start + Duration::hours(1),
+                value: 20.0,
+            },
+        ];
+
+        assert_eq!(integral(&samples, Some("hours")), None);
+        assert_eq!(derivative(&samples), None);
+        assert_eq!(utility_meter(&samples), None);
+        assert_eq!(history_stats(Some("time"), &samples), None);
+    }
+
+    #[test]
+    fn helper_statistics_preserve_recorded_zeroes() {
+        let start = Utc::now();
+        let samples = vec![
+            Observation {
+                timestamp: start,
+                value: 0.0,
+            },
+            Observation {
+                timestamp: start + Duration::minutes(5),
+                value: 0.0,
+            },
+        ];
+
+        assert_eq!(statistics(Some("mean"), &samples), Some(0.0));
+        assert_eq!(integral(&samples, Some("hours")), Some(0.0));
     }
 
     #[test]

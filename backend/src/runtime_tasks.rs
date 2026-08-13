@@ -6,6 +6,7 @@ use crate::{
     bluetooth_runtime::{bluetooth_gatt_supervisor, bluetooth_scanner},
     checkpoint_runtime::checkpoint_platform,
     config_runtime::config_watcher,
+    energy::energy_sampler,
     esphome_runtime::esphome_adapter,
     generic_camera_runtime::generic_camera_adapter,
     google_cast_runtime::google_cast_adapter,
@@ -26,6 +27,7 @@ use crate::{
     network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
     nut_runtime::nut_adapter,
     onvif_runtime::onvif_adapter,
+    recording_continuity,
     rest_runtime::rest_adapter,
     roku_runtime::roku_adapter,
     rpi_power_runtime::rpi_power_adapter,
@@ -46,6 +48,7 @@ use crate::{
     weather_runtime::{moon_adapter, weather_adapter},
     wiz_runtime::wiz_adapter,
     wled_runtime::wled_adapter,
+    xbox_360_runtime::xbox_360_adapter,
     zigbee::{self, RuntimeEvent as ZigbeeRuntimeEvent},
     zwave::{self, ZWaveRuntimeEvent},
 };
@@ -110,6 +113,8 @@ fn spawn_core_tasks(
     tokio::spawn(context_engine(state.clone()));
     tokio::spawn(schedule_engine(state.clone()));
     tokio::spawn(availability_monitor(state.clone()));
+    tokio::spawn(recording_continuity::monitor(state.clone()));
+    tokio::spawn(energy_sampler(state.clone()));
     tokio::spawn(resume_pending_automations(state.clone()));
 }
 
@@ -185,6 +190,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(wiz_adapter(state.clone()));
     tokio::spawn(lifx_adapter(state.clone()));
     tokio::spawn(upnp_adapter(state.clone()));
+    tokio::spawn(xbox_360_adapter(state.clone()));
     tokio::spawn(sonos_adapter(state.clone()));
     tokio::spawn(onvif_adapter(state.clone()));
 }

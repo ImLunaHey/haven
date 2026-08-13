@@ -207,7 +207,9 @@ fn automation_pack_inputs(
                 },
                 conditions: vec![],
                 actions: vec![AutomationAction::CreateNotification {
+                    title: Some("Laundry finished".into()),
                     message: "The laundry cycle has finished.".into(),
+                    priority: None,
                 }],
                 cooldown_seconds: 1_800,
                 policy: policy(120, 3.0),
@@ -229,10 +231,12 @@ fn automation_pack_inputs(
                                     },
                                     conditions: vec![],
                                     actions: vec![AutomationAction::CreateNotification {
+                                        title: Some("Water leak detected".into()),
                                         message: format!(
                                             "Water leak detected by {} in {}.",
                                             device.name, room.name
                                         ),
+                                        priority: Some(NotificationPriority::Critical),
                                     }],
                                     cooldown_seconds: 60,
                                     policy: AutomationPolicy::default(),
@@ -415,8 +419,10 @@ fn automation_pack_inputs(
                     margin: 2.0,
                 }],
                 actions: vec![AutomationAction::CreateNotification {
+                    title: Some("Cooler outside".into()),
                     message: "It is at least 2°C cooler outside. Consider opening the windows."
                         .into(),
+                    priority: None,
                 }],
                 cooldown_seconds: 1_800,
                 policy: policy(300, 0.5),
@@ -606,7 +612,9 @@ fn automation_inputs_for_device(
                 },
                 conditions: vec![],
                 actions: vec![AutomationAction::CreateNotification {
+                    title: Some(format!("{} opened", device.name)),
                     message: format!("{} opened in {}.", device.name, room.name),
+                    priority: None,
                 }],
                 cooldown_seconds: 30,
                 policy: policy(0, 0.0),
@@ -626,7 +634,9 @@ fn automation_inputs_for_device(
                 },
                 conditions: vec![],
                 actions: vec![AutomationAction::CreateNotification {
+                    title: Some("Battery low".into()),
                     message: format!("{} in {} needs a new battery.", device.name, room.name),
+                    priority: Some(NotificationPriority::High),
                 }],
                 cooldown_seconds: 86_400,
                 policy: policy(300, 5.0),
@@ -646,7 +656,9 @@ fn automation_inputs_for_device(
                 },
                 conditions: vec![],
                 actions: vec![AutomationAction::CreateNotification {
+                    title: Some(format!("{} is warm", room.name)),
                     message: format!("{} has stayed above 24°C.", room.name),
+                    priority: None,
                 }],
                 cooldown_seconds: 3_600,
                 policy: policy(600, 1.0),

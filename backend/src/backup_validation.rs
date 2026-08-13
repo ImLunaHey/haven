@@ -271,8 +271,14 @@ fn validate_actions(
             AutomationAction::ControlMedia { device_name, .. } => device_name
                 .as_ref()
                 .is_none_or(|name| !name.trim().is_empty()),
-            AutomationAction::CreateNotification { message }
-            | AutomationAction::LogEvent { message } => !message.trim().is_empty(),
+            AutomationAction::CreateNotification { title, message, .. } => {
+                title
+                    .as_ref()
+                    .is_none_or(|title| !title.trim().is_empty() && title.chars().count() <= 80)
+                    && !message.trim().is_empty()
+                    && message.chars().count() <= 4_000
+            }
+            AutomationAction::LogEvent { message } => !message.trim().is_empty(),
             _ => true,
         };
         if !valid {
@@ -319,6 +325,7 @@ mod tests {
                 scene_restore_points: HashMap::new(),
                 certifications: VecDeque::new(),
                 pending_automations: VecDeque::new(),
+                energy_tariff: Default::default(),
             },
             history: vec![],
         }

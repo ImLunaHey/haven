@@ -5,10 +5,10 @@ use crate::{
         delete_calendar_event, delete_todo, notifications, read_notification, schedules, set_mode,
         todos, update_calendar_event, update_todo, weather,
     },
-    notification_runtime::{
-        notification_delivery_settings, test_notification_delivery,
-        update_notification_delivery_settings,
+    notification_destinations_api::{
+        delete_destination, destinations, test_destination, upsert_destination,
     },
+    notification_policy_api::{policy, update_policy},
 };
 use axum::{
     Router,
@@ -18,10 +18,15 @@ use axum::{
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/notifications", get(notifications))
-        .route("/api/notifications/test", post(test_notification_delivery))
+        .route("/api/notifications/destinations", get(destinations))
+        .route("/api/notifications/policy", get(policy).put(update_policy))
         .route(
-            "/api/notifications/delivery",
-            get(notification_delivery_settings).put(update_notification_delivery_settings),
+            "/api/notifications/destinations/{id}",
+            put(upsert_destination).delete(delete_destination),
+        )
+        .route(
+            "/api/notifications/destinations/{id}/test",
+            post(test_destination),
         )
         .route("/api/notifications/{id}/read", put(read_notification))
         .route("/api/activity", get(activity))

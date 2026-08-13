@@ -2,7 +2,7 @@ use uuid::Uuid;
 
 use crate::domain::{
     Automation, AutomationAction, AutomationCondition, AutomationPolicy, AutomationTrigger,
-    CapabilityKind, CapabilityValue, ComparisonOperator, Home, HouseholdMode,
+    CapabilityKind, CapabilityValue, ComparisonOperator, Home, HouseholdMode, NotificationPriority,
 };
 
 struct AutomationTargets {
@@ -131,7 +131,9 @@ fn doorbell_announcement(targets: &AutomationTargets) -> Automation {
             value: Some("press".into()),
         },
         actions: vec![AutomationAction::CreateNotification {
+            title: Some("Front door".into()),
             message: "Someone is at the front door.".into(),
+            priority: Some(NotificationPriority::High),
         }],
         conditions: vec![],
         cooldown_seconds: 5,
@@ -156,7 +158,9 @@ fn hot_lounge_advice(targets: &AutomationTargets) -> Automation {
             margin: 2.0,
         }],
         actions: vec![AutomationAction::CreateNotification {
+            title: Some("Cooler outside".into()),
             message: "It's cooler outside. Consider opening the windows.".into(),
+            priority: None,
         }],
         cooldown_seconds: 1_800,
         policy: AutomationPolicy {

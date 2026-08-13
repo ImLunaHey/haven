@@ -39,6 +39,7 @@ pub mod upnp;
 pub mod wake_on_lan;
 pub mod wiz;
 pub mod wled;
+pub mod xbox_360;
 mod zigbee2mqtt;
 mod zigbee_clusters;
 

@@ -3,6 +3,22 @@ use matter_controller::ReadPath;
 const IKEA_VENDOR_ID: u16 = 0x117C;
 const BILRESA_SCROLL_WHEEL_PRODUCT_ID: u16 = 0x8000;
 const BILRESA_DUAL_BUTTON_PRODUCT_ID: u16 = 0x8001;
+const MYGGBETT_LIGHT_MOTION_PRODUCT_ID: u16 = 0x3000;
+const KLIPPBOK_LEAK_SENSOR_PRODUCT_ID: u16 = 0x8006;
+
+pub(super) fn requires_continuous_subscription(
+    vendor_id: Option<u16>,
+    product_id: Option<u16>,
+) -> bool {
+    vendor_id != Some(IKEA_VENDOR_ID)
+        || !matches!(
+            product_id,
+            Some(BILRESA_SCROLL_WHEEL_PRODUCT_ID)
+                | Some(BILRESA_DUAL_BUTTON_PRODUCT_ID)
+                | Some(MYGGBETT_LIGHT_MOTION_PRODUCT_ID)
+                | Some(KLIPPBOK_LEAK_SENSOR_PRODUCT_ID)
+        )
+}
 
 pub(super) fn capability_paths_for(
     vendor_id: Option<u16>,
@@ -101,7 +117,21 @@ mod tests {
             assert!(includes(&paths, 0x003B, 0x0000));
             assert!(includes(&paths, 0x002F, 0x000C));
             assert!(!includes(&paths, 0x0402, 0x0000));
+            assert!(!requires_continuous_subscription(
+                Some(IKEA_VENDOR_ID),
+                Some(product_id),
+            ));
         }
+        for product_id in [
+            MYGGBETT_LIGHT_MOTION_PRODUCT_ID,
+            KLIPPBOK_LEAK_SENSOR_PRODUCT_ID,
+        ] {
+            assert!(!requires_continuous_subscription(
+                Some(IKEA_VENDOR_ID),
+                Some(product_id),
+            ));
+        }
+        assert!(requires_continuous_subscription(None, None));
     }
 
     fn includes(paths: &[ReadPath], cluster: u32, attribute: u32) -> bool {

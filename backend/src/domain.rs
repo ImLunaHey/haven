@@ -6,19 +6,41 @@ use uuid::Uuid;
 mod button_configuration;
 mod capability_validation;
 mod energy;
+mod energy_management;
 mod lighting;
+mod notifications;
 mod realtime;
+mod recording;
 
 pub use button_configuration::ButtonConfiguration;
 pub(crate) use button_configuration::valid_button_configuration;
 pub(crate) use capability_validation::valid_datetime_helper;
-pub use energy::{EnergyBreakdown, EnergyOverview, EnergySource};
+pub use energy::{
+    EnergyBreakdown, EnergyForecast, EnergyForecastConfidence, EnergyForecastPoint,
+    EnergyMeterCandidate, EnergyMeterDetail, EnergyMeterHistoryPoint, EnergyMeterLink,
+    EnergyMeterRelation, EnergyMeterStatistics, EnergyMeterStatus, EnergyMeterTopology,
+    EnergyMeterTopologyChange, EnergyOverview, EnergyProjection, EnergySource, EnergyTariff,
+    EnergyTariffProvider, EnergyTariffProviderKind, EnergyTariffRate, EnergyTariffSettings,
+    UpdateEnergyMeterLinksInput, UpdateEnergyTariffInput,
+};
+pub use energy_management::{
+    EnergyCoverageReport, EnergyDataIssue, EnergyDataIssueSeverity, EnergyMeterParentSuggestion,
+    EnergyMeterPlacement, EnergyMeterQuality, EnergyMeterQualityStatus, EnergyMeterSetup,
+    EnergyMeterSetupChange, EnergyTariffSchedulePeriod, UpdateEnergyMeterSetupInput,
+};
 pub use lighting::{
     LightColor, LightMatrix, LightMatrixTile, LightingEffect, LightingEffectDirection,
     LightingEffectMode,
 };
 pub(crate) use lighting::{valid_light_matrix, valid_lighting_effect};
+pub(crate) use notifications::DeliveryNotification;
+pub use notifications::{
+    Notification, NotificationDestination, NotificationDestinationKind, NotificationDestinations,
+    NotificationFeature, NotificationPolicySettings, NotificationPriority,
+    UpdateNotificationPolicyInput, UpsertNotificationDestinationInput,
+};
 pub use realtime::{DeviceEvent, RealtimeEvent};
+pub use recording::{RecordingMissingReason, RecordingState};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
@@ -1405,7 +1427,11 @@ pub enum AutomationAction {
         slow: bool,
     },
     CreateNotification {
+        #[serde(default)]
+        title: Option<String>,
         message: String,
+        #[serde(default)]
+        priority: Option<NotificationPriority>,
     },
     Delay {
         seconds: u64,
@@ -1435,47 +1461,6 @@ pub struct AutomationRun {
     pub finished_at: DateTime<Utc>,
     pub actions_executed: usize,
     pub error: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct Notification {
-    pub id: Uuid,
-    pub message: String,
-    pub read: bool,
-    pub created_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[ts(export)]
-pub struct NotificationDeliverySettings {
-    pub config_writable: bool,
-    pub enabled: bool,
-    pub webhook_configured: bool,
-    pub title: String,
-    pub sound: String,
-    pub interruption_level: String,
-    pub quiet_hours_interruption_level: String,
-    pub critical_volume: f64,
-    pub max_attempts: u8,
-    pub retry_seconds: u64,
-    pub expiration_minutes: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[ts(export)]
-pub struct UpdateNotificationDeliveryInput {
-    pub enabled: bool,
-    pub webhook_key: Option<String>,
-    pub clear_webhook: bool,
-    pub title: String,
-    pub sound: String,
-    pub interruption_level: String,
-    pub quiet_hours_interruption_level: String,
-    pub critical_volume: f64,
-    pub max_attempts: u8,
-    pub retry_seconds: u64,
-    pub expiration_minutes: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

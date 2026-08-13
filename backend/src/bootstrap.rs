@@ -4,6 +4,7 @@ use crate::{
     household_presence::quiet_period_label,
     seed, storage,
 };
+use anyhow::Context;
 use argon2::{
     Argon2, PasswordHasher,
     password_hash::{SaltString, rand_core::OsRng},
@@ -20,6 +21,7 @@ pub(crate) struct Bootstrap {
     pub(crate) snapshot: storage::PlatformSnapshot,
     pub(crate) initial_activity: VecDeque<ActivityEntry>,
     pub(crate) initial_context: HouseholdContext,
+    pub(crate) previous_checkpoint_at: Option<chrono::DateTime<Utc>>,
 }
 
 pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
@@ -29,6 +31,7 @@ pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
 
     let (config, config_path) = load_config()?;
     let pool = connect_database(&config).await?;
+    let previous_checkpoint_at = load_previous_checkpoint(pool.as_ref()).await?;
     let snapshot = load_snapshot(pool.as_ref()).await?;
     let initial_activity = initial_activity(snapshot.activity.clone());
     let initial_context = initial_context(
@@ -43,7 +46,17 @@ pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
         snapshot,
         initial_activity,
         initial_context,
+        previous_checkpoint_at,
     }))
+}
+
+async fn load_previous_checkpoint(
+    pool: Option<&PgPool>,
+) -> anyhow::Result<Option<chrono::DateTime<Utc>>> {
+    let Some(pool) = pool else {
+        return Ok(None);
+    };
+    Ok(storage::last_saved_at(pool).await?)
 }
 
 fn hash_password_requested() -> anyhow::Result<bool> {
@@ -87,10 +100,9 @@ async fn connect_database(config: &Config) -> anyhow::Result<Option<PgPool>> {
             sqlx::migrate!("./migrations").run(&pool).await?;
             Ok(Some(pool))
         }
-        Err(error) => {
-            tracing::warn!(%error, "database unavailable; running in resilient memory mode");
-            Ok(None)
-        }
+        Err(error) => Err(error).context(
+            "configured PostgreSQL is unavailable; start it or remove database.url to use in-memory mode",
+        ),
     }
 }
 
@@ -117,6 +129,7 @@ fn default_snapshot() -> storage::PlatformSnapshot {
         scene_restore_points: Default::default(),
         certifications: VecDeque::new(),
         pending_automations: VecDeque::new(),
+        energy_tariff: Default::default(),
     }
 }
 
@@ -152,6 +165,22 @@ fn initial_context(context: Option<HouseholdContext>, away_grace_seconds: i64) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn configured_database_failure_stops_startup() {
+        let mut config = Config::default();
+        config.database.url = Some("postgres://haven:haven@127.0.0.1:1/haven".into());
+
+        let error = connect_database(&config)
+            .await
+            .expect_err("a configured database must not silently fall back to memory");
+
+        assert!(
+            error
+                .to_string()
+                .contains("configured PostgreSQL is unavailable")
+        );
+    }
 
     #[test]
     fn initial_activity_preserves_persisted_history() {

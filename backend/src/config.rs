@@ -59,6 +59,7 @@ pub use lifx::*;
 pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
+pub(crate) use notifications::route_complete;
 pub use notifications::*;
 pub use nut::*;
 pub use onvif::*;

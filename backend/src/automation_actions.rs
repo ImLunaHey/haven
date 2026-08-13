@@ -5,7 +5,7 @@ use crate::{
     device_command::dispatch_capability_command,
     domain::{Automation, AutomationAction, MediaCommand, MediaControlAction, MediaPlaybackState},
     media_api::media_session_command,
-    notification_runtime::create_notification,
+    notification_runtime::create_rich_notification,
     scene_engine::{execute_scene, execute_scene_with_restore, restore_scene_point},
     tts_service::speak_on_device,
 };
@@ -115,8 +115,12 @@ fn execute_action_once<'a>(
                 language,
                 slow,
             } => speak_on_device(state, *device_id, message, language.clone(), *slow).await,
-            AutomationAction::CreateNotification { message } => {
-                create_notification(state, message.clone()).await;
+            AutomationAction::CreateNotification {
+                title,
+                message,
+                priority,
+            } => {
+                create_rich_notification(state, title.clone(), message.clone(), *priority).await;
                 Ok(())
             }
             AutomationAction::Delay { seconds } => {

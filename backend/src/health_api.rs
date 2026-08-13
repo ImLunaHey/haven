@@ -14,7 +14,6 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
         )
     };
     let local_status = state.local_sensors_status.read().await.clone();
-    let matter = state.matter.status().await;
     let thread = state.thread.status().await;
     let apple_tv = state.apple_tv.status().await;
     let homekit = state.homekit.status().await;
@@ -43,7 +42,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "wake_on_lan": state.wake_on_lan_status.read().await.clone(),
             "system_monitor": state.system_monitor_status.read().await.clone(),
             "zigbee": state.zigbee.integration_status().await,
-            "matter": serialized_state(matter.state),
+            "matter": state.matter.health_state().await,
             "thread": serialized_state(thread.state),
             "apple_tv": serialized_state(apple_tv.status),
             "homekit": serialized_state(homekit.state),
@@ -85,6 +84,7 @@ async fn primary_integration_statuses(
         "ipp": state.ipp_status.read().await.clone(),
         "rpi_power": state.rpi_power_status.read().await.clone(),
         "roku": state.roku_status.read().await.clone(),
+        "psn": state.psn_status.read().await.clone(),
         "samsung_tv": state.samsung_tv.status().await,
         "wiz": state.wiz_status.read().await.clone(),
         "lifx": state.lifx_status.read().await.clone(),

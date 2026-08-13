@@ -10,6 +10,10 @@ use axum::{
 };
 use chrono::Utc;
 
+const EXPORT_HISTORY_QUERY: &str = "SELECT capability_id, recorded_at AS timestamp, value FROM sensor_history ORDER BY recorded_at";
+const RESTORE_HISTORY_QUERY: &str =
+    "INSERT INTO sensor_history (capability_id,recorded_at,value) VALUES ($1,$2,$3)";
+
 pub(crate) async fn export_backup(State(state): State<AppState>) -> Response {
     let bundle = BackupBundle {
         format: "haven-backup".into(),
@@ -30,11 +34,9 @@ async fn export_history(state: &AppState) -> Vec<HistoryPoint> {
     let Some(pool) = &state.pool else {
         return state.history.read().await.iter().cloned().collect();
     };
-    match sqlx::query_as::<_, HistoryPoint>(
-        "SELECT capability_id,timestamp,value FROM sensor_history ORDER BY timestamp",
-    )
-    .fetch_all(pool)
-    .await
+    match sqlx::query_as::<_, HistoryPoint>(EXPORT_HISTORY_QUERY)
+        .fetch_all(pool)
+        .await
     {
         Ok(history) => history,
         Err(error) => {
@@ -74,7 +76,7 @@ async fn persist_backup(state: &AppState, bundle: &BackupBundle) -> Result<(), S
         .await
         .map_err(internal_backup_error)?;
     for point in &bundle.history {
-        sqlx::query("INSERT INTO sensor_history (capability_id,timestamp,value) VALUES ($1,$2,$3)")
+        sqlx::query(RESTORE_HISTORY_QUERY)
             .bind(point.capability_id)
             .bind(point.timestamp)
             .bind(point.value)
@@ -103,6 +105,7 @@ async fn apply_backup(state: &AppState, bundle: BackupBundle) {
     *state.scene_restore_points.write().await = snapshot.scene_restore_points;
     *state.certifications.write().await = snapshot.certifications;
     *state.pending_automations.write().await = snapshot.pending_automations;
+    *state.energy_tariff.write().await = snapshot.energy_tariff;
     *state.history.write().await = bundle.history.into_iter().collect();
     if let Some(context) = snapshot.context {
         *state.context.write().await = context;
@@ -140,5 +143,18 @@ pub(crate) async fn platform_snapshot(state: &AppState) -> storage::PlatformSnap
         scene_restore_points: state.scene_restore_points.read().await.clone(),
         certifications: state.certifications.read().await.clone(),
         pending_automations: state.pending_automations.read().await.clone(),
+        energy_tariff: state.energy_tariff.read().await.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_history_uses_the_persisted_recording_timestamp() {
+        assert!(EXPORT_HISTORY_QUERY.contains("recorded_at AS timestamp"));
+        assert!(RESTORE_HISTORY_QUERY.contains("recorded_at"));
+        assert!(!RESTORE_HISTORY_QUERY.contains(",timestamp,"));
     }
 }

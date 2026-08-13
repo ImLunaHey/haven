@@ -1,10 +1,18 @@
 use crate::domain::{
-    ActivityEntry, Automation, AutomationRun, CalendarEvent, DeviceCertification, Home,
-    HouseholdContext, Notification, Scene, SceneAction, TodoItem,
+    ActivityEntry, Automation, AutomationRun, CalendarEvent, DeviceCertification,
+    EnergyTariffSettings, Home, HouseholdContext, Notification, Scene, SceneAction, TodoItem,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use std::collections::{HashMap, VecDeque};
+
+pub async fn last_saved_at(
+    pool: &PgPool,
+) -> Result<Option<chrono::DateTime<chrono::Utc>>, sqlx::Error> {
+    sqlx::query_scalar("SELECT updated_at FROM platform_snapshots WHERE snapshot_key = 'primary'")
+        .fetch_optional(pool)
+        .await
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformSnapshot {
@@ -28,6 +36,8 @@ pub struct PlatformSnapshot {
     #[serde(default)]
     pub certifications: VecDeque<DeviceCertification>,
     pub pending_automations: VecDeque<PendingAutomationExecution>,
+    #[serde(default)]
+    pub energy_tariff: EnergyTariffSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -100,6 +110,7 @@ mod tests {
             scene_restore_points: HashMap::from([("media_lounge".into(), vec![action.clone()])]),
             certifications: VecDeque::new(),
             pending_automations: VecDeque::from([pending.clone()]),
+            energy_tariff: EnergyTariffSettings::default(),
         };
         let document = serde_json::to_value(&snapshot).expect("snapshot serializes");
         let restored: PlatformSnapshot =

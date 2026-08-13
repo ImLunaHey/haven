@@ -35,6 +35,9 @@ pub struct MatterCommissioningStatus {
     pub supports_ble: bool,
     pub thread_credentials_configured: bool,
     pub wifi_credentials_configured: bool,
+    pub live_subscriptions: usize,
+    pub required_subscriptions: usize,
+    pub recording_healthy: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]

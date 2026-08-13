@@ -29,5 +29,6 @@ async fn capture_snapshot(state: &AppState) -> storage::PlatformSnapshot {
         scene_restore_points: state.scene_restore_points.read().await.clone(),
         certifications: state.certifications.read().await.clone(),
         pending_automations: state.pending_automations.read().await.clone(),
+        energy_tariff: state.energy_tariff.read().await.clone(),
     }
 }

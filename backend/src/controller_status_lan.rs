@@ -96,8 +96,9 @@ async fn infrastructure_statuses(
             enabled: config.upnp,
             status: state.upnp.status().await,
             detail: format!(
-                "Automatic local discovery, gateway telemetry and {} realtime event subscription(s).",
-                state.upnp.subscription_count()
+                "Automatic local discovery, gateway telemetry, {} realtime event subscription(s) and {} Xbox 360 presence signal(s).",
+                state.upnp.subscription_count(),
+                state.upnp.xbox_presence_count()
             ),
         },
         IntegrationControllerStatus {

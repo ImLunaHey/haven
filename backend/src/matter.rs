@@ -4,7 +4,7 @@ use matter_controller::{
     AttestationTrust, AttributePath, FabricConfig, FileStore, MatterController, MatterTime,
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::Path,
     sync::{
         Arc,
@@ -32,6 +32,7 @@ pub struct MatterService {
     active_config: Arc<RwLock<MatterConfig>>,
     observations: mpsc::UnboundedSender<MatterRuntimeEvent>,
     command_paths: Arc<RwLock<HashMap<String, AttributePath>>>,
+    live_subscriptions: Arc<RwLock<HashSet<String>>>,
     generation: Arc<AtomicU64>,
 }
 
@@ -76,18 +77,33 @@ impl MatterService {
             active_config: Arc::new(RwLock::new(config.clone())),
             observations,
             command_paths: Arc::new(RwLock::new(HashMap::new())),
+            live_subscriptions: Arc::new(RwLock::new(HashSet::new())),
             generation: Arc::new(AtomicU64::new(0)),
         }
     }
 
     pub async fn status(&self) -> MatterCommissioningStatus {
-        self.status.read().await.clone()
+        let status = self.status.read().await.clone();
+        let live_subscriptions = self.live_subscriptions.read().await;
+        status_with_subscription_health(status, &live_subscriptions)
+    }
+
+    pub async fn health_state(&self) -> &'static str {
+        let status = self.status().await;
+        match status.state {
+            MatterControllerState::Disabled => "disabled",
+            MatterControllerState::Starting | MatterControllerState::Commissioning => "starting",
+            MatterControllerState::Error => "error",
+            MatterControllerState::Ready if status.recording_healthy => "ready",
+            MatterControllerState::Ready => "degraded",
+        }
     }
 
     async fn apply_config(&self, config: MatterConfig) {
         let _operation = self.operation.lock().await;
         self.generation.fetch_add(1, Ordering::SeqCst);
         self.command_paths.write().await.clear();
+        self.live_subscriptions.write().await.clear();
         *self.active_config.write().await = config.clone();
         *self.controller.write().await = None;
         if !config.enabled {
@@ -234,6 +250,7 @@ fn status_for_config(
     detail: &str,
     commissioned_nodes: Vec<MatterNodeSummary>,
 ) -> MatterCommissioningStatus {
+    let recording_healthy = commissioned_nodes.is_empty();
     MatterCommissioningStatus {
         enabled: config.enabled,
         state,
@@ -246,7 +263,44 @@ fn status_for_config(
         supports_ble: true,
         thread_credentials_configured: !config.thread_dataset_hex.trim().is_empty(),
         wifi_credentials_configured: !config.wifi_ssid.is_empty(),
+        live_subscriptions: 0,
+        required_subscriptions: 0,
+        recording_healthy,
     }
+}
+
+fn status_with_subscription_health(
+    mut status: MatterCommissioningStatus,
+    live_subscriptions: &HashSet<String>,
+) -> MatterCommissioningStatus {
+    if status.state != MatterControllerState::Ready {
+        return status;
+    }
+    let required_nodes = status
+        .commissioned_nodes
+        .iter()
+        .filter(|node| read_plan::requires_continuous_subscription(node.vendor_id, node.product_id))
+        .collect::<Vec<_>>();
+    let live_required = required_nodes
+        .iter()
+        .filter(|node| live_subscriptions.contains(&format!("matter:{}", node.node_id)))
+        .count();
+    let required = required_nodes.len();
+    status.live_subscriptions = live_required;
+    status.required_subscriptions = required;
+    status.recording_healthy = live_required == required;
+    if required > 0 {
+        status.detail = if status.recording_healthy {
+            format!(
+                "Matter fabric is ready and all {required} continuously reporting device subscriptions are live."
+            )
+        } else {
+            format!(
+                "Matter fabric is ready, but only {live_required} of {required} continuously reporting device subscriptions are live."
+            )
+        };
+    }
+    status
 }
 
 #[cfg(test)]
@@ -278,5 +332,55 @@ mod tests {
         };
         assert_eq!(summary.node_id, "FFFFFFFFFFFFFFFF");
         assert_eq!(summary.fabric_id, "FFFFFFFFFFFFFFFE");
+    }
+
+    #[test]
+    fn ready_fabric_is_degraded_until_commissioned_nodes_are_recording() {
+        let node = MatterNodeSummary {
+            node_id: "0000000000000001".into(),
+            fabric_id: "0000000000000001".into(),
+            vendor_id: None,
+            product_id: None,
+            label: None,
+        };
+        let status = status_for_config(
+            &MatterConfig::default(),
+            MatterControllerState::Ready,
+            "fabric ready",
+            vec![node],
+        );
+
+        let degraded = status_with_subscription_health(status.clone(), &HashSet::new());
+        assert!(!degraded.recording_healthy);
+        assert_eq!(degraded.live_subscriptions, 0);
+        assert!(degraded.detail.contains("only 0 of 1"));
+
+        let ready = status_with_subscription_health(
+            status,
+            &HashSet::from(["matter:0000000000000001".into()]),
+        );
+        assert!(ready.recording_healthy);
+        assert!(ready.detail.contains("all 1"));
+    }
+
+    #[test]
+    fn sleepy_nodes_do_not_make_continuous_recording_health_permanently_degraded() {
+        let status = status_for_config(
+            &MatterConfig::default(),
+            MatterControllerState::Ready,
+            "fabric ready",
+            vec![MatterNodeSummary {
+                node_id: "0000000000000004".into(),
+                fabric_id: "0000000000000001".into(),
+                vendor_id: Some(0x117C),
+                product_id: Some(0x8000),
+                label: Some("Sleepy controller".into()),
+            }],
+        );
+
+        let ready = status_with_subscription_health(status, &HashSet::new());
+
+        assert!(ready.recording_healthy);
+        assert_eq!(ready.required_subscriptions, 0);
     }
 }

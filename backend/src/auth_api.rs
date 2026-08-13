@@ -193,7 +193,7 @@ pub(crate) fn role_allows(role: &UserRole, method: &Method, path: &str) -> bool 
             method != Method::DELETE
                 && path != "/api/backups/restore"
                 && path != "/api/integrations/settings"
-                && path != "/api/notifications/delivery"
+                && !(method != Method::GET && path.starts_with("/api/notifications/"))
                 && path != "/api/integrations/zigbee/network"
                 && path != "/api/integrations/zigbee/backup/export"
                 && !(method == Method::POST && path == "/api/integrations/matter/commissioning")
@@ -293,6 +293,11 @@ mod tests {
             &UserRole::Member,
             &Method::PUT,
             "/api/integrations/settings"
+        ));
+        assert!(!role_allows(
+            &UserRole::Member,
+            &Method::PUT,
+            "/api/notifications/policy"
         ));
         assert!(!role_allows(
             &UserRole::Member,

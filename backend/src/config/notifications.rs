@@ -1,3 +1,4 @@
+use crate::domain::NotificationPriority;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::Path};
@@ -5,8 +6,79 @@ use std::{collections::HashSet, path::Path};
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct NotificationConfig {
+    pub policy: Option<NotificationPolicyConfig>,
     pub brrr: BrrrConfig,
     pub providers: Vec<NotificationProviderConfig>,
+}
+
+impl NotificationConfig {
+    pub(crate) fn effective_policy(&self) -> NotificationPolicyConfig {
+        self.policy
+            .clone()
+            .unwrap_or_else(|| NotificationPolicyConfig {
+                title: self.brrr.title.clone(),
+                default_priority: legacy_priority(&self.brrr.interruption_level),
+                quiet_hours_priority: legacy_priority(&self.brrr.quiet_hours_interruption_level),
+                critical_keywords: self.brrr.critical_keywords.clone(),
+                high_priority_keywords: self.brrr.time_sensitive_keywords.clone(),
+                sound: self.brrr.sound.clone(),
+                critical_volume: self.brrr.critical_volume,
+                max_attempts: self.brrr.max_attempts,
+                retry_seconds: self.brrr.retry_seconds,
+                expiration_minutes: self.brrr.expiration_minutes,
+            })
+    }
+}
+
+fn legacy_priority(value: &str) -> NotificationPriority {
+    match value {
+        "passive" => NotificationPriority::Low,
+        "time-sensitive" => NotificationPriority::High,
+        "critical" => NotificationPriority::Critical,
+        _ => NotificationPriority::Normal,
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct NotificationPolicyConfig {
+    pub title: String,
+    pub default_priority: NotificationPriority,
+    pub quiet_hours_priority: NotificationPriority,
+    pub critical_keywords: Vec<String>,
+    pub high_priority_keywords: Vec<String>,
+    pub sound: String,
+    pub critical_volume: f64,
+    pub max_attempts: u8,
+    pub retry_seconds: u64,
+    pub expiration_minutes: i64,
+}
+
+impl Default for NotificationPolicyConfig {
+    fn default() -> Self {
+        Self {
+            title: "Haven".into(),
+            default_priority: NotificationPriority::Normal,
+            quiet_hours_priority: NotificationPriority::Low,
+            critical_keywords: vec![
+                "smoke".into(),
+                "carbon monoxide".into(),
+                "fire".into(),
+                "water leak".into(),
+                "intruder".into(),
+            ],
+            high_priority_keywords: vec![
+                "door has been open".into(),
+                "battery is low".into(),
+                "alarm".into(),
+            ],
+            sound: "default".into(),
+            critical_volume: 1.0,
+            max_attempts: 3,
+            retry_seconds: 2,
+            expiration_minutes: 15,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -113,7 +185,8 @@ pub(super) fn validate(config: &NotificationConfig, path: &Path) -> Result<()> {
     for provider in &config.providers {
         validate_provider(provider, &mut provider_ids, path)?;
     }
-    validate_brrr(&config.brrr, path)
+    validate_brrr(&config.brrr, path)?;
+    validate_policy(&config.effective_policy(), path)
 }
 
 fn validate_provider(
@@ -129,6 +202,7 @@ fn validate_provider(
         });
     anyhow::ensure!(
         safe_id(&provider.id)
+            && !provider.id.eq_ignore_ascii_case("brrr")
             && provider_ids.insert(provider.id.to_ascii_lowercase())
             && provider.base_url.len() <= 2_048
             && provider.token.len() <= 2_048
@@ -150,7 +224,7 @@ fn validate_provider(
     Ok(())
 }
 
-fn route_complete(provider: &NotificationProviderConfig) -> bool {
+pub(crate) fn route_complete(provider: &NotificationProviderConfig) -> bool {
     let has_base = !provider.base_url.trim().is_empty();
     let has_token = !provider.token.trim().is_empty();
     let has_secret = !provider.secret.trim().is_empty();
@@ -192,12 +266,32 @@ fn validate_brrr(config: &BrrrConfig, path: &Path) -> Result<()> {
         |value: &str| matches!(value, "passive" | "active" | "time-sensitive" | "critical");
     anyhow::ensure!(
         valid_interruption(&config.interruption_level)
-            && valid_interruption(&config.quiet_hours_interruption_level)
+            && valid_interruption(&config.quiet_hours_interruption_level),
+        "{}: legacy brrr priority settings are invalid",
+        path.display()
+    );
+    Ok(())
+}
+
+fn validate_policy(config: &NotificationPolicyConfig, path: &Path) -> Result<()> {
+    let keywords_valid = config
+        .critical_keywords
+        .iter()
+        .chain(&config.high_priority_keywords)
+        .all(|keyword| !keyword.trim().is_empty() && keyword.len() <= 120);
+    anyhow::ensure!(
+        !config.title.trim().is_empty()
+            && config.title.len() <= 80
+            && !config.sound.trim().is_empty()
+            && config.sound.len() <= 80
+            && keywords_valid
+            && config.critical_keywords.len() <= 32
+            && config.high_priority_keywords.len() <= 32
             && (0.0..=1.0).contains(&config.critical_volume)
             && (1..=5).contains(&config.max_attempts)
             && (1..=60).contains(&config.retry_seconds)
             && (1..=1_440).contains(&config.expiration_minutes),
-        "{}: brrr routing, retry, volume, or expiration settings are invalid",
+        "{}: notification policy title, priority routing, retry, volume, or expiration settings are invalid",
         path.display()
     );
     Ok(())

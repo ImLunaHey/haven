@@ -1,4 +1,7 @@
-use std::{collections::HashSet, sync::Arc, sync::atomic::Ordering};
+use std::{
+    collections::HashSet,
+    sync::{Arc, atomic::Ordering},
+};
 
 use matter_controller::{
     AttributePath, EventPath, EventReport, MatterController, Node, NodeInfo, Value,
@@ -26,6 +29,7 @@ impl MatterService {
             let _ = sender.send(RuntimeEvent::Observations(batch));
         }
         let paths = self.command_paths.clone();
+        let live_subscriptions = self.live_subscriptions.clone();
         let generation = self.generation.clone();
         let expected_generation = generation.load(Ordering::SeqCst);
         tokio::spawn(async move {
@@ -34,6 +38,7 @@ impl MatterService {
                 info,
                 sender,
                 paths,
+                live_subscriptions,
                 generation,
                 expected_generation,
             )
@@ -75,6 +80,7 @@ async fn monitor_node(
     info: matter_controller::NodeInfo,
     sender: mpsc::UnboundedSender<RuntimeEvent>,
     command_paths: Arc<RwLock<std::collections::HashMap<String, AttributePath>>>,
+    live_subscriptions: Arc<RwLock<HashSet<String>>>,
     generation: Arc<std::sync::atomic::AtomicU64>,
     expected_generation: u64,
 ) {
@@ -90,15 +96,17 @@ async fn monitor_node(
             info: &info,
             sender: &sender,
             command_paths: &command_paths,
+            live_subscriptions: &live_subscriptions,
             generation: &generation,
             expected_generation,
-            announce_failures: attempt == 0,
+            announce_failures: attempt == 0 || attempt % 12 == 0,
             identity: &mut identity,
         })
         .await;
         if generation.load(Ordering::SeqCst) != expected_generation {
             break;
         }
+        set_subscription_live(&live_subscriptions, &address, false).await;
         send_availability(&sender, &address, false);
         let delay = reconnect_delay(attempt);
         if attempt == 0 || had_subscription {
@@ -121,6 +129,7 @@ struct MonitorSession<'a> {
     info: &'a NodeInfo,
     sender: &'a mpsc::UnboundedSender<RuntimeEvent>,
     command_paths: &'a RwLock<std::collections::HashMap<String, AttributePath>>,
+    live_subscriptions: &'a RwLock<HashSet<String>>,
     generation: &'a std::sync::atomic::AtomicU64,
     expected_generation: u64,
     announce_failures: bool,
@@ -134,6 +143,7 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
         info,
         sender,
         command_paths,
+        live_subscriptions,
         generation,
         expected_generation,
         announce_failures,
@@ -153,6 +163,7 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
     {
         Ok(Ok(subscription)) => {
             tracing::info!(node = %address, "Matter attribute subscription opened");
+            set_subscription_live(live_subscriptions, address, true).await;
             send_availability(sender, address, true);
             subscription
         }
@@ -173,6 +184,7 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
             node,
             sender,
             command_paths,
+            live_subscriptions,
             address,
             info,
             identity,
@@ -182,6 +194,19 @@ async fn monitor_session(context: MonitorSession<'_>) -> bool {
     )
     .await;
     true
+}
+
+pub(super) async fn set_subscription_live(
+    live_subscriptions: &RwLock<HashSet<String>>,
+    address: &str,
+    live: bool,
+) {
+    let mut subscriptions = live_subscriptions.write().await;
+    if live {
+        subscriptions.insert(address.to_owned());
+    } else {
+        subscriptions.remove(address);
+    }
 }
 
 fn log_attempt_failure(
