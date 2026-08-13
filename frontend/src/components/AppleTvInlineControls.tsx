@@ -10,7 +10,7 @@ function isPlaying(playback: Capability | undefined) {
   return ["play", "playing", "transitioning"].includes(String(playback?.value).toLowerCase());
 }
 
-export default function AppleTvInlineControls({ device, showRemoteHint }: { device: Device; showRemoteHint: boolean }) {
+export default function AppleTvInlineControls({ device, onOpenRemote }: { device: Device; onOpenRemote: () => void }) {
   const command = useDeviceCommand();
   const power = capability(device, "switch", "power");
   const playback = capability(device, "media_state");
@@ -28,7 +28,7 @@ export default function AppleTvInlineControls({ device, showRemoteHint }: { devi
       {playback?.writable && poweredOn && (
         <button aria-label={`${playing ? "Pause" : "Play"} ${device.name}`} className={`${buttonClass} ${playing ? "border-[var(--accent)] bg-[var(--accent)] text-white hover:bg-[var(--accent)] hover:text-white" : ""}`} disabled={disabled} onClick={() => send(playback, playing ? "pause" : "play")} type="button">{playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}</button>
       )}
-      {showRemoteHint && <span className="ml-1 hidden items-center gap-1 text-[10px] font-semibold text-[var(--text-muted)] min-[1100px]:inline-flex">Remote<ChevronRight className="size-3.5" /></span>}
+      <button aria-label={`Open ${device.name} remote`} className="ml-1 inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]" onClick={onOpenRemote} type="button">Remote<ChevronRight className="size-3.5" /></button>
     </div>
   );
 }

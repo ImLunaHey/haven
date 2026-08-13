@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { Capability, Device, LightMatrix } from "../types";
 import { wrap } from "../test/componentTestHarness";
@@ -121,7 +122,7 @@ it("summarises a BILRESA dual button as an automation controller", () => {
   expect(screen.getByText("2 automation buttons · 92%")).toBeInTheDocument();
 });
 
-it("keeps the Apple TV card compact with only its primary quick controls", () => {
+it("keeps the Apple TV card compact and opens a focused remote", async () => {
   const appleTv: Device = {
     ...device,
     id: "apple-tv",
@@ -135,13 +136,17 @@ it("keeps the Apple TV card compact with only its primary quick controls", () =>
     ],
   };
 
-  wrap(<DeviceRow device={appleTv} onOpen={vi.fn()} />);
+  const onOpen = vi.fn();
+  wrap(<DeviceRow device={appleTv} onOpen={onOpen} />);
 
   expect(screen.getByText("YouTube · Playing")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Lounge Apple TV power off" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Pause Lounge Apple TV" })).toBeInTheDocument();
-  expect(screen.getByText("Remote")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Open Lounge Apple TV remote" }));
+  expect(screen.getByRole("dialog", { name: "Lounge Apple TV remote" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Lounge Apple TV select" })).toBeInTheDocument();
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(onOpen).not.toHaveBeenCalled();
   expect(screen.queryByRole("slider")).not.toBeInTheDocument();
 
 });

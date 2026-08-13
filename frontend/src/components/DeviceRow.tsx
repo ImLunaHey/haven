@@ -1,8 +1,9 @@
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { deviceIcon, formatCapabilityValue } from "../devicePresentation";
 import type { Device } from "../types";
 import { supportsInlineCapabilityControl } from "./capabilityControlSpec";
 import AppleTvInlineControls from "./AppleTvInlineControls";
+import AppleTvRemoteModal from "./AppleTvRemoteModal";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
 
 function appleTvStatus(device: Device) {
@@ -23,6 +24,7 @@ function appleTvStatus(device: Device) {
 }
 
 export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?: () => void }) {
+  const [remoteOpen, setRemoteOpen] = useState(false);
   const isAppleTv = device.metadata.integration === "apple_tv" || device.metadata.protocol === "apple_tv";
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const controls = device.capabilities.filter(
@@ -87,7 +89,7 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
       onOpen?.();
     }
   };
-  return (
+  return <>
     <div className={`flex min-h-12.5 items-center gap-2.5 border-b border-[var(--separator)] px-1 py-2 last:border-b-0 ${onOpen ? "cursor-pointer rounded-md outline-none hover:bg-[var(--surface-muted)] focus-visible:bg-[var(--accent-soft)]" : ""}`} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined} aria-label={onOpen ? `Open ${device.name} details` : undefined} onClick={onOpen} onKeyDown={openWithKeyboard}>
       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--surface-muted)] text-amber-500">
         <Icon className="size-4" />
@@ -98,7 +100,7 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
       </div>
       {isAppleTv && controls.length > 0 ? (
         <div className="ml-auto" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-          <AppleTvInlineControls device={device} showRemoteHint={Boolean(onOpen)} />
+          <AppleTvInlineControls device={device} onOpenRemote={() => setRemoteOpen(true)} />
         </div>
       ) : controls.length > 0 && (
         <div className="device-controls ml-auto flex min-w-0 items-center gap-1.5" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
@@ -112,5 +114,6 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
         </div>
       )}
     </div>
-  );
+    {remoteOpen && <AppleTvRemoteModal device={device} onClose={() => setRemoteOpen(false)} />}
+  </>;
 }
