@@ -69,6 +69,7 @@ pub(crate) async fn claim_discovered_device(
             last_seen: Some(discovery.last_seen),
             energy_role: energy_role
                 .or_else(|| (discovery.protocol == "unifi").then_some(EnergyRole::Load)),
+            control_policy: None,
             helper: None,
         },
     };

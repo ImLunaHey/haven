@@ -9,6 +9,7 @@ struct CapabilityCommandTarget {
     protocol: Option<String>,
     address: Option<String>,
     capability: Capability,
+    control_policy: DeviceControlPolicy,
 }
 
 pub(crate) async fn command(
@@ -28,12 +29,40 @@ pub(crate) async fn command(
         })
 }
 
+pub(crate) async fn protected_command(
+    State(s): State<AppState>,
+    Path((id, cap)): Path<(Uuid, Uuid)>,
+    Json(cmd): Json<Command>,
+) -> Result<axum::response::Response, StatusCode> {
+    dispatch_capability_command_with_policy(&s, id, cap, cmd.value, "protected_api", true)
+        .await
+        .map(|event| match event {
+            Some(event) => Json(event).into_response(),
+            None => (
+                StatusCode::ACCEPTED,
+                Json(serde_json::json!({"status":"sent"})),
+            )
+                .into_response(),
+        })
+}
+
 pub(crate) async fn dispatch_capability_command(
     s: &AppState,
     id: Uuid,
     cap: Uuid,
     value: CapabilityValue,
     source: &str,
+) -> Result<Option<DeviceEvent>, StatusCode> {
+    dispatch_capability_command_with_policy(s, id, cap, value, source, false).await
+}
+
+async fn dispatch_capability_command_with_policy(
+    s: &AppState,
+    id: Uuid,
+    cap: Uuid,
+    value: CapabilityValue,
+    source: &str,
+    protected_override: bool,
 ) -> Result<Option<DeviceEvent>, StatusCode> {
     let integration = {
         let home = s.home.read().await;
@@ -50,10 +79,17 @@ pub(crate) async fn dispatch_capability_command(
                         protocol: device.metadata.protocol.clone(),
                         address: device.metadata.address.clone(),
                         capability: capability.clone(),
+                        control_policy: device.metadata.control_policy(),
                     })
             })
             .ok_or(StatusCode::NOT_FOUND)?
     };
+    if !integration
+        .control_policy
+        .allows_command(protected_override)
+    {
+        return Err(StatusCode::FORBIDDEN);
+    }
     if !integration.capability.accepts(&value) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }

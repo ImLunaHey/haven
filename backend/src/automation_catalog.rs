@@ -286,6 +286,10 @@ fn automation_pack_inputs(
                             match capability.kind {
                                 CapabilityKind::Switch
                                     if capability.writable
+                                        && device
+                                            .metadata
+                                            .control_policy()
+                                            .allows_automatic_control()
                                         && ["light", "lamp", "backlight"].iter().any(|word| {
                                             device.name.to_ascii_lowercase().contains(word)
                                         }) =>
@@ -296,7 +300,13 @@ fn automation_pack_inputs(
                                         value: CapabilityValue::Boolean(true),
                                     })
                                 }
-                                CapabilityKind::Brightness if capability.writable => {
+                                CapabilityKind::Brightness
+                                    if capability.writable
+                                        && device
+                                            .metadata
+                                            .control_policy()
+                                            .allows_automatic_control() =>
+                                {
                                     Some(AutomationAction::SetCapability {
                                         device_id: device.id,
                                         capability_id: capability.id,
@@ -338,9 +348,10 @@ fn automation_pack_inputs(
                 .iter()
                 .flat_map(|room| room.devices.iter())
                 .filter(|device| {
-                    ["light", "lamp", "backlight"]
-                        .iter()
-                        .any(|word| device.name.to_ascii_lowercase().contains(word))
+                    device.metadata.control_policy().allows_automatic_control()
+                        && ["light", "lamp", "backlight"]
+                            .iter()
+                            .any(|word| device.name.to_ascii_lowercase().contains(word))
                 })
                 .filter_map(|device| {
                     device
@@ -509,6 +520,13 @@ fn automation_inputs_for_device(
                 .iter()
                 .find(|capability| capability.kind == CapabilityKind::Humidity)?;
             let (fan, fan_capability) = room.devices.iter().find_map(|candidate| {
+                if !candidate
+                    .metadata
+                    .control_policy()
+                    .allows_automatic_control()
+                {
+                    return None;
+                }
                 candidate
                     .capabilities
                     .iter()
@@ -564,12 +582,16 @@ fn automation_inputs_for_device(
                 .iter()
                 .filter(|candidate| {
                     candidate
-                        .capabilities
-                        .iter()
-                        .any(|capability| capability.kind == CapabilityKind::Brightness)
-                        || ["light", "lamp", "backlight"]
+                        .metadata
+                        .control_policy()
+                        .allows_automatic_control()
+                        && (candidate
+                            .capabilities
                             .iter()
-                            .any(|word| candidate.name.to_ascii_lowercase().contains(word))
+                            .any(|capability| capability.kind == CapabilityKind::Brightness)
+                            || ["light", "lamp", "backlight"]
+                                .iter()
+                                .any(|word| candidate.name.to_ascii_lowercase().contains(word)))
                 })
                 .filter_map(|candidate| {
                     candidate

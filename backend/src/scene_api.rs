@@ -81,6 +81,9 @@ async fn validate_scene_input(s: &AppState, input: &SceneInput) -> Result<(), St
             .flat_map(|room| &room.devices)
             .find(|device| device.id == action.device_id)
             .and_then(|device| {
+                if !device.metadata.control_policy().allows_automatic_control() {
+                    return None;
+                }
                 device
                     .capabilities
                     .iter()

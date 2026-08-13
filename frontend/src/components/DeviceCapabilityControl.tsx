@@ -1,5 +1,6 @@
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import type { Capability, Device } from "../types";
+import { deviceControlPolicy } from "../domain";
 import CapabilityActionControl from "./CapabilityActionControl";
 import CapabilityNumberControl from "./CapabilityNumberControl";
 import CapabilityRangeControl from "./CapabilityRangeControl";
@@ -15,19 +16,29 @@ import MediaPlaybackControl from "./MediaPlaybackControl";
 export default function DeviceCapabilityControl({
   device,
   capability,
+  protectedOverride = false,
 }: {
   device: Device;
   capability: Capability;
+  protectedOverride?: boolean;
 }) {
-  const command = useDeviceCommand();
-  const send = (value: Capability["value"]) =>
+  const command = useDeviceCommand(protectedOverride);
+  const policy = deviceControlPolicy(device);
+  const send = (value: Capability["value"]) => {
+    if (protectedOverride && !window.confirm(`Control protected device “${device.name}”?`)) {
+      return;
+    }
     command.mutate({
       deviceId: device.id,
       capabilityId: capability.id,
       value,
     });
+  };
   const disabled = command.isPending || !device.available;
 
+  if (policy === "monitor_only" || (policy === "protected" && !protectedOverride)) {
+    return null;
+  }
   if (!supportsInlineCapabilityControl(capability)) {
     return null;
   }

@@ -18,6 +18,8 @@ import type {
   Health,
   ClaimDeviceInput,
   Device,
+  DeviceControlPolicy,
+  UpdateDeviceInput,
   Value,
   AuthStatus,
   BackupSummary,
@@ -158,6 +160,16 @@ export const api = {
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
   deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
+  updateDevice: (id: string, input: UpdateDeviceInput) =>
+    request<Device>(`/api/devices/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  updateDeviceControlPolicy: (id: string, controlPolicy: DeviceControlPolicy) =>
+    request<Device>(`/api/devices/${id}/control-policy`, {
+      method: "PUT",
+      body: JSON.stringify({ control_policy: controlPolicy }),
+    }),
   certifications: () => request<DeviceCertification[]>("/api/certifications"),
   deviceCertification: (id: string) => request<DeviceCertification>(`/api/devices/${id}/certification`),
   runDeviceCertification: (id: string) => request<DeviceCertification>(`/api/devices/${id}/certification`, { method: "POST" }),
@@ -499,6 +511,11 @@ export const api = {
     request<HistoryPoint[]>(`/api/history?capability_id=${id}&range=${range}`),
   command: (device: string, capability: string, value: Value) =>
     request(`/api/devices/${device}/capabilities/${capability}`, {
+      method: "POST",
+      body: JSON.stringify({ value }),
+    }),
+  protectedCommand: (device: string, capability: string, value: Value) =>
+    request(`/api/devices/${device}/capabilities/${capability}/protected-command`, {
       method: "POST",
       body: JSON.stringify({ value }),
     }),

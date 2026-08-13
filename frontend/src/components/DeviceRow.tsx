@@ -5,6 +5,7 @@ import { supportsInlineCapabilityControl } from "./capabilityControlSpec";
 import AppleTvInlineControls from "./AppleTvInlineControls";
 import AppleTvRemoteModal from "./AppleTvRemoteModal";
 import DeviceCapabilityControl from "./DeviceCapabilityControl";
+import { deviceAllowsRegularControl } from "../domain";
 
 function appleTvStatus(device: Device) {
   const power = device.capabilities.find((capability) => capability.kind === "switch" && capability.name.toLowerCase() === "power");
@@ -28,7 +29,8 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
   const isAppleTv = device.metadata.integration === "apple_tv" || device.metadata.protocol === "apple_tv";
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const controls = device.capabilities.filter(
-    (capability) => capability.writable
+    (capability) => deviceAllowsRegularControl(device)
+      && capability.writable
       && !isCleaner
       && supportsInlineCapabilityControl(capability),
   );

@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 mod button_configuration;
 mod capability_validation;
+mod device_control;
 mod energy;
 mod energy_management;
 mod lighting;
@@ -15,6 +16,7 @@ mod recording;
 pub use button_configuration::ButtonConfiguration;
 pub(crate) use button_configuration::valid_button_configuration;
 pub(crate) use capability_validation::valid_datetime_helper;
+pub use device_control::{DeviceControlPolicy, UpdateDeviceControlPolicyInput};
 pub use energy::{
     EnergyBreakdown, EnergyForecast, EnergyForecastConfidence, EnergyForecastPoint,
     EnergyMeterCandidate, EnergyMeterDetail, EnergyMeterHistoryPoint, EnergyMeterLink,
@@ -375,7 +377,16 @@ pub struct DeviceMetadata {
     pub energy_role: Option<EnergyRole>,
     #[serde(default)]
     #[ts(optional = nullable)]
+    pub control_policy: Option<DeviceControlPolicy>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
     pub helper: Option<HelperDefinition>,
+}
+
+impl DeviceMetadata {
+    pub fn control_policy(&self) -> DeviceControlPolicy {
+        self.control_policy.unwrap_or_default()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]

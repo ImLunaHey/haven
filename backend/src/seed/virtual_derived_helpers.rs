@@ -254,6 +254,7 @@ fn derived_helper_device(
         metadata: DeviceMetadata {
             protocol: Some(spec.protocol.into()),
             integration: Some("helper".into()),
+            control_policy: None,
             helper: Some(HelperDefinition {
                 kind: spec.helper_kind,
                 source_capability_ids: helper.source_capability_ids.unwrap_or_default(),

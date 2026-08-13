@@ -4,6 +4,7 @@ import type { AppData } from "../appTypes";
 import type { Scene, SceneAction, SceneInput, Value } from "../types";
 import { useCreateScene } from "../queries/useCreateScene";
 import { useUpdateScene } from "../queries/useUpdateScene";
+import { deviceAllowsAutomaticControl } from "../domain";
 
 type ActionDraft = {
   capabilityId: string;
@@ -25,9 +26,9 @@ export default function SceneEditor({
     () =>
       data.home.rooms.flatMap((room) =>
         room.devices.flatMap((device) =>
-          device.capabilities
+          deviceAllowsAutomaticControl(device) ? device.capabilities
             .filter((capability) => capability.writable)
-            .map((capability) => ({ room, device, capability })),
+            .map((capability) => ({ room, device, capability })) : [],
         ),
       ),
     [data.home.rooms],

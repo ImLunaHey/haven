@@ -8,7 +8,8 @@ use crate::{
     },
     device_command::command,
     device_mutation_api::{
-        create_virtual_device, delete_virtual_device, update_device, virtual_device_templates,
+        create_virtual_device, delete_virtual_device, update_device, update_device_control_policy,
+        virtual_device_templates,
     },
     integration_discovery_api::{claim_discovered_device, discovered_devices},
     structure_api::{areas, create_area, delete_area, room, rooms, update_area, update_room},
@@ -26,6 +27,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/rooms/{id}", get(room).put(update_room))
         .route("/api/devices", get(devices))
         .route("/api/devices/{id}", get(device).put(update_device))
+        .route(
+            "/api/devices/{id}/control-policy",
+            put(update_device_control_policy),
+        )
         .route("/api/devices/{id}/details", get(device_detail))
         .route(
             "/api/devices/{id}/certification",
@@ -47,6 +52,10 @@ pub(crate) fn routes() -> Router<AppState> {
             post(install_device_automation_suggestion),
         )
         .route("/api/devices/{id}/capabilities/{capability}", post(command))
+        .route(
+            "/api/devices/{id}/capabilities/{capability}/protected-command",
+            post(crate::device_command::protected_command),
+        )
         .route(
             "/api/virtual-devices/templates",
             get(virtual_device_templates),

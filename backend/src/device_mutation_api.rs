@@ -43,6 +43,46 @@ pub(crate) async fn update_device(
     Ok(Json(device))
 }
 
+pub(crate) async fn update_device_control_policy(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<UpdateDeviceControlPolicyInput>,
+) -> Result<Json<Device>, StatusCode> {
+    let device = {
+        let mut home = s.home.write().await;
+        let device = home
+            .rooms
+            .iter_mut()
+            .flat_map(|room| &mut room.devices)
+            .find(|device| device.id == id)
+            .ok_or(StatusCode::NOT_FOUND)?;
+        device.metadata.control_policy = Some(input.control_policy);
+        device.clone()
+    };
+    persist_platform_now(&s).await;
+    let _ = s.tx.send(RealtimeEvent::HomeStructureChanged);
+    record_activity(
+        &s,
+        "device",
+        format!("{} control policy changed", device.name),
+        "An owner changed how Haven may control this device.".into(),
+        match input.control_policy {
+            DeviceControlPolicy::Controllable => {
+                "Manual controls, scenes, and automations are allowed.".into()
+            }
+            DeviceControlPolicy::MonitorOnly => {
+                "Haven will retain telemetry and reject every outgoing command.".into()
+            }
+            DeviceControlPolicy::Protected => {
+                "Scenes and automations are blocked; explicit owner control remains available."
+                    .into()
+            }
+        },
+    )
+    .await;
+    Ok(Json(device))
+}
+
 pub(crate) async fn virtual_device_templates() -> Json<Vec<VirtualDeviceTemplateInfo>> {
     Json(seed::virtual_device_templates())
 }

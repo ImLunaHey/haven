@@ -1,4 +1,9 @@
-import type { Capability, Device, Home, Room } from "./types";
+import type { Capability, Device, DeviceControlPolicy, Home, Room } from "./types";
+export const deviceControlPolicy = (device: Device): DeviceControlPolicy =>
+  device.metadata.control_policy ?? "controllable";
+export const deviceAllowsAutomaticControl = (device: Device) =>
+  deviceControlPolicy(device) === "controllable";
+export const deviceAllowsRegularControl = deviceAllowsAutomaticControl;
 export const capability = (device: Device, kind: string) =>
   device.capabilities.find((c) => c.kind === kind);
 export const roomCapabilityReading = (room: Room, kind: string) => {

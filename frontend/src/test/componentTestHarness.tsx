@@ -17,6 +17,8 @@ vi.mock("../api", () => ({
     health: vi.fn(),
     home: vi.fn(),
     deviceDetail: vi.fn(),
+    updateDevice: vi.fn(),
+    updateDeviceControlPolicy: vi.fn(),
     certifications: vi.fn(),
     deviceCertification: vi.fn(),
     runDeviceCertification: vi.fn(),
@@ -99,6 +101,7 @@ vi.mock("../api", () => ({
     claimDiscoveredDevice: vi.fn(),
     history: vi.fn(),
     command: vi.fn(),
+    protectedCommand: vi.fn(),
     activateScene: vi.fn(),
     createScene: vi.fn(),
     updateScene: vi.fn(),
@@ -588,6 +591,8 @@ beforeEach(() => {
     automation_ids: ["automation"],
     scene_ids: ["scene"],
   });
+  vi.mocked(api.updateDevice).mockResolvedValue(light);
+  vi.mocked(api.updateDeviceControlPolicy).mockResolvedValue(light);
   vi.mocked(api.certifications).mockResolvedValue([]);
   vi.mocked(api.deviceCertification).mockRejectedValue(new Error("Not checked"));
   vi.mocked(api.runDeviceCertification).mockRejectedValue(new Error("Not checked"));
@@ -936,6 +941,7 @@ beforeEach(() => {
   });
   vi.mocked(api.runs).mockResolvedValue([]);
   vi.mocked(api.command).mockResolvedValue({});
+  vi.mocked(api.protectedCommand).mockResolvedValue({});
   vi.mocked(api.createAutomation).mockResolvedValue(data.automations[0]);
   vi.mocked(api.updateAutomation).mockResolvedValue(data.automations[0]);
   vi.mocked(api.createScene).mockResolvedValue(data.scenes[0]);

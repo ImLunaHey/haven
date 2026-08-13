@@ -9,6 +9,8 @@ export type { LightingEffect } from "../../shared/generated/LightingEffect";
 export type { LightingEffectDirection } from "../../shared/generated/LightingEffectDirection";
 export type { LightingEffectMode } from "../../shared/generated/LightingEffectMode";
 export type { Device } from "../../shared/generated/Device";
+export type { DeviceControlPolicy } from "../../shared/generated/DeviceControlPolicy";
+export type { UpdateDeviceControlPolicyInput } from "../../shared/generated/UpdateDeviceControlPolicyInput";
 export type { DeviceDetail } from "../../shared/generated/DeviceDetail";
 export type { DeviceDiagnostic } from "../../shared/generated/DeviceDiagnostic";
 export type { DeviceDiagnosticSeverity } from "../../shared/generated/DeviceDiagnosticSeverity";
@@ -288,6 +290,7 @@ export type ClaimDeviceInput = {
   room_id: string;
   name?: string;
 };
+export type UpdateDeviceInput = { name: string; room_id: string };
 export type AreaInput = { name: string };
 export type RoomInput = { name: string; area_id: string | null };
 export type CalendarEventInput = {

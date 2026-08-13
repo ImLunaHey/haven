@@ -86,6 +86,7 @@ fn controller_helper_device(
         metadata: DeviceMetadata {
             protocol: Some(identity.0.into()),
             integration: Some("helper".into()),
+            control_policy: None,
             helper: Some(HelperDefinition {
                 kind: identity.1,
                 source_capability_ids: vec![measurement_id, target_id],
@@ -140,6 +141,7 @@ fn timer_helper_device(room_id: Uuid, name: &str, helper: HelperOptions) -> Devi
         metadata: DeviceMetadata {
             protocol: Some("timer".into()),
             integration: Some("helper".into()),
+            control_policy: None,
             helper: Some(HelperDefinition {
                 kind: HelperKind::Timer,
                 source_capability_ids: vec![state_id],

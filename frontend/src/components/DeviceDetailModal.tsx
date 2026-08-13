@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Battery, CheckCircle2, Clock, Cpu, History, MapPin, Radio, Workflow, X } from "lucide-react";
+import { Activity, AlertTriangle, Battery, CheckCircle2, Clock, Cpu, History, LockKeyhole, MapPin, Radio, Workflow, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Automation, Device, Room, Scene } from "../types";
 import {
@@ -29,6 +29,8 @@ import ButtonConfigurationPanel from "./ButtonConfigurationPanel";
 import RotaryControllerPanel from "./RotaryControllerPanel";
 import DualButtonControllerPanel from "./DualButtonControllerPanel";
 import { isLightingPanelCapability, supportsLightingDevicePanel } from "./lightingDevicePanelCapabilities";
+import { deviceControlPolicy } from "../domain";
+import DeviceSettingsPanel from "./DeviceSettingsPanel";
 
 export default function DeviceDetailModal({
   device,
@@ -57,7 +59,11 @@ export default function DeviceDetailModal({
   const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones", "light_matrix", "lighting_effect", "switch_channel", "button_configuration"]);
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));
   const hasLightingPanel = supportsLightingDevicePanel(device);
-  const writable = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind) && (!hasLightingPanel || !isLightingPanelCapability(capability)));
+  const controlPolicy = deviceControlPolicy(device);
+  const allowsNormalControl = controlPolicy === "controllable";
+  const directControls = device.capabilities.filter((capability) => capability.writable && !cleanerKinds.has(capability.kind) && (!hasLightingPanel || !isLightingPanelCapability(capability)));
+  const writable = allowsNormalControl ? directControls : [];
+  const protectedWritable = controlPolicy === "protected" ? directControls : [];
   const battery = device.capabilities.find((capability) => capability.kind === "battery");
   const DeviceIcon = deviceIcon(device);
 
@@ -110,17 +116,26 @@ export default function DeviceDetailModal({
             })}
           </div>
 
+          <DeviceSettingsPanel device={device} />
+
+          {controlPolicy !== "controllable" && (
+            <div className="mt-5 flex gap-3 rounded-lg border border-amber-500/35 bg-amber-500/8 p-4">
+              <LockKeyhole className="mt-0.5 size-4 shrink-0 text-amber-500" />
+              <div><strong className="block text-xs">{controlPolicy === "monitor_only" ? "Monitoring only" : "Protected control"}</strong><p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">{controlPolicy === "monitor_only" ? "Haven records this device’s telemetry but rejects manual, scene, automation, and API commands." : "Scenes and automations cannot operate this device. An owner must confirm every manual command."}</p></div>
+            </div>
+          )}
+
           {device.capabilities.some((capability) => capability.name.toLowerCase() === "printer state") && <PrinterStatusPanel device={device} />}
           {device.capabilities.some((capability) => capability.name.toLowerCase() === "under-voltage detected") && <HostPowerPanel device={device} />}
-          {device.capabilities.some((capability) => capability.kind === "remote_command" && capability.name.toLowerCase() === "remote") && <MediaRemotePanel device={device} />}
-          {hasLightingPanel && <LightingDevicePanel device={device} />}
+          {allowsNormalControl && device.capabilities.some((capability) => capability.kind === "remote_command" && capability.name.toLowerCase() === "remote") && <MediaRemotePanel device={device} />}
+          {allowsNormalControl && hasLightingPanel && <LightingDevicePanel device={device} />}
           {device.metadata.protocol === "nut" && <UpsStatusPanel device={device} />}
-          {device.capabilities.some((capability) => capability.kind === "sanitising_cycle") && <SanitisingCyclePanel device={device} />}
-          {device.capabilities.some((capability) => capability.kind === "light_zones") && <LightZonePanel device={device} />}
-          <SwitchChannelPanel device={device} />
-          <LightMatrixPanel device={device} />
-          <LightingEffectPanel device={device} />
-          <ButtonConfigurationPanel device={device} />
+          {allowsNormalControl && device.capabilities.some((capability) => capability.kind === "sanitising_cycle") && <SanitisingCyclePanel device={device} />}
+          {allowsNormalControl && device.capabilities.some((capability) => capability.kind === "light_zones") && <LightZonePanel device={device} />}
+          {allowsNormalControl && <SwitchChannelPanel device={device} />}
+          {allowsNormalControl && <LightMatrixPanel device={device} />}
+          {allowsNormalControl && <LightingEffectPanel device={device} />}
+          {allowsNormalControl && <ButtonConfigurationPanel device={device} />}
           <RotaryControllerPanel device={device} />
           <DualButtonControllerPanel device={device} />
 
@@ -162,7 +177,7 @@ export default function DeviceDetailModal({
             </div>
           </section>
 
-          {isCleaner && <CleanerControls device={device} automationCount={linkedAutomations.filter((automation) => automation.enabled).length} />}
+          {allowsNormalControl && isCleaner && <CleanerControls device={device} automationCount={linkedAutomations.filter((automation) => automation.enabled).length} />}
 
           <section className="mt-5 rounded-lg border border-[var(--separator)]">
             <div className="flex items-center justify-between border-b border-[var(--separator)] px-4 py-3">
@@ -227,6 +242,20 @@ export default function DeviceDetailModal({
             </section>
           )}
 
+          {protectedWritable.length > 0 && (
+            <section className="mt-5">
+              <div className="mb-2"><h3 className="m-0 text-xs font-semibold">Protected manual control</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Each command requires explicit confirmation and is never available to scenes or automations.</p></div>
+              <div className="grid grid-cols-2 gap-2 max-sm:grid-cols-1">
+                {protectedWritable.map((capability) => (
+                  <div key={capability.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-amber-500/35 bg-amber-500/5 p-3">
+                    <div className="min-w-0 flex-1"><b className="block truncate text-xs capitalize">{capability.name.replaceAll("_", " ")}</b><small className="text-[9px] text-[var(--text-muted)]">{formatCapabilityValue(capability)}</small></div>
+                    <DeviceCapabilityControl device={device} capability={capability} protectedOverride />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {device.metadata.protocol === "zigbee" && <DeviceFirmwareUpdate device={device} />}
 
           <details className="mt-5 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
@@ -236,6 +265,7 @@ export default function DeviceDetailModal({
               <div><dt className="text-[var(--text-muted)]">Model</dt><dd className="mt-1 font-medium">{device.metadata.model ?? "Unknown"}</dd></div>
               <div><dt className="text-[var(--text-muted)]">Integration</dt><dd className="mt-1 font-medium">{device.metadata.integration ?? "Native"}</dd></div>
               <div><dt className="text-[var(--text-muted)]">Protocol</dt><dd className="mt-1 font-medium">{device.metadata.protocol ?? "Local"}</dd></div>
+              <div><dt className="text-[var(--text-muted)]">Control policy</dt><dd className="mt-1 font-medium capitalize">{controlPolicy.replaceAll("_", " ")}</dd></div>
               <div><dt className="text-[var(--text-muted)]">Address</dt><dd className="mt-1 break-all font-mono text-[10px]">{device.metadata.address ?? "Not exposed"}</dd></div>
               <div><dt className="text-[var(--text-muted)]">Device ID</dt><dd className="mt-1 break-all font-mono text-[10px]">{device.id}</dd></div>
             </dl>

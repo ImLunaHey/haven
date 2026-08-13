@@ -6,6 +6,7 @@ import DeviceDetailModal from "../components/DeviceDetailModal";
 import DeviceRow from "../components/DeviceRow";
 import Page from "../components/Page";
 import SectionTitle from "../components/SectionTitle";
+import { deviceAllowsRegularControl } from "../domain";
 
 type DeviceFilter = "all" | "controls" | "sensors" | "energy" | "unavailable";
 
@@ -24,7 +25,7 @@ export default function Devices({ data }: { data: AppData }) {
   const devices = rooms.flatMap((room) => room.devices.map((device) => ({ device, room })));
   const query = search.trim().toLowerCase();
   const visible = devices.filter(({ device, room }) => {
-    const writable = device.capabilities.some((capability) => capability.writable);
+    const writable = deviceAllowsRegularControl(device) && device.capabilities.some((capability) => capability.writable);
     const sensor = device.capabilities.some((capability) => !capability.writable && !passiveKinds.has(capability.kind));
     const energy = device.capabilities.some((capability) => energyKinds.has(capability.kind));
     const matchesFilter = filter === "all"
@@ -40,7 +41,7 @@ export default function Devices({ data }: { data: AppData }) {
   const visibleRooms = rooms.map((room) => ({ ...room, devices: visible.filter((item) => item.room.id === room.id).map((item) => item.device) })).filter((room) => room.devices.length);
   const selected = devices.find(({ device }) => device.id === selectedDeviceId) ?? null;
   const online = devices.filter(({ device }) => device.available).length;
-  const controllable = devices.filter(({ device }) => device.capabilities.some((capability) => capability.writable)).length;
+  const controllable = devices.filter(({ device }) => deviceAllowsRegularControl(device) && device.capabilities.some((capability) => capability.writable)).length;
   const metered = devices.filter(({ device }) => device.capabilities.some((capability) => energyKinds.has(capability.kind))).length;
 
   return <Page title="Devices" sub="Everything Haven can observe or control">

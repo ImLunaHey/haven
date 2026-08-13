@@ -108,6 +108,14 @@ pub(crate) async fn validate_automation(
         .flat_map(|d| &d.capabilities)
         .map(|capability| (capability.id, capability.clone()))
         .collect::<HashMap<_, _>>();
+    let automatically_controllable_capability_ids = home
+        .rooms
+        .iter()
+        .flat_map(|room| &room.devices)
+        .filter(|device| device.metadata.control_policy().allows_automatic_control())
+        .flat_map(|device| &device.capabilities)
+        .map(|capability| capability.id)
+        .collect::<HashSet<_>>();
     let capability_ids = capabilities.keys().copied().collect::<HashSet<_>>();
     let room_ids = home
         .rooms
@@ -118,7 +126,10 @@ pub(crate) async fn validate_automation(
         .rooms
         .iter()
         .flat_map(|room| &room.devices)
-        .filter(|device| crate::tts_service::is_speech_renderer(device))
+        .filter(|device| {
+            device.metadata.control_policy().allows_automatic_control()
+                && crate::tts_service::is_speech_renderer(device)
+        })
         .map(|device| device.id)
         .collect::<HashSet<_>>();
     let trigger_valid = match &input.trigger {
@@ -191,6 +202,7 @@ pub(crate) async fn validate_automation(
             &room_ids,
             &scene_ids,
             &speech_device_ids,
+            &automatically_controllable_capability_ids,
             0,
         )
     });
@@ -245,6 +257,7 @@ fn automation_action_is_valid(
     room_ids: &HashSet<Uuid>,
     scene_ids: &HashSet<Uuid>,
     speech_device_ids: &HashSet<Uuid>,
+    automatically_controllable_capability_ids: &HashSet<Uuid>,
     depth: usize,
 ) -> bool {
     if depth > 4 {
@@ -255,9 +268,12 @@ fn automation_action_is_valid(
             capability_id,
             value,
             ..
-        } => capabilities
-            .get(capability_id)
-            .is_some_and(|capability| capability.writable && capability.accepts(value)),
+        } => capability_allows_automation(
+            capability_id,
+            value,
+            capabilities,
+            automatically_controllable_capability_ids,
+        ),
         AutomationAction::ActivateScene { scene_id } => scene_ids.contains(scene_id),
         AutomationAction::ActivateSceneWithRestore {
             scene_id,
@@ -299,20 +315,57 @@ fn automation_action_is_valid(
             condition,
             then_actions,
             else_actions,
-        } => {
-            automation_condition_is_valid(condition, capabilities, room_ids)
-                && !then_actions.is_empty()
-                && then_actions.len() + else_actions.len() <= 128
-                && then_actions.iter().chain(else_actions).all(|nested| {
-                    automation_action_is_valid(
-                        nested,
-                        capabilities,
-                        room_ids,
-                        scene_ids,
-                        speech_device_ids,
-                        depth + 1,
-                    )
-                })
-        }
+        } => automation_choice_is_valid(
+            condition,
+            then_actions,
+            else_actions,
+            capabilities,
+            room_ids,
+            scene_ids,
+            speech_device_ids,
+            automatically_controllable_capability_ids,
+            depth,
+        ),
     }
+}
+
+fn capability_allows_automation(
+    capability_id: &Uuid,
+    value: &CapabilityValue,
+    capabilities: &HashMap<Uuid, Capability>,
+    automatically_controllable_capability_ids: &HashSet<Uuid>,
+) -> bool {
+    capabilities.get(capability_id).is_some_and(|capability| {
+        automatically_controllable_capability_ids.contains(capability_id)
+            && capability.writable
+            && capability.accepts(value)
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn automation_choice_is_valid(
+    condition: &AutomationCondition,
+    then_actions: &[AutomationAction],
+    else_actions: &[AutomationAction],
+    capabilities: &HashMap<Uuid, Capability>,
+    room_ids: &HashSet<Uuid>,
+    scene_ids: &HashSet<Uuid>,
+    speech_device_ids: &HashSet<Uuid>,
+    automatically_controllable_capability_ids: &HashSet<Uuid>,
+    depth: usize,
+) -> bool {
+    automation_condition_is_valid(condition, capabilities, room_ids)
+        && !then_actions.is_empty()
+        && then_actions.len() + else_actions.len() <= 128
+        && then_actions.iter().chain(else_actions).all(|nested| {
+            automation_action_is_valid(
+                nested,
+                capabilities,
+                room_ids,
+                scene_ids,
+                speech_device_ids,
+                automatically_controllable_capability_ids,
+                depth + 1,
+            )
+        })
 }

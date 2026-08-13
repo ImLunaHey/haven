@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Value } from "../types";
 
-export function useDeviceCommand() {
+export function useDeviceCommand(protectedOverride = false) {
   return useMutation({
     mutationFn: ({
       deviceId,
@@ -12,6 +12,8 @@ export function useDeviceCommand() {
       deviceId: string;
       capabilityId: string;
       value: Value;
-    }) => api.command(deviceId, capabilityId, value),
+    }) => protectedOverride
+      ? api.protectedCommand(deviceId, capabilityId, value)
+      : api.command(deviceId, capabilityId, value),
   });
 }

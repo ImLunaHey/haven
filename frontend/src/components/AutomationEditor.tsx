@@ -29,6 +29,7 @@ import {
   type AutomationActionDraft,
   type HouseholdMode,
 } from "./automationEditorModel";
+import { deviceAllowsAutomaticControl } from "../domain";
 
 export default function AutomationEditor({
   data,
@@ -62,10 +63,13 @@ export default function AutomationEditor({
   const eventSensors = sensors.filter(({ capability }) =>
     capability.kind === "button_event" || capability.kind === "dimmer_event",
   );
-  const controls = sensors.filter(({ capability }) => capability.writable);
+  const controls = sensors.filter(({ device, capability }) =>
+    deviceAllowsAutomaticControl(device) && capability.writable,
+  );
   const speechDevices = data.home.rooms.flatMap((room) => room.devices
     .filter((device) =>
       device.available
+      && deviceAllowsAutomaticControl(device)
       && device.capabilities.some((capability) => capability.writable && capability.kind === "media_source")
       && device.capabilities.some((capability) => capability.writable && capability.kind === "media_state"),
     )
