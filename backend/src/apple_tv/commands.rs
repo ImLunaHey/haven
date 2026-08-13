@@ -8,37 +8,19 @@ impl AppleTvService {
         kind: &CapabilityKind,
         value: &CapabilityValue,
     ) -> Result<(), AppleTvError> {
-        let (command, value) = match kind {
-            CapabilityKind::Switch => (
+        let command = match kind {
+            CapabilityKind::Switch => {
                 if boolean(value)? {
-                    "power_on"
+                    haven_apple_tv::Command::PowerOn
                 } else {
-                    "power_off"
-                },
-                serde_json::Value::Null,
-            ),
-            CapabilityKind::MediaState => (media_command(text(value)?)?, serde_json::Value::Null),
-            CapabilityKind::RemoteCommand => {
-                let command = remote_command(text(value)?)?;
-                (command, serde_json::Value::Null)
+                    haven_apple_tv::Command::PowerOff
+                }
             }
-            CapabilityKind::MediaVolume => ("set_volume", serde_json::json!(number(value)?)),
-            CapabilityKind::MediaPosition => ("set_position", serde_json::json!(number(value)?)),
+            CapabilityKind::MediaState => media_command(text(value)?)?,
+            CapabilityKind::RemoteCommand => remote_command(text(value)?)?,
+            CapabilityKind::MediaVolume => haven_apple_tv::Command::SetVolume(number(value)?),
             CapabilityKind::MediaSource => {
-                let requested = text(value)?;
-                let app = self
-                    .snapshots
-                    .read()
-                    .await
-                    .get(identifier)
-                    .and_then(|state| {
-                        state.apps.iter().find(|app| {
-                            app.name.eq_ignore_ascii_case(requested) || app.identifier == requested
-                        })
-                    })
-                    .map(|app| app.identifier.clone())
-                    .ok_or_else(|| AppleTvError::Request("unknown Apple TV application".into()))?;
-                ("launch_app", serde_json::json!(app))
+                haven_apple_tv::Command::LaunchApp(text(value)?.to_owned())
             }
             _ => {
                 return Err(AppleTvError::Request(
@@ -46,53 +28,40 @@ impl AppleTvService {
                 ));
             }
         };
-        let _: serde_json::Value = self
-            .request(serde_json::json!({
-                "action": "command",
-                "identifier": identifier,
-                "command": command,
-                "value": value,
-            }))
-            .await?;
-        Ok(())
+        self.send_command(identifier.to_owned(), command).await
     }
 }
 
-fn media_command(value: &str) -> Result<&'static str, AppleTvError> {
+fn media_command(value: &str) -> Result<haven_apple_tv::Command, AppleTvError> {
     match value.to_ascii_lowercase().as_str() {
-        "play" | "playing" => Ok("play"),
-        "pause" | "paused" => Ok("pause"),
-        "stop" | "stopped" => Ok("stop"),
-        "next" => Ok("next"),
-        "previous" => Ok("previous"),
+        "play" | "playing" => Ok(haven_apple_tv::Command::Play),
+        "pause" | "paused" | "stop" | "stopped" => Ok(haven_apple_tv::Command::Pause),
+        "next" => Ok(haven_apple_tv::Command::Next),
+        "previous" => Ok(haven_apple_tv::Command::Previous),
         _ => Err(AppleTvError::Request("unsupported media command".into())),
     }
 }
 
-fn remote_command(value: &str) -> Result<&str, AppleTvError> {
-    const ALLOWED: &[&str] = &[
-        "home",
-        "home_hold",
-        "menu",
-        "top_menu",
-        "up",
-        "down",
-        "left",
-        "right",
-        "select",
-        "play_pause",
-        "skip_forward",
-        "skip_backward",
-        "volume_up",
-        "volume_down",
-        "power_on",
-        "power_off",
-    ];
-    ALLOWED
-        .iter()
-        .copied()
-        .find(|command| command.eq_ignore_ascii_case(value))
-        .ok_or_else(|| AppleTvError::Request("unsupported remote command".into()))
+fn remote_command(value: &str) -> Result<haven_apple_tv::Command, AppleTvError> {
+    match value.to_ascii_lowercase().as_str() {
+        "home" => Ok(haven_apple_tv::Command::Home),
+        "home_hold" => Ok(haven_apple_tv::Command::HomeHold),
+        "menu" => Ok(haven_apple_tv::Command::Menu),
+        "top_menu" => Ok(haven_apple_tv::Command::TopMenu),
+        "up" => Ok(haven_apple_tv::Command::Up),
+        "down" => Ok(haven_apple_tv::Command::Down),
+        "left" => Ok(haven_apple_tv::Command::Left),
+        "right" => Ok(haven_apple_tv::Command::Right),
+        "select" => Ok(haven_apple_tv::Command::Select),
+        "play_pause" => Ok(haven_apple_tv::Command::PlayPause),
+        "skip_forward" => Ok(haven_apple_tv::Command::SkipForward),
+        "skip_backward" => Ok(haven_apple_tv::Command::SkipBackward),
+        "volume_up" => Ok(haven_apple_tv::Command::VolumeUp),
+        "volume_down" => Ok(haven_apple_tv::Command::VolumeDown),
+        "power_on" => Ok(haven_apple_tv::Command::PowerOn),
+        "power_off" => Ok(haven_apple_tv::Command::PowerOff),
+        _ => Err(AppleTvError::Request("unsupported remote command".into())),
+    }
 }
 
 fn text(value: &CapabilityValue) -> Result<&str, AppleTvError> {
@@ -128,8 +97,14 @@ mod tests {
 
     #[test]
     fn validates_media_and_remote_commands() {
-        assert_eq!(media_command("playing").expect("play"), "play");
-        assert_eq!(remote_command("home_hold").expect("home"), "home_hold");
+        assert_eq!(
+            media_command("playing").expect("play"),
+            haven_apple_tv::Command::Play
+        );
+        assert_eq!(
+            remote_command("home_hold").expect("home"),
+            haven_apple_tv::Command::HomeHold
+        );
         assert!(remote_command("factory_reset").is_err());
     }
 }

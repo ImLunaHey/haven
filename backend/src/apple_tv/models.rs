@@ -126,34 +126,49 @@ pub struct AppleTvForgetInput {
     pub identifier: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub(super) enum HelperMessage {
-    Ready,
-    Discovery {
-        devices: Vec<AppleTvDevice>,
-    },
-    State {
-        device: Box<AppleTvState>,
-    },
-    Availability {
-        identifier: String,
-        available: bool,
-        error: Option<String>,
-    },
-    DeviceError {
-        identifier: String,
-        error: String,
-    },
-    ScanError {
-        error: String,
-    },
-    Response {
-        request_id: Option<String>,
-        ok: bool,
-        result: Option<serde_json::Value>,
-        error: Option<String>,
-    },
+impl From<&haven_apple_tv::Device> for AppleTvDevice {
+    fn from(device: &haven_apple_tv::Device) -> Self {
+        let services = device
+            .services
+            .iter()
+            .map(|service| AppleTvServiceInfo {
+                protocol: service.protocol.as_str().into(),
+                identifier: service.identifier.clone(),
+                port: service.port,
+                pairing: match service.pairing {
+                    haven_apple_tv::PairingRequirement::Mandatory => "mandatory",
+                    haven_apple_tv::PairingRequirement::NotNeeded => "not_needed",
+                    haven_apple_tv::PairingRequirement::Disabled => "disabled",
+                    haven_apple_tv::PairingRequirement::Unsupported => "unsupported",
+                }
+                .into(),
+                paired: service.paired,
+            })
+            .collect::<Vec<_>>();
+        let required_pairing_protocols: Vec<String> = services
+            .iter()
+            .filter(|service| {
+                service.protocol == "companion" && service.pairing == "mandatory" && !service.paired
+            })
+            .map(|service| service.protocol.clone())
+            .collect();
+        Self {
+            identifier: device.identifier.clone(),
+            identifiers: device.identifiers.clone(),
+            name: device.name.clone(),
+            address: device.address.to_string(),
+            model: device.model.clone(),
+            model_id: device.model_id.clone(),
+            operating_system: device.operating_system.clone(),
+            version: device.version.clone(),
+            build: None,
+            mac: device.mac.clone(),
+            deep_sleep: false,
+            services,
+            paired: required_pairing_protocols.is_empty(),
+            required_pairing_protocols,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -161,15 +176,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn decodes_a_push_state_without_protocol_leaking_into_capabilities() {
-        let message: HelperMessage = serde_json::from_str(
-            r#"{"type":"state","device":{"identifier":"tv","identifiers":["tv"],"name":"Lounge","address":"10.0.0.37","model":"Apple TV 4K","model_id":"AppleTV14,1","operating_system":"tvos","version":"26.6","build":null,"mac":null,"deep_sleep":false,"services":[],"required_pairing_protocols":[],"paired":true,"available":true,"power":"on","playback":"playing","media_type":"video","title":"Arrival","artist":null,"album":null,"series_name":null,"position_seconds":20,"duration_seconds":120,"app_name":"Jellyfin","app_identifier":"org.jellyfin","volume":25,"apps":[],"features":["play","pause"]}}"#,
-        )
-        .expect("state");
-        let HelperMessage::State { device } = message else {
-            panic!("expected state");
+    fn pairing_status_is_derived_from_native_services() {
+        let device = haven_apple_tv::Device {
+            identifier: "tv".into(),
+            identifiers: vec!["tv".into()],
+            name: "Lounge".into(),
+            address: "10.0.0.37".parse().expect("address"),
+            model: "Apple TV".into(),
+            model_id: None,
+            operating_system: "tvos".into(),
+            version: None,
+            mac: None,
+            services: vec![haven_apple_tv::Service {
+                protocol: haven_apple_tv::Protocol::Companion,
+                identifier: Some("tv".into()),
+                port: 49152,
+                pairing: haven_apple_tv::PairingRequirement::Mandatory,
+                paired: true,
+            }],
         };
-        assert_eq!(device.title.as_deref(), Some("Arrival"));
-        assert_eq!(device.volume, Some(25.0));
+        let mapped = AppleTvDevice::from(&device);
+        assert!(mapped.paired);
+        assert!(mapped.required_pairing_protocols.is_empty());
+    }
+
+    #[test]
+    fn fresh_pairing_requests_only_the_natively_supported_remote_role() {
+        let device = haven_apple_tv::Device {
+            identifier: "tv".into(),
+            identifiers: vec!["tv".into()],
+            name: "Lounge".into(),
+            address: "10.0.0.37".parse().expect("address"),
+            model: "Apple TV".into(),
+            model_id: None,
+            operating_system: "tvos".into(),
+            version: None,
+            mac: None,
+            services: vec![
+                haven_apple_tv::Service {
+                    protocol: haven_apple_tv::Protocol::Companion,
+                    identifier: Some("remote".into()),
+                    port: 49_152,
+                    pairing: haven_apple_tv::PairingRequirement::Mandatory,
+                    paired: false,
+                },
+                haven_apple_tv::Service {
+                    protocol: haven_apple_tv::Protocol::AirPlay,
+                    identifier: Some("airplay".into()),
+                    port: 7_000,
+                    pairing: haven_apple_tv::PairingRequirement::Mandatory,
+                    paired: false,
+                },
+            ],
+        };
+        let mapped = AppleTvDevice::from(&device);
+        assert_eq!(mapped.required_pairing_protocols, ["companion"]);
+        assert!(!mapped.paired);
     }
 }

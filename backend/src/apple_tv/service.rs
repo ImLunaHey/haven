@@ -1,36 +1,48 @@
-use super::{AppleTvControllerState, AppleTvControllerStatus, AppleTvDevice, AppleTvState};
-use crate::config::AppleTvConfig;
-use crate::domain::RealtimeEvent;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
+use super::{
+    AppleTvControllerState, AppleTvControllerStatus, AppleTvForgetInput, AppleTvPairFinishResult,
+    AppleTvPairStartResult,
+};
+use crate::{config::AppleTvConfig, domain::RealtimeEvent};
 use std::{collections::HashMap, sync::Arc};
 use thiserror::Error;
-use tokio::sync::{Mutex, RwLock, broadcast, mpsc, oneshot};
-use uuid::Uuid;
+use tokio::sync::{RwLock, broadcast, mpsc, oneshot};
 
-pub(crate) struct HelperRequest {
-    pub(super) request_id: String,
-    pub(super) payload: Value,
-    pub(super) response: oneshot::Sender<Result<Value, String>>,
+pub(crate) enum ControllerRequest {
+    PairStart {
+        identifier: String,
+        protocol: String,
+        response: oneshot::Sender<Result<AppleTvPairStartResult, String>>,
+    },
+    PairFinish {
+        session_id: String,
+        pin: String,
+        response: oneshot::Sender<Result<AppleTvPairFinishResult, String>>,
+    },
+    Forget {
+        input: AppleTvForgetInput,
+        response: oneshot::Sender<Result<(), String>>,
+    },
+    Command {
+        identifier: String,
+        command: haven_apple_tv::Command,
+        response: oneshot::Sender<Result<(), String>>,
+    },
 }
 
 #[derive(Debug, Error)]
 pub enum AppleTvError {
-    #[error("the Apple TV helper is not running")]
+    #[error("the native Apple TV controller is not running")]
     Unavailable,
     #[error("Apple TV request failed: {0}")]
     Request(String),
-    #[error("Apple TV returned an invalid response: {0}")]
-    Response(String),
 }
 
 #[derive(Clone)]
 pub struct AppleTvService {
     pub(super) state: Arc<RwLock<AppleTvControllerState>>,
-    pub(super) devices: Arc<RwLock<HashMap<String, AppleTvDevice>>>,
-    pub(super) snapshots: Arc<RwLock<HashMap<String, AppleTvState>>>,
-    sender: mpsc::UnboundedSender<HelperRequest>,
-    operation: Arc<Mutex<()>>,
+    pub(super) devices: Arc<RwLock<HashMap<String, super::AppleTvDevice>>>,
+    pub(super) snapshots: Arc<RwLock<HashMap<String, super::AppleTvState>>>,
+    sender: mpsc::UnboundedSender<ControllerRequest>,
     pub(super) realtime: broadcast::Sender<RealtimeEvent>,
 }
 
@@ -38,13 +50,13 @@ impl AppleTvService {
     pub fn new(
         config: &AppleTvConfig,
         realtime: broadcast::Sender<RealtimeEvent>,
-    ) -> (Self, mpsc::UnboundedReceiver<HelperRequest>) {
+    ) -> (Self, mpsc::UnboundedReceiver<ControllerRequest>) {
         let (sender, receiver) = mpsc::unbounded_channel();
         let state = if config.enabled {
             AppleTvControllerState {
                 enabled: true,
                 status: AppleTvControllerStatus::Starting,
-                detail: "Starting the private local Apple TV controller.".into(),
+                detail: "Starting Haven's native Apple TV controller.".into(),
                 devices: Vec::new(),
             }
         } else {
@@ -56,7 +68,6 @@ impl AppleTvService {
                 devices: Arc::new(RwLock::new(HashMap::new())),
                 snapshots: Arc::new(RwLock::new(HashMap::new())),
                 sender,
-                operation: Arc::new(Mutex::new(())),
                 realtime,
             },
             receiver,
@@ -67,24 +78,69 @@ impl AppleTvService {
         self.state.read().await.clone()
     }
 
-    pub async fn request<T: DeserializeOwned>(&self, payload: Value) -> Result<T, AppleTvError> {
-        let _operation = self.operation.lock().await;
-        let request_id = Uuid::new_v4().to_string();
+    pub async fn pair_start(
+        &self,
+        identifier: String,
+        protocol: String,
+    ) -> Result<AppleTvPairStartResult, AppleTvError> {
         let (response, receiver) = oneshot::channel();
         self.sender
-            .send(HelperRequest {
-                request_id,
-                payload,
+            .send(ControllerRequest::PairStart {
+                identifier,
+                protocol,
                 response,
             })
             .map_err(|_| AppleTvError::Unavailable)?;
-        let value = tokio::time::timeout(std::time::Duration::from_secs(90), receiver)
-            .await
-            .map_err(|_| AppleTvError::Request("request timed out".into()))?
-            .map_err(|_| AppleTvError::Unavailable)?
-            .map_err(AppleTvError::Request)?;
-        serde_json::from_value(value).map_err(|error| AppleTvError::Response(error.to_string()))
+        receive(receiver).await
     }
+
+    pub async fn pair_finish(
+        &self,
+        session_id: String,
+        pin: String,
+    ) -> Result<AppleTvPairFinishResult, AppleTvError> {
+        let (response, receiver) = oneshot::channel();
+        self.sender
+            .send(ControllerRequest::PairFinish {
+                session_id,
+                pin,
+                response,
+            })
+            .map_err(|_| AppleTvError::Unavailable)?;
+        receive(receiver).await
+    }
+
+    pub async fn forget(&self, input: AppleTvForgetInput) -> Result<(), AppleTvError> {
+        let (response, receiver) = oneshot::channel();
+        self.sender
+            .send(ControllerRequest::Forget { input, response })
+            .map_err(|_| AppleTvError::Unavailable)?;
+        receive(receiver).await
+    }
+
+    pub async fn send_command(
+        &self,
+        identifier: String,
+        command: haven_apple_tv::Command,
+    ) -> Result<(), AppleTvError> {
+        let (response, receiver) = oneshot::channel();
+        self.sender
+            .send(ControllerRequest::Command {
+                identifier,
+                command,
+                response,
+            })
+            .map_err(|_| AppleTvError::Unavailable)?;
+        receive(receiver).await
+    }
+}
+
+async fn receive<T>(receiver: oneshot::Receiver<Result<T, String>>) -> Result<T, AppleTvError> {
+    tokio::time::timeout(std::time::Duration::from_secs(90), receiver)
+        .await
+        .map_err(|_| AppleTvError::Request("request timed out".into()))?
+        .map_err(|_| AppleTvError::Unavailable)?
+        .map_err(AppleTvError::Request)
 }
 
 #[cfg(test)]
@@ -99,26 +155,5 @@ mod tests {
             service.status().await.status,
             AppleTvControllerStatus::Disabled
         );
-    }
-
-    #[tokio::test]
-    async fn requests_are_correlated_and_typed() {
-        let (realtime, _) = broadcast::channel(4);
-        let (service, mut requests) = AppleTvService::new(&AppleTvConfig::default(), realtime);
-        tokio::spawn(async move {
-            let request = requests.recv().await.expect("request");
-            assert!(!request.request_id.is_empty());
-            request
-                .response
-                .send(Ok(
-                    serde_json::json!({"paired":true,"remaining_protocols":[]}),
-                ))
-                .expect("response");
-        });
-        let result: super::super::AppleTvPairFinishResult = service
-            .request(serde_json::json!({"action":"pair_finish"}))
-            .await
-            .expect("typed response");
-        assert!(result.paired);
     }
 }

@@ -9,16 +9,13 @@ export default function AppleTvIntegrationForm({ settings, onCancel, onSaved }: 
   const update = useUpdateIntegrationSettings();
   const controller = useAppleTvControllerQuery();
   const [enabled, setEnabled] = useState(settings.enabled);
-  const [pythonCommand, setPythonCommand] = useState(settings.python_command);
-  const [helperScript, setHelperScript] = useState(settings.helper_script);
-  const [storagePath, setStoragePath] = useState(settings.storage_path);
   const [scanSeconds, setScanSeconds] = useState(settings.scan_seconds);
   const [searchSeconds, setSearchSeconds] = useState(settings.search_seconds);
-  const valid = pythonCommand.trim() && helperScript.trim() && storagePath.trim() && scanSeconds >= 10 && scanSeconds <= 86_400 && searchSeconds >= 1 && searchSeconds <= 30 && searchSeconds < scanSeconds;
+  const valid = scanSeconds >= 10 && scanSeconds <= 86_400 && searchSeconds >= 1 && searchSeconds <= 30 && searchSeconds < scanSeconds;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    update.mutate({ integration: "apple_tv", enabled, python_command: pythonCommand.trim(), helper_script: helperScript.trim(), storage_path: storagePath.trim(), scan_seconds: scanSeconds, search_seconds: searchSeconds });
+    update.mutate({ integration: "apple_tv", enabled, scan_seconds: scanSeconds, search_seconds: searchSeconds });
   };
 
   const state = controller.data;
@@ -26,7 +23,7 @@ export default function AppleTvIntegrationForm({ settings, onCancel, onSaved }: 
     <form className="grid gap-5 p-5 max-sm:p-4" onSubmit={submit}>
       <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Tv className="size-4.5" /></span>
-        <span className="min-w-0 flex-1"><b className="block text-xs">Native Apple TV and HomePod</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Automatic Bonjour discovery, push media state, application launch, playback, volume, power, and the complete local remote.</small></span>
+        <span className="min-w-0 flex-1"><b className="block text-xs">Native Apple TV and HomePod</b><small className="mt-1 block text-[10px] leading-relaxed text-[var(--text-muted)]">Automatic Bonjour discovery plus local Apple TV application launch, playback, volume, power, and remote control.</small></span>
         <input aria-label="Native Apple TV and HomePod" checked={enabled} className="peer sr-only" onChange={(event) => setEnabled(event.target.checked)} type="checkbox" />
         <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-[var(--separator-strong)] transition peer-checked:bg-[var(--accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
       </label>
@@ -34,7 +31,7 @@ export default function AppleTvIntegrationForm({ settings, onCancel, onSaved }: 
       <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
         <div className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] p-3"><RadioTower className="size-4 text-[var(--accent)]" /><span><b className="block text-[10px]">Automatic</b><small className="text-[8px] text-[var(--text-muted)]">Bonjour discovery</small></span></div>
         <div className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] p-3"><ShieldCheck className="size-4 text-[var(--accent)]" /><span><b className="block text-[10px]">Private</b><small className="text-[8px] text-[var(--text-muted)]">Local pairing keys</small></span></div>
-        <div className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] p-3"><Speaker className="size-4 text-[var(--accent)]" /><span><b className="block text-[10px]">Push state</b><small className="text-[8px] text-[var(--text-muted)]">TV and HomePod</small></span></div>
+        <div className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] p-3"><Speaker className="size-4 text-[var(--accent)]" /><span><b className="block text-[10px]">In process</b><small className="text-[8px] text-[var(--text-muted)]">Native Rust control</small></span></div>
       </div>
 
       {enabled && (
@@ -54,11 +51,8 @@ export default function AppleTvIntegrationForm({ settings, onCancel, onSaved }: 
       <aside className="flex gap-3 rounded-xl bg-[var(--accent-soft)] p-4 text-[10px] leading-relaxed text-[var(--text-muted)]"><HardDrive className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" /><p className="m-0"><b className="text-[var(--text)]">About HomePod climate readings</b><br />Apple exposes HomePod temperature and humidity only through its HomeKit fabric. Apple TV media pairing cannot read those sensors; Haven can ingest them once Apple supports controller-key sharing or the HomePod is paired directly to Haven.</p></aside>
 
       <details className="rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4">
-        <summary className="cursor-pointer text-[10px] font-semibold">Helper, private storage, and discovery timing</summary>
+        <summary className="cursor-pointer text-[10px] font-semibold">Native discovery timing</summary>
         <div className="mt-4 grid gap-3">
-          <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Python command<input aria-label="Apple TV Python command" className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 font-mono text-[10px]" onChange={(event) => setPythonCommand(event.target.value)} value={pythonCommand} /></label>
-          <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Helper script<input aria-label="Apple TV helper script" className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 font-mono text-[10px]" onChange={(event) => setHelperScript(event.target.value)} value={helperScript} /></label>
-          <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Private pairing store<input aria-label="Apple TV pairing store" className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 font-mono text-[10px]" onChange={(event) => setStoragePath(event.target.value)} value={storagePath} /></label>
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1"><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Rescan interval<input aria-label="Apple TV rescan interval" className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs" max={86_400} min={10} onChange={(event) => setScanSeconds(event.target.valueAsNumber)} type="number" value={scanSeconds} /></label><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Search window<input aria-label="Apple TV search window" className="min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs" max={30} min={1} onChange={(event) => setSearchSeconds(event.target.valueAsNumber)} type="number" value={searchSeconds} /></label></div>
         </div>
       </details>

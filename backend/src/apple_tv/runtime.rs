@@ -1,6 +1,6 @@
 use super::{
     AppleTvControllerState, AppleTvControllerStatus, AppleTvDevice, AppleTvService, AppleTvState,
-    HelperMessage, HelperRequest, address, observations,
+    ControllerRequest, address, observations,
 };
 use crate::{
     AppState,
@@ -9,18 +9,15 @@ use crate::{
     integration_ingest::{ingest_availability, ingest_observations_with_metadata},
 };
 use arc_swap::ArcSwap;
-use std::{collections::HashMap, process::Stdio, sync::Arc, time::Duration};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::{Child, Command},
-    sync::{mpsc, oneshot},
-};
+use haven_apple_tv::{Client, CredentialStore, Device, PairingSession, Protocol};
+use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
+use tokio::sync::mpsc;
 
 pub(crate) async fn supervise(
     state: AppState,
     service: AppleTvService,
     config: Arc<ArcSwap<crate::config::Config>>,
-    mut requests: mpsc::UnboundedReceiver<HelperRequest>,
+    mut requests: mpsc::UnboundedReceiver<ControllerRequest>,
 ) {
     loop {
         let active = config.load().apple_tv.clone();
@@ -30,169 +27,89 @@ pub(crate) async fn supervise(
             continue;
         }
         set_starting(&service).await;
-        if let Err(error) = run_helper(&state, &service, &config, &active, &mut requests).await {
-            tracing::warn!(%error, "Apple TV controller stopped");
+        if let Err(error) = run_native(&state, &service, &config, &active, &mut requests).await {
+            tracing::warn!(%error, "native Apple TV controller stopped");
             set_error(&service, error).await;
+            tokio::time::sleep(Duration::from_secs(3)).await;
         }
-        wait_before_restart(&config, &active).await;
     }
 }
 
-async fn run_helper(
+async fn run_native(
     state: &AppState,
     service: &AppleTvService,
     config: &Arc<ArcSwap<crate::config::Config>>,
     active: &AppleTvConfig,
-    requests: &mut mpsc::UnboundedReceiver<HelperRequest>,
+    requests: &mut mpsc::UnboundedReceiver<ControllerRequest>,
 ) -> Result<(), String> {
-    protect_storage_parent(&active.storage_path)?;
-    let mut child = spawn(active)?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or("Apple TV helper stdin is unavailable")?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or("Apple TV helper stdout is unavailable")?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or("Apple TV helper stderr is unavailable")?;
-    tokio::spawn(async move {
-        let mut lines = BufReader::new(stderr).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            tracing::debug!(message = %line, "Apple TV helper");
-        }
-    });
-    let mut lines = BufReader::new(stdout).lines();
-    let mut pending: HashMap<String, oneshot::Sender<Result<serde_json::Value, String>>> =
-        HashMap::new();
+    let legacy = legacy_store_path(&active.pairing_storage);
+    let mut store = CredentialStore::load_with_legacy_import(&active.pairing_storage, &legacy)
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut native_devices = HashMap::<String, Device>::new();
+    let mut pairings = HashMap::<String, PairingSession>::new();
+    let mut scan = tokio::time::interval(Duration::from_secs(active.scan_seconds));
+    scan.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut config_tick = tokio::time::interval(Duration::from_secs(1));
     loop {
         tokio::select! {
-            next = lines.next_line() => {
-                let line = next.map_err(|error| format!("could not read helper output: {error}"))?
-                    .ok_or("Apple TV helper closed its output")?;
-                handle_message(state, service, &mut pending, &line).await?;
-            }
-            request = requests.recv() => {
-                let Some(request) = request else {
-                    return Err("Apple TV request channel closed".into());
-                };
-                write_request(&mut stdin, request, &mut pending).await?;
-            }
-            status = child.wait() => {
-                reject_pending(&mut pending, "Apple TV helper stopped");
-                return Err(match status {
-                    Ok(status) => format!("Apple TV helper exited with {status}"),
-                    Err(error) => format!("could not wait for Apple TV helper: {error}"),
-                });
-            }
-            _ = config_tick.tick() => {
-                if &config.load().apple_tv != active {
-                    reject_pending(&mut pending, "Apple TV configuration changed");
-                    let _ = child.kill().await;
-                    return Ok(());
+            _ = scan.tick() => {
+                if let Err(error) = scan_once(state, service, active, &store, &mut native_devices).await {
+                    set_degraded(service, error).await;
                 }
             }
+            request = requests.recv() => {
+                let Some(request) = request else { return Err("Apple TV request channel closed".into()); };
+                super::requests::handle(request, state, service, &mut store, &mut native_devices, &mut pairings).await;
+            }
+            _ = config_tick.tick() => {
+                if &config.load().apple_tv != active { return Ok(()); }
+            }
         }
     }
 }
 
-fn spawn(config: &AppleTvConfig) -> Result<Child, String> {
-    Command::new(&config.python_command)
-        .arg(&config.helper_script)
-        .arg("--storage")
-        .arg(&config.storage_path)
-        .arg("--scan-seconds")
-        .arg(config.scan_seconds.to_string())
-        .arg("--search-seconds")
-        .arg(config.search_seconds.to_string())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| format!("could not start Apple TV helper: {error}"))
-}
-
-async fn write_request(
-    stdin: &mut tokio::process::ChildStdin,
-    request: HelperRequest,
-    pending: &mut HashMap<String, oneshot::Sender<Result<serde_json::Value, String>>>,
-) -> Result<(), String> {
-    let mut payload = request.payload;
-    let object = payload
-        .as_object_mut()
-        .ok_or("Apple TV helper request must be an object")?;
-    object.insert(
-        "request_id".into(),
-        serde_json::Value::String(request.request_id.clone()),
-    );
-    let mut encoded = serde_json::to_vec(&payload)
-        .map_err(|error| format!("could not encode Apple TV request: {error}"))?;
-    encoded.push(b'\n');
-    pending.insert(request.request_id, request.response);
-    if let Err(error) = stdin.write_all(&encoded).await {
-        reject_pending(pending, "could not write to Apple TV helper");
-        return Err(format!("could not write to Apple TV helper: {error}"));
-    }
-    Ok(())
-}
-
-async fn handle_message(
+async fn scan_once(
     state: &AppState,
     service: &AppleTvService,
-    pending: &mut HashMap<String, oneshot::Sender<Result<serde_json::Value, String>>>,
-    line: &str,
+    config: &AppleTvConfig,
+    store: &CredentialStore,
+    native_devices: &mut HashMap<String, Device>,
 ) -> Result<(), String> {
-    let message: HelperMessage = serde_json::from_str(line)
-        .map_err(|error| format!("Apple TV helper returned invalid JSON: {error}"))?;
-    match message {
-        HelperMessage::Ready => {
-            let mut status = service.state.write().await;
-            status.status = AppleTvControllerStatus::Discovering;
-            status.detail = "Looking for Apple TV and HomePod devices on the local network.".into();
-            let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
-        }
-        HelperMessage::Discovery { devices } => handle_discovery(service, devices).await,
-        HelperMessage::State { device } => handle_state(state, service, *device).await,
-        HelperMessage::Availability {
-            identifier,
-            available,
-            error,
-        } => {
-            handle_availability(state, identifier, available, error).await;
-        }
-        HelperMessage::DeviceError { identifier, error } => {
-            tracing::debug!(%identifier, %error, "Apple media device update failed");
-        }
-        HelperMessage::ScanError { error } => {
-            let mut status = service.state.write().await;
-            status.status = AppleTvControllerStatus::Degraded;
-            status.detail = format!("Apple TV discovery failed: {error}");
-            let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
-        }
-        HelperMessage::Response {
-            request_id,
-            ok,
-            result,
-            error,
-        } => {
-            handle_response(pending, request_id, ok, result, error);
-        }
+    {
+        let mut status = service.state.write().await;
+        status.status = AppleTvControllerStatus::Discovering;
+        status.detail =
+            "Looking for Apple TV and HomePod devices with native Bonjour discovery.".into();
     }
-    Ok(())
-}
-
-async fn handle_discovery(service: &AppleTvService, devices: Vec<AppleTvDevice>) {
+    let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
+    let mut discovered = haven_apple_tv::discover(Duration::from_secs(config.search_seconds))
+        .await
+        .map_err(|error| error.to_string())?;
+    store.apply_to(&mut discovered);
+    *native_devices = discovered
+        .iter()
+        .cloned()
+        .map(|device| (device.identifier.to_ascii_lowercase(), device))
+        .collect();
+    let devices = discovered
+        .iter()
+        .map(AppleTvDevice::from)
+        .collect::<Vec<_>>();
     *service.devices.write().await = devices
         .iter()
         .cloned()
         .map(|device| (device.identifier.clone(), device))
         .collect();
-    let paired = devices.iter().filter(|device| device.paired).count();
+    let paired = devices
+        .iter()
+        .filter(|device| {
+            device
+                .services
+                .iter()
+                .any(|item| item.protocol == "companion" && item.paired)
+        })
+        .count();
     *service.state.write().await = AppleTvControllerState {
         enabled: true,
         status: if devices.is_empty() || paired > 0 {
@@ -204,55 +121,91 @@ async fn handle_discovery(service: &AppleTvService, devices: Vec<AppleTvDevice>)
         devices,
     };
     let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
+    for device in &discovered {
+        if device
+            .service(Protocol::Companion)
+            .is_some_and(|service| service.paired)
+        {
+            observe_device(state, service, store, device).await;
+        }
+    }
+    Ok(())
 }
 
-async fn handle_state(state: &AppState, service: &AppleTvService, device: AppleTvState) {
-    let identifier = device.device.identifier.clone();
-    service
-        .snapshots
-        .write()
-        .await
-        .insert(identifier.clone(), device.clone());
-    ingest_observations_with_metadata(
-        state,
-        &address(&identifier),
-        &device.device.name,
-        "apple_tv",
-        None,
-        Some("Apple".into()),
-        Some(device.device.model.clone()),
-        observations(&device),
-    )
-    .await;
-}
-
-async fn handle_availability(
+pub(super) async fn observe_device(
     state: &AppState,
-    identifier: String,
-    available: bool,
-    error: Option<String>,
+    service: &AppleTvService,
+    store: &CredentialStore,
+    device: &Device,
 ) {
-    if let Some(error) = error {
-        tracing::debug!(%identifier, %error, "Apple media device availability changed");
+    let identifier = device.identifier.clone();
+    match Client::connect(device, store).await {
+        Ok(mut client) => match client.snapshot().await {
+            Ok(snapshot) => {
+                let mapped = AppleTvDevice::from(device);
+                let state_snapshot = AppleTvState {
+                    device: mapped.clone(),
+                    available: true,
+                    power: snapshot.power,
+                    playback: "idle".into(),
+                    media_type: None,
+                    title: None,
+                    artist: None,
+                    album: None,
+                    series_name: None,
+                    position_seconds: None,
+                    duration_seconds: None,
+                    app_name: Some("Unknown".into()),
+                    app_identifier: None,
+                    volume: snapshot.volume,
+                    apps: snapshot
+                        .apps
+                        .into_iter()
+                        .map(|app| super::AppleTvApp {
+                            name: app.name,
+                            identifier: app.identifier,
+                        })
+                        .collect(),
+                    features: native_features(),
+                };
+                service
+                    .snapshots
+                    .write()
+                    .await
+                    .insert(identifier.clone(), state_snapshot.clone());
+                ingest_observations_with_metadata(
+                    state,
+                    &address(&identifier),
+                    &mapped.name,
+                    "apple_tv",
+                    None,
+                    Some("Apple".into()),
+                    Some(mapped.model.clone()),
+                    observations(&state_snapshot),
+                )
+                .await;
+            }
+            Err(error) => mark_unavailable(state, &identifier, &error.to_string()).await,
+        },
+        Err(error) => mark_unavailable(state, &identifier, &error.to_string()).await,
     }
-    ingest_availability(state, &address(&identifier), available, "apple_tv").await;
 }
 
-fn handle_response(
-    pending: &mut HashMap<String, oneshot::Sender<Result<serde_json::Value, String>>>,
-    request_id: Option<String>,
-    ok: bool,
-    result: Option<serde_json::Value>,
-    error: Option<String>,
-) {
-    if let Some(sender) = request_id.and_then(|id| pending.remove(&id)) {
-        let response = if ok {
-            Ok(result.unwrap_or(serde_json::Value::Null))
-        } else {
-            Err(error.unwrap_or_else(|| "Apple TV request failed".into()))
-        };
-        let _ = sender.send(response);
-    }
+fn native_features() -> Vec<String> {
+    [
+        "turnon",
+        "turnoff",
+        "play",
+        "pause",
+        "next",
+        "previous",
+        "select",
+        "setvolume",
+        "launchapp",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 fn discovery_detail(found: usize, paired: usize) -> String {
@@ -263,38 +216,22 @@ fn discovery_detail(found: usize, paired: usize) -> String {
             if found == 1 { "" } else { "s" }
         ),
         (found, paired) => format!(
-            "Found {found} Apple media device{}; {paired} can stream live state.",
+            "Found {found} Apple media device{}; {paired} paired for Haven's native Rust remote control.",
             if found == 1 { "" } else { "s" }
         ),
     }
 }
 
-fn protect_storage_parent(path: &str) -> Result<(), String> {
-    let path = std::path::Path::new(path);
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        std::fs::create_dir_all(parent)
-            .map_err(|error| format!("could not create Apple TV storage directory: {error}"))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700)).map_err(
-                |error| format!("could not protect Apple TV storage directory: {error}"),
-            )?;
-        }
-    }
-    Ok(())
+fn legacy_store_path(native: &str) -> std::path::PathBuf {
+    let path = Path::new(native);
+    path.parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("apple-tv.json")
 }
 
-fn reject_pending(
-    pending: &mut HashMap<String, oneshot::Sender<Result<serde_json::Value, String>>>,
-    reason: &str,
-) {
-    for (_, sender) in pending.drain() {
-        let _ = sender.send(Err(reason.into()));
-    }
+async fn mark_unavailable(state: &AppState, identifier: &str, error: &str) {
+    tracing::debug!(%identifier, %error, "Apple media device unavailable");
+    ingest_availability(state, &address(identifier), false, "apple_tv").await;
 }
 
 async fn disable(service: &AppleTvService) {
@@ -305,53 +242,56 @@ async fn disable(service: &AppleTvService) {
 }
 
 async fn set_starting(service: &AppleTvService) {
-    let devices = service.state.read().await.devices.clone();
     *service.state.write().await = AppleTvControllerState {
         enabled: true,
         status: AppleTvControllerStatus::Starting,
-        detail: "Starting the private local Apple TV controller.".into(),
-        devices,
+        detail: "Starting Haven's native Rust Apple TV controller.".into(),
+        devices: Vec::new(),
     };
     let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
 }
 
+async fn set_degraded(service: &AppleTvService, error: String) {
+    let mut status = service.state.write().await;
+    status.status = AppleTvControllerStatus::Degraded;
+    status.detail = format!("Native Apple TV discovery failed: {error}");
+    let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
+}
+
 async fn set_error(service: &AppleTvService, error: String) {
-    let mut state = service.state.write().await;
-    state.enabled = true;
-    state.status = AppleTvControllerStatus::Error;
-    state.detail = error;
+    let mut status = service.state.write().await;
+    status.enabled = true;
+    status.status = AppleTvControllerStatus::Error;
+    status.detail = error;
     let _ = service.realtime.send(RealtimeEvent::AppleTvChanged);
 }
 
 async fn reject_until_enabled(
     config: &Arc<ArcSwap<crate::config::Config>>,
     current: &AppleTvConfig,
-    requests: &mut mpsc::UnboundedReceiver<HelperRequest>,
+    requests: &mut mpsc::UnboundedReceiver<ControllerRequest>,
 ) {
     loop {
         tokio::select! {
-            request = requests.recv() => {
-                if let Some(request) = request {
-                    let _ = request.response.send(Err("Apple TV integration is disabled".into()));
-                }
-            }
-            _ = tokio::time::sleep(Duration::from_secs(1)) => {
-                if &config.load().apple_tv != current {
-                    return;
-                }
-            }
+            request = requests.recv() => if let Some(request) = request { reject(request, "Apple TV integration is disabled"); },
+            _ = tokio::time::sleep(Duration::from_secs(1)) => if &config.load().apple_tv != current { return; },
         }
     }
 }
 
-async fn wait_before_restart(
-    config: &Arc<ArcSwap<crate::config::Config>>,
-    current: &AppleTvConfig,
-) {
-    for _ in 0..3 {
-        tokio::time::sleep(Duration::from_secs(1)).await;
-        if &config.load().apple_tv != current {
-            return;
+fn reject(request: ControllerRequest, reason: &str) {
+    match request {
+        ControllerRequest::PairStart { response, .. } => {
+            let _ = response.send(Err(reason.to_owned()));
+        }
+        ControllerRequest::PairFinish { response, .. } => {
+            let _ = response.send(Err(reason.to_owned()));
+        }
+        ControllerRequest::Forget { response, .. } => {
+            let _ = response.send(Err(reason.to_owned()));
+        }
+        ControllerRequest::Command { response, .. } => {
+            let _ = response.send(Err(reason.to_owned()));
         }
     }
 }
@@ -361,24 +301,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn discovery_summary_distinguishes_pairing_from_live_state() {
-        assert!(discovery_detail(3, 2).contains("2 can stream live state"));
-        assert!(discovery_detail(1, 0).contains("waiting for pairing"));
-    }
-
-    #[test]
-    fn helper_requests_receive_a_correlation_identifier() {
-        let (response, _receiver) = oneshot::channel();
-        let request = HelperRequest {
-            request_id: "request-1".into(),
-            payload: serde_json::json!({"action":"scan"}),
-            response,
-        };
-        let mut payload = request.payload;
-        payload
-            .as_object_mut()
-            .expect("object")
-            .insert("request_id".into(), request.request_id.into());
-        assert_eq!(payload["request_id"], "request-1");
+    fn discovery_summary_names_the_native_controller() {
+        assert!(discovery_detail(1, 1).contains("native Rust remote control"));
     }
 }

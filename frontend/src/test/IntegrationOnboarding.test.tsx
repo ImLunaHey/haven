@@ -34,7 +34,7 @@ vi.mock("../api", () => ({
 
 const settings: IntegrationSettings = {
   config_writable: true,
-  apple_tv: { enabled: false, python_command: ".venv-apple-tv/bin/python", helper_script: "helpers/apple_tv/main.py", storage_path: "data/apple-tv.json", scan_seconds: 30, search_seconds: 5 },
+  apple_tv: { enabled: false, scan_seconds: 30, search_seconds: 5 },
   bluetooth: {
     enabled: false,
     adapter: "auto",

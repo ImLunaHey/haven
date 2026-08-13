@@ -20,7 +20,6 @@ reviewed and committed with the backend change rather than maintained twice by h
 ```bash
 cp haven.example.toml haven.toml
 docker compose up -d postgres mqtt
-make apple-tv-helper # only needed when native Apple TV/HomePod control is enabled
 cd zwave-driver && pnpm install # only needed when native Z-Wave is enabled
 cd backend && cargo run
 cd frontend && npm run dev -- --host 0.0.0.0
@@ -73,7 +72,7 @@ On Raspberry Pi hosts, `[rpi_power]` enables direct kernel/firmware power diagno
 
 `[roku]` enables automatic local ECP discovery for Roku players and TVs. Haven reads installed/active apps and playback directly, then routes power, application, transport, navigation and TV volume commands through the same state/event path as every other device; no Roku account is involved.
 
-`[apple_tv]` enables direct local Apple TV and HomePod discovery and control. Run `make apple-tv-helper` once, enable the integration in Settings, then use each discovered Apple TV's guided pairing buttons and enter the PIN shown by the television. Apple protects Companion, AirPlay and RAOP separately, so a device may request more than one one-time pairing. Credentials remain in the ignored private `backend/data/apple-tv.json` store, while power, application, playback, metadata, progress, volume and mute flow through Haven's regular device/history/automation/realtime path. HomePods that advertise unprotected local media state work without a pairing action. HomePod temperature and humidity shown by Apple Home cannot be imported from an existing Apple Home fabric because Apple does not export its HAP controller keys or provide Matter-style multi-admin sharing for those characteristics.
+`[apple_tv]` enables direct local Apple TV and HomePod discovery and Apple TV control through Haven's in-process Rust implementation. Enable the integration in Settings, pair Haven's Remote role, and enter the PIN shown by the television. Credentials remain in the ignored private `backend/data/apple-tv-native.json` store. Power, volume, installed applications, application launch, playback commands and remote navigation flow through Haven's regular device and automation paths. Existing Remote, AirPlay and Audio credentials from the former `apple-tv.json` format are imported once by Rust; fresh native pairing currently provisions the Remote role. Live now-playing metadata and AirPlay streaming remain explicit follow-up work. HomePod temperature and humidity shown by Apple Home cannot be imported from an existing Apple Home fabric because Apple does not export its HAP controller keys or provide Matter-style multi-admin sharing for those characteristics.
 
 `[sonos]` enables direct local discovery and control without a Sonos cloud account. Haven models physical players and current room groups, publishes playback and sound state through the normal history/automation/realtime path, and provides backend-owned playback, grouping, queue, favourite and persistent speaker-alarm operations. Hardened renewable LAN event subscriptions provide immediate updates with bounded polling retained for recovery. Home-theatre bond authoring, music-service account setup and physical-player certification remain explicit compatibility work rather than assumed support.
 

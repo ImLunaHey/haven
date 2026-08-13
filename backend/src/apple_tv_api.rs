@@ -25,11 +25,7 @@ pub(crate) async fn start_apple_tv_pairing(
     }
     state
         .apple_tv
-        .request(serde_json::json!({
-            "action": "pair_start",
-            "identifier": input.identifier,
-            "protocol": input.protocol.to_ascii_lowercase(),
-        }))
+        .pair_start(input.identifier, input.protocol.to_ascii_lowercase())
         .await
         .map(Json)
         .map_err(service_error)
@@ -47,11 +43,7 @@ pub(crate) async fn finish_apple_tv_pairing(
     }
     state
         .apple_tv
-        .request(serde_json::json!({
-            "action": "pair_finish",
-            "session_id": input.session_id,
-            "pin": input.pin,
-        }))
+        .pair_finish(input.session_id, input.pin)
         .await
         .map(Json)
         .map_err(service_error)
@@ -67,14 +59,7 @@ pub(crate) async fn forget_apple_tv(
             "Invalid Apple TV identifier".into(),
         ));
     }
-    let _: serde_json::Value = state
-        .apple_tv
-        .request(serde_json::json!({
-            "action": "forget",
-            "identifier": input.identifier,
-        }))
-        .await
-        .map_err(service_error)?;
+    state.apple_tv.forget(input).await.map_err(service_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -82,16 +67,12 @@ fn service_error(error: crate::apple_tv::AppleTvError) -> (StatusCode, String) {
     let status = match error {
         crate::apple_tv::AppleTvError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         crate::apple_tv::AppleTvError::Request(_) => StatusCode::BAD_GATEWAY,
-        crate::apple_tv::AppleTvError::Response(_) => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (status, error.to_string())
 }
 
 fn valid_protocol(protocol: &str) -> bool {
-    matches!(
-        protocol.to_ascii_lowercase().as_str(),
-        "companion" | "airplay" | "raop"
-    )
+    protocol.eq_ignore_ascii_case("companion")
 }
 
 fn valid_pin(pin: &str) -> bool {
@@ -104,10 +85,10 @@ mod tests {
 
     #[test]
     fn pairing_protocols_are_deliberately_bounded() {
-        for protocol in ["companion", "airplay", "raop"] {
-            assert!(valid_protocol(protocol));
-        }
+        assert!(valid_protocol("companion"));
         assert!(valid_protocol("Companion"));
+        assert!(!valid_protocol("airplay"));
+        assert!(!valid_protocol("raop"));
         assert!(!valid_protocol("homekit"));
         assert!(!valid_protocol(""));
     }

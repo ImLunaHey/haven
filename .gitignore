@@ -19,3 +19,4 @@ backend/data/matter/
 data/zwave/
 data/apple-tv.json
 backend/data/apple-tv.json
+backend/data/apple-tv-native.json

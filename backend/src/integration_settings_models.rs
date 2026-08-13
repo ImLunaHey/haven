@@ -53,9 +53,6 @@ pub struct IntegrationSettings {
 pub enum UpdateIntegrationSettingsInput {
     AppleTv {
         enabled: bool,
-        python_command: String,
-        helper_script: String,
-        storage_path: String,
         #[ts(type = "number")]
         scan_seconds: u64,
         #[ts(type = "number")]

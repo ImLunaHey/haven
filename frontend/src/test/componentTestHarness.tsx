@@ -518,7 +518,7 @@ beforeEach(() => {
   vi.mocked(api.appleTvController).mockResolvedValue({ enabled: false, status: "disabled", detail: "Enable Apple TV to discover local Apple media devices.", devices: [] });
   vi.mocked(api.integrationSettings).mockResolvedValue({
     config_writable: true,
-    apple_tv: { enabled: false, python_command: ".venv-apple-tv/bin/python", helper_script: "helpers/apple_tv/main.py", storage_path: "data/apple-tv.json", scan_seconds: 30, search_seconds: 5 },
+    apple_tv: { enabled: false, scan_seconds: 30, search_seconds: 5 },
     bluetooth: { enabled: true, adapter: "auto", active_scan: false, encrypted_device_count: 0, gatt_device_count: 0 },
     zigbee: { enabled: false, transport: "tcp://zigbee.local:6638", channel: 15 },
     matter: { enabled: false, discovery_seconds: 5, production_attestation: false, allow_test_roots: false, paa_roots: "", cd_roots: "", paa_roots_configured: false, cd_roots_configured: false, thread_credentials_configured: false, wifi_credentials_configured: false },

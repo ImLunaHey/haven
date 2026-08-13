@@ -5,6 +5,15 @@ import { useForgetAppleTv } from "../queries/useForgetAppleTv";
 import { useStartAppleTvPairing } from "../queries/useStartAppleTvPairing";
 import type { AppleTvDevice, AppleTvPairStartResult } from "../types";
 
+const pairingRole = (protocol: string) => {
+  switch (protocol.toLowerCase()) {
+    case "companion": return "Remote";
+    case "airplay": return "AirPlay";
+    case "raop": return "Audio";
+    default: return protocol;
+  }
+};
+
 export default function AppleTvDeviceCard({ device }: { device: AppleTvDevice }) {
   const startPairing = useStartAppleTvPairing();
   const finishPairing = useFinishAppleTvPairing();
@@ -68,7 +77,7 @@ export default function AppleTvDeviceCard({ device }: { device: AppleTvDevice })
 
       {device.paired ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--separator)] bg-[var(--surface-muted)] px-4 py-3">
-          <p className="m-0 flex min-w-0 items-center gap-2 text-[9px] text-[var(--text-muted)]"><ShieldCheck className="size-3.5 shrink-0 text-emerald-500" />Live media state is available to Devices, Media, automations, and history.</p>
+          <p className="m-0 flex min-w-0 items-center gap-2 text-[9px] text-[var(--text-muted)]"><ShieldCheck className="size-3.5 shrink-0 text-emerald-500" />Local power, volume, app launch, playback, and remote controls are ready.</p>
           {hasStoredCredentials && (
             <button className={`min-h-8 rounded-lg border px-3 text-[9px] font-medium ${confirmForget ? "border-red-500/30 bg-red-500/10 text-red-500" : "border-[var(--separator)] text-[var(--text-muted)]"}`} disabled={pending} onClick={removePairing} type="button">
               {forget.isPending ? "Removing…" : confirmForget ? "Confirm remove pairing" : "Forget pairing"}
@@ -77,7 +86,7 @@ export default function AppleTvDeviceCard({ device }: { device: AppleTvDevice })
         </div>
       ) : pairing ? (
         <div className="grid gap-3 border-t border-[var(--separator)] bg-[var(--surface-muted)] p-4">
-          <div className="flex items-start gap-3"><KeyRound className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" /><div><h5 className="m-0 text-[10px] font-semibold capitalize">Pair {pairing.protocol}</h5><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">{pairing.device_provides_pin ? "Enter the PIN now shown on your Apple TV." : "Enter 1234 on the Apple TV when it asks for Haven’s PIN, then continue here."}</p></div></div>
+          <div className="flex items-start gap-3"><KeyRound className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" /><div><h5 className="m-0 text-[10px] font-semibold">Pair {pairingRole(pairing.protocol)}</h5><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">{pairing.device_provides_pin ? "Enter the PIN now shown on your Apple TV." : "Enter 1234 on the Apple TV when it asks for Haven’s PIN, then continue here."}</p></div></div>
           <div className="flex gap-2 max-sm:flex-col">
             <input aria-label={`${device.name} pairing PIN`} autoComplete="one-time-code" className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 font-mono text-sm tracking-[0.25em]" inputMode="numeric" maxLength={8} onChange={(event) => setPin(event.target.value.replaceAll(/\D/g, ""))} placeholder="PIN" value={pin} />
             <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-[10px] font-semibold text-white disabled:opacity-45" disabled={pending || !pin} onClick={finish} type="button">{finishPairing.isPending && <LoaderCircle className="size-3.5 animate-spin" />}Finish pairing</button>
@@ -87,12 +96,12 @@ export default function AppleTvDeviceCard({ device }: { device: AppleTvDevice })
         </div>
       ) : (
         <div className="border-t border-[var(--separator)] bg-[var(--surface-muted)] p-4">
-          <p className="m-0 mb-3 text-[9px] leading-relaxed text-[var(--text-muted)]">Apple protects each local control service separately. Pair every requested service once; Haven keeps the credentials only in its private local store.</p>
+          <p className="m-0 mb-3 text-[9px] leading-relaxed text-[var(--text-muted)]">Pair Haven's Remote role once. Haven keeps its controller credentials only in the private local store.</p>
           <div className="flex flex-wrap gap-2">
             {device.required_pairing_protocols.map((protocol) => (
-              <button className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-[9px] font-semibold capitalize hover:border-[var(--accent)] disabled:opacity-45" disabled={pending} key={protocol} onClick={() => begin(protocol)} type="button">
+              <button className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-[9px] font-semibold hover:border-[var(--accent)] disabled:opacity-45" disabled={pending} key={protocol} onClick={() => begin(protocol)} type="button">
                 {startPairing.isPending ? <LoaderCircle className="size-3 animate-spin" /> : <Radio className="size-3" />}
-                Pair {protocol}
+                Pair {pairingRole(protocol)}
               </button>
             ))}
           </div>

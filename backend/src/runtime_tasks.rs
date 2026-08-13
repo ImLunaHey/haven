@@ -60,7 +60,7 @@ pub(crate) struct RuntimeReceivers {
     pub(crate) matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     pub(crate) homekit: mpsc::UnboundedReceiver<HomeKitRuntimeEvent>,
     pub(crate) zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
-    pub(crate) apple_tv: mpsc::UnboundedReceiver<apple_tv::HelperRequest>,
+    pub(crate) apple_tv: mpsc::UnboundedReceiver<apple_tv::ControllerRequest>,
 }
 
 pub(crate) fn spawn_runtime_tasks(
@@ -118,7 +118,7 @@ fn spawn_protocol_tasks(
     matter: mpsc::UnboundedReceiver<MatterRuntimeEvent>,
     homekit: mpsc::UnboundedReceiver<HomeKitRuntimeEvent>,
     zwave: mpsc::UnboundedReceiver<ZWaveRuntimeEvent>,
-    apple_tv_requests: mpsc::UnboundedReceiver<apple_tv::HelperRequest>,
+    apple_tv_requests: mpsc::UnboundedReceiver<apple_tv::ControllerRequest>,
 ) {
     tokio::spawn(bluetooth_scanner(state.clone()));
     tokio::spawn(bluetooth_gatt_supervisor(state.clone()));

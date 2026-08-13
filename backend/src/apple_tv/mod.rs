@@ -1,13 +1,14 @@
 mod commands;
 mod models;
 mod observations;
+mod requests;
 mod runtime;
 mod service;
 
 pub(crate) use models::*;
 pub(crate) use observations::observations;
 pub(crate) use runtime::supervise;
-pub(crate) use service::HelperRequest;
+pub(crate) use service::ControllerRequest;
 pub(crate) use service::{AppleTvError, AppleTvService};
 
 pub(crate) fn address(identifier: &str) -> String {

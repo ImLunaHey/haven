@@ -10,9 +10,6 @@ vi.mock("../api", () => ({ api: { appleTvController: vi.fn(), updateIntegrationS
 
 const settings: IntegrationSettings["apple_tv"] = {
   enabled: false,
-  python_command: ".venv-apple-tv/bin/python",
-  helper_script: "helpers/apple_tv/main.py",
-  storage_path: "data/apple-tv.json",
   scan_seconds: 30,
   search_seconds: 5,
 };
@@ -28,7 +25,7 @@ it("applies hot-reloadable local Apple media settings and keeps pairing in view"
   await userEvent.click(screen.getByRole("checkbox", { name: "Native Apple TV and HomePod" }));
   expect(await screen.findByRole("region", { name: "Apple media discovery" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Apply Apple TV setup" }));
-  await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "apple_tv", enabled: true, python_command: ".venv-apple-tv/bin/python", helper_script: "helpers/apple_tv/main.py", storage_path: "data/apple-tv.json", scan_seconds: 30, search_seconds: 5 }));
+  await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith({ integration: "apple_tv", enabled: true, scan_seconds: 30, search_seconds: 5 }));
   expect(onSaved).not.toHaveBeenCalled();
   expect(await screen.findByText("Settings applied. Discovery and pairing stay live without a restart.")).toBeInTheDocument();
 });

@@ -6,9 +6,7 @@ use std::path::Path;
 #[serde(default)]
 pub struct AppleTvConfig {
     pub enabled: bool,
-    pub python_command: String,
-    pub helper_script: String,
-    pub storage_path: String,
+    pub pairing_storage: String,
     pub scan_seconds: u64,
     pub search_seconds: u64,
 }
@@ -17,9 +15,7 @@ impl Default for AppleTvConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            python_command: ".venv-apple-tv/bin/python".into(),
-            helper_script: "helpers/apple_tv/main.py".into(),
-            storage_path: "data/apple-tv.json".into(),
+            pairing_storage: "data/apple-tv-native.json".into(),
             scan_seconds: 30,
             search_seconds: 5,
         }
@@ -28,10 +24,8 @@ impl Default for AppleTvConfig {
 
 pub(super) fn validate(config: &AppleTvConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
-        !config.python_command.trim().is_empty()
-            && !config.helper_script.trim().is_empty()
-            && !config.storage_path.trim().is_empty(),
-        "{}: Apple TV helper and storage paths must not be empty",
+        !config.pairing_storage.trim().is_empty(),
+        "{}: Apple TV pairing storage path must not be empty",
         path.display()
     );
     anyhow::ensure!(
@@ -56,9 +50,9 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_empty_helper_command() {
+    fn rejects_an_empty_pairing_store() {
         let config = AppleTvConfig {
-            python_command: " ".into(),
+            pairing_storage: " ".into(),
             ..AppleTvConfig::default()
         };
         assert!(validate(&config, Path::new("test.toml")).is_err());

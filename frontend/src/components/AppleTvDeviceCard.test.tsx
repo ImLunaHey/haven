@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "../api";
@@ -33,12 +33,24 @@ beforeEach(() => {
 
 it("guides the owner through the PIN shown by Apple TV", async () => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><AppleTvDeviceCard device={device} /></QueryClientProvider>);
-  await userEvent.click(screen.getByRole("button", { name: "Pair companion" }));
+  await userEvent.click(screen.getByRole("button", { name: "Pair Remote" }));
   await waitFor(() => expect(api.startAppleTvPairing).toHaveBeenCalledWith({ identifier: device.identifier, protocol: "companion" }));
   expect(await screen.findByText("Enter the PIN now shown on your Apple TV.")).toBeInTheDocument();
   await userEvent.type(screen.getByRole("textbox", { name: "Lounge room pairing PIN" }), "2482");
   await userEvent.click(screen.getByRole("button", { name: "Finish pairing" }));
   await waitFor(() => expect(api.finishAppleTvPairing).toHaveBeenCalledWith({ session_id: "pair-1", pin: "2482" }));
+});
+
+it("uses human-readable names for Apple TV pairing roles", () => {
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AppleTvDeviceCard device={{ ...device, required_pairing_protocols: ["companion", "airplay", "raop"] }} />
+    </QueryClientProvider>,
+  );
+
+  expect(within(container).getByRole("button", { name: "Pair Remote" })).toBeInTheDocument();
+  expect(within(container).getByRole("button", { name: "Pair AirPlay" })).toBeInTheDocument();
+  expect(within(container).getByRole("button", { name: "Pair Audio" })).toBeInTheDocument();
 });
 
 it("does not offer to forget a device that needs no stored credentials", () => {

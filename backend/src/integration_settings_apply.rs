@@ -14,8 +14,8 @@ use crate::{
 pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettingsInput) {
     integration_settings_lan::apply(config, &input);
     match input {
-        UpdateIntegrationSettingsInput::AppleTv { enabled, python_command, helper_script, storage_path, scan_seconds, search_seconds } => {
-            integration_settings_apple_tv::apply(&mut config.apple_tv, integration_settings_apple_tv::AppleTvIntegrationSettings { enabled, python_command, helper_script, storage_path, scan_seconds, search_seconds });
+        UpdateIntegrationSettingsInput::AppleTv { enabled, scan_seconds, search_seconds } => {
+            integration_settings_apple_tv::apply(&mut config.apple_tv, integration_settings_apple_tv::AppleTvIntegrationSettings { enabled, scan_seconds, search_seconds });
         }
         UpdateIntegrationSettingsInput::Zigbee { enabled, transport, channel } => {
             apply_zigbee(&mut config.zigbee, enabled, transport, channel);

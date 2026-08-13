@@ -193,6 +193,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "apple-opack"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c91c4ff89d63fe381125a007bd4f5d1079c1e56d9819af71463b8536a5dbe6a"
+dependencies = [
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "arc-swap"
 version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -468,6 +477,7 @@ dependencies = [
  "ezsp",
  "futures",
  "hap-controller",
+ "haven-apple-tv",
  "hex",
  "matter-codec",
  "matter-controller",
@@ -2017,6 +2027,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7382cf6263419f2d8df38c55d7da83da5c18aef87fc7a7fc1fb1e344edfe14c1"
 dependencies = [
  "hashbrown 0.15.5",
+]
+
+[[package]]
+name = "haven-apple-tv"
+version = "0.1.0"
+dependencies = [
+ "apple-opack",
+ "chacha20poly1305",
+ "ed25519-dalek",
+ "hap-crypto",
+ "hap-tlv8",
+ "hex",
+ "hkdf",
+ "mdns-sd",
+ "rand 0.10.2",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.19",
+ "tokio",
+ "uuid",
+ "x25519-dalek",
 ]
 
 [[package]]
