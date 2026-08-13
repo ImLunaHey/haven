@@ -54,7 +54,7 @@ pub use matter::{
 };
 pub use model::{
     AdapterCommand, AdapterEvent, AdapterObservation, CapabilityObservation, DiscoveredDevice,
-    IntegrationAdapter, NativeProtocol, ObservedCapability,
+    DiscoveryScope, IntegrationAdapter, NativeProtocol, ObservedCapability,
 };
 pub use mqtt::{MqttDiscoveryEntity, mqtt_discovery_entities, mqtt_discovery_entity};
 pub use units::convert as convert_observation_unit;

@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::{
     AppState,
-    integration_ingest::{ingest_availability, ingest_observations_with_metadata},
+    integration_ingest::{ingest_availability, ingest_home_observations_with_metadata},
     integrations::usgs_earthquakes,
 };
 
@@ -48,7 +48,7 @@ pub(crate) async fn usgs_earthquakes_adapter(state: AppState) {
 async fn poll(state: &AppState, client: &reqwest::Client) {
     match usgs_earthquakes::fetch(client).await {
         Ok(observations) => {
-            ingest_observations_with_metadata(
+            ingest_home_observations_with_metadata(
                 state,
                 ADDRESS,
                 "Earthquakes · Past day",

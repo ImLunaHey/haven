@@ -57,7 +57,7 @@ describe("AutomationTriggerFields", () => {
   it("offers natural direction choices for rotary automation triggers", () => {
     const values = props();
     const rotary = {
-      room: { id: "office", home_id: "home", area_id: null, name: "Office", devices: [] },
+      locationName: "Office",
       device: { id: "wheel", room_id: "office", name: "Scroll wheel", available: true, metadata: { protocol: "matter", integration: "matter", address: "matter:7", manufacturer: "IKEA", model: "BILRESA", last_seen: null, energy_role: null, helper: null }, capabilities: [] },
       capability: { id: "dial", name: "Channel 1 dial", kind: "dimmer_event", writable: false, unit: null, value: "clockwise_3", state_class: null, options: [], constraints: null },
     } as AutomationSensor;

@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, Battery, CheckCircle2, Clock, Cpu, History, LockKeyhole, MapPin, Radio, Workflow, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Automation, Device, Room, Scene } from "../types";
+import type { Automation, Device, Scene } from "../types";
 import {
   deviceIcon,
   formatCapabilityStateValue,
@@ -34,13 +34,15 @@ import DeviceSettingsPanel from "./DeviceSettingsPanel";
 
 export default function DeviceDetailModal({
   device,
-  room,
+  locationName,
+  service = false,
   automations,
   scenes,
   onClose,
 }: {
   device: Device;
-  room: Room;
+  locationName: string;
+  service?: boolean;
   automations: Automation[];
   scenes: Scene[];
   onClose: () => void;
@@ -92,7 +94,7 @@ export default function DeviceDetailModal({
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><DeviceIcon className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <h2 id="device-detail-title" className="m-0 truncate text-base font-semibold">{device.name}</h2>
-            <p className="m-0 mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-muted)]"><MapPin className="size-3" />{room.name} · {device.available ? "Online" : "Unavailable"}</p>
+            <p className="m-0 mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-muted)]"><MapPin className="size-3" />{locationName} · {device.available ? "Online" : "Unavailable"}</p>
           </div>
           <button className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
         </header>
@@ -160,7 +162,7 @@ export default function DeviceDetailModal({
             </div>
           </section>
 
-          <div className="mt-5"><DeviceCertificationPanel deviceId={device.id} /></div>
+          {!service && <div className="mt-5"><DeviceCertificationPanel deviceId={device.id} /></div>}
 
           <section className="mt-5">
             <div className="mb-2 flex items-center justify-between">

@@ -494,6 +494,7 @@ describe("shared components", () => {
         protocol: "bthome_v2",
         last_seen: new Date().toISOString(),
         rssi: -62,
+        scope: "room",
         observations: [
           { kind: "temperature", value: 21.4, unit: "°C" },
         ],
@@ -512,6 +513,7 @@ describe("shared components", () => {
       model: "Climate Mini",
       last_seen: new Date().toISOString(),
       rssi: null,
+      scope: "room" as const,
       observations: [{ kind: "humidity", value: 48, unit: "%" }],
     };
     const onClaim = vi.fn();
@@ -523,9 +525,18 @@ describe("shared components", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add to Haven" }));
     expect(onClaim).toHaveBeenCalledWith({ address: "sensor-2", room_id: "r1", name: "Bathroom humidity" });
   });
+  it("claims a home-wide feed into Services without a room", async () => {
+    const onClaim = vi.fn();
+    wrap(<NativeDiscoveryModal device={{ address: "github:repo", name: "Repository", protocol: "github", last_seen: new Date().toISOString(), rssi: null, scope: "home", observations: [{ kind: "connectivity", value: true }] }} rooms={[lounge]} pending={false} error={false} onClaim={onClaim} onClose={vi.fn()} />);
+
+    expect(screen.getByText("Services · whole home")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Room" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add to Services" }));
+    expect(onClaim).toHaveBeenCalledWith({ address: "github:repo", room_id: null, name: "Repository" });
+  });
   it("opens setup from a discovered-device row", async () => {
     const onReview = vi.fn();
-    wrap(<NativeDiscoveryDevice device={{ address: "sensor-3", name: "BLE sensor", protocol: "bthome_v2", last_seen: new Date().toISOString(), rssi: -58, observations: [{ kind: "temperature", value: 20.2, unit: "°C" }] }} onReview={onReview} />);
+    wrap(<NativeDiscoveryDevice device={{ address: "sensor-3", name: "BLE sensor", protocol: "bthome_v2", last_seen: new Date().toISOString(), rssi: -58, scope: "room", observations: [{ kind: "temperature", value: 20.2, unit: "°C" }] }} onReview={onReview} />);
     await userEvent.click(screen.getByRole("button", { name: /BLE sensor/ }));
     expect(onReview).toHaveBeenCalledOnce();
   });
@@ -697,7 +708,7 @@ describe("shared components", () => {
       ...data.scenes[0],
       actions: [{ device_id: light.id, capability_id: light.capabilities[0].id, value: true }],
     };
-    wrap(<DeviceDetailModal device={light} room={lounge} automations={data.automations} scenes={[linkedScene]} onClose={onClose} />);
+    wrap(<DeviceDetailModal device={light} locationName={lounge.name} automations={data.automations} scenes={[linkedScene]} onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Floor Lamp" });
     expect(dialog).toHaveClass("overflow-x-hidden");
     expect(dialog).toHaveTextContent("Automated behaviour");

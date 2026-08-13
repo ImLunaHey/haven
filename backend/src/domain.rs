@@ -8,6 +8,7 @@ mod capability_validation;
 mod device_control;
 mod energy;
 mod energy_management;
+mod home_resources;
 mod lighting;
 mod notifications;
 mod realtime;
@@ -448,7 +449,8 @@ pub enum EnergyRole {
 #[ts(export)]
 pub struct Device {
     pub id: Uuid,
-    pub room_id: Uuid,
+    #[serde(default)]
+    pub room_id: Option<Uuid>,
     pub name: String,
     pub available: bool,
     pub capabilities: Vec<Capability>,
@@ -692,6 +694,8 @@ pub struct Home {
     pub name: String,
     #[serde(default)]
     pub areas: Vec<Area>,
+    #[serde(default)]
+    pub services: Vec<Device>,
     pub rooms: Vec<Room>,
 }
 

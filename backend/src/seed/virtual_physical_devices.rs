@@ -158,7 +158,7 @@ fn effect_cap(effect: LightingEffect, options: &[&str]) -> Capability {
 fn device(room_id: Uuid, name: &str, capabilities: Vec<Capability>) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id,
+        room_id: Some(room_id),
         name: name.into(),
         available: true,
         capabilities,

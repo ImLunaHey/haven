@@ -186,7 +186,7 @@ pub(crate) fn related_automation_ids(
                             || capability_ids.contains(right_capability_id)
                     }
                     AutomationCondition::RoomOccupancy { room_id, .. } => {
-                        *room_id == device.room_id
+                        Some(*room_id) == device.room_id
                     }
                     _ => false,
                 });

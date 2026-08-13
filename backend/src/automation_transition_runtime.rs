@@ -132,9 +132,7 @@ async fn trigger_is_currently_active(
         .home
         .read()
         .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .flat_map(|device| &device.capabilities)
         .find(|capability| capability.id == capability_id)
         .map(|capability| capability.value.clone());

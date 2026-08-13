@@ -235,6 +235,7 @@ export const data: AppData = {
       { id: "outside", name: "Exterior" },
     ],
     rooms: [lounge, outside],
+    services: [],
   },
   scenes: [{ id: "scene", name: "Movie Night", icon: "film", actions: [] }],
   automations: [

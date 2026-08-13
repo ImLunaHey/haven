@@ -59,25 +59,37 @@ fn index_home(home: &Home) -> ValidationResult<BackupIndex<'_>> {
             return invalid();
         }
         for device in &room.devices {
-            if device.room_id != room.id
-                || !index.device_ids.insert(device.id)
-                || device.name.trim().is_empty()
-            {
-                return invalid();
-            }
-            for capability in &device.capabilities {
-                if index
-                    .capabilities
-                    .insert(capability.id, (device.id, capability))
-                    .is_some()
-                    || !capability.accepts(&capability.value)
-                {
-                    return invalid();
-                }
-            }
+            index_device(&mut index, device, Some(room.id))?;
         }
     }
+    for service in &home.services {
+        index_device(&mut index, service, None)?;
+    }
     Ok(index)
+}
+
+fn index_device<'a>(
+    index: &mut BackupIndex<'a>,
+    device: &'a crate::domain::Device,
+    room_id: Option<Uuid>,
+) -> ValidationResult {
+    if device.room_id != room_id
+        || !index.device_ids.insert(device.id)
+        || device.name.trim().is_empty()
+    {
+        return invalid();
+    }
+    for capability in &device.capabilities {
+        if index
+            .capabilities
+            .insert(capability.id, (device.id, capability))
+            .is_some()
+            || !capability.accepts(&capability.value)
+        {
+            return invalid();
+        }
+    }
+    Ok(())
 }
 
 fn validate_history(bundle: &BackupBundle, index: &BackupIndex<'_>) -> ValidationResult {

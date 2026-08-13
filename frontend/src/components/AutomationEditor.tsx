@@ -47,12 +47,14 @@ export default function AutomationEditor({
   const tts = useGoogleTtsQuery();
   const sensors = useMemo(
     () =>
-      data.home.rooms.flatMap((room) =>
+      [...data.home.rooms.flatMap((room) =>
         room.devices.flatMap((device) =>
-          device.capabilities.map((capability) => ({ room, device, capability })),
+          device.capabilities.map((capability) => ({ locationName: room.name, device, capability })),
         ),
-      ),
-    [data.home.rooms],
+      ), ...data.home.services.flatMap((device) =>
+        device.capabilities.map((capability) => ({ locationName: "Services", device, capability })),
+      )],
+    [data.home.rooms, data.home.services],
   );
   const numericSensors = sensors.filter(
     ({ capability }) => typeof capability.value === "number",

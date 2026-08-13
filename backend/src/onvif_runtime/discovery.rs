@@ -28,6 +28,7 @@ pub(super) async fn scan(state: &AppState, search_seconds: u64) -> anyhow::Resul
                     writable: false,
                     options: vec![],
                 }],
+                scope: integrations::DiscoveryScope::Room,
             },
         )
         .await;

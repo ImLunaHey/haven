@@ -25,10 +25,11 @@ export default function useAppData(enabled = true) {
       if (e.type === "state_changed" && "event" in e) {
         const event = e.event;
         const current = queryClient.getQueryData<AppData>(queryKeys.homeShell);
-        const changedCapability = current?.home.rooms
-          .flatMap((room) => room.devices)
+        const changedCapability = current
+          ? [...current.home.rooms.flatMap((room) => room.devices), ...current.home.services]
           .flatMap((device) => device.capabilities)
-          .find((capability) => capability.id === event.capability_id);
+          .find((capability) => capability.id === event.capability_id)
+          : undefined;
         queryClient.setQueryData<AppData>(queryKeys.homeShell, (old) =>
           old
             ? {
@@ -50,6 +51,11 @@ export default function useAppData(enabled = true) {
                         : d,
                     ),
                   })),
+                  services: old.home.services.map((device) =>
+                    device.id === event.device_id
+                      ? { ...device, capabilities: device.capabilities.map((capability) => capability.id === event.capability_id ? { ...capability, value: event.value } : capability) }
+                      : device,
+                  ),
                 },
               }
             : old,

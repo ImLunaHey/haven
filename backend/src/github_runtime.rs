@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use crate::{
     AppState,
     config::GithubConfig,
-    integration_ingest::{ingest_availability, ingest_observations_with_metadata},
+    integration_ingest::{ingest_availability, ingest_home_observations_with_metadata},
     integrations::github,
 };
 
@@ -58,7 +58,7 @@ async fn poll(state: &AppState, client: &reqwest::Client, config: &GithubConfig)
     );
     match github::fetch(client, owner, repository, &config.token).await {
         Ok(observations) => {
-            ingest_observations_with_metadata(
+            ingest_home_observations_with_metadata(
                 state,
                 &address,
                 &format!("{owner}/{repository}"),

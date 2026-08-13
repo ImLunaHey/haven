@@ -159,7 +159,7 @@ mod tests {
     fn preserves_multiple_named_capabilities_of_the_same_kind() {
         let mut device = Device {
             id: Uuid::new_v4(),
-            room_id: Uuid::new_v4(),
+            room_id: Some(Uuid::new_v4()),
             name: "Transmission".into(),
             available: true,
             capabilities: Vec::new(),
@@ -234,7 +234,7 @@ mod tests {
     fn cumulative_energy_is_created_as_a_total_increasing_measurement() {
         let mut device = Device {
             id: Uuid::new_v4(),
-            room_id: Uuid::new_v4(),
+            room_id: Some(Uuid::new_v4()),
             name: "Smart plug".into(),
             available: true,
             capabilities: Vec::new(),
@@ -278,7 +278,7 @@ mod tests {
 
         let mut device = Device {
             id: Uuid::new_v4(),
-            room_id: Uuid::new_v4(),
+            room_id: Some(Uuid::new_v4()),
             name: "Socket".into(),
             available: true,
             capabilities: Vec::new(),
@@ -293,7 +293,7 @@ mod tests {
     fn transient_idle_discovery_cannot_erase_the_last_controller_action() {
         let mut device = Device {
             id: Uuid::new_v4(),
-            room_id: Uuid::new_v4(),
+            room_id: Some(Uuid::new_v4()),
             name: "Rotary controller".into(),
             available: true,
             capabilities: Vec::new(),

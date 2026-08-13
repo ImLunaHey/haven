@@ -36,6 +36,15 @@ pub struct DiscoveredDevice {
     pub last_seen: DateTime<Utc>,
     pub rssi: Option<i16>,
     pub observations: Vec<ObservedCapability>,
+    pub scope: DiscoveryScope,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscoveryScope {
+    #[default]
+    Room,
+    Home,
 }
 
 #[derive(Debug, Clone, Serialize)]

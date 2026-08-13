@@ -39,7 +39,7 @@ function sensor(value: Value, options: string[] = []): AutomationSensor {
     name: "Room",
     devices: [device],
   };
-  return { room, device, capability };
+  return { locationName: room.name, device, capability };
 }
 
 describe("ActionCapabilityValueField", () => {

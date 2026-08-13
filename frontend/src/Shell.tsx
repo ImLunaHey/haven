@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Cog,
   Cctv,
+  CloudCog,
   History as HistoryIcon,
   Home as HomeIcon,
   HousePlug,
@@ -29,6 +30,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomDetail = lazy(() => import("./pages/RoomDetail"));
 const Devices = lazy(() => import("./pages/Devices"));
+const ServicesPage = lazy(() => import("./pages/ServicesPage"));
 const AutomationsPage = lazy(() => import("./pages/AutomationsPage"));
 const ScenesPage = lazy(() => import("./pages/ScenesPage"));
 const EnergyPage = lazy(() => import("./pages/EnergyPage"));
@@ -44,6 +46,7 @@ const nav = [
   [HomeIcon, "home", "/"],
   [HousePlug, "rooms", "/rooms"],
   [Radio, "devices", "/devices"],
+  [CloudCog, "services", "/services"],
   [Workflow, "automations", "/automations"],
   [BatteryCharging, "energy", "/energy"],
   [NetworkIcon, "network", "/network"],
@@ -182,6 +185,7 @@ export default function Shell() {
               path="/devices"
               element={<Devices data={data} />}
             />
+            <Route path="/services" element={<ServicesPage data={data} />} />
             <Route
               path="/automations"
               element={<AutomationsPage data={data} reload={load} />}
@@ -199,7 +203,7 @@ export default function Shell() {
             <Route path="/media" element={<MediaPage />} />
             <Route
               path="/history"
-              element={<HistoryPage rooms={data.home.rooms} />}
+              element={<HistoryPage home={data.home} />}
             />
             <Route path="/planner" element={<PlannerPage />} />
             <Route path="/certifications" element={<CertificationsPage data={data} />} />
@@ -218,10 +222,10 @@ export default function Shell() {
             <span />
           </div>
         )}
-        <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-8 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
+        <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-9 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
-              ["home", "rooms", "automations", "energy", "network", "cameras", "media", "settings"].includes(label),
+              ["home", "rooms", "services", "automations", "energy", "network", "cameras", "media", "settings"].includes(label),
             )
             .map(([Icon, label, to]) => (
             <NavLink

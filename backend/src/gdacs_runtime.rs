@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::{
     AppState,
-    integration_ingest::{ingest_availability, ingest_observations_with_metadata},
+    integration_ingest::{ingest_availability, ingest_home_observations_with_metadata},
     integrations::gdacs,
 };
 
@@ -48,7 +48,7 @@ pub(crate) async fn gdacs_adapter(state: AppState) {
 async fn poll(state: &AppState, client: &reqwest::Client, minimum_alert_level: &str) {
     match gdacs::fetch(client, minimum_alert_level).await {
         Ok(observations) => {
-            ingest_observations_with_metadata(
+            ingest_home_observations_with_metadata(
                 state,
                 ADDRESS,
                 "Global disaster alerts",

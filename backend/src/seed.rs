@@ -53,7 +53,7 @@ fn selectable_cap(
 fn sensor(room: Uuid, name: &str, kind: CapabilityKind, value: f64, unit: &str) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id: room,
+        room_id: Some(room),
         name: name.into(),
         available: true,
         capabilities: vec![cap(
@@ -69,7 +69,7 @@ fn sensor(room: Uuid, name: &str, kind: CapabilityKind, value: f64, unit: &str) 
 fn light(room: Uuid, name: &str) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id: room,
+        room_id: Some(room),
         name: name.into(),
         available: true,
         capabilities: vec![
@@ -104,7 +104,7 @@ fn light(room: Uuid, name: &str) -> Device {
 fn presence(room: Uuid) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id: room,
+        room_id: Some(room),
         name: "Presence".into(),
         available: true,
         capabilities: vec![cap(
@@ -120,7 +120,7 @@ fn presence(room: Uuid) -> Device {
 fn position_device(room: Uuid, name: &str, kind: CapabilityKind, value: f64) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id: room,
+        room_id: Some(room),
         name: name.into(),
         available: true,
         capabilities: vec![cap(
@@ -162,7 +162,7 @@ pub fn virtual_device(
         virtual_derived_helpers::build(template, room_id, &default_name, helper).unwrap_or_else(
             || Device {
                 id: Uuid::new_v4(),
-                room_id,
+                room_id: Some(room_id),
                 name: default_name.clone(),
                 available: false,
                 capabilities: vec![],

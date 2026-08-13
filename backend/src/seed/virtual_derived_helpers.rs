@@ -237,7 +237,7 @@ fn derived_helper_device(
     let unit = helper.unit.clone();
     Device {
         id: Uuid::new_v4(),
-        room_id,
+        room_id: Some(room_id),
         name: name.into(),
         available: true,
         capabilities: vec![Capability {

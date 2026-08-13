@@ -2,4 +2,4 @@
 import type { Capability } from "./Capability";
 import type { DeviceMetadata } from "./DeviceMetadata";
 
-export type Device = { id: string, room_id: string, name: string, available: boolean, capabilities: Array<Capability>, metadata: DeviceMetadata, };
+export type Device = { id: string, room_id: string | null, name: string, available: boolean, capabilities: Array<Capability>, metadata: DeviceMetadata, };

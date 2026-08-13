@@ -10,6 +10,7 @@ describe("IBeaconDetails", () => {
       protocol: "ibeacon",
       last_seen: "2026-08-11T00:00:00Z",
       rssi: -65,
+      scope: "room",
       observations: [
         { kind: "presence", value: true },
         { kind: "distance", value: 1.6, unit: "m" },

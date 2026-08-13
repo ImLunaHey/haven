@@ -129,7 +129,7 @@ mod tests {
     fn announcements_require_a_writable_source_and_transport() {
         let mut device = Device {
             id: Uuid::new_v4(),
-            room_id: Uuid::new_v4(),
+            room_id: Some(Uuid::new_v4()),
             name: "Kitchen speaker".into(),
             available: true,
             capabilities: vec![capability(CapabilityKind::MediaSource, true)],

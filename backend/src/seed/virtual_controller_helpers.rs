@@ -51,7 +51,7 @@ fn controller_helper_device(
     let target_value = helper.initial_number.unwrap_or(target.0);
     Device {
         id: Uuid::new_v4(),
-        room_id,
+        room_id: Some(room_id),
         name: name.into(),
         available: true,
         capabilities: vec![
@@ -111,7 +111,7 @@ fn timer_helper_device(room_id: Uuid, name: &str, helper: HelperOptions) -> Devi
     let remaining_id = Uuid::new_v4();
     Device {
         id: Uuid::new_v4(),
-        room_id,
+        room_id: Some(room_id),
         name: name.into(),
         available: true,
         capabilities: vec![

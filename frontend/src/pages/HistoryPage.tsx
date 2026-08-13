@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { displayValue } from "../domain";
-import type { Capability, HistoryPoint, Room } from "../types";
+import type { Capability, HistoryPoint, Home } from "../types";
 import MiniChart from "../components/MiniChart";
 import Page from "../components/Page";
 import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
@@ -11,8 +11,8 @@ type HistorySource = {
   roomName: string;
 };
 
-function historySources(rooms: Room[]): HistorySource[] {
-  return rooms.flatMap((room) =>
+function historySources(home: Home): HistorySource[] {
+  const roomSources = home.rooms.flatMap((room) =>
     room.devices.flatMap((device) =>
       device.capabilities
         .filter((capability) => typeof capability.value === "number")
@@ -23,6 +23,12 @@ function historySources(rooms: Room[]): HistorySource[] {
         })),
     ),
   );
+  const serviceSources = home.services.flatMap((device) =>
+    device.capabilities
+      .filter((capability) => typeof capability.value === "number")
+      .map((capability) => ({ capability, deviceName: device.name, roomName: "Services" })),
+  );
+  return [...roomSources, ...serviceSources];
 }
 
 function initialSourceId(sources: HistorySource[]) {
@@ -38,8 +44,8 @@ function statistic(value: number | undefined, unit?: string | null) {
   return value == null ? "—" : `${value.toFixed(1)}${unit ?? ""}`;
 }
 
-export default function HistoryPage({ rooms }: { rooms: Room[] }) {
-  const sources = useMemo(() => historySources(rooms), [rooms]);
+export default function HistoryPage({ home }: { home: Home }) {
+  const sources = useMemo(() => historySources(home), [home]);
   const [selectedId, setSelectedId] = useState(() => initialSourceId(sources));
   const [range, setRange] = useState<HistoryRange>("24h");
   const [points, setPoints] = useState<HistoryPoint[]>([]);

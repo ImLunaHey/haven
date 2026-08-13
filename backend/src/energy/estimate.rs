@@ -205,7 +205,7 @@ mod tests {
     fn device(name: &str, capabilities: Vec<Capability>) -> Device {
         Device {
             id: Uuid::new_v4(),
-            room_id: Uuid::new_v4(),
+            room_id: Some(Uuid::new_v4()),
             name: name.into(),
             available: true,
             capabilities,

@@ -43,7 +43,7 @@ const result: DeviceCertification = {
     { id: "firmware", label: "Firmware visibility", status: "needs_evidence", detail: "Waiting for firmware." },
   ],
 };
-const data: AppData = { home: { id: "home", name: "My Home", areas: [], rooms: [room] }, scenes: [], automations: [] };
+const data: AppData = { home: { id: "home", name: "My Home", areas: [], rooms: [room], services: [] }, scenes: [], automations: [] };
 
 function wrap(node: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

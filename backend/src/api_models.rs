@@ -49,14 +49,14 @@ pub(crate) struct AutomationInput {
 #[derive(Deserialize)]
 pub(crate) struct ClaimDeviceInput {
     pub(crate) address: String,
-    pub(crate) room_id: Uuid,
+    pub(crate) room_id: Option<Uuid>,
     pub(crate) name: Option<String>,
 }
 
 #[derive(Deserialize)]
 pub(crate) struct UpdateDeviceInput {
     pub(crate) name: String,
-    pub(crate) room_id: Uuid,
+    pub(crate) room_id: Option<Uuid>,
 }
 
 #[derive(Deserialize)]

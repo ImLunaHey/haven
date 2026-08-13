@@ -1,0 +1,33 @@
+import { Activity, CloudCog, Search, Wifi, WifiOff } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { AppData } from "../appTypes";
+import DeviceDetailModal from "../components/DeviceDetailModal";
+import DeviceRow from "../components/DeviceRow";
+import Page from "../components/Page";
+
+export default function ServicesPage({ data }: { data: AppData }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const services = useMemo(
+    () => data.home.services.filter((service) => !query || [service.name, service.metadata.integration, service.metadata.protocol, service.metadata.model]
+      .filter(Boolean)
+      .some((value) => value?.toLowerCase().includes(query))),
+    [data.home.services, query],
+  );
+  const selected = data.home.services.find((service) => service.id === selectedId) ?? null;
+  const available = data.home.services.filter((service) => service.available).length;
+  const readings = data.home.services.reduce((total, service) => total + service.capabilities.length, 0);
+
+  return <Page title="Services" sub="Feeds and monitors that belong to your whole home">
+    <section className="grid grid-cols-3 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] max-sm:grid-cols-1">
+      {[[CloudCog, "Connected services", String(data.home.services.length)], [Wifi, "Available", `${available}/${data.home.services.length}`], [Activity, "Live readings", String(readings)]].map(([Icon, label, value]) => { const MetricIcon = Icon as typeof CloudCog; return <div className="flex min-w-0 items-center gap-3 border-r border-[var(--separator)] p-4 last:border-r-0 max-sm:border-b max-sm:border-r-0 max-sm:last:border-b-0" key={String(label)}><span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]"><MetricIcon className="size-4" /></span><span className="min-w-0"><strong className="block truncate text-sm">{String(value)}</strong><small className="block text-[10px] text-[var(--text-muted)]">{String(label)}</small></span></div>; })}
+    </section>
+
+    <label className="mt-5 flex h-10 items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-[var(--text-muted)]"><Search className="size-4" /><input aria-label="Search services" className="min-w-0 flex-1 border-0 bg-transparent text-xs text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]" onChange={(event) => setSearch(event.target.value)} placeholder="Search services or providers" value={search} /></label>
+
+    {services.length ? <section className="mt-4 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm"><div className="grid gap-1">{services.map((service) => <DeviceRow device={service} key={service.id} onOpen={() => setSelectedId(service.id)} />)}</div></section> : <div className="empty mt-6">{data.home.services.length ? <Search /> : <WifiOff />}<h2>{data.home.services.length ? "No services match" : "No services connected"}</h2><p>{data.home.services.length ? "Try another provider or service name." : "Home-wide feeds such as GitHub and earthquake alerts will appear here after setup."}</p></div>}
+
+    {selected && <DeviceDetailModal device={selected} locationName="Services · whole home" service automations={data.automations} scenes={data.scenes} onClose={() => setSelectedId(null)} />}
+  </Page>;
+}

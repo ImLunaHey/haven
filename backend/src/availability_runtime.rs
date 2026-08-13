@@ -16,9 +16,7 @@ pub(crate) async fn availability_monitor(state: AppState) {
         let timeout = state.config.load().devices.availability_timeout_seconds;
         let changes = {
             let mut home = state.home.write().await;
-            home.rooms
-                .iter_mut()
-                .flat_map(|room| &mut room.devices)
+            home.devices_mut()
                 .filter_map(|device| reconcile_device_availability(device, now, timeout))
                 .collect::<Vec<_>>()
         };

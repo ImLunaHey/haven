@@ -164,7 +164,7 @@ fn helper_device(
 ) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id,
+        room_id: Some(room_id),
         name: identity.0.into(),
         available: true,
         capabilities: vec![Capability {

@@ -17,9 +17,7 @@ pub(crate) async fn conditions_match(state: &AppState, conditions: &[AutomationC
             value,
         } => {
             let current = home
-                .rooms
-                .iter()
-                .flat_map(|room| &room.devices)
+                .devices()
                 .flat_map(|device| &device.capabilities)
                 .find(|capability| capability.id == *capability_id)
                 .map(|capability| &capability.value);
@@ -32,9 +30,7 @@ pub(crate) async fn conditions_match(state: &AppState, conditions: &[AutomationC
             margin,
         } => {
             let value = |id| {
-                home.rooms
-                    .iter()
-                    .flat_map(|room| &room.devices)
+                home.devices()
                     .flat_map(|device| &device.capabilities)
                     .find(|capability| capability.id == id)
                     .and_then(|capability| capability.value.number())
@@ -215,9 +211,7 @@ mod tests {
     fn multiple_conditions_must_all_match() {
         let home = seed::seed().0;
         let capabilities = home
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+            .devices()
             .flat_map(|device| &device.capabilities)
             .filter_map(|capability| {
                 capability
@@ -230,9 +224,7 @@ mod tests {
         let matches = |thresholds: &[(uuid::Uuid, f64)]| {
             thresholds.iter().all(|(capability_id, right)| {
                 let current = home
-                    .rooms
-                    .iter()
-                    .flat_map(|room| &room.devices)
+                    .devices()
                     .flat_map(|device| &device.capabilities)
                     .find(|capability| capability.id == *capability_id)
                     .map(|capability| &capability.value);

@@ -37,9 +37,9 @@ interface AutomationConditionFieldsProps {
 }
 
 function sensorOptions(sensors: AutomationSensor[], includeCapability: boolean) {
-  return sensors.map(({ room, device, capability }) => (
+  return sensors.map(({ locationName, device, capability }) => (
     <option value={capability.id} key={capability.id}>
-      {room.name} · {device.name}{includeCapability ? ` · ${capability.name}` : ""}
+      {locationName} · {device.name}{includeCapability ? ` · ${capability.name}` : ""}
     </option>
   ));
 }

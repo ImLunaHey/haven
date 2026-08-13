@@ -47,7 +47,7 @@ export default function RoomDetail({ data }: { data: AppData }) {
         </section>
       </div>
       {selectedDevice && (
-        <DeviceDetailModal device={selectedDevice} room={room} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />
+        <DeviceDetailModal device={selectedDevice} locationName={room.name} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />
       )}
     </>
   );

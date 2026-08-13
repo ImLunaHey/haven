@@ -59,15 +59,13 @@ async fn helper_clock_targets(
 ) -> (Vec<(Uuid, Uuid, CapabilityValue)>, Vec<TimerTick>) {
     let home = state.home.read().await;
     let current = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .flat_map(|device| &device.capabilities)
         .map(|capability| (capability.id, capability.value.clone()))
         .collect::<HashMap<_, _>>();
     let mut scheduled = vec![];
     let mut timers = vec![];
-    for device in home.rooms.iter().flat_map(|room| &room.devices) {
+    for device in home.devices() {
         let Some(definition) = device.metadata.helper.as_ref() else {
             continue;
         };

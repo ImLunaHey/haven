@@ -33,18 +33,11 @@ pub(crate) async fn claim_discovered_device(
     }
     let mut home = s.home.write().await;
     if home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .any(|device| device.metadata.address.as_deref() == Some(&input.address))
     {
         return Err(StatusCode::CONFLICT);
     }
-    let room = home
-        .rooms
-        .iter_mut()
-        .find(|room| room.id == input.room_id)
-        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     let device_id = Uuid::new_v4();
     let protocol = discovery.protocol.clone();
     let manufacturer = discovery.manufacturer.clone();
@@ -52,7 +45,7 @@ pub(crate) async fn claim_discovered_device(
     let energy_role = inferred_energy_role(&discovery.observations);
     let device = Device {
         id: device_id,
-        room_id: room.id,
+        room_id: input.room_id,
         name: name.into(),
         available: true,
         capabilities: discovery
@@ -73,7 +66,7 @@ pub(crate) async fn claim_discovered_device(
             helper: None,
         },
     };
-    room.devices.push(device.clone());
+    add_claimed_device(&mut home, discovery.scope, device.clone())?;
     drop(home);
     s.discoveries
         .write()
@@ -102,4 +95,56 @@ pub(crate) async fn claim_discovered_device(
         device: Box::new(device.clone()),
     });
     Ok((StatusCode::CREATED, Json(device)))
+}
+
+fn add_claimed_device(
+    home: &mut Home,
+    scope: integrations::DiscoveryScope,
+    device: Device,
+) -> Result<(), StatusCode> {
+    match (scope, device.room_id) {
+        (integrations::DiscoveryScope::Home, None) => home.services.push(device),
+        (integrations::DiscoveryScope::Room, Some(room_id)) => home
+            .rooms
+            .iter_mut()
+            .find(|room| room.id == room_id)
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?
+            .devices
+            .push(device),
+        _ => return Err(StatusCode::UNPROCESSABLE_ENTITY),
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_discovery_is_added_without_a_room() {
+        let mut home = crate::seed::seed().0;
+        let mut device = home.rooms[0].devices[0].clone();
+        device.id = Uuid::new_v4();
+        device.room_id = None;
+
+        add_claimed_device(
+            &mut home,
+            integrations::DiscoveryScope::Home,
+            device.clone(),
+        )
+        .expect("home-scoped device should be accepted");
+
+        assert_eq!(home.services.last().map(|item| item.id), Some(device.id));
+    }
+
+    #[test]
+    fn discovery_scope_and_room_must_agree() {
+        let mut home = crate::seed::seed().0;
+        let device = home.rooms[0].devices[0].clone();
+
+        assert_eq!(
+            add_claimed_device(&mut home, integrations::DiscoveryScope::Home, device),
+            Err(StatusCode::UNPROCESSABLE_ENTITY)
+        );
+    }
 }

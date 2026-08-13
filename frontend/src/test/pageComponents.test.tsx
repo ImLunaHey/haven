@@ -13,6 +13,7 @@ import AutomationsPage from "../pages/AutomationsPage";
 import ScenesPage from "../pages/ScenesPage";
 import EnergyPage from "../pages/EnergyPage";
 import HistoryPage from "../pages/HistoryPage";
+import ServicesPage from "../pages/ServicesPage";
 import SettingsPage from "../pages/SettingsPage";
 import LoginPage from "../pages/LoginPage";
 import NetworkPage from "../pages/NetworkPage";
@@ -52,6 +53,14 @@ describe("page components", () => {
     expect(screen.getByRole("heading", { name: "Everything is settled" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1 active automation" })).toBeInTheDocument();
     expect(screen.getByText("Around your home")).toBeInTheDocument();
+  });
+  it("shows home-wide feeds in Services instead of a room", () => {
+    const service = { ...light, id: "github-service", room_id: null, name: "nixos-configs", capabilities: [cap("issues", "count", 12)] };
+    wrap(<ServicesPage data={{ ...data, home: { ...data.home, services: [service] } }} />);
+
+    expect(screen.getByRole("heading", { name: "Services" })).toBeInTheDocument();
+    expect(screen.getByText("nixos-configs")).toBeInTheDocument();
+    expect(screen.getByText("Connected services").parentElement).toHaveTextContent("1Connected services");
   });
   it("shows active Jellyfin playback on the home screen", async () => {
     wrap(<MediaActivityCard />);
@@ -730,7 +739,7 @@ describe("page components", () => {
     expect(screen.getByText(/preserving the interruption as missing history/)).toBeInTheDocument();
   });
   it("changes HistoryPage range", async () => {
-    wrap(<HistoryPage rooms={[lounge]} />);
+    wrap(<HistoryPage home={{ ...data.home, rooms: [lounge] }} />);
     await userEvent.click(screen.getByRole("button", { name: "7 days" }));
     await waitFor(() =>
       expect(api.history).toHaveBeenCalledWith("temperature", "7d"),
@@ -746,7 +755,7 @@ describe("page components", () => {
       { capability_id: "temperature", timestamp: "2026-08-12T10:15:00Z", value: 99, recording_state: "estimated", missing_reason: null, recovered_change: null },
     ]);
 
-    wrap(<HistoryPage rooms={[lounge]} />);
+    wrap(<HistoryPage home={{ ...data.home, rooms: [lounge] }} />);
 
     expect(await screen.findByText("Gap · Device was unavailable")).toBeInTheDocument();
     expect(screen.getByText("Recorded average").parentElement).toHaveTextContent("—Recorded average");

@@ -281,6 +281,7 @@ export type DiscoveredDevice = {
   model?: string | null;
   last_seen: string;
   rssi: number | null;
+  scope: "room" | "home";
   observations: {
     kind: string;
     value: CapabilityValue;
@@ -290,10 +291,10 @@ export type DiscoveredDevice = {
 };
 export type ClaimDeviceInput = {
   address: string;
-  room_id: string;
+  room_id: string | null;
   name?: string;
 };
-export type UpdateDeviceInput = { name: string; room_id: string };
+export type UpdateDeviceInput = { name: string; room_id: string | null };
 export type AreaInput = { name: string };
 export type RoomInput = { name: string; area_id: string | null };
 export type CalendarEventInput = {

@@ -70,9 +70,9 @@ export default function AutomationActionsFields({
                   });
                 }}
               >
-                {controls.map(({ room, device, capability }) => (
+                {controls.map(({ locationName, device, capability }) => (
                   <option value={capability.id} key={capability.id}>
-                    {room.name} · {device.name} · {capability.name}
+                    {locationName} · {device.name} · {capability.name}
                   </option>
                 ))}
               </select>
@@ -209,9 +209,9 @@ export default function AutomationActionsFields({
                     onUpdate(index, { conditionCapabilityId: event.target.value })
                   }
                 >
-                  {numericSensors.map(({ room, device, capability }) => (
+                  {numericSensors.map(({ locationName, device, capability }) => (
                     <option value={capability.id} key={capability.id}>
-                      {room.name} · {device.name} · {capability.name}
+                      {locationName} · {device.name} · {capability.name}
                     </option>
                   ))}
                 </select>

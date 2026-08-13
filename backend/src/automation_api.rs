@@ -102,16 +102,12 @@ pub(crate) async fn validate_automation(
         .collect::<HashSet<_>>();
     let home = s.home.read().await;
     let capabilities = home
-        .rooms
-        .iter()
-        .flat_map(|r| &r.devices)
+        .devices()
         .flat_map(|d| &d.capabilities)
         .map(|capability| (capability.id, capability.clone()))
         .collect::<HashMap<_, _>>();
     let automatically_controllable_capability_ids = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .filter(|device| device.metadata.control_policy().allows_automatic_control())
         .flat_map(|device| &device.capabilities)
         .map(|capability| capability.id)
@@ -123,9 +119,7 @@ pub(crate) async fn validate_automation(
         .map(|room| room.id)
         .collect::<HashSet<_>>();
     let speech_device_ids = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .filter(|device| {
             device.metadata.control_policy().allows_automatic_control()
                 && crate::tts_service::is_speech_renderer(device)

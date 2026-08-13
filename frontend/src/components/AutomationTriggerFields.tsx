@@ -168,8 +168,8 @@ export default function AutomationTriggerFields(props: AutomationTriggerFieldsPr
       ) : triggerType !== "manual" ? (
         <>
           <select aria-label="Trigger capability" value={triggerCapability} onChange={(event) => props.onTriggerCapabilityChange(event.target.value)}>
-            {capabilityOptions.map(({ room, device, capability }) => (
-              <option value={capability.id} key={capability.id}>{room.name} · {device.name} · {capability.name}</option>
+            {capabilityOptions.map(({ locationName, device, capability }) => (
+              <option value={capability.id} key={capability.id}>{locationName} · {device.name} · {capability.name}</option>
             ))}
           </select>
           {triggerType.startsWith("numeric") && (

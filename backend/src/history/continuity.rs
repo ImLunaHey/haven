@@ -21,9 +21,7 @@ pub(super) async fn metadata(state: &AppState) -> HashMap<Uuid, CapabilityRecord
         .home
         .read()
         .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .flat_map(|device| {
             device.capabilities.iter().map(|capability| {
                 (

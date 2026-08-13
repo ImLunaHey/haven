@@ -136,11 +136,60 @@ pub(crate) async fn ingest_observations_with_metadata(
     model: Option<String>,
     observations: Vec<integrations::ObservedCapability>,
 ) {
+    ingest_scoped_observations_with_metadata(
+        s,
+        address,
+        name,
+        protocol,
+        rssi,
+        manufacturer,
+        model,
+        observations,
+        integrations::DiscoveryScope::Room,
+    )
+    .await;
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn ingest_home_observations_with_metadata(
+    s: &AppState,
+    address: &str,
+    name: &str,
+    protocol: &str,
+    rssi: Option<i16>,
+    manufacturer: Option<String>,
+    model: Option<String>,
+    observations: Vec<integrations::ObservedCapability>,
+) {
+    ingest_scoped_observations_with_metadata(
+        s,
+        address,
+        name,
+        protocol,
+        rssi,
+        manufacturer,
+        model,
+        observations,
+        integrations::DiscoveryScope::Home,
+    )
+    .await;
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn ingest_scoped_observations_with_metadata(
+    s: &AppState,
+    address: &str,
+    name: &str,
+    protocol: &str,
+    rssi: Option<i16>,
+    manufacturer: Option<String>,
+    model: Option<String>,
+    observations: Vec<integrations::ObservedCapability>,
+    scope: integrations::DiscoveryScope,
+) {
     let target = {
         let mut home = s.home.write().await;
-        home.rooms
-            .iter_mut()
-            .flat_map(|room| &mut room.devices)
+        home.devices_mut()
             .find(|device| device.metadata.address.as_deref() == Some(address))
             .map(|device| {
                 let recovered = update_device_availability(device, true, Utc::now());
@@ -177,6 +226,7 @@ pub(crate) async fn ingest_observations_with_metadata(
                 last_seen: Utc::now(),
                 rssi,
                 observations,
+                scope,
             },
         )
         .await;
@@ -192,9 +242,7 @@ pub(crate) async fn ingest_availability(
     let timestamp = Utc::now();
     let transition = {
         let mut home = state.home.write().await;
-        home.rooms
-            .iter_mut()
-            .flat_map(|room| &mut room.devices)
+        home.devices_mut()
             .find(|device| device.metadata.address.as_deref() == Some(address))
             .and_then(|device| {
                 if !accepts_availability_event(device, available) {

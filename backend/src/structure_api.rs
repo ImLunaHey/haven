@@ -106,7 +106,7 @@ pub(crate) async fn update_room(
     room.name = name.into();
     room.area_id = input.area_id;
     for device in &mut room.devices {
-        device.room_id = room.id;
+        device.room_id = Some(room.id);
     }
     let room = room.clone();
     drop(home);

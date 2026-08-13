@@ -1,15 +1,7 @@
 use crate::{activity_runtime::record_activity, automation_runs::persist_platform_now, *};
 
 pub(crate) async fn devices(State(s): State<AppState>) -> Json<Vec<Device>> {
-    Json(
-        s.home
-            .read()
-            .await
-            .rooms
-            .iter()
-            .flat_map(|r| r.devices.clone())
-            .collect(),
-    )
+    Json(s.home.read().await.devices().cloned().collect())
 }
 pub(crate) async fn device(
     State(s): State<AppState>,
@@ -18,10 +10,7 @@ pub(crate) async fn device(
     s.home
         .read()
         .await
-        .rooms
-        .iter()
-        .flat_map(|r| &r.devices)
-        .find(|d| d.id == id)
+        .device(id)
         .cloned()
         .map(Json)
         .ok_or(StatusCode::NOT_FOUND)
@@ -33,16 +22,12 @@ pub(crate) async fn device_detail(
 ) -> Result<Json<DeviceDetail>, StatusCode> {
     let (device, room_name) = {
         let home = s.home.read().await;
-        home.rooms
-            .iter()
-            .find_map(|room| {
-                room.devices
-                    .iter()
-                    .find(|device| device.id == id)
-                    .cloned()
-                    .map(|device| (device, room.name.clone()))
-            })
+        let device = home.device(id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+        let location = home
+            .device_location_name(&device)
             .ok_or(StatusCode::NOT_FOUND)?
+            .to_owned();
+        (device, location)
     };
     let integration_status = device_integration_status(&s, &device).await;
     let timeout = s.config.load().devices.availability_timeout_seconds;
@@ -93,16 +78,12 @@ pub(crate) async fn run_device_certification(
 ) -> Result<(StatusCode, Json<DeviceCertification>), StatusCode> {
     let (device, room_name) = {
         let home = state.home.read().await;
-        home.rooms
-            .iter()
-            .find_map(|room| {
-                room.devices
-                    .iter()
-                    .find(|device| device.id == id)
-                    .cloned()
-                    .map(|device| (device, room.name.clone()))
-            })
+        let device = home.device(id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+        let location = home
+            .device_location_name(&device)
             .ok_or(StatusCode::NOT_FOUND)?
+            .to_owned();
+        (device, location)
     };
     let events = load_device_timeline(&state, &device).await;
     let sensor_capability_ids = device

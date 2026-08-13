@@ -1,12 +1,11 @@
 import type { AppData } from "../appTypes";
 import type { AutomationAction, MediaControlAction, NotificationPriority, Value } from "../types";
 
-type Room = AppData["home"]["rooms"][number];
-type Device = Room["devices"][number];
+type Device = AppData["home"]["services"][number];
 type Capability = Device["capabilities"][number];
 
 export type AutomationSensor = {
-  room: Room;
+  locationName: string;
   device: Device;
   capability: Capability;
 };

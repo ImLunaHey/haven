@@ -44,6 +44,7 @@ pub(super) fn build() -> Home {
                 name: "Exterior".into(),
             },
         ],
+        services: Vec::new(),
         rooms,
     }
 }
@@ -311,7 +312,7 @@ fn robot_mower(room_id: Uuid) -> Device {
 fn device(room_id: Uuid, name: &str, capabilities: Vec<Capability>) -> Device {
     Device {
         id: Uuid::new_v4(),
-        room_id,
+        room_id: Some(room_id),
         name: name.into(),
         available: true,
         capabilities,

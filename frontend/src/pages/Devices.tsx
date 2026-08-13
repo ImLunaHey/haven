@@ -65,6 +65,6 @@ export default function Devices({ data }: { data: AppData }) {
       {visibleRooms.map((room) => <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm" key={room.id}><SectionTitle title={room.name} /><div className="grid gap-1">{room.devices.map((device) => <DeviceRow device={device} key={device.id} onOpen={() => setSelectedDeviceId(device.id)} />)}</div></section>)}
     </div> : <div className="empty mt-6"><Search /><h2>No devices match this view</h2><p>Try another room, type, or search term.</p></div>}
 
-    {selected && <DeviceDetailModal device={selected.device} room={selected.room} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />}
+    {selected && <DeviceDetailModal device={selected.device} locationName={selected.room.name} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />}
   </Page>;
 }

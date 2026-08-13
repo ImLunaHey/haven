@@ -5,12 +5,7 @@ pub(crate) async fn device_automation_suggestions(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<AutomationSuggestion>>, StatusCode> {
     let home = state.home.read().await;
-    if !home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
-        .any(|device| device.id == id)
-    {
+    if !home.devices().any(|device| device.id == id) {
         return Err(StatusCode::NOT_FOUND);
     }
     Ok(Json(automation_suggestions_for_device(&home, id)))
@@ -747,9 +742,7 @@ mod tests {
     fn irrelevant_device_does_not_receive_unsafe_automation_suggestions() {
         let home = seed::seed().0;
         let device = home
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+            .devices()
             .find(|device| device.capabilities.is_empty())
             .map(|device| device.id)
             .unwrap_or_else(Uuid::new_v4);

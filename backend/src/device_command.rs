@@ -66,9 +66,7 @@ async fn dispatch_capability_command_with_policy(
 ) -> Result<Option<DeviceEvent>, StatusCode> {
     let integration = {
         let home = s.home.read().await;
-        home.rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+        home.devices()
             .find(|device| device.id == id)
             .and_then(|device| {
                 device
@@ -140,9 +138,7 @@ async fn apply_local_capability_command(
     };
     let state_capability_id = {
         let home = s.home.read().await;
-        home.rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+        home.devices()
             .find(|device| device.id == device_id)
             .and_then(|device| {
                 device
@@ -168,9 +164,7 @@ async fn apply_local_capability_command(
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             let still_returning = {
                 let home = state.home.read().await;
-                home.rooms
-                    .iter()
-                    .flat_map(|room| &room.devices)
+                home.devices()
                     .find(|device| device.id == device_id)
                     .and_then(|device| {
                         device

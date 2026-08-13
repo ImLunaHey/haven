@@ -107,9 +107,7 @@ async fn helper_behavior(
         .home
         .read()
         .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .find(|device| device.id == device_id)
         .and_then(|device| {
             device.metadata.helper.as_ref().map(|helper| {
@@ -127,9 +125,7 @@ async fn capability_device_id(state: &AppState, capability_id: Uuid) -> Option<U
         .home
         .read()
         .await
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .find(|device| {
             device
                 .capabilities
@@ -145,16 +141,12 @@ pub(crate) async fn calculated_helper_updates(
 ) -> Vec<(Uuid, Uuid, CapabilityValue)> {
     let home = state.home.read().await;
     let current = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .flat_map(|device| &device.capabilities)
         .map(|capability| (capability.id, capability.value.clone()))
         .collect::<HashMap<_, _>>();
     let candidates = home
-        .rooms
-        .iter()
-        .flat_map(|room| &room.devices)
+        .devices()
         .filter_map(|device| {
             let definition = device.metadata.helper.as_ref()?;
             definition
@@ -264,9 +256,7 @@ async fn update_current_state(
 ) -> Result<CapabilityValue, StatusCode> {
     let mut home = state.home.write().await;
     let capability = home
-        .rooms
-        .iter_mut()
-        .flat_map(|room| &mut room.devices)
+        .devices_mut()
         .find(|device| device.id == device_id)
         .and_then(|device| {
             device

@@ -15,7 +15,29 @@ pub(crate) async fn update_device(
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let mut home = s.home.write().await;
-    if !home.rooms.iter().any(|room| room.id == input.room_id) {
+    let device = if let Some(index) = home.services.iter().position(|device| device.id == id) {
+        if input.room_id.is_some() {
+            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        home.services[index].name = name.into();
+        home.services[index].clone()
+    } else {
+        update_room_device(&mut home, id, input.room_id, name)?
+    };
+    drop(home);
+    persist_platform_now(&s).await;
+    let _ = s.tx.send(RealtimeEvent::HomeStructureChanged);
+    Ok(Json(device))
+}
+
+fn update_room_device(
+    home: &mut Home,
+    id: Uuid,
+    room_id: Option<Uuid>,
+    name: &str,
+) -> Result<Device, StatusCode> {
+    let room_id = room_id.ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    if !home.rooms.iter().any(|room| room.id == room_id) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let source_index = home
@@ -30,17 +52,14 @@ pub(crate) async fn update_device(
         .ok_or(StatusCode::NOT_FOUND)?;
     let mut device = home.rooms[source_index].devices.remove(device_index);
     device.name = name.into();
-    device.room_id = input.room_id;
+    device.room_id = Some(room_id);
     let target = home
         .rooms
         .iter_mut()
-        .find(|room| room.id == input.room_id)
+        .find(|room| room.id == room_id)
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     target.devices.push(device.clone());
-    drop(home);
-    persist_platform_now(&s).await;
-    let _ = s.tx.send(RealtimeEvent::HomeStructureChanged);
-    Ok(Json(device))
+    Ok(device)
 }
 
 pub(crate) async fn update_device_control_policy(
@@ -51,9 +70,7 @@ pub(crate) async fn update_device_control_policy(
     let device = {
         let mut home = s.home.write().await;
         let device = home
-            .rooms
-            .iter_mut()
-            .flat_map(|room| &mut room.devices)
+            .devices_mut()
             .find(|device| device.id == id)
             .ok_or(StatusCode::NOT_FOUND)?;
         device.metadata.control_policy = Some(input.control_policy);
@@ -116,9 +133,7 @@ pub(crate) async fn create_virtual_device(
                 | VirtualDeviceTemplate::Alert
         );
         let valid_ids = home
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+            .devices()
             .flat_map(|device| &device.capabilities)
             .filter(|capability| {
                 capability.value.number().is_some()
@@ -131,16 +146,14 @@ pub(crate) async fn create_virtual_device(
         }
     }
     if let Some(actuator_id) = helper.actuator_capability_id {
-        let valid_actuator = home
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
-            .flat_map(|device| &device.capabilities)
-            .any(|capability| {
-                capability.id == actuator_id
-                    && capability.writable
-                    && capability.value.boolean().is_some()
-            });
+        let valid_actuator =
+            home.devices()
+                .flat_map(|device| &device.capabilities)
+                .any(|capability| {
+                    capability.id == actuator_id
+                        && capability.writable
+                        && capability.value.boolean().is_some()
+                });
         if !valid_actuator {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
@@ -174,9 +187,7 @@ pub(crate) async fn create_virtual_device(
             .home
             .read()
             .await
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+            .devices()
             .find(|candidate| candidate.id == device.id)
             .cloned()
         {
@@ -192,9 +203,7 @@ pub(crate) async fn create_virtual_device(
             .home
             .read()
             .await
-            .rooms
-            .iter()
-            .flat_map(|room| &room.devices)
+            .devices()
             .flat_map(|candidate| &candidate.capabilities)
             .map(|capability| (capability.id, capability.value.clone()))
             .collect::<HashMap<_, _>>();

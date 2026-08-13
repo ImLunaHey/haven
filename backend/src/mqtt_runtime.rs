@@ -88,6 +88,7 @@ async fn run_mqtt_adapter(s: &AppState, config: &config::MqttConfig) -> anyhow::
                             last_seen: Utc::now(),
                             rssi: None,
                             observations: vec![default_value],
+                            scope: integrations::DiscoveryScope::Room,
                         },
                     )
                     .await;

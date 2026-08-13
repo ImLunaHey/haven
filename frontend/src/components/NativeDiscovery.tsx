@@ -47,7 +47,7 @@ export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
             : "No unassigned devices nearby. Open Zigbee pairing above or enable Bluetooth discovery in haven.toml."}
         </p>
       )}
-      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: (device) => { setSelectedAddress(null); setAcceptanceDevice(device); } })} />}
+      {selectedDevice && <NativeDiscoveryModal device={selectedDevice} rooms={targetRooms} pending={claim.isPending} error={claim.isError} onClose={() => setSelectedAddress(null)} onClaim={(input) => claim.mutate(input, { onSuccess: (device) => { setSelectedAddress(null); if (device.room_id) setAcceptanceDevice(device); } })} />}
       {acceptanceDevice && acceptanceRoom && <DeviceAcceptanceModal device={acceptanceDevice} room={acceptanceRoom} onClose={() => setAcceptanceDevice(null)} onAutomate={() => { setAutomationDevice(acceptanceDevice); setAcceptanceDevice(null); }} />}
       {automationDevice && <DeviceAutomationSuggestionsModal deviceId={automationDevice.id} deviceName={automationDevice.name} onClose={() => setAutomationDevice(null)} />}
     </div>
