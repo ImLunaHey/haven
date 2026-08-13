@@ -1,0 +1,4 @@
+interface:
+  display_name: "Haven Product Boundaries"
+  short_description: "Keep Haven native and platform-independent"
+  default_prompt: "Use $haven-product-boundaries to review this Haven feature for native, platform-independent product boundaries."
