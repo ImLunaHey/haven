@@ -7,6 +7,7 @@ mod authentication;
 mod bluetooth;
 mod energy;
 mod esphome;
+mod gdacs;
 mod generic_camera;
 mod google_cast;
 mod google_translate;
@@ -55,8 +56,6 @@ pub use google_translate::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
-pub use ipp::*;
-pub use lifx::*;
 pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
@@ -83,6 +82,7 @@ pub use wiz::*;
 pub use wled::*;
 pub use zigbee::*;
 pub use zwave::*;
+pub use {gdacs::*, ipp::*, lifx::*};
 pub use {unifi::*, upnp::*, usgs_earthquakes::*, wake_on_lan::*};
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
@@ -117,6 +117,7 @@ pub struct Config {
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
+    pub gdacs: GdacsConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,
@@ -306,6 +307,7 @@ impl Config {
         authentication::validate(&self.auth, path)?;
         notifications::validate(&self.notifications, path)?;
         services::validate(&self.services, path)?;
+        gdacs::validate(&self.gdacs, path)?;
         usgs_earthquakes::validate(&self.usgs_earthquakes, path)?;
         shelly::validate(&self.shelly, path)?;
         tasmota::validate(&self.tasmota, path)?;

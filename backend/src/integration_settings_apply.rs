@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use crate::{
     Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
     UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_apple_tv,
-    integration_settings_hue, integration_settings_ipp, integration_settings_lan,
-    integration_settings_lifx, integration_settings_matter, integration_settings_onvif,
-    integration_settings_roku, integration_settings_rpi_power, integration_settings_samsung_tv,
-    integration_settings_snapshot, integration_settings_snmp, integration_settings_sonos,
-    integration_settings_thread, integration_settings_usgs_earthquakes, integration_settings_wiz,
+    integration_settings_gdacs, integration_settings_hue, integration_settings_ipp,
+    integration_settings_lan, integration_settings_lifx, integration_settings_matter,
+    integration_settings_onvif, integration_settings_roku, integration_settings_rpi_power,
+    integration_settings_samsung_tv, integration_settings_snapshot, integration_settings_snmp,
+    integration_settings_sonos, integration_settings_thread, integration_settings_usgs_earthquakes,
+    integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -118,6 +119,9 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         }
         UpdateIntegrationSettingsInput::Snmp { enabled, poll_seconds, timeout_seconds, devices } => {
             integration_settings_snmp::apply(&mut config.snmp, enabled, poll_seconds, timeout_seconds, devices);
+        }
+        UpdateIntegrationSettingsInput::Gdacs { enabled, poll_seconds, minimum_alert_level } => {
+            integration_settings_gdacs::apply(&mut config.gdacs, enabled, poll_seconds, minimum_alert_level);
         }
         UpdateIntegrationSettingsInput::UsgsEarthquakes { enabled, poll_seconds } => {
             integration_settings_usgs_earthquakes::apply(&mut config.usgs_earthquakes, enabled, poll_seconds);

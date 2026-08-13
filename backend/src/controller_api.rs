@@ -137,6 +137,7 @@ pub(crate) async fn integration_controllers(
         },
     ];
     statuses.extend(lan_statuses);
+    statuses.push(crate::controller_status_gdacs::status(&s).await);
     statuses.push(psn::status(&s).await);
     statuses.push(thread_status);
     statuses.push(crate::controller_status_usgs_earthquakes::status(&s).await);

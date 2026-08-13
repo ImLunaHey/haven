@@ -95,6 +95,7 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) unifi_status: Arc<RwLock<String>>,
     pub(crate) protect_status: Arc<RwLock<String>>,
     pub(crate) generic_camera_status: Arc<RwLock<String>>,
+    pub(crate) gdacs_status: Arc<RwLock<String>>,
     pub(crate) google_cast_status: Arc<RwLock<String>>,
     pub(crate) google_cast_devices:
         Arc<RwLock<HashMap<String, integrations::google_cast::GoogleCastDevice>>>,
@@ -208,6 +209,7 @@ impl Default for IntegrationRuntimeState {
             unifi_status: status(),
             protect_status: status(),
             generic_camera_status: status(),
+            gdacs_status: status(),
             google_cast_status: status(),
             google_cast_devices: Arc::new(RwLock::new(HashMap::new())),
             google_tts: integrations::google_translate::GoogleTtsStore::default(),

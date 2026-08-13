@@ -8,6 +8,7 @@ use crate::{
     config_runtime::config_watcher,
     energy::energy_sampler,
     esphome_runtime::esphome_adapter,
+    gdacs_runtime::gdacs_adapter,
     generic_camera_runtime::generic_camera_adapter,
     google_cast_runtime::google_cast_adapter,
     helper_runtime::helper_clock_engine,
@@ -165,6 +166,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(mqtt_adapter(state.clone()));
     tokio::spawn(unifi_adapter(state.clone()));
     tokio::spawn(generic_camera_adapter(state.clone()));
+    tokio::spawn(gdacs_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));
     tokio::spawn(rest_adapter(state.clone()));
     tokio::spawn(snmp_adapter(state.clone()));

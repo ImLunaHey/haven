@@ -1,5 +1,6 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
 pub mod esphome;
+pub mod gdacs;
 pub mod generic_camera;
 pub mod google_cast;
 pub mod google_translate;

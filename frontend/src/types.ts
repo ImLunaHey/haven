@@ -115,6 +115,7 @@ export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutom
 export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
 export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
 export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
+export type { GdacsIntegrationSettings } from "../../shared/generated/GdacsIntegrationSettings";
 export type { UsgsEarthquakesIntegrationSettings } from "../../shared/generated/UsgsEarthquakesIntegrationSettings";
 export type { SnmpIntegrationSettings } from "../../shared/generated/SnmpIntegrationSettings";
 export type { SnmpDeviceSettings } from "../../shared/generated/SnmpDeviceSettings";

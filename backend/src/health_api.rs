@@ -34,6 +34,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "version": local_status_for(local_config.enabled && local_config.version, &local_status),
             "worldclock": local_status_for(local_config.enabled && !local_config.worldclocks.is_empty(), &local_status),
             "services": state.service_monitor_status.read().await.clone(),
+            "gdacs": state.gdacs_status.read().await.clone(),
             "usgs_earthquakes": state.usgs_earthquakes_status.read().await.clone(),
             "jellyfin": state.jellyfin_status.read().await.clone(),
             "weather": weather_status,

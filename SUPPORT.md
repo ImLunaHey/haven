@@ -210,7 +210,6 @@ The rows below are 🔧 recipe-ready building blocks, not supported integrations
 | Chess.com | ✅ | ✅ | Direct public API polling publishes player identity and ID |
 | International Space Station | ✅ | ✅ | Direct public API polling publishes people/timestamp observations |
 | OpenSky Network | ✅ | ✅ | Direct public or authenticated API polling publishes aircraft totals |
-| GDACS | ✅ | ✅ | Direct GeoJSON feed polling publishes active disaster totals |
 | HomeWizard | ✅ | ✅ | Direct local API polling publishes typed power, energy, gas and water observations |
 | Ecowitt | ✅ | ✅ | Direct authenticated API polling publishes typed weather-station observations |
 | AirGradient | ✅ | ✅ | Direct local API polling publishes typed climate and air-quality observations |
@@ -287,6 +286,7 @@ The rows below are 🔧 recipe-ready building blocks, not supported integrations
 | --- | --- | --- | --- |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
 | USGS Earthquakes | ✅ | ✅ | Dedicated keyless setup polls the official bounded past-day GeoJSON feed every minute, filters non-earthquake events, and publishes connectivity, generated time, earthquake count, strongest and latest magnitude/location, latest coordinates/depth, alert level and tsunami flag through native discovery, history and automations. Typed parser and real HTTP exchange tests cover the provider boundary; live USGS and Haven runtime verification is recorded with the implementation |
+| GDACS | ✅ | ✅ | Dedicated keyless setup polls the official current-events GeoJSON API on its six-minute update cadence. A green/orange/red threshold filters active earthquakes, tropical cyclones, floods, volcanoes, wildfires and droughts; per-hazard and per-level totals plus the highest-priority alert's identity, country, severity, timestamps and coordinates flow through native discovery, history and automations. Provider-schema, filtering and real HTTP exchange tests cover the boundary, with source attribution retained on the Haven device |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |
