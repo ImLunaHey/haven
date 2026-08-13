@@ -5,6 +5,8 @@ bind = "0.0.0.0:8080"
 # Haven sends bounded SSDP searches, reads device descriptions, and polls the
 # standard WAN status, public address, link-rate and traffic-counter actions.
 [upnp]
+# Also listens for Xbox 360 dashboard presence advertisements. Consoles become
+# claimable while online without an account or console-side companion.
 enabled = false
 scan_seconds = 300
 search_seconds = 3
@@ -44,6 +46,16 @@ enabled = false
 scan_seconds = 30
 search_seconds = 3
 timeout_seconds = 5
+
+# Read-only PlayStation Network presence, current-game, registered-console,
+# profile and trophy data. Obtain NPSSO after signing in at playstation.com by
+# opening https://ca.account.sony.com/api/v1/ssocookie in the same browser.
+# The credential is equivalent to a password; keep this file private.
+[psn]
+enabled = false
+npsso = ""
+poll_seconds = 60
+timeout_seconds = 15
 
 # Native local Apple TV and HomePod controller. Haven's in-process Rust code owns
 # Bonjour discovery, Remote pairing and
@@ -213,27 +225,31 @@ poll_seconds = 60
 # homevolt, solax, kostal_plenticore, apsystems, pvoutput, iotawatt, emoncms
 # and youless.
 
-[notifications.brrr]
-# Optional native Apple push delivery. Copy only the webhook key from the brrr app;
-# Haven sends it in an Authorization header so it does not leak into URL logs.
-# Changes hot-reload without restarting Haven.
-enabled = false
-webhook_key = ""
+[notifications.policy]
+# One rich-alert policy is mapped onto every enabled destination. Explicit
+# automation priorities override keyword and quiet-hour inference.
 title = "Haven"
 sound = "default"
-# Ordinary alerts are active outside quiet hours and passive during them.
-interruption_level = "active"
-quiet_hours_interruption_level = "passive"
+default_priority = "normal"
+quiet_hours_priority = "low"
 critical_keywords = ["smoke", "carbon monoxide", "fire", "water leak", "intruder"]
-time_sensitive_keywords = ["door has been open", "battery is low", "alarm"]
+high_priority_keywords = ["door has been open", "battery is low", "alarm"]
 critical_volume = 1.0
 max_attempts = 3
 retry_seconds = 2
 expiration_minutes = 15
 
-# Additional notification routes use the same internal-first alert pipeline and
-# hot-reload with the rest of this file. Add as many uniquely named routes as
-# needed. Supported kinds: discord, slack, telegram_bot, pushover, pushbullet,
+[notifications.brrr]
+# brrr is a normal notification destination in Settings. Copy only the webhook
+# key from the brrr app; Haven sends it in an Authorization header so it does not
+# leak into URL logs. This section remains available for config-file setup.
+enabled = false
+webhook_key = ""
+
+# Other notification destinations use the same rich internal-first alert pipeline
+# and hot-reload with the rest of this file. Settings manages brrr, Discord, ntfy,
+# Telegram Bot and Pushover without returning stored credentials. Add as many
+# uniquely named routes as needed. Supported kinds: discord, slack, telegram_bot, pushover, pushbullet,
 # ntfy, apprise, mailgun, sendgrid, twilio_sms, clicksend_sms, simplepush,
 # pushsafer, signal_messenger, matrix, mastodon, prowl and join.
 #
@@ -697,12 +713,85 @@ availability_timeout_seconds = 180
 # Add conservative live estimates for controllable devices without power meters.
 # Measured power always takes priority. Changes are applied without a restart.
 estimate_unmetered = true
+# Forecasts learn a local hour-of-week profile from these regularly persisted
+# blended totals. Confidence rises as complete days accumulate.
+forecast_timezone = "Europe/London"
+forecast_history_days = 56
+sample_interval_seconds = 300
 light_active_w = 9.0
 light_standby_w = 0.4
 fan_active_w = 35.0
 fan_standby_w = 0.5
 media_active_w = 15.0
 media_standby_w = 2.0
+
+# Describe meters wired downstream of other meters so their readings become a
+# breakdown of the parent total instead of being counted as additional usage.
+# Relationships may be nested. Each child can have one parent and cycles are
+# rejected. The Energy page's setup flow writes these relationships for you.
+# [[energy.meter_links]]
+# parent_device_id = "00000000-0000-0000-0000-000000000001"
+# child_device_id = "00000000-0000-0000-0000-000000000002"
+
+# Meter setup records what a reading represents. These are normally written by
+# the Energy page and paired with timestamped database history when a meter is
+# moved, renamed, or assigned to a different parent.
+# [[energy.meter_setups]]
+# device_id = "00000000-0000-0000-0000-000000000001"
+# placement = "panel" # whole_home, panel, circuit, or appliance
+# label = "Office power board"
+
+# Optional native tariff sources. Tokens stay in this owner-readable config and
+# are never returned by the API. Dynamic providers expose their published price
+# schedule directly. Set currency to
+# the account currency; values are converted to that currency's minor units.
+# [[energy.tariff_providers]]
+# id = "tibber-home"
+# name = "Tibber"
+# kind = "tibber"
+# base_url = "https://api.tibber.com/v1-beta/gql"
+# token = "TIBBER_ACCESS_TOKEN"
+# currency = "NOK"
+# standing_charge_minor_per_day = 0.0
+
+# Octopus Energy's public unit-rate endpoint needs no token. Use the standard
+# unit rates URL for the exact product, tariff and distribution region on the
+# account. The configured standing charge is combined with its live rates.
+# [[energy.tariff_providers]]
+# id = "octopus-agile"
+# name = "Octopus Agile"
+# kind = "octopus"
+# base_url = "https://api.octopus.energy/v1/products/PRODUCT-CODE/electricity-tariffs/TARIFF-CODE/standard-unit-rates/"
+# currency = "GBP"
+# standing_charge_minor_per_day = 57.19
+
+# Open Energy publishes Australian DNSP network tariffs without authentication.
+# Use the complete tariff-detail URL for the network and tariff code assigned to
+# the property, and set forecast_timezone to that DNSP's local timezone. Haven
+# supports flat and time-of-use import rates. The source excludes GST and
+# retailer charges; demand and export components are not included in Haven's
+# cost estimate.
+# [[energy.tariff_providers]]
+# id = "ausgrid-residential"
+# name = "Ausgrid residential network tariff"
+# kind = "open_energy"
+# base_url = "https://api.openenergy.org.au/api/v1/tariffs/ausgrid/EA025"
+# currency = "AUD"
+# standing_charge_minor_per_day = 0.0
+
+# Red Eléctrica publishes Spain's regulated PVPC active-energy prices hourly
+# through the public ESIOS archive. Choose mainland for Península, Baleares and
+# Canarias, or ceuta_melilla for those autonomous cities. Set forecast_timezone
+# to Europe/Madrid, Atlantic/Canary or Africa/Ceuta for the property. Contracted
+# power, meter rental and taxes are not part of these rates.
+# [[energy.tariff_providers]]
+# id = "spain-pvpc"
+# name = "Spain PVPC"
+# kind = "esios_pvpc"
+# base_url = "https://api.esios.ree.es/archives/70/download_json"
+# area = "mainland"
+# currency = "EUR"
+# standing_charge_minor_per_day = 0.0
 
 # Override an assumption by device name, UUID, or protocol address. Use always_on
 # for known steady loads; otherwise Haven follows the device's current state.

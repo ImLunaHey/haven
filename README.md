@@ -19,14 +19,16 @@ reviewed and committed with the backend change rather than maintained twice by h
 
 ```bash
 cp haven.example.toml haven.toml
-docker compose up -d postgres mqtt
 cd zwave-driver && pnpm install # only needed when native Z-Wave is enabled
-cd backend && cargo run
-cd frontend && npm run dev -- --host 0.0.0.0
+make dev
 cd docs-site && npm run dev # optional live documentation on :5174
 ```
 
 Open `http://localhost:5173`. Vite proxies `/api` and realtime WebSockets to the backend, so the same frontend address works over LAN and Tailscale. Both processes bind to `0.0.0.0`.
+
+`make dev` starts Docker when OrbStack is installed, waits for PostgreSQL to
+become healthy, and then launches the backend and frontend together. `make
+backend` applies the same infrastructure guard when only the API is needed.
 
 The standalone documentation site runs at `http://localhost:5174` and includes a responsive, searchable [compatibility catalogue](docs-site/README.md). Its checked-in upstream catalogue deliberately stores only integration names and domains—never installation counts, percentages or popularity ranks. Run `cd docs-site && npm run sync:integrations` to refresh those names from Home Assistant's official integration metadata; Haven support stays in a separate explicit override file and defaults to unsupported.
 
@@ -34,7 +36,10 @@ Runtime settings live in `haven.toml`. The local file is ignored because it may 
 
 Authentication is deliberately disabled by default for the frictionless local development loop. Before sharing Haven on a LAN or tailnet, generate an Argon2id password hash with `cd backend && cargo run -- --hash-password`, add an `[[auth.users]]` entry, and set `auth.enabled = true`. Passwords are never stored in plaintext. Sessions use HttpOnly, same-site cookies; owners can change everything, members can operate the home without deleting configuration, and viewers are read-only. User and role changes hot-reload from `haven.toml` and apply to the next request. Login failures are rate-limited using the hot-reloadable `auth.max_attempts` and `auth.lockout_seconds` settings.
 
-The backend starts in resilient in-memory mode when PostgreSQL is unavailable and reports `database: degraded` from `/api/health`; when `database.url` is configured it automatically applies the migrations in `backend/migrations`.
+When `database.url` is configured, Haven requires that database at startup and
+automatically applies the migrations in `backend/migrations`. This prevents a
+temporary database outage from presenting an empty in-memory home. Omit
+`database.url` explicitly to run with non-persistent in-memory state.
 
 ## Architecture
 
@@ -64,7 +69,7 @@ Virtual devices, native BTHome, native Zigbee, native Z-Wave, UniFi Network/Prot
 
 Run `make matter-trust` before enabling Matter. The command downloads the current production PAA and Certification Declaration signing certificates from the official `project-chip/connectedhomeip` repository at an immutable commit, validates every DER certificate, installs it under ignored local data, and atomically advances `production-current`. Test attestation roots remain opt-in and are never mixed into this store.
 
-Internal alerts are always persisted locally. Optional brrr delivery is configured under `[notifications.brrr]`; its webhook key hot-reloads and is sent in the `Authorization` header rather than a logged URL. Settings includes a delivery test. See the [brrr webhook documentation](https://brrr.now/docs/) for obtaining a shared or device-specific key.
+Internal alerts are always persisted locally. Settings manages brrr, Discord, ntfy, Telegram Bot and Pushover in one destination list, with secret-safe connect, pause, test and disconnect flows; additional `[[notifications.providers]]` routes are visible and independently testable. A shared rich-alert policy carries title, priority, sound, expiry and bounded retry behavior to every route. Native transports receive structured fields—such as Discord embeds, Slack blocks, ntfy urgency and Pushover critical delivery—while text-only transports receive an explicit title and priority prefix. Every route hot-reloads and records its outcome in Haven activity. brrr keys are sent in the `Authorization` header rather than a logged URL; see the [brrr webhook documentation](https://brrr.now/docs/) for obtaining one.
 
 On Raspberry Pi hosts, `[rpi_power]` enables direct kernel/firmware power diagnostics. It creates a normal claimable device only when the host exposes a supported voltage interface, and its current and historical fault flags can drive notifications and automations without a bridge.
 
@@ -72,10 +77,14 @@ On Raspberry Pi hosts, `[rpi_power]` enables direct kernel/firmware power diagno
 
 `[roku]` enables automatic local ECP discovery for Roku players and TVs. Haven reads installed/active apps and playback directly, then routes power, application, transport, navigation and TV volume commands through the same state/event path as every other device; no Roku account is involved.
 
+`[psn]` adds every registered physical PlayStation as a distinct read-only Haven device using its stable account device identifier. Account-wide presence, current game, last-online time, profile/Plus status and trophy progress are exposed separately because PlayStation presence identifies a platform, not which physical console was used; Haven does not guess a room when an account has two PS5s. Requests are spaced by at least three seconds, repeated failures back off, and provider `Retry-After` instructions are honoured. Presence polls at a bounded interval while profile, registration and trophy data refresh every 15 minutes. Setup accepts the NPSSO value from PlayStation's signed-in account page, stores it only in the private local config and never returns it through the settings API. These cloud endpoints are not published by Sony for third-party automation, so Haven performs no account mutations and reports authentication expiry explicitly.
+
 `[apple_tv]` enables direct local Apple TV and HomePod discovery and Apple TV control through Haven's in-process Rust implementation. Enable the integration in Settings, pair Haven's Remote role, and enter the PIN shown by the television. Credentials remain in the ignored private `backend/data/apple-tv-native.json` store. Power, volume, installed applications, application launch, playback commands and remote navigation flow through Haven's regular device and automation paths. Existing Remote, AirPlay and Audio credentials from the former `apple-tv.json` format are imported once by Rust; fresh native pairing currently provisions the Remote role. Live now-playing metadata and AirPlay streaming remain explicit follow-up work. HomePod temperature and humidity shown by Apple Home cannot be imported from an existing Apple Home fabric because Apple does not export its HAP controller keys or provide Matter-style multi-admin sharing for those characteristics.
 
 `[sonos]` enables direct local discovery and control without a Sonos cloud account. Haven models physical players and current room groups, publishes playback and sound state through the normal history/automation/realtime path, and provides backend-owned playback, grouping, queue, favourite and persistent speaker-alarm operations. Hardened renewable LAN event subscriptions provide immediate updates with bounded polling retained for recovery. Home-theatre bond authoring, music-service account setup and physical-player certification remain explicit compatibility work rather than assumed support.
 
 `[upnp]` discovers standards-compatible internet gateways and media devices directly over the LAN. Gateway telemetry and renewable event subscriptions use the normal device pipeline; the Network screen also enumerates authoritative firewall mappings and lets an owner add or remove private-LAN mappings through standard IGD SOAP actions. ContentDirectory servers advertise their native search and sort support, which powers bounded title/artist/album search and server-side title ordering in the Media library. Compatible renderers get a complete SCPD-advertised `PrepareForConnection`/`ConnectionComplete` lifecycle with commands routed to their allocated transport and rendering instances. There is no refresh button: gateway events and successful commands invalidate dedicated TanStack queries automatically.
+
+The same local listener accepts Microsoft's bounded NHED presence advertisements from Xbox 360 dashboards. A console becomes a claimable device using its stable advertised UUID; renewable leases, explicit departure messages and UniFi client correlation provide availability, dashboard version and network placement through Haven's normal history, automation and realtime path. Exact foreground-title and hardware telemetry remain outside this stock-dashboard signal and require a separate console-side transport.
 
 `[onvif]` enables native local camera discovery and explicit camera setup. Haven uses WS-Security digest authentication, negotiates the Device service catalogue and Media v1 or Media2 profiles—including Media2-only cameras—then proxies selected snapshots and RTSP profiles without exposing credentials. Advertised Recording and Search services provide bounded, automatically closed archive searches with human recording names, time coverage, status, retention and track types in camera details. Cameras advertising the Replay service can play those recordings through an origin-locked, opaque-ID, backend-supervised stream without exposing a recording token or RTSP credential to the browser. PullPoint motion/input notifications become normal camera events, while bounded PTZ, preset, camera-advertised image, infrared, autofocus and lens-wiper commands originate from the camera detail view. Confirmed control state returns through the standard capability, history, automation and realtime pipeline. Every setting hot-reloads; see `haven.example.toml` for the complete secret-safe shape.

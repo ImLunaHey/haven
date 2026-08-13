@@ -1,10 +1,20 @@
-.PHONY: infra backend frontend docs matter-trust zwave-driver test
+.PHONY: dev infra backend backend-run frontend persistent-start persistent-stop persistent-status docs matter-trust zwave-driver test
+dev: infra
+	$(MAKE) --no-print-directory -j2 backend-run frontend
 infra:
-	docker compose up -d postgres mqtt
-backend:
+	./scripts/start-infra.sh
+backend: infra
+	$(MAKE) --no-print-directory backend-run
+backend-run:
 	cd backend && cargo run
 frontend:
 	cd frontend && npm run dev -- --host 0.0.0.0
+persistent-start:
+	./scripts/haven-persistent.sh start
+persistent-stop:
+	./scripts/haven-persistent.sh stop
+persistent-status:
+	./scripts/haven-persistent.sh status
 docs:
 	cd docs-site && npm run dev
 matter-trust:
