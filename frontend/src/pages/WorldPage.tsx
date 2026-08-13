@@ -11,6 +11,9 @@ import type { TflOverview, WorldEvent } from "../types";
 import { estimatedVehicleHeading, estimatedVehiclePosition, tflMapStations } from "../worldMapModel";
 import { stationIcon, trainIcon } from "../worldMapIcons";
 import EuropeanRailLayer from "../components/EuropeanRailLayer";
+import EuropeanRailStatusPanel from "../components/EuropeanRailStatusPanel";
+import TflModeFilters from "../components/TflModeFilters";
+import { TFL_MODES, tflOverviewForModes, type TflModeId } from "../tflModes";
 
 type View = "world" | "london";
 
@@ -114,16 +117,23 @@ export default function WorldPage() {
   const query = useWorldQuery();
   const [view, setView] = useState<View>("world");
   const [showEvents, setShowEvents] = useState(true);
-  const [showTrains, setShowTrains] = useState(true);
+  const [visibleTflModes, setVisibleTflModes] = useState<Set<TflModeId>>(() => new Set(TFL_MODES.map((mode) => mode.id)));
   const [showEuropeanRail, setShowEuropeanRail] = useState(true);
   const [mapZoom, setMapZoom] = useState(viewSettings.world.zoom);
   const data = query.data;
   const trains = data?.transport?.vehicles ?? [];
-  const stations = useMemo(() => data?.transport ? tflMapStations(data.transport.lines, data.transport.vehicles) : [], [data?.transport]);
+  const visibleTransport = useMemo(() => data?.transport ? tflOverviewForModes(data.transport, visibleTflModes) : null, [data?.transport, visibleTflModes]);
+  const stations = useMemo(() => visibleTransport ? tflMapStations(visibleTransport.lines, visibleTransport.vehicles) : [], [visibleTransport]);
   const disruptions = useMemo(() => data?.transport?.lines.filter((line) => line.severity < 10) ?? [], [data]);
-  const showTflLayer = showTrains && mapZoom >= 8;
+  const showTflLayer = visibleTflModes.size > 0 && mapZoom >= 8;
   const europeanTrainCount = data?.rail.reduce((count, network) => count + network.vehicles.length, 0) ?? 0;
   const stationNow = Date.now();
+  const toggleTflMode = (mode: TflModeId, checked: boolean) => setVisibleTflModes((current) => {
+    const next = new Set(current);
+    if (checked) next.add(mode);
+    else next.delete(mode);
+    return next;
+  });
 
   if (query.isPending) return <div className="loading" aria-label="Loading world map"><span /><span /><span /></div>;
   if (query.isError || !data) return <div className="empty"><Globe2 /><h2>World view is unavailable</h2><p>{query.error instanceof Error ? query.error.message : "Haven could not load the world view."}</p><button className="primary" onClick={() => void query.refetch()}>Try again</button></div>;
@@ -138,7 +148,7 @@ export default function WorldPage() {
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--separator)] px-4 py-3 text-[10px]">
         <span className="flex items-center gap-1.5 font-semibold"><Layers3 className="size-3.5 text-[var(--accent)]" />Layers</span>
         <label className="flex cursor-pointer items-center gap-2"><input checked={showEvents} onChange={(event) => setShowEvents(event.target.checked)} type="checkbox" />Events <span className="text-[var(--text-muted)]">{data.events.length}</span></label>
-        <label className="flex cursor-pointer items-center gap-2"><input checked={showTrains} disabled={!data.transport} onChange={(event) => setShowTrains(event.target.checked)} type="checkbox" />TfL network <span className="text-[var(--text-muted)]">{mapZoom < 8 ? "zoom into London" : `${trains.length} trains · ${stations.length} stations`}</span></label>
+        <TflModeFilters onToggle={toggleTflMode} selectedModes={visibleTflModes} transport={data.transport} zoom={mapZoom} />
         <label className="flex cursor-pointer items-center gap-2"><input checked={showEuropeanRail} disabled={!data.rail.length} onChange={(event) => setShowEuropeanRail(event.target.checked)} type="checkbox" />European rail <span className="text-[var(--text-muted)]">{mapZoom < 4 ? "zoom into Europe" : `${europeanTrainCount} trains`}</span></label>
         <span className="ml-auto text-[var(--text-muted)]">Updated {relativeTime(data.generated_at)}</span>
       </div>
@@ -146,16 +156,16 @@ export default function WorldPage() {
         <MapViewport view={view} />
         <MapZoomObserver onZoom={setMapZoom} />
         <OpenFreeMapLayer />
-        {showTflLayer && data.transport && data.transport.lines.flatMap((line) => line.routes.flatMap((route, routeIndex) => {
+        {showTflLayer && visibleTransport && visibleTransport.lines.flatMap((line) => line.routes.flatMap((route, routeIndex) => {
           const positions = route.map((stop) => [stop.latitude, stop.longitude] as [number, number]);
           return [
             <Polyline interactive={false} key={`${line.id}:${routeIndex}:outline`} pathOptions={{ color: "#fff", opacity: 0.78, weight: 7 }} positions={positions} />,
             <Polyline interactive={false} key={`${line.id}:${routeIndex}:line`} pathOptions={{ color: line.color, opacity: 0.9, weight: 4 }} positions={positions} />,
           ];
         }))}
-        {showTflLayer && data.transport && stations.map((station) => {
+        {showTflLayer && visibleTransport && stations.map((station) => {
           const arrivals = station.arrivals
-            .map((arrival) => ({ ...arrival, timing: arrivalTiming(arrival.time_to_station, arrival.expected_arrival, data.transport!.generated_at, stationNow) }))
+            .map((arrival) => ({ ...arrival, timing: arrivalTiming(arrival.time_to_station, arrival.expected_arrival, visibleTransport.generated_at, stationNow) }))
             .filter((arrival) => arrival.timing.expectedAtMs >= stationNow - 30_000)
             .sort((a, b) => a.timing.expectedAtMs - b.timing.expectedAtMs)
             .slice(0, 8);
@@ -164,7 +174,7 @@ export default function WorldPage() {
         })}
         {showEvents && data.events.map((event) => <CircleMarker center={[event.latitude, event.longitude]} fillColor={eventColor(event.severity)} fillOpacity={0.9} key={event.id} pathOptions={{ color: "#fff", weight: 2 }} radius={9}><Popup><EventPopup event={event} /></Popup></CircleMarker>)}
         {showEuropeanRail && <EuropeanRailLayer networks={data.rail} zoom={mapZoom} />}
-        {showTflLayer && data.transport && <TflTrainMarkers transport={data.transport} />}
+        {showTflLayer && visibleTransport && <TflTrainMarkers transport={visibleTransport} />}
       </MapContainer>
     </section>
 
@@ -172,7 +182,7 @@ export default function WorldPage() {
       <section className="panel"><div className="flex items-center justify-between gap-3"><div><span className="eyebrow">Global awareness</span><h2 className="m-0 mt-1 text-base">Current events</h2></div><AlertTriangle className="size-5 text-[var(--warning)]" /></div>{data.events.length ? <div className="mt-4 grid gap-2">{data.events.map((event) => <button className="flex items-center gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-3 text-left" key={event.id} onClick={() => setView("world")} type="button"><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: eventColor(event.severity) }} /><span className="min-w-0 flex-1"><b className="block truncate text-xs">{event.title}</b><small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">{event.detail} · {relativeTime(event.updated_at)}</small></span><span className="text-[8px] uppercase tracking-wide text-[var(--text-muted)]">{event.severity}</span></button>)}</div> : <p className="mt-4 text-xs text-[var(--text-muted)]">No mapped events are currently available. Enable GDACS or USGS Earthquakes in Settings to populate this layer.</p>}</section>
 
       <section className="panel"><div className="flex items-center justify-between gap-3"><div><span className="eyebrow">London</span><h2 className="m-0 mt-1 text-base">TfL rail</h2></div><TrainFront className="size-5 text-[var(--accent)]" /></div>{data.transport ? <><div className="mt-4 grid grid-cols-3 gap-2"><div className="rounded-lg bg-[var(--surface-muted)] p-3"><b className="block text-lg">{trains.length}</b><small className="text-[8px] text-[var(--text-muted)]">estimated trains</small></div><div className="rounded-lg bg-[var(--surface-muted)] p-3"><b className="block text-lg">{data.transport.lines.length}</b><small className="text-[8px] text-[var(--text-muted)]">lines</small></div><div className="rounded-lg bg-[var(--surface-muted)] p-3"><b className="block text-lg">{disruptions.length}</b><small className="text-[8px] text-[var(--text-muted)]">disrupted</small></div></div><div className="mt-3 grid gap-1.5">{data.transport.lines.map((line) => <div className="flex items-center gap-2 text-[10px]" key={line.id}><span className="h-1.5 w-6 rounded-full" style={{ backgroundColor: line.color }} /><b className="min-w-24">{line.name}</b><span className={line.severity < 10 ? "text-[var(--warning)]" : "text-[var(--text-muted)]"}>{line.status}</span></div>)}</div><p className="m-0 mt-4 text-[9px] leading-relaxed text-[var(--text-muted)]">Train markers are continuously interpolated from TfL arrival predictions and reported locations. They are estimates, not GPS positions. <a href="https://tfl.gov.uk/info-for/open-data-users/" rel="noreferrer" target="_blank">Data provided by Transport for London.</a></p></> : <p className="mt-4 text-xs text-[var(--text-muted)]">Enable Transport for London in Settings to add live rail estimates.</p>}</section>
-      <section className="panel"><div className="flex items-center justify-between gap-3"><div><span className="eyebrow">Europe</span><h2 className="m-0 mt-1 text-base">Live rail</h2></div><TrainFront className="size-5 text-[var(--accent)]" /></div>{data.rail.length ? <div className="mt-4 grid gap-3">{data.rail.map((network) => <div className="rounded-xl bg-[var(--surface-muted)] p-3" key={network.provider_id}><div className="flex items-center justify-between gap-2"><b className="text-xs">{network.provider_name}</b><span className="text-[9px] capitalize text-[var(--text-muted)]">{network.status}</span></div><b className="mt-2 block text-lg">{network.vehicles.length}</b><small className="text-[8px] text-[var(--text-muted)]">estimated live trains</small><a className="mt-2 block text-[9px]" href={network.attribution_url} rel="noreferrer" target="_blank">Official data source</a></div>)}</div> : <p className="mt-4 text-xs text-[var(--text-muted)]">Enable European rail in Settings to add Eurostar and SNCF live estimates.</p>}<p className="m-0 mt-4 text-[9px] leading-relaxed text-[var(--text-muted)]">Positions are timetable estimates from official GTFS-Realtime delay feeds, not GPS.</p></section>
+      <EuropeanRailStatusPanel networks={data.rail} />
     </div>
   </div>;
 }
