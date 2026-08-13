@@ -4,7 +4,9 @@ This file is the source of truth for what Haven supports today. “Modelled” m
 
 The Home Assistant comparison tracks its current developer documentation and integration catalogue. Home Assistant has more than a thousand vendor integrations; matching that catalogue is a long-running compatibility programme, not a single release task.
 
-Legend: ✅ working · 🟡 partially working/modelled · ❌ not implemented · N/A not applicable
+Legend: ✅ supported for the exact scope described · 🟡 partial/modelled · 🔧 recipe-ready building block · ❌ not implemented · N/A not applicable
+
+“Supported” is reserved for a native, provider-specific path with product setup and focused verification. A generic HTTP request/parser is labelled recipe-ready even when that narrow request is tested and working.
 
 ## Sensors and binary sensors
 
@@ -121,24 +123,31 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Generic Hygrostat | ✅ | ✅ | Writable humidity targets and two-sided hysteresis command real boolean actuators |
 | Timer | ✅ | ✅ | Persisted active/paused/idle countdowns resume from platform checkpoints |
 | Alert | ✅ | ✅ | Boolean activation creates one-shot internal and configured external notifications |
-| Discord | ✅ | ✅ | Rich webhook embeds preserve title and priority colour without allowing alert content to mention channel members |
-| Slack | ✅ | ✅ | Incoming webhooks receive header/section blocks plus a title-and-priority fallback |
-| Telegram Bot | ✅ | ✅ | Bot messages preserve title and priority; low-priority alerts use Telegram's silent-delivery flag |
-| Pushover | ✅ | ✅ | Native title, priority, sound, TTL and acknowledged critical-retry fields are mapped from Haven's rich alert |
-| Pushbullet | ✅ | ✅ | Note pushes preserve title and render priority explicitly |
-| ntfy | ✅ | ✅ | Public, bearer-authenticated and self-hosted topics receive native title, priority and severity tags |
-| Apprise | ✅ | ✅ | Rich title/body and info, warning or failure type map through the configured Apprise route |
-| Mailgun | ✅ | ✅ | Email subject carries title and priority while the body carries the alert message |
-| SendGrid | ✅ | ✅ | Email subject carries title and priority while the body carries the alert message |
-| Twilio SMS | ✅ | ✅ | Text-only SMS deliberately degrades rich alerts to an explicit priority, title and message |
-| ClickSend | ✅ | ✅ | Text-only SMS deliberately degrades rich alerts to an explicit priority, title and message |
-| Simplepush | ✅ | ✅ | Pushes preserve title and render priority explicitly |
-| Pushsafer | ✅ | ✅ | Native title, priority, sound, lifetime and critical retry/expiry fields are mapped |
-| Signal Messenger | ✅ | ✅ | Text-only Signal delivery preserves explicit priority, title and message through a local gateway |
-| Matrix | ✅ | ✅ | Unique-transaction room messages preserve explicit priority, title and message |
-| Mastodon | ✅ | ✅ | Statuses preserve explicit priority, title and message |
-| Prowl | ✅ | ✅ | Native application/event title and priority fields are mapped |
-| Joaoapps Join | ✅ | ✅ | Push title and text preserve rich title, priority and message |
+| Discord | 🟡 | ✅ | Outbound-only webhook delivery preserves rich title and priority colour without allowing alert content to mention channel members |
+| Slack | 🟡 | ✅ | Outbound-only incoming webhooks receive header/section blocks plus a title-and-priority fallback |
+| Telegram Bot | 🟡 | ✅ | Outbound-only bot messages preserve title and priority; low-priority alerts use Telegram's silent-delivery flag |
+| Pushover | 🟡 | ✅ | Outbound-only delivery maps native title, priority, sound, TTL and acknowledged critical-retry fields from Haven's rich alert |
+| Pushbullet | 🟡 | ✅ | Outbound-only note pushes preserve title and render priority explicitly |
+| ntfy | 🟡 | ✅ | Outbound-only public, bearer-authenticated and self-hosted topics receive native title, priority and severity tags |
+| Apprise | 🟡 | ✅ | Outbound-only delivery maps rich title/body and info, warning or failure type through the configured Apprise route |
+| Mailgun | 🟡 | ✅ | Outbound-only email subject carries title and priority while the body carries the alert message |
+| SendGrid | 🟡 | ✅ | Outbound-only email subject carries title and priority while the body carries the alert message |
+| Twilio SMS | 🟡 | ✅ | Outbound-only text SMS deliberately degrades rich alerts to an explicit priority, title and message |
+| ClickSend | 🟡 | ✅ | Outbound-only text SMS deliberately degrades rich alerts to an explicit priority, title and message |
+| Simplepush | 🟡 | ✅ | Outbound-only pushes preserve title and render priority explicitly |
+| Pushsafer | 🟡 | ✅ | Outbound-only delivery maps native title, priority, sound, lifetime and critical retry/expiry fields |
+| Signal Messenger | 🟡 | ✅ | Outbound-only Signal delivery preserves explicit priority, title and message through a local gateway |
+| Matrix | 🟡 | ✅ | Outbound-only unique-transaction room messages preserve explicit priority, title and message |
+| Mastodon | 🟡 | ✅ | Outbound-only statuses preserve explicit priority, title and message |
+| Prowl | 🟡 | ✅ | Outbound-only delivery maps native application/event title and priority fields |
+| Joaoapps Join | 🟡 | ✅ | Outbound-only pushes preserve rich title, priority and message |
+
+### Recipe-ready provider polling catalogue
+
+The rows below are 🔧 recipe-ready building blocks, not supported integrations. The checkmark in the “Request/parser” column means only that Haven has a bounded generic request and parser for the narrow coverage described. Provider-native setup, discovery, authentication flows, commands, realtime behaviour and boundary verification remain required for promotion.
+
+| Recipe | Request/parser | Home Assistant | Current recipe coverage |
+| --- | --- | --- | --- |
 | Sonarr | ✅ | ✅ | Direct v3 API polling publishes connectivity, version and branch through the device/state pipeline |
 | Radarr | ✅ | ✅ | Direct v3 API polling publishes connectivity, version and branch through the device/state pipeline |
 | Lidarr | ✅ | ✅ | Direct v3 API polling publishes connectivity, version and branch through the device/state pipeline |
@@ -201,7 +210,6 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | Chess.com | ✅ | ✅ | Direct public API polling publishes player identity and ID |
 | International Space Station | ✅ | ✅ | Direct public API polling publishes people/timestamp observations |
 | OpenSky Network | ✅ | ✅ | Direct public or authenticated API polling publishes aircraft totals |
-| USGS Earthquakes | ✅ | ✅ | Direct GeoJSON feed polling publishes matching earthquake totals |
 | GDACS | ✅ | ✅ | Direct GeoJSON feed polling publishes active disaster totals |
 | HomeWizard | ✅ | ✅ | Direct local API polling publishes typed power, energy, gas and water observations |
 | Ecowitt | ✅ | ✅ | Direct authenticated API polling publishes typed weather-station observations |
@@ -272,7 +280,13 @@ Haven’s typed capability enum covers every current Home Assistant sensor devic
 | IoTaWatt | ✅ | ✅ | Direct local API polling publishes typed circuit power and energy state |
 | Emoncms | ✅ | ✅ | Direct API-key polling publishes typed power and energy feed state |
 | YouLess | ✅ | ✅ | Direct local API polling publishes typed power and energy state |
+
+### Native device and provider integrations
+
+| Integration | Haven | Home Assistant | Haven status |
+| --- | --- | --- | --- |
 | BTHome v2 unencrypted advertisements | ✅ | ✅ | Full current sensor/binary object table and room onboarding |
+| USGS Earthquakes | ✅ | ✅ | Dedicated keyless setup polls the official bounded past-day GeoJSON feed every minute, filters non-earthquake events, and publishes connectivity, generated time, earthquake count, strongest and latest magnitude/location, latest coordinates/depth, alert level and tsunami flag through native discovery, history and automations. Typed parser and real HTTP exchange tests cover the provider boundary; live USGS and Haven runtime verification is recorded with the implementation |
 | BTHome encryption | ✅ | ✅ | Hot-reloaded per-device keys, AES-CCM authentication, counter replay protection and plaintext downgrade rejection |
 | Active BLE devices | 🟡 | ✅ | Explicit hot-reloaded GATT device sessions connect/reconnect locally, auto-map standard Environmental Sensing and Battery characteristics, consume notifications, poll as a fallback, and support configurable typed read/write codecs. Real-device profile verification and the proprietary-device catalogue remain |
 | Remote Bluetooth proxies | 🟡 | ✅ | Authenticated hot-reloadable adapter event/command transport works; packaged remote BLE scanner pending |

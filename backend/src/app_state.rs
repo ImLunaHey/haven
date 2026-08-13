@@ -128,6 +128,7 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) system_monitor_status: Arc<RwLock<String>>,
     pub(crate) local_sensors_status: Arc<RwLock<String>>,
     pub(crate) service_monitor_status: Arc<RwLock<String>>,
+    pub(crate) usgs_earthquakes_status: Arc<RwLock<String>>,
     pub(crate) weather_forecast: Arc<RwLock<Option<WeatherForecast>>>,
 }
 
@@ -239,6 +240,7 @@ impl Default for IntegrationRuntimeState {
             system_monitor_status: status(),
             local_sensors_status: status(),
             service_monitor_status: status(),
+            usgs_earthquakes_status: status(),
             weather_forecast: Arc::new(RwLock::new(None)),
         }
     }

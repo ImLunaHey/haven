@@ -3,6 +3,7 @@ use crate::integration_settings_samsung_tv::{
     SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
 };
 use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
+use crate::integration_settings_usgs_earthquakes::UsgsEarthquakesIntegrationSettings;
 use crate::{
     BluetoothIntegrationSettings, EspHomeDeviceSettingsInput, EspHomeIntegrationSettings,
     GoogleCastIntegrationSettings, HomeKitIntegrationSettings, HueBridgeSettingsInput,
@@ -49,6 +50,7 @@ pub struct IntegrationSettings {
     pub onvif: OnvifIntegrationSettings,
     pub sonos: SonosIntegrationSettings,
     pub snmp: SnmpIntegrationSettings,
+    pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -269,5 +271,10 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         timeout_seconds: u64,
         devices: Vec<SnmpDeviceSettingsInput>,
+    },
+    UsgsEarthquakes {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
     },
 }

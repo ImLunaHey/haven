@@ -206,8 +206,7 @@ poll_seconds = 60
 # forecast_solar.
 # Data-feed kinds use a complete resource URL too: bitcoin, coinbase,
 # openexchangerates, alpha_vantage, etherscan, kraken, steam_online, lastfm,
-# twitch, youtube, discogs, reddit, lichess, chess_com, iss, opensky,
-# usgs_earthquakes_feed and gdacs.
+# twitch, youtube, discogs, reddit, lichess, chess_com, iss, opensky and gdacs.
 # Environmental/energy kinds: homewizard, ecowitt, airgradient, airthings,
 # purpleair, ambient_station, luftdaten, airvisual_pro, awair, airly,
 # co2signal, tibber, sense, smappee and flume.
@@ -274,6 +273,13 @@ webhook_key = ""
 # base_url = "http://127.0.0.1:8080" # signal-cli-rest-api
 # sender = "+441234567890"
 # recipient = "+449876543210"
+
+[usgs_earthquakes]
+# Official keyless past-day GeoJSON feed. The discovered read-only device exposes
+# earthquake totals, strongest/latest event details, location and hazard state.
+# USGS refreshes this feed every minute; changes hot-reload without a restart.
+enabled = false
+poll_seconds = 60
 
 [household]
 # Time without any room or trusted-person presence before Haven enters Away mode.

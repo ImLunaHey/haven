@@ -69,6 +69,9 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         onvif: crate::integration_settings_onvif::snapshot(&config.onvif),
         sonos: crate::integration_settings_sonos::snapshot(&config.sonos),
         snmp: crate::integration_settings_snmp::snapshot(&config.snmp),
+        usgs_earthquakes: crate::integration_settings_usgs_earthquakes::snapshot(
+            &config.usgs_earthquakes,
+        ),
     }
 }
 

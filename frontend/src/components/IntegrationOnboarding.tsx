@@ -1,4 +1,4 @@
-import { Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gamepad2, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
+import { Activity, Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gamepad2, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -26,8 +26,9 @@ import SonosIntegrationForm from "./SonosIntegrationForm";
 import AppleTvIntegrationForm from "./AppleTvIntegrationForm";
 import SnmpIntegrationForm from "./SnmpIntegrationForm";
 import SamsungTvIntegrationForm from "./SamsungTvIntegrationForm";
+import UsgsEarthquakesIntegrationForm from "./UsgsEarthquakesIntegrationForm";
 
-type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "samsung_tv" | "upnp" | "onvif" | "sonos" | "snmp";
+type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "samsung_tv" | "upnp" | "onvif" | "sonos" | "snmp" | "usgs_earthquakes";
 
 const integrations = [
   { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
@@ -54,6 +55,7 @@ const integrations = [
   { id: "onvif" as const, name: "ONVIF cameras", summary: "Native discovery, private live video, events and PTZ", icon: Cctv },
   { id: "sonos" as const, name: "Sonos", summary: "Direct local groups, queues, favourites, alarms and sound", icon: Speaker },
   { id: "snmp" as const, name: "SNMP", summary: "Local UPS, NAS, PDU and network telemetry with secure control", icon: RadioTower },
+  { id: "usgs_earthquakes" as const, name: "USGS Earthquakes", summary: "Official past-day hazard feed with magnitude, place and tsunami state", icon: Activity },
 ];
 
 export default function IntegrationOnboarding() {
@@ -156,6 +158,7 @@ export default function IntegrationOnboarding() {
             {selected === "onvif" && <OnvifIntegrationForm settings={settings.onvif} onCancel={close} onSaved={close} />}
             {selected === "sonos" && <SonosIntegrationForm settings={settings.sonos} onCancel={close} onSaved={close} />}
             {selected === "snmp" && <SnmpIntegrationForm settings={settings.snmp} onCancel={close} onSaved={close} />}
+            {selected === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={close} onSaved={close} />}
           </section>
         </div>
       )}

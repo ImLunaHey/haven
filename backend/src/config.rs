@@ -37,6 +37,7 @@ mod tasmota;
 mod thread;
 mod unifi;
 mod upnp;
+mod usgs_earthquakes;
 mod wake_on_lan;
 mod weather;
 mod wiz;
@@ -77,14 +78,12 @@ pub use sonos::*;
 pub use system_monitor::*;
 pub use tasmota::*;
 pub use thread::*;
-pub use unifi::*;
-pub use upnp::*;
-pub use wake_on_lan::*;
 pub use weather::*;
 pub use wiz::*;
 pub use wled::*;
 pub use zigbee::*;
 pub use zwave::*;
+pub use {unifi::*, upnp::*, usgs_earthquakes::*, wake_on_lan::*};
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
@@ -118,6 +117,7 @@ pub struct Config {
     pub moon: MoonConfig,
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
+    pub usgs_earthquakes: UsgsEarthquakesConfig,
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,
     pub esphome: EspHomeConfig,
@@ -306,6 +306,7 @@ impl Config {
         authentication::validate(&self.auth, path)?;
         notifications::validate(&self.notifications, path)?;
         services::validate(&self.services, path)?;
+        usgs_earthquakes::validate(&self.usgs_earthquakes, path)?;
         shelly::validate(&self.shelly, path)?;
         tasmota::validate(&self.tasmota, path)?;
         esphome::validate(&self.esphome, path)?;

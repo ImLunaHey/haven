@@ -44,6 +44,7 @@ use crate::{
     thread,
     unifi_runtime::unifi_adapter,
     upnp_runtime::upnp_adapter,
+    usgs_earthquakes_runtime::usgs_earthquakes_adapter,
     virtual_runtime::virtual_device_engine,
     weather_runtime::{moon_adapter, weather_adapter},
     wiz_runtime::wiz_adapter,
@@ -193,4 +194,5 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(xbox_360_adapter(state.clone()));
     tokio::spawn(sonos_adapter(state.clone()));
     tokio::spawn(onvif_adapter(state.clone()));
+    tokio::spawn(usgs_earthquakes_adapter(state.clone()));
 }
