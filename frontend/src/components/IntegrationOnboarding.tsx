@@ -1,4 +1,4 @@
-import { Activity, Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gamepad2, Gauge, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, ShieldAlert, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
+import { Activity, Bluetooth, Cast, Check, ChevronRight, CircuitBoard, Cpu, Cctv, Gamepad2, Gauge, GitBranch, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, ShieldAlert, Speaker, Tv, Unplug, Wifi, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -18,6 +18,7 @@ import LifxIntegrationForm from "./LifxIntegrationForm";
 import UpnpIntegrationForm from "./UpnpIntegrationForm";
 import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
 import GdacsIntegrationForm from "./GdacsIntegrationForm";
+import GithubIntegrationForm from "./GithubIntegrationForm";
 import IppIntegrationForm from "./IppIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
@@ -29,7 +30,7 @@ import SnmpIntegrationForm from "./SnmpIntegrationForm";
 import SamsungTvIntegrationForm from "./SamsungTvIntegrationForm";
 import UsgsEarthquakesIntegrationForm from "./UsgsEarthquakesIntegrationForm";
 
-type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "samsung_tv" | "upnp" | "onvif" | "sonos" | "snmp" | "gdacs" | "usgs_earthquakes";
+type IntegrationId = "apple_tv" | "bluetooth" | "zigbee" | "matter" | "thread" | "homekit" | "zwave" | "shelly" | "tasmota" | "esphome" | "wled" | "hue" | "wiz" | "lifx" | "google_cast" | "ipp" | "rpi_power" | "roku" | "psn" | "samsung_tv" | "upnp" | "onvif" | "sonos" | "snmp" | "gdacs" | "github" | "usgs_earthquakes";
 
 const integrations = [
   { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
@@ -57,6 +58,7 @@ const integrations = [
   { id: "sonos" as const, name: "Sonos", summary: "Direct local groups, queues, favourites, alarms and sound", icon: Speaker },
   { id: "snmp" as const, name: "SNMP", summary: "Local UPS, NAS, PDU and network telemetry with secure control", icon: RadioTower },
   { id: "gdacs" as const, name: "Global disaster alerts", summary: "Official multi-hazard alerts with configurable severity", icon: ShieldAlert },
+  { id: "github" as const, name: "GitHub repository", summary: "Read-only repository health, activity, and metadata", icon: GitBranch },
   { id: "usgs_earthquakes" as const, name: "USGS Earthquakes", summary: "Official past-day hazard feed with magnitude, place and tsunami state", icon: Activity },
 ];
 
@@ -161,6 +163,7 @@ export default function IntegrationOnboarding() {
             {selected === "sonos" && <SonosIntegrationForm settings={settings.sonos} onCancel={close} onSaved={close} />}
             {selected === "snmp" && <SnmpIntegrationForm settings={settings.snmp} onCancel={close} onSaved={close} />}
             {selected === "gdacs" && <GdacsIntegrationForm settings={settings.gdacs} onCancel={close} onSaved={close} />}
+            {selected === "github" && <GithubIntegrationForm settings={settings.github} onCancel={close} onSaved={close} />}
             {selected === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={close} onSaved={close} />}
           </section>
         </div>

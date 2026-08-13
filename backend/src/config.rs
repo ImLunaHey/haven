@@ -9,6 +9,7 @@ mod energy;
 mod esphome;
 mod gdacs;
 mod generic_camera;
+mod github;
 mod google_cast;
 mod google_translate;
 mod homekit;
@@ -45,14 +46,6 @@ mod wiz;
 mod wled;
 mod zigbee;
 mod zwave;
-pub use apple_tv::*;
-pub use authentication::*;
-pub use bluetooth::*;
-pub use energy::*;
-pub use esphome::*;
-pub use generic_camera::*;
-pub use google_cast::*;
-pub use google_translate::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
@@ -82,7 +75,10 @@ pub use wiz::*;
 pub use wled::*;
 pub use zigbee::*;
 pub use zwave::*;
+pub use {apple_tv::*, authentication::*, bluetooth::*};
+pub use {energy::*, esphome::*};
 pub use {gdacs::*, ipp::*, lifx::*};
+pub use {generic_camera::*, github::*, google_cast::*, google_translate::*};
 pub use {unifi::*, upnp::*, usgs_earthquakes::*, wake_on_lan::*};
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
@@ -118,6 +114,7 @@ pub struct Config {
     pub local_sensors: LocalSensorConfig,
     pub services: ServiceMonitorConfig,
     pub gdacs: GdacsConfig,
+    pub github: GithubConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,
@@ -308,6 +305,7 @@ impl Config {
         notifications::validate(&self.notifications, path)?;
         services::validate(&self.services, path)?;
         gdacs::validate(&self.gdacs, path)?;
+        github::validate(&self.github, path)?;
         usgs_earthquakes::validate(&self.usgs_earthquakes, path)?;
         shelly::validate(&self.shelly, path)?;
         tasmota::validate(&self.tasmota, path)?;

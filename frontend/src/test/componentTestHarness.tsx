@@ -737,6 +737,7 @@ beforeEach(() => {
     samsung_tv: { enabled: false, discovery_enabled: true, scan_seconds: 30, search_seconds: 3, timeout_seconds: 5, token_storage: "data/samsung-tv-tokens.json", devices: [] },
     snmp: { enabled: false, poll_seconds: 30, timeout_seconds: 5, devices: [] },
     gdacs: { enabled: false, poll_seconds: 360, minimum_alert_level: "orange" },
+    github: { enabled: false, owner: "", repository: "", token_configured: false, poll_seconds: 600 },
     usgs_earthquakes: { enabled: false, poll_seconds: 60 },
   });
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });

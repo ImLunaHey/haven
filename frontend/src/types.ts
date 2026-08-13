@@ -116,6 +116,7 @@ export type { IntegrationControllerStatus } from "../../shared/generated/Integra
 export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
 export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
 export type { GdacsIntegrationSettings } from "../../shared/generated/GdacsIntegrationSettings";
+export type { GithubIntegrationSettings } from "../../shared/generated/GithubIntegrationSettings";
 export type { UsgsEarthquakesIntegrationSettings } from "../../shared/generated/UsgsEarthquakesIntegrationSettings";
 export type { SnmpIntegrationSettings } from "../../shared/generated/SnmpIntegrationSettings";
 export type { SnmpDeviceSettings } from "../../shared/generated/SnmpDeviceSettings";

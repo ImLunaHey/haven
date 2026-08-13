@@ -70,6 +70,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         sonos: crate::integration_settings_sonos::snapshot(&config.sonos),
         snmp: crate::integration_settings_snmp::snapshot(&config.snmp),
         gdacs: crate::integration_settings_gdacs::snapshot(&config.gdacs),
+        github: crate::integration_settings_github::snapshot(&config.github),
         usgs_earthquakes: crate::integration_settings_usgs_earthquakes::snapshot(
             &config.usgs_earthquakes,
         ),

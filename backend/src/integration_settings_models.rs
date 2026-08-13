@@ -1,5 +1,6 @@
 use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
 use crate::integration_settings_gdacs::GdacsIntegrationSettings;
+use crate::integration_settings_github::GithubIntegrationSettings;
 use crate::integration_settings_samsung_tv::{
     SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
 };
@@ -52,6 +53,7 @@ pub struct IntegrationSettings {
     pub sonos: SonosIntegrationSettings,
     pub snmp: SnmpIntegrationSettings,
     pub gdacs: GdacsIntegrationSettings,
+    pub github: GithubIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
 }
 
@@ -279,6 +281,14 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         poll_seconds: u64,
         minimum_alert_level: String,
+    },
+    Github {
+        enabled: bool,
+        owner: String,
+        repository: String,
+        token: Option<String>,
+        #[ts(type = "number")]
+        poll_seconds: u64,
     },
     UsgsEarthquakes {
         enabled: bool,

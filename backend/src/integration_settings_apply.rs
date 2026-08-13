@@ -6,9 +6,8 @@ use crate::{
     integration_settings_gdacs, integration_settings_hue, integration_settings_ipp,
     integration_settings_lan, integration_settings_lifx, integration_settings_matter,
     integration_settings_onvif, integration_settings_roku, integration_settings_rpi_power,
-    integration_settings_samsung_tv, integration_settings_snapshot, integration_settings_snmp,
-    integration_settings_sonos, integration_settings_thread, integration_settings_usgs_earthquakes,
-    integration_settings_wiz,
+    integration_settings_samsung_tv, integration_settings_snmp, integration_settings_sonos,
+    integration_settings_thread, integration_settings_usgs_earthquakes, integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -123,6 +122,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Gdacs { enabled, poll_seconds, minimum_alert_level } => {
             integration_settings_gdacs::apply(&mut config.gdacs, enabled, poll_seconds, minimum_alert_level);
         }
+        UpdateIntegrationSettingsInput::Github { enabled, owner, repository, token, poll_seconds } => crate::integration_settings_github::apply(&mut config.github, enabled, owner, repository, token, poll_seconds),
         UpdateIntegrationSettingsInput::UsgsEarthquakes { enabled, poll_seconds } => {
             integration_settings_usgs_earthquakes::apply(&mut config.usgs_earthquakes, enabled, poll_seconds);
         }
@@ -268,7 +268,7 @@ fn apply_zwave(
     config.serial_port = serial_port.trim().to_owned();
     config.driver_script = driver_script.trim().to_owned();
     config.cache_dir = cache_dir.trim().to_owned();
-    if enabled && !integration_settings_snapshot::zwave_keys_configured(config) {
+    if enabled && !crate::integration_settings_snapshot::zwave_keys_configured(config) {
         config.s2_access_control_key = hex::encode(rand::random::<[u8; 16]>());
         config.s2_authenticated_key = hex::encode(rand::random::<[u8; 16]>());
         config.s2_unauthenticated_key = hex::encode(rand::random::<[u8; 16]>());
@@ -292,7 +292,7 @@ mod tests {
             "driver.mjs".into(),
             "cache".into(),
         );
-        assert!(integration_settings_snapshot::zwave_keys_configured(
+        assert!(crate::integration_settings_snapshot::zwave_keys_configured(
             &config.zwave
         ));
         let keys = [

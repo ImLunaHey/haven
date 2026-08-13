@@ -84,6 +84,7 @@ const settings: IntegrationSettings = {
   samsung_tv: { enabled: false, discovery_enabled: true, scan_seconds: 30, search_seconds: 3, timeout_seconds: 5, token_storage: "data/samsung-tv-tokens.json", devices: [] },
   snmp: { enabled: false, poll_seconds: 30, timeout_seconds: 5, devices: [] },
   gdacs: { enabled: false, poll_seconds: 360, minimum_alert_level: "orange" },
+  github: { enabled: false, owner: "", repository: "", token_configured: false, poll_seconds: 600 },
   usgs_earthquakes: { enabled: false, poll_seconds: 60 },
 };
 
@@ -130,7 +131,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 26 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 27 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
