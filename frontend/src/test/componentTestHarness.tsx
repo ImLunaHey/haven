@@ -739,6 +739,7 @@ beforeEach(() => {
     snmp: { enabled: false, poll_seconds: 30, timeout_seconds: 5, devices: [] },
     gdacs: { enabled: false, poll_seconds: 360, minimum_alert_level: "orange" },
     github: { enabled: false, owner: "", repository: "", token_configured: false, poll_seconds: 600 },
+    tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
     usgs_earthquakes: { enabled: false, poll_seconds: 60 },
   });
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });

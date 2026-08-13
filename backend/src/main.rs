@@ -65,6 +65,7 @@ mod integration_recipes;
 mod integration_settings_api;
 mod integration_settings_apple_tv;
 mod integration_settings_apply;
+mod integration_settings_apply_devices;
 mod integration_settings_domain;
 mod integration_settings_gdacs;
 mod integration_settings_github;
@@ -82,6 +83,7 @@ mod integration_settings_samsung_tv;
 mod integration_settings_snapshot;
 mod integration_settings_snmp;
 mod integration_settings_sonos;
+mod integration_settings_tfl;
 mod integration_settings_thread;
 mod integration_settings_upnp;
 mod integration_settings_usgs_earthquakes;
@@ -135,6 +137,7 @@ mod sun_models;
 mod sun_runtime;
 mod system_monitor_runtime;
 mod tasmota_runtime;
+mod tfl_runtime;
 mod thread;
 mod thread_api;
 mod tts_api;
@@ -154,6 +157,8 @@ mod virtual_runtime;
 mod weather_runtime;
 mod wiz_runtime;
 mod wled_runtime;
+mod world_api;
+mod world_models;
 mod xbox_360_runtime;
 mod zigbee;
 mod zwave;
@@ -205,6 +210,7 @@ use std::{
 use structure_api::valid_structure_name;
 use tokio::sync::{Mutex, broadcast, mpsc};
 use uuid::Uuid;
+pub(crate) use world_models::*;
 pub(crate) use {
     dlna_models::*, radio_models::*, sonos_models::*, sun_models::*, tts_models::*,
     upnp_igd_models::*,

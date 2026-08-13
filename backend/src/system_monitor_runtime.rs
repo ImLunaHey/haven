@@ -1,5 +1,5 @@
 use crate::{
-    AppState, integration_ingest::ingest_observations_with_metadata,
+    AppState, integration_ingest::ingest_home_observations_with_metadata,
     integrations::system_monitor::SystemMonitor,
 };
 use std::{path::Path, time::Instant};
@@ -23,7 +23,7 @@ pub(crate) async fn system_monitor_adapter(state: AppState) {
         {
             last_poll = Some(Instant::now());
             let observations = monitor.sample(Path::new(&config.disk_path)).await;
-            ingest_observations_with_metadata(
+            ingest_home_observations_with_metadata(
                 &state,
                 "system-monitor:local",
                 &config.name,

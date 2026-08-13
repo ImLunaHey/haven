@@ -36,10 +36,12 @@ mod snmp_tracker;
 mod sonos;
 mod system_monitor;
 mod tasmota;
+mod tfl;
 mod thread;
 mod unifi;
 mod upnp;
 mod usgs_earthquakes;
+mod validation;
 mod wake_on_lan;
 mod weather;
 mod wiz;
@@ -69,6 +71,7 @@ pub use snmp_tracker::*;
 pub use sonos::*;
 pub use system_monitor::*;
 pub use tasmota::*;
+pub use tfl::*;
 pub use thread::*;
 pub use weather::*;
 pub use wiz::*;
@@ -115,6 +118,7 @@ pub struct Config {
     pub services: ServiceMonitorConfig,
     pub gdacs: GdacsConfig,
     pub github: GithubConfig,
+    pub tfl: TflConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,
     pub shelly: ShellyConfig,
     pub tasmota: TasmotaConfig,
@@ -301,93 +305,7 @@ impl Config {
     }
 
     fn validate(&self, path: &Path) -> Result<()> {
-        authentication::validate(&self.auth, path)?;
-        notifications::validate(&self.notifications, path)?;
-        services::validate(&self.services, path)?;
-        gdacs::validate(&self.gdacs, path)?;
-        github::validate(&self.github, path)?;
-        usgs_earthquakes::validate(&self.usgs_earthquakes, path)?;
-        shelly::validate(&self.shelly, path)?;
-        tasmota::validate(&self.tasmota, path)?;
-        esphome::validate(&self.esphome, path)?;
-        energy::validate(&self.energy, path)?;
-        wled::validate(&self.wled, path)?;
-        hue::validate(&self.hue, path)?;
-        wiz::validate(&self.wiz, path)?;
-        lifx::validate(&self.lifx, path)?;
-        google_cast::validate(&self.google_cast, path)?;
-        google_translate::validate(&self.google_translate, path)?;
-        ipp::validate(&self.ipp, path)?;
-        upnp::validate(&self.upnp, path)?;
-        onvif::validate(&self.onvif, path)?;
-        sonos::validate(&self.sonos, path)?;
-        if self.adapters.enabled {
-            anyhow::ensure!(
-                !self.adapters.tokens.is_empty()
-                    && self.adapters.tokens.iter().all(|token| token.len() >= 24),
-                "{}: enabled adapters require at least one token of 24 or more characters",
-                path.display()
-            );
-        }
-        unifi::validate(&self.unifi, path)?;
-        if self.jellyfin.enabled {
-            anyhow::ensure!(
-                self.jellyfin.base_url.starts_with("https://")
-                    || self.jellyfin.base_url.starts_with("http://"),
-                "{}: jellyfin.base_url must be an http or https URL",
-                path.display()
-            );
-            anyhow::ensure!(
-                !self.jellyfin.api_key.trim().is_empty(),
-                "{}: enabled Jellyfin requires an API key",
-                path.display()
-            );
-            anyhow::ensure!(
-                (5..=3_600).contains(&self.jellyfin.poll_seconds),
-                "{}: jellyfin.poll_seconds must be between 5 and 3600",
-                path.display()
-            );
-        }
-        household::validate(&self.household, path)?;
-        zigbee::validate(&self.zigbee, path)?;
-        matter::validate(&self.matter, path)?;
-        thread::validate(&self.thread, path)?;
-        homekit::validate(&self.homekit, path)?;
-        zwave::validate(&self.zwave, path)?;
-        anyhow::ensure!(
-            self.devices.availability_timeout_seconds >= 10,
-            "{}: devices.availability_timeout_seconds must be at least 10",
-            path.display()
-        );
-        weather::validate(&self.weather, path)?;
-        ping::validate(&self.ping, path)?;
-        psn::validate(&self.psn, path)?;
-        wake_on_lan::validate(&self.wake_on_lan, path)?;
-        system_monitor::validate(&self.system_monitor, path)?;
-        generic_camera::validate(&self.generic_camera, path)?;
-        rest::validate(&self.rest, path)?;
-        snmp::validate(&self.snmp, path)?;
-        rpi_power::validate(&self.rpi_power, path)?;
-        roku::validate(&self.roku, path)?;
-        samsung_tv::validate(&self.samsung_tv, path)?;
-        apple_tv::validate(&self.apple_tv, path)?;
-        nut::validate(&self.nut, path)?;
-        moon::validate(&self.moon, path)?;
-        local_sensors::validate(&self.local_sensors, path)?;
-        for schedule in &self.schedules {
-            anyhow::ensure!(
-                !schedule.id.trim().is_empty(),
-                "schedule id cannot be empty"
-            );
-            anyhow::ensure!(
-                !schedule.scene.trim().is_empty(),
-                "schedule scene cannot be empty"
-            );
-            chrono::NaiveTime::parse_from_str(&schedule.time, "%H:%M")
-                .with_context(|| format!("schedule {} has invalid time", schedule.id))?;
-        }
-        bluetooth::validate(&self.bluetooth, path)?;
-        Ok(())
+        validation::validate(self, path)
     }
 }
 

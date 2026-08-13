@@ -5,6 +5,7 @@ use crate::integration_settings_samsung_tv::{
     SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
 };
 use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
+use crate::integration_settings_tfl::TflIntegrationSettings;
 use crate::integration_settings_usgs_earthquakes::UsgsEarthquakesIntegrationSettings;
 use crate::{
     BluetoothIntegrationSettings, EspHomeDeviceSettingsInput, EspHomeIntegrationSettings,
@@ -54,6 +55,7 @@ pub struct IntegrationSettings {
     pub snmp: SnmpIntegrationSettings,
     pub gdacs: GdacsIntegrationSettings,
     pub github: GithubIntegrationSettings,
+    pub tfl: TflIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
 }
 
@@ -287,6 +289,13 @@ pub enum UpdateIntegrationSettingsInput {
         owner: String,
         repository: String,
         token: Option<String>,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+    },
+    Tfl {
+        enabled: bool,
+        app_key: Option<String>,
+        line_ids: Vec<String>,
         #[ts(type = "number")]
         poll_seconds: u64,
     },

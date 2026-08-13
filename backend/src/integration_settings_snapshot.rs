@@ -71,6 +71,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         snmp: crate::integration_settings_snmp::snapshot(&config.snmp),
         gdacs: crate::integration_settings_gdacs::snapshot(&config.gdacs),
         github: crate::integration_settings_github::snapshot(&config.github),
+        tfl: crate::integration_settings_tfl::snapshot(&config.tfl),
         usgs_earthquakes: crate::integration_settings_usgs_earthquakes::snapshot(
             &config.usgs_earthquakes,
         ),

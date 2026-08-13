@@ -7,12 +7,14 @@ use crate::{
     realtime_api::realtime,
     sun_api::sun,
     upnp_igd_api::{create_mapping, gateways, remove_mapping},
+    world_api::world,
 };
 use axum::{Router, routing::get};
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/home", get(home))
+        .route("/api/world", get(world))
         .route("/api/energy", get(energy))
         .route("/api/energy/forecast", get(energy_forecast))
         .route(

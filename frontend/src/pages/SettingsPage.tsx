@@ -6,7 +6,6 @@ import AppearancePicker from "../components/AppearancePicker";
 import LocalePicker from "../components/LocalePicker";
 import { useTranslation } from "react-i18next";
 import NativeDiscovery from "../components/NativeDiscovery";
-import type { Room } from "../types";
 import { useAuthStatusQuery } from "../queries/useAuthStatusQuery";
 import { useLogout } from "../queries/useLogout";
 import BackupControls from "../components/BackupControls";
@@ -23,7 +22,9 @@ import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQu
 import SettingsSectionNav from "../components/SettingsSectionNav";
 import { settingsSectionFromHash, type SettingsSection } from "../settingsSections";
 import { useLocation, useNavigate } from "react-router-dom";
-export default function SettingsPage({ connected, rooms }: { connected: boolean; rooms: Room[] }) {
+import type { AppData } from "../appTypes";
+import RuntimeHealthPanel from "../components/RuntimeHealthPanel";
+export default function SettingsPage({ connected, data }: { connected: boolean; data: AppData }) {
   const { t } = useTranslation();
   const route = useLocation();
   const navigate = useNavigate();
@@ -31,9 +32,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
   const { data: auth } = useAuthStatusQuery();
   const logout = useLogout();
   const integrations = useIntegrationSettingsQuery();
-  const uptime = health
-    ? `${Math.floor(health.uptime_seconds / 60)} minutes`
-    : "Checking…";
+  const rooms = data.home.rooms;
   const section = settingsSectionFromHash(route.hash);
   const integrationStatuses = Object.entries(health?.integrations ?? {}).filter(([name]) => name !== "brrr");
   const inactiveStatuses = new Set(["disabled", "unconfigured", "empty"]);
@@ -121,25 +120,7 @@ export default function SettingsPage({ connected, rooms }: { connected: boolean;
       </div>}
 
       {section === "system" && <div className="settings-grid">
-        <section className="panel settings-section">
-          <SectionTitle title={t("settings.system")} />
-          <SettingRow
-            label="Haven service"
-            value={health?.status === "ok" ? "Operational" : "Checking…"}
-            good={health?.status === "ok"}
-          />
-          <SettingRow
-            label="Realtime connection"
-            value={connected ? "Connected" : "Reconnecting"}
-            good={connected}
-          />
-          <SettingRow label="Service uptime" value={uptime} />
-          <SettingRow
-            label="Database"
-            value={health?.database ?? "Checking…"}
-            good={health?.database === "connected"}
-          />
-        </section>
+        <RuntimeHealthPanel connected={connected} data={data} health={health} />
         <section className="panel settings-section">
           <SectionTitle title={t("settings.network")} />
           <SettingRow label="Frontend" value={window.location.host} />

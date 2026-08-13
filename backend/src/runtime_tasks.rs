@@ -43,6 +43,7 @@ use crate::{
     sun_runtime::sun_adapter,
     system_monitor_runtime::system_monitor_adapter,
     tasmota_runtime::tasmota_adapter,
+    tfl_runtime::tfl_adapter,
     thread,
     unifi_runtime::unifi_adapter,
     upnp_runtime::upnp_adapter,
@@ -169,6 +170,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(generic_camera_adapter(state.clone()));
     tokio::spawn(gdacs_adapter(state.clone()));
     tokio::spawn(github_adapter(state.clone()));
+    tokio::spawn(tfl_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));
     tokio::spawn(rest_adapter(state.clone()));
     tokio::spawn(snmp_adapter(state.clone()));

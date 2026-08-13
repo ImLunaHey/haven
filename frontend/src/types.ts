@@ -118,6 +118,14 @@ export type { UpdateIntegrationSettingsInput } from "../../shared/generated/Upda
 export type { GdacsIntegrationSettings } from "../../shared/generated/GdacsIntegrationSettings";
 export type { GithubIntegrationSettings } from "../../shared/generated/GithubIntegrationSettings";
 export type { UsgsEarthquakesIntegrationSettings } from "../../shared/generated/UsgsEarthquakesIntegrationSettings";
+export type { TflIntegrationSettings } from "../../shared/generated/TflIntegrationSettings";
+export type { WorldOverview } from "../../shared/generated/WorldOverview";
+export type { WorldEvent } from "../../shared/generated/WorldEvent";
+export type { TflOverview } from "../../shared/generated/TflOverview";
+export type { TflLineStatus } from "../../shared/generated/TflLineStatus";
+export type { TflRoutePoint } from "../../shared/generated/TflRoutePoint";
+export type { TflVehicle } from "../../shared/generated/TflVehicle";
+export type { TflStopPrediction } from "../../shared/generated/TflStopPrediction";
 export type { SnmpIntegrationSettings } from "../../shared/generated/SnmpIntegrationSettings";
 export type { SnmpDeviceSettings } from "../../shared/generated/SnmpDeviceSettings";
 export type { SnmpDeviceSettingsInput } from "../../shared/generated/SnmpDeviceSettingsInput";

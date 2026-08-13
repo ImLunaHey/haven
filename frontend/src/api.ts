@@ -119,6 +119,7 @@ import type {
   AppleTvForgetInput,
   SamsungTvAuthorizationInput,
   SamsungTvDeviceSummary,
+  WorldOverview,
 } from "./types";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
@@ -159,6 +160,7 @@ export const api = {
   },
   health: () => request<Health>("/api/health"),
   home: () => request<Home>("/api/home"),
+  world: () => request<WorldOverview>("/api/world"),
   deviceDetail: (id: string) => request<DeviceDetail>(`/api/devices/${id}/details`),
   updateDevice: (id: string, input: UpdateDeviceInput) =>
     request<Device>(`/api/devices/${id}`, {

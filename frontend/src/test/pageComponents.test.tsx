@@ -764,7 +764,7 @@ describe("page components", () => {
     expect(screen.getByText("Recorded readings").parentElement).toHaveTextContent("0Recorded readings");
   });
   it("renders SettingsPage health", async () => {
-    wrap(<SettingsPage connected rooms={[lounge]} />);
+    wrap(<SettingsPage connected data={{ ...data, home: { ...data.home, rooms: [lounge] } }} />);
     expect(await screen.findByText("Operational")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Connect real devices" })).toBeInTheDocument();
@@ -773,7 +773,7 @@ describe("page components", () => {
     expect(screen.queryByRole("heading", { name: "Connect real devices" })).not.toBeInTheDocument();
   });
   it("opens virtual devices in the developer settings section", async () => {
-    wrap(<SettingsPage connected rooms={[lounge]} />, "/settings#virtual-devices");
+    wrap(<SettingsPage connected data={{ ...data, home: { ...data.home, rooms: [lounge] } }} />, "/settings#virtual-devices");
     expect(await screen.findByRole("heading", { name: "Virtual device lab" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Developer/ })).toHaveAttribute("aria-current", "page");
   });

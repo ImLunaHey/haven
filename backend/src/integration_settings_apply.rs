@@ -1,13 +1,11 @@
-use std::collections::HashMap;
-
 use crate::{
-    Config, EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
-    UpdateIntegrationSettingsInput, WledDeviceSettingsInput, config, integration_settings_apple_tv,
-    integration_settings_gdacs, integration_settings_hue, integration_settings_ipp,
-    integration_settings_lan, integration_settings_lifx, integration_settings_matter,
-    integration_settings_onvif, integration_settings_roku, integration_settings_rpi_power,
-    integration_settings_samsung_tv, integration_settings_snmp, integration_settings_sonos,
-    integration_settings_thread, integration_settings_usgs_earthquakes, integration_settings_wiz,
+    Config, UpdateIntegrationSettingsInput, config, integration_settings_apple_tv,
+    integration_settings_apply_devices, integration_settings_gdacs, integration_settings_hue,
+    integration_settings_ipp, integration_settings_lan, integration_settings_lifx,
+    integration_settings_matter, integration_settings_onvif, integration_settings_roku,
+    integration_settings_rpi_power, integration_settings_samsung_tv, integration_settings_snmp,
+    integration_settings_sonos, integration_settings_tfl, integration_settings_thread,
+    integration_settings_usgs_earthquakes, integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -55,7 +53,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             );
         }
         UpdateIntegrationSettingsInput::Shelly { enabled, poll_seconds, timeout_seconds, devices } => {
-            apply_shelly(
+            integration_settings_apply_devices::apply_shelly(
                 &mut config.shelly,
                 enabled,
                 poll_seconds,
@@ -64,7 +62,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             );
         }
         UpdateIntegrationSettingsInput::Tasmota { enabled, poll_seconds, timeout_seconds, devices } => {
-            apply_tasmota(
+            integration_settings_apply_devices::apply_tasmota(
                 &mut config.tasmota,
                 enabled,
                 poll_seconds,
@@ -73,7 +71,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             );
         }
         UpdateIntegrationSettingsInput::Esphome { enabled, reconnect_seconds, connect_timeout_seconds, devices } => {
-            apply_esphome(
+            integration_settings_apply_devices::apply_esphome(
                 &mut config.esphome,
                 enabled,
                 reconnect_seconds,
@@ -82,7 +80,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             );
         }
         UpdateIntegrationSettingsInput::Wled { enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices } => {
-            apply_wled(&mut config.wled, enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices);
+            integration_settings_apply_devices::apply_wled(&mut config.wled, enabled, poll_seconds, reconnect_seconds, timeout_seconds, devices);
         }
         UpdateIntegrationSettingsInput::Hue { enabled, poll_seconds, reconnect_seconds, timeout_seconds, bridges } => {
             integration_settings_hue::apply(&mut config.hue, enabled, poll_seconds, reconnect_seconds, timeout_seconds, bridges);
@@ -123,6 +121,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             integration_settings_gdacs::apply(&mut config.gdacs, enabled, poll_seconds, minimum_alert_level);
         }
         UpdateIntegrationSettingsInput::Github { enabled, owner, repository, token, poll_seconds } => crate::integration_settings_github::apply(&mut config.github, enabled, owner, repository, token, poll_seconds),
+        UpdateIntegrationSettingsInput::Tfl { enabled, app_key, line_ids, poll_seconds } => integration_settings_tfl::apply(&mut config.tfl, enabled, app_key, line_ids, poll_seconds),
         UpdateIntegrationSettingsInput::UsgsEarthquakes { enabled, poll_seconds } => {
             integration_settings_usgs_earthquakes::apply(&mut config.usgs_earthquakes, enabled, poll_seconds);
         }
@@ -144,117 +143,6 @@ fn apply_bluetooth(
     config.enabled = enabled;
     config.adapter = adapter.trim().to_owned();
     config.active_scan = active_scan;
-}
-
-fn apply_esphome(
-    config: &mut config::EspHomeConfig,
-    enabled: bool,
-    reconnect_seconds: u64,
-    connect_timeout_seconds: u64,
-    devices: Vec<EspHomeDeviceSettingsInput>,
-) {
-    let encryption_keys = config
-        .devices
-        .iter()
-        .map(|device| (device.id.clone(), device.encryption_key.clone()))
-        .collect::<HashMap<_, _>>();
-    config.enabled = enabled;
-    config.reconnect_seconds = reconnect_seconds;
-    config.connect_timeout_seconds = connect_timeout_seconds;
-    config.devices = devices
-        .into_iter()
-        .map(|device| config::EspHomeDeviceConfig {
-            encryption_key: device
-                .encryption_key
-                .unwrap_or_else(|| encryption_keys.get(&device.id).cloned().unwrap_or_default()),
-            id: device.id.trim().into(),
-            name: device.name.trim().into(),
-            host: device.host.trim().into(),
-            port: device.port,
-        })
-        .collect();
-}
-
-fn apply_wled(
-    config: &mut config::WledConfig,
-    enabled: bool,
-    poll_seconds: u64,
-    reconnect_seconds: u64,
-    timeout_seconds: u64,
-    devices: Vec<WledDeviceSettingsInput>,
-) {
-    config.enabled = enabled;
-    config.poll_seconds = poll_seconds;
-    config.reconnect_seconds = reconnect_seconds;
-    config.timeout_seconds = timeout_seconds;
-    config.devices = devices
-        .into_iter()
-        .map(|device| config::WledDeviceConfig {
-            id: device.id.trim().into(),
-            name: device.name.trim().into(),
-            base_url: device.base_url.trim().trim_end_matches('/').into(),
-            verify_tls: device.verify_tls,
-        })
-        .collect();
-}
-
-fn apply_tasmota(
-    config: &mut config::TasmotaConfig,
-    enabled: bool,
-    poll_seconds: u64,
-    timeout_seconds: u64,
-    devices: Vec<TasmotaDeviceSettingsInput>,
-) {
-    let passwords = config
-        .devices
-        .iter()
-        .map(|device| (device.id.clone(), device.password.clone()))
-        .collect::<HashMap<_, _>>();
-    config.enabled = enabled;
-    config.poll_seconds = poll_seconds;
-    config.timeout_seconds = timeout_seconds;
-    config.devices = devices
-        .into_iter()
-        .map(|device| config::TasmotaDeviceConfig {
-            password: device
-                .password
-                .unwrap_or_else(|| passwords.get(&device.id).cloned().unwrap_or_default()),
-            id: device.id.trim().into(),
-            name: device.name.trim().into(),
-            base_url: device.base_url.trim().trim_end_matches('/').into(),
-            username: device.username.trim().into(),
-            verify_tls: device.verify_tls,
-        })
-        .collect();
-}
-
-fn apply_shelly(
-    config: &mut config::ShellyConfig,
-    enabled: bool,
-    poll_seconds: u64,
-    timeout_seconds: u64,
-    devices: Vec<ShellyDeviceSettingsInput>,
-) {
-    let passwords = config
-        .devices
-        .iter()
-        .map(|device| (device.id.clone(), device.password.clone()))
-        .collect::<HashMap<_, _>>();
-    config.enabled = enabled;
-    config.poll_seconds = poll_seconds;
-    config.timeout_seconds = timeout_seconds;
-    config.devices = devices
-        .into_iter()
-        .map(|device| config::ShellyDeviceConfig {
-            password: device
-                .password
-                .unwrap_or_else(|| passwords.get(&device.id).cloned().unwrap_or_default()),
-            id: device.id.trim().to_owned(),
-            name: device.name.trim().to_owned(),
-            base_url: device.base_url.trim().trim_end_matches('/').to_owned(),
-            verify_tls: device.verify_tls,
-        })
-        .collect();
 }
 
 fn apply_zwave(
@@ -281,6 +169,10 @@ fn apply_zwave(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        EspHomeDeviceSettingsInput, ShellyDeviceSettingsInput, TasmotaDeviceSettingsInput,
+        WledDeviceSettingsInput,
+    };
 
     #[test]
     fn zwave_update_generates_complete_distinct_security_keys() {
@@ -321,7 +213,7 @@ mod tests {
             }],
             ..config::ShellyConfig::default()
         };
-        apply_shelly(
+        integration_settings_apply_devices::apply_shelly(
             &mut config,
             true,
             10,
@@ -348,7 +240,7 @@ mod tests {
             }],
             ..config::TasmotaConfig::default()
         };
-        apply_tasmota(
+        integration_settings_apply_devices::apply_tasmota(
             &mut config,
             true,
             10,
@@ -376,7 +268,7 @@ mod tests {
             }],
             ..config::EspHomeConfig::default()
         };
-        apply_esphome(
+        integration_settings_apply_devices::apply_esphome(
             &mut config,
             true,
             5,
@@ -396,7 +288,7 @@ mod tests {
     #[test]
     fn wled_update_normalises_root_urls() {
         let mut config = config::WledConfig::default();
-        apply_wled(
+        integration_settings_apply_devices::apply_wled(
             &mut config,
             true,
             30,
