@@ -1,0 +1,4 @@
+interface:
+  display_name: "Haven Frontend Quality"
+  short_description: "Keep Haven frontend changes consistent"
+  default_prompt: "Use $haven-frontend-quality to implement or review this Haven frontend change."
