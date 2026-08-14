@@ -13,6 +13,7 @@ import EuropeanRailLayer from "../components/EuropeanRailLayer";
 import EuropeanRailStatusPanel from "../components/EuropeanRailStatusPanel";
 import TflModeFilters from "../components/TflModeFilters";
 import { TFL_MODES, tflOverviewForModes, type TflModeId } from "../tflModes";
+import LoadingDots from "../components/LoadingDots";
 
 const OpenFreeMapLayer = lazy(() => import("../components/OpenFreeMapLayer"));
 
@@ -117,7 +118,7 @@ export default function WorldPage() {
     return next;
   });
 
-  if (query.isPending) return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]" aria-label="Loading world map"><span /><span /><span /></div>;
+  if (query.isPending) return <LoadingDots label="Loading world map" />;
   if (query.isError || !data) return <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)]"><Globe2 /><h2>World view is unavailable</h2><p>{query.error instanceof Error ? query.error.message : "Haven could not load the world view."}</p><button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600]" onClick={() => void query.refetch()}>Try again</button></div>;
 
   return <div className="page grid gap-4">

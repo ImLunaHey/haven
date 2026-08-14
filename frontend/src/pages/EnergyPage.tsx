@@ -8,6 +8,7 @@ import EnergyTariffPanel from "../components/EnergyTariffPanel";
 import EnergyMeterSetupPanel from "../components/EnergyMeterSetupPanel";
 import EnergyPanelDashboard from "../components/EnergyPanelDashboard";
 import EnergyInsightsPanel from "../components/EnergyInsightsPanel";
+import LoadingDots from "../components/LoadingDots";
 import Page from "../components/Page";
 import { effectiveElectricityTariff, formatEnergy, formatEnergyCost, formatPower } from "../energy";
 import { useEnergyForecastQuery } from "../queries/useEnergyForecastQuery";
@@ -27,7 +28,7 @@ export default function EnergyPage() {
   const meterTopology = useEnergyMeterTopologyQuery();
   const [selectedPanel, setSelectedPanel] = useState<EnergyPanel>("home");
   if (energy.isPending) {
-    return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]" aria-label="Loading energy"><span /><span /><span /></div>;
+    return <LoadingDots label="Loading energy" />;
   }
   if (energy.isError) {
     return (

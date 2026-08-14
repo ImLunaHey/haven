@@ -23,6 +23,7 @@ import useData from "./hooks/useData";
 import LoginPage from "./pages/LoginPage";
 import MainContentErrorBoundary from "./components/MainContentErrorBoundary";
 import NotificationDrawer from "./components/NotificationDrawer";
+import LoadingDots from "./components/LoadingDots";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomDetail = lazy(() => import("./pages/RoomDetail"));
@@ -74,15 +75,15 @@ export default function Shell() {
     ? t(`nav.${mobileKey}`)
     : "Haven";
   if (auth.isPending) {
-    return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s] fixed inset-0 grid place-items-center" aria-label="Loading Haven"><span /><span /><span /></div>;
+    return <LoadingDots className="fixed inset-0" label="Loading Haven" />;
   }
   if (auth.isError) {
     return (
-      <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)] mx-auto grid min-h-screen max-w-sm place-content-center px-5 text-center">
+      <div className="mx-auto grid h-[70vh] min-h-screen max-w-sm place-content-center px-5 text-center text-[#8190a6] [&_svg]:mx-auto [&_svg]:size-[45px] [&_h2]:text-[#253047] [[data-theme=dark]_&_h2]:text-[var(--text)]">
         <Radio />
         <h2>Haven is unavailable</h2>
         <p>The local service could not be reached. Haven will reconnect automatically.</p>
-        <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600]" onClick={() => void auth.refetch()}>
+        <button className="min-h-8.5 rounded-[var(--control-radius)] border border-[#0062db] bg-[var(--accent)] px-4.5 py-2.5 text-[11px] font-semibold text-white" onClick={() => void auth.refetch()}>
           Try again
         </button>
       </div>
@@ -156,17 +157,17 @@ export default function Shell() {
           </div>
         )}
         {error && !data ? (
-          <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)]">
+          <div className="flex h-[70vh] flex-col items-center justify-center text-center text-[#8190a6] [&_svg]:size-[45px] [&_h2]:text-[#253047] [[data-theme=dark]_&_h2]:text-[var(--text)]">
             <Radio />
             <h2>Finding your home</h2>
             <p>{error}</p>
-            <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600]" onClick={load}>
+            <button className="min-h-8.5 rounded-[var(--control-radius)] border border-[#0062db] bg-[var(--accent)] px-4.5 py-2.5 text-[11px] font-semibold text-white" onClick={load}>
               Try again
             </button>
           </div>
         ) : data ? (
           <MainContentErrorBoundary key={location.pathname}>
-            <Suspense fallback={<div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]" aria-label="Loading page"><span /><span /><span /></div>}>
+            <Suspense fallback={<LoadingDots label="Loading page" />}>
               <Routes>
             <Route
               path="/"
@@ -212,11 +213,7 @@ export default function Shell() {
             </Suspense>
           </MainContentErrorBoundary>
         ) : (
-          <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]">
-            <span />
-            <span />
-            <span />
-          </div>
+          <LoadingDots label="Loading home" />
         )}
         <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-10 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
           {nav

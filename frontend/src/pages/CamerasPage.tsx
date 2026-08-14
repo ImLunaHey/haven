@@ -4,6 +4,7 @@ import CameraCard from "../components/CameraCard";
 import CameraDetailModal from "../components/CameraDetailModal";
 import CameraEventModal from "../components/CameraEventModal";
 import CameraEventTimeline from "../components/CameraEventTimeline";
+import LoadingDots from "../components/LoadingDots";
 import Page from "../components/Page";
 import { useCamerasQuery } from "../queries/useCamerasQuery";
 import { useCameraEventsQuery } from "../queries/useCameraEventsQuery";
@@ -14,7 +15,7 @@ export default function CamerasPage() {
   const dialogs = useManager();
   const cameras = useCamerasQuery();
   const events = useCameraEventsQuery(undefined, 100);
-  if (cameras.isPending) return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]" aria-label="Loading cameras"><span /><span /><span /></div>;
+  if (cameras.isPending) return <LoadingDots label="Loading cameras" />;
   if (cameras.isError) return <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)]"><Cctv /><h2>Cameras are unavailable</h2><p>Haven will reconnect to configured local camera integrations automatically.</p></div>;
   const openCamera = (camera: CameraDevice) => {
     openHavenDialog(dialogs, {
