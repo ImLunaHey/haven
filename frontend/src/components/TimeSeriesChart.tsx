@@ -6,6 +6,7 @@ import { tooltip } from "@tanstack/charts/tooltip";
 import { scaleUtc } from "d3-scale";
 import { curveStepAfter } from "d3-shape";
 import { d3Curve } from "@tanstack/charts/d3/shape";
+import { timeSeriesExtent } from "./timeSeriesExtent";
 
 export type TimeSeriesDatum = {
   id: string;
@@ -22,6 +23,7 @@ export type TimeSeries = {
   color: string;
   data: TimeSeriesDatum[];
   area?: boolean;
+  areaBaseline?: "zero" | "data-min";
   interval?: boolean;
   dashed?: boolean;
   points?: boolean;
@@ -51,6 +53,7 @@ export default function TimeSeriesChart({
   formatY: (value: number) => string;
 }) {
   const definition = useMemo(() => {
+    const dataMinimum = timeSeriesExtent(series)?.[0] ?? 0;
     const rows = series.flatMap((item) => item.data.map((datum) => ({
       ...datum,
       seriesId: item.id,
@@ -86,7 +89,7 @@ export default function TimeSeriesChart({
         areaY(itemRows, {
           id: `${item.id}-area`,
           x: "timestamp",
-          y1: 0,
+          y1: item.areaBaseline === "data-min" ? dataMinimum : 0,
           y2: "value",
           z: "seriesId",
           fill: item.color,

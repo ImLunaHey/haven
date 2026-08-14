@@ -41,6 +41,7 @@ export default function CapabilityHistoryChart({ capability, range = "24h" }: { 
       label: "Recorded",
       color: "var(--accent)",
       area: true,
+      areaBaseline: "data-min" as const,
       points: points.length < 12,
       data: chartPoints.map((point) => ({
         id: `recorded-${point.timestamp}`,

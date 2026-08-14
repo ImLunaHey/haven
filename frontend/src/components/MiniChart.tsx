@@ -28,6 +28,7 @@ export default function MiniChart({
       label: "Recorded",
       color: "#3478f6",
       area: true,
+      areaBaseline: "data-min" as const,
       data: data.map((point) => ({
         id: `recorded-${point.timestamp}`,
         timestamp: new Date(point.timestamp),
@@ -54,7 +55,7 @@ export default function MiniChart({
   const formatX = useCallback((timestamp: Date) => formatCapabilityHistoryAxisTime(timestamp.toISOString(), range), [range]);
   const formatY = useCallback((value: number) => `${value.toFixed(1)}${capability?.unit ?? ""}`, [capability?.unit]);
   return (
-    <div className="chart [height:210px] [margin-top:15px]">
+    <div className="chart mt-[15px]">
       <TimeSeriesChart ariaLabel={`${capability?.name ?? "Capability"} history`} ariaDescription="Recorded readings and reconstructed estimates over time." formatX={formatX} formatY={formatY} height={260} hideAxes series={series} />
       {continuity.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-[var(--text-muted)]" aria-label="Recording continuity">
