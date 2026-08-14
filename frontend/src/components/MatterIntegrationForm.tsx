@@ -2,6 +2,7 @@ import { Cpu, LoaderCircle, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
 import type { IntegrationSettings } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 
 type NetworkPath = "multi_admin" | "thread" | "wifi";
 
@@ -71,7 +72,7 @@ export default function MatterIntegrationForm({
         <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Network path<select className={fieldClass} value={networkPath} onChange={(event) => setNetworkPath(event.target.value as NetworkPath)}><option value="multi_admin">Apple Home multi-admin / existing network</option><option value="thread">Provision a new Thread device</option><option value="wifi">Provision a new Wi-Fi device</option></select></label>
         {networkPath === "thread" && <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Thread operational dataset<input className={fieldClass} type="password" value={threadDataset} onChange={(event) => setThreadDataset(event.target.value)} placeholder={settings.thread_credentials_configured ? "Configured — leave blank to keep" : "Hex-encoded operational dataset"} autoComplete="off" /></label>}
         {networkPath === "wifi" && <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1"><label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Wi-Fi name<input className={fieldClass} value={wifiSsid} onChange={(event) => setWifiSsid(event.target.value)} placeholder={settings.wifi_credentials_configured ? "Configured — enter to replace" : "SSID"} autoComplete="off" /></label><label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Wi-Fi password<input className={fieldClass} type="password" value={wifiPassword} onChange={(event) => setWifiPassword(event.target.value)} placeholder={settings.wifi_credentials_configured ? "Configured — leave blank to keep" : "Password"} autoComplete="new-password" /></label></div>}
-        <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Local discovery window<input className={fieldClass} type="number" min={1} max={30} value={discoverySeconds} onChange={(event) => setDiscoverySeconds(Number(event.target.value))} /><small className="font-normal text-[8px] leading-relaxed">Seconds spent listening for open Matter pairing windows. Changes hot-reload from the config file.</small></label>
+        <label className="grid gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">Local discovery window<input className={fieldClass} type="number" min={1} max={30} value={discoverySeconds} onChange={(event) => setDiscoverySeconds(readNumberInput(event.currentTarget, discoverySeconds))} /><small className="font-normal text-[8px] leading-relaxed">Seconds spent listening for open Matter pairing windows. Changes hot-reload from the config file.</small></label>
       </section>
 
       {!attestationReady && enabled && <p role="alert" className="m-0 flex gap-2 rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-[10px] text-[var(--danger)]"><TriangleAlert className="size-4 shrink-0" />Production PAA and CD roots are required before Matter can be enabled.</p>}

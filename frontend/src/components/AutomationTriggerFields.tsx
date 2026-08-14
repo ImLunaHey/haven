@@ -6,6 +6,7 @@ import type {
   MediaPlaybackState,
   MediaSession,
 } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 import type { AutomationSensor, HouseholdMode } from "./automationEditorModel";
 
 interface AutomationTriggerFieldsProps {
@@ -173,7 +174,7 @@ export default function AutomationTriggerFields(props: AutomationTriggerFieldsPr
             ))}
           </select>
           {triggerType.startsWith("numeric") && (
-            <input aria-label="Threshold" type="number" value={threshold} onChange={(event) => props.onThresholdChange(Number(event.target.value))} />
+            <input aria-label="Threshold" type="number" value={threshold} onChange={(event) => props.onThresholdChange(readNumberInput(event.currentTarget, threshold))} />
           )}
           {triggerType === "event_received" && (
             selectedEventCapability?.kind === "dimmer_event" ? (

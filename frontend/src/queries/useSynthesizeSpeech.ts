@@ -1,8 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { TtsSynthesisInput } from "../types";
+import { queryKeys } from "./queryKeys";
 
 export function useSynthesizeSpeech() {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: async ({
       input,
@@ -18,6 +20,11 @@ export function useSynthesizeSpeech() {
         await api.command(renderer.deviceId, renderer.playbackCapabilityId, "play");
       }
       return synthesis;
+    },
+    onSuccess: (_data, { renderer }) => {
+      if (!renderer) return;
+      void client.invalidateQueries({ queryKey: queryKeys.homeShell });
+      void client.invalidateQueries({ queryKey: queryKeys.media });
     },
   });
 }

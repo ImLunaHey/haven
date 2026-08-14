@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { useMediaCommand } from "../queries/useMediaCommand";
 import type { MediaCommand, MediaSession } from "../types";
 
 export default function MediaControls({ session }: { session: MediaSession }) {
   const command = useMediaCommand();
-  const [position, setPosition] = useState(session.position_seconds ?? 0);
-
-  useEffect(() => setPosition(session.position_seconds ?? 0), [session.position_seconds]);
+  const [draftPosition, setDraftPosition] = useState<number | null>(null);
+  const position = draftPosition ?? session.position_seconds ?? 0;
 
   const send = (next: MediaCommand) => command.mutate({ sessionId: session.id, command: next });
+  const seek = () => {
+    send({ type: "seek", position_seconds: position });
+    setDraftPosition(null);
+  };
   if (!session.supports_remote_control) {
     return <p className="m-0 mt-4 text-[9px] text-[var(--text-muted)]">This player does not accept remote controls.</p>;
   }
@@ -24,7 +27,7 @@ export default function MediaControls({ session }: { session: MediaSession }) {
         <button type="button" className="grid size-9 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] disabled:opacity-40" onClick={() => send({ type: "next" })} disabled={!active || command.isPending} aria-label={`Next on ${session.device_name}`}><SkipForward className="size-3.5" /></button>
         {command.isError && <span className="ml-2 text-[9px] text-red-500">Command failed</span>}
       </div>
-      {active && session.duration_seconds != null && session.duration_seconds > 0 && <input className="mt-3 h-1.5 w-full cursor-pointer accent-[var(--accent)]" type="range" min={0} max={session.duration_seconds} value={Math.min(position, session.duration_seconds)} onChange={(event) => setPosition(Number(event.target.value))} onPointerUp={() => send({ type: "seek", position_seconds: position })} onKeyUp={(event) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) send({ type: "seek", position_seconds: position }); }} aria-label={`Seek ${session.device_name}`} />}
+      {active && session.duration_seconds != null && session.duration_seconds > 0 && <input className="mt-3 h-1.5 w-full cursor-pointer accent-[var(--accent)]" type="range" min={0} max={session.duration_seconds} value={Math.min(position, session.duration_seconds)} onChange={(event) => setDraftPosition(event.currentTarget.valueAsNumber)} onPointerUp={seek} onKeyUp={(event) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) seek(); }} aria-label={`Seek ${session.device_name}`} />}
     </div>
   );
 }

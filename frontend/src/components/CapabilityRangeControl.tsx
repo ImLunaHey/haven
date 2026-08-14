@@ -16,7 +16,7 @@ export default function CapabilityRangeControl({
 }) {
   const value = Number(capability.value);
   return (
-    <label className="position-control">
+    <div className="position-control">
       <span className="sr-only">{capability.name}</span>
       <input
         aria-label={`${deviceName} ${capability.name}`}
@@ -29,6 +29,6 @@ export default function CapabilityRangeControl({
         onChange={(event) => onChange(Number(event.target.value))}
       />
       <output>{formatControlValue(capability, value)}</output>
-    </label>
+    </div>
   );
 }

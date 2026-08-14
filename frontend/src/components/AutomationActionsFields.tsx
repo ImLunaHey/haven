@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import type { AutomationAction, MediaControlAction, MediaSession, Scene } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 import {
   initialControlValue,
   type AutomationActionDraft,
@@ -195,7 +196,11 @@ export default function AutomationActionsFields({
                   type="number"
                   min="0"
                   value={action.seconds}
-                  onChange={(event) => onUpdate(index, { seconds: Number(event.target.value) })}
+                  onChange={(event) =>
+                    onUpdate(index, {
+                      seconds: readNumberInput(event.currentTarget, action.seconds),
+                    })
+                  }
                 />
                 <span>seconds</span>
               </>
@@ -234,7 +239,12 @@ export default function AutomationActionsFields({
                   type="number"
                   value={action.conditionValue}
                   onChange={(event) =>
-                    onUpdate(index, { conditionValue: Number(event.target.value) })
+                    onUpdate(index, {
+                      conditionValue: readNumberInput(
+                        event.currentTarget,
+                        action.conditionValue,
+                      ),
+                    })
                   }
                 />
               </>
@@ -248,7 +258,12 @@ export default function AutomationActionsFields({
                   max="86400"
                   value={action.timeoutSeconds}
                   onChange={(event) =>
-                    onUpdate(index, { timeoutSeconds: Number(event.target.value) })
+                    onUpdate(index, {
+                      timeoutSeconds: readNumberInput(
+                        event.currentTarget,
+                        action.timeoutSeconds,
+                      ),
+                    })
                   }
                 />
                 <span>second timeout</span>

@@ -1,4 +1,5 @@
 import type { AutomationExecutionMode, AutomationTrigger } from "../types";
+import { readFiniteNumber, readNumberInput } from "../utils/inputNumbers";
 
 interface AutomationReliabilityFieldsProps {
   triggerType: AutomationTrigger["type"];
@@ -24,13 +25,13 @@ export default function AutomationReliabilityFields(props: AutomationReliability
         {(props.triggerType.startsWith("numeric") || props.triggerType.startsWith("boolean")) && (
           <label>
             Confirm for
-            <span><input aria-label="Trigger confirmation seconds" type="number" min="0" max="86400" value={props.forSeconds} onChange={(event) => props.onForSecondsChange(Number(event.target.value))} /> seconds</span>
+            <span><input aria-label="Trigger confirmation seconds" type="number" min="0" max="86400" value={props.forSeconds} onChange={(event) => props.onForSecondsChange(readNumberInput(event.currentTarget, props.forSeconds))} /> seconds</span>
           </label>
         )}
         {props.triggerType.startsWith("numeric") && (
           <label>
             Reset margin
-            <span><input aria-label="Trigger hysteresis" type="number" min="0" step="0.1" value={props.hysteresis} onChange={(event) => props.onHysteresisChange(Number(event.target.value))} /> from threshold</span>
+            <span><input aria-label="Trigger hysteresis" type="number" min="0" step="0.1" value={props.hysteresis} onChange={(event) => props.onHysteresisChange(readNumberInput(event.currentTarget, props.hysteresis))} /> from threshold</span>
           </label>
         )}
         <label>
@@ -43,11 +44,11 @@ export default function AutomationReliabilityFields(props: AutomationReliability
         </label>
         <label>
           Stop after
-          <span><input aria-label="Maximum runtime seconds" type="number" min="1" max="86400" value={props.maxRuntimeSeconds} onChange={(event) => props.onMaxRuntimeSecondsChange(Number(event.target.value))} /> seconds</span>
+          <span><input aria-label="Maximum runtime seconds" type="number" min="1" max="86400" value={props.maxRuntimeSeconds} onChange={(event) => props.onMaxRuntimeSecondsChange(readNumberInput(event.currentTarget, props.maxRuntimeSeconds))} /> seconds</span>
         </label>
         <label>
           Retry failed actions
-          <select aria-label="Retry attempts" value={props.retryAttempts} onChange={(event) => props.onRetryAttemptsChange(Number(event.target.value))}>
+          <select aria-label="Retry attempts" value={props.retryAttempts} onChange={(event) => props.onRetryAttemptsChange(readFiniteNumber(event.currentTarget.value, props.retryAttempts))}>
             <option value={0}>Never</option>
             <option value={1}>Once</option>
             <option value={2}>Twice</option>
@@ -57,7 +58,7 @@ export default function AutomationReliabilityFields(props: AutomationReliability
         {props.retryAttempts > 0 && (
           <label>
             Wait between retries
-            <span><input aria-label="Retry delay seconds" type="number" min="0" max="3600" value={props.retryDelaySeconds} onChange={(event) => props.onRetryDelaySecondsChange(Number(event.target.value))} /> seconds</span>
+            <span><input aria-label="Retry delay seconds" type="number" min="0" max="3600" value={props.retryDelaySeconds} onChange={(event) => props.onRetryDelaySecondsChange(readNumberInput(event.currentTarget, props.retryDelaySeconds))} /> seconds</span>
           </label>
         )}
       </div>

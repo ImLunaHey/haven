@@ -5,6 +5,7 @@ import type { Scene, SceneAction, SceneInput, Value } from "../types";
 import { useCreateScene } from "../queries/useCreateScene";
 import { useUpdateScene } from "../queries/useUpdateScene";
 import { deviceAllowsAutomaticControl } from "../domain";
+import { readNumberInput } from "../utils/inputNumbers";
 
 type ActionDraft = {
   capabilityId: string;
@@ -156,7 +157,7 @@ export default function SceneEditor({
                   aria-label={`Scene action ${index + 1} value`}
                   type="number"
                   value={typeof action.value === "number" ? action.value : selected.capability.value}
-                  onChange={(event) => updateAction(index, { value: Number(event.target.value) })}
+                  onChange={(event) => updateAction(index, { value: readNumberInput(event.currentTarget, selected.capability.value as number) })}
                 />
               ) : (
                 <input

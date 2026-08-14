@@ -1,4 +1,5 @@
 import type { Value } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 import { isButtonConfiguration, isLightColors, isLightMatrix, isLightingEffect, isStringList } from "../capabilityValues";
 import type { AutomationSensor } from "./automationEditorModel";
 import LightZoneValueEditor from "./LightZoneValueEditor";
@@ -41,7 +42,9 @@ export default function ActionCapabilityValueField({
         aria-label={label}
         type="number"
         value={typeof value === "number" ? value : capability.value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onChange={(event) =>
+          onChange(readNumberInput(event.currentTarget, capability.value as number))
+        }
       />
     );
   }

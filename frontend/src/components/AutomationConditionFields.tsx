@@ -1,5 +1,6 @@
 import type { Room } from "../types";
 import type { AutomationCondition } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 import type { AutomationSensor, HouseholdMode } from "./automationEditorModel";
 
 export type ConditionType = AutomationCondition["type"] | "none";
@@ -68,7 +69,7 @@ export default function AutomationConditionFields(props: AutomationConditionFiel
             <option value="greater_than">is above</option>
             <option value="less_than">is below</option>
           </select>
-          <input aria-label="Condition value" type="number" value={props.conditionValue} onChange={(event) => props.onConditionValueChange(Number(event.target.value))} />
+          <input aria-label="Condition value" type="number" value={props.conditionValue} onChange={(event) => props.onConditionValueChange(readNumberInput(event.currentTarget, props.conditionValue))} />
         </>
       )}
       {props.conditionType === "capability_comparison" && (
@@ -85,7 +86,7 @@ export default function AutomationConditionFields(props: AutomationConditionFiel
           <select aria-label="Right comparison capability" value={props.conditionRightCapability} onChange={(event) => props.onConditionRightCapabilityChange(event.target.value)}>
             {sensorOptions(props.numericSensors, true)}
           </select>
-          <input aria-label="Comparison margin" min="0" step="0.1" type="number" value={props.conditionMargin} onChange={(event) => props.onConditionMarginChange(Number(event.target.value))} />
+          <input aria-label="Comparison margin" min="0" step="0.1" type="number" value={props.conditionMargin} onChange={(event) => props.onConditionMarginChange(readNumberInput(event.currentTarget, props.conditionMargin))} />
         </>
       )}
       {props.conditionType === "room_occupancy" && (
@@ -115,7 +116,7 @@ export default function AutomationConditionFields(props: AutomationConditionFiel
       )}
       {props.conditionType === "sun_below_horizon" && (
         <>
-          <input aria-label="Sunset offset" type="number" min="-180" max="180" value={props.sunOffset} onChange={(event) => props.onSunOffsetChange(Number(event.target.value))} />
+          <input aria-label="Sunset offset" type="number" min="-180" max="180" value={props.sunOffset} onChange={(event) => props.onSunOffsetChange(readNumberInput(event.currentTarget, props.sunOffset))} />
           <span>minutes after sunset</span>
         </>
       )}

@@ -2,6 +2,7 @@ import { LoaderCircle, TrainFront } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
 import type { IntegrationSettings } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 
 const inputClass = "min-h-10 min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs text-[var(--text)]";
 
@@ -31,8 +32,8 @@ export default function RailIntegrationForm({ settings, onCancel, onSaved }: { s
       <ProviderToggle checked={sncfEnabled} description="TGV, Intercités and TER services across France" label="SNCF" onChange={setSncfEnabled} />
     </div>
     <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-      <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Live refresh (seconds)<input aria-label="European rail live refresh interval" className={inputClass} max={300} min={15} onChange={(event) => setPollSeconds(Number(event.target.value))} type="number" value={pollSeconds} /></label>
-      <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Schedule refresh (hours)<input aria-label="European rail schedule refresh interval" className={inputClass} max={168} min={1} onChange={(event) => setStaticRefreshHours(Number(event.target.value))} type="number" value={staticRefreshHours} /></label>
+      <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Live refresh (seconds)<input aria-label="European rail live refresh interval" className={inputClass} max={300} min={15} onChange={(event) => setPollSeconds(readNumberInput(event.currentTarget, pollSeconds))} type="number" value={pollSeconds} /></label>
+      <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Schedule refresh (hours)<input aria-label="European rail schedule refresh interval" className={inputClass} max={168} min={1} onChange={(event) => setStaticRefreshHours(readNumberInput(event.currentTarget, staticRefreshHours))} type="number" value={staticRefreshHours} /></label>
     </div>
     {!valid && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">Use 15–300 seconds for live data and 1–168 hours for schedules.</p>}
     {update.isError && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">{update.error instanceof Error ? update.error.message : "Could not save European rail settings."}</p>}

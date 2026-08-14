@@ -1,5 +1,6 @@
 import { Clock3, Plus, Trash2 } from "lucide-react";
 import type { EnergyTariffSchedulePeriod } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 
 const daySets = {
   every_day: [0, 1, 2, 3, 4, 5, 6],
@@ -26,7 +27,7 @@ export default function EnergyTariffScheduleEditor({ periods, onChange, inputCla
           <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">From<input aria-label={`Rate ${index + 1} start`} className={inputClass} onChange={(event) => change(index, { start_minute: timeToMinutes(event.target.value) })} step="1800" type="time" value={minutesToTime(period.start_minute)} /></label>
           <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Until<input aria-label={`Rate ${index + 1} end`} className={inputClass} onChange={(event) => change(index, { end_minute: timeToMinutes(event.target.value) })} step="1800" type="time" value={minutesToTime(period.end_minute)} /></label>
           <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Days<select aria-label={`Rate ${index + 1} days`} className={inputClass} onChange={(event) => change(index, { weekdays: daySets[event.target.value as keyof typeof daySets] })} value={daySetName(period.weekdays)}><option value="every_day">Every day</option><option value="weekdays">Weekdays</option><option value="weekend">Weekend</option></select></label>
-          <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Price (p/kWh)<input aria-label={`Rate ${index + 1} price`} className={inputClass} max="1000" min="0" onChange={(event) => change(index, { unit_rate_minor_per_kwh: Number(event.target.value) })} step="0.01" type="number" value={period.unit_rate_minor_per_kwh} /></label>
+          <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Price (p/kWh)<input aria-label={`Rate ${index + 1} price`} className={inputClass} max="1000" min="0" onChange={(event) => change(index, { unit_rate_minor_per_kwh: readNumberInput(event.currentTarget, period.unit_rate_minor_per_kwh) })} step="0.01" type="number" value={period.unit_rate_minor_per_kwh} /></label>
           <button aria-label={`Remove ${period.label}`} className="grid size-9 place-items-center rounded-md border border-[var(--separator)] text-[var(--text-muted)] hover:text-[var(--danger)]" onClick={() => onChange(periods.filter((_, candidate) => candidate !== index))} type="button"><Trash2 className="size-3.5" /></button>
         </div>
       ))}</div>}

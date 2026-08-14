@@ -58,7 +58,8 @@ export default function EnergyForecastPanel({
     () => [forecast.home, ...forecast.rooms.filter((room) => room.next_24h_kwh > 0)],
     [forecast],
   );
-  const [selectedId, setSelectedId] = useState(forecast.home.scope_id);
+  const [selectedScopeId, setSelectedScopeId] = useState<string | null>(null);
+  const selectedId = selectedScopeId ?? forecast.home.scope_id;
   const [view, setView] = useState<ForecastView>("power");
   const [range, setRange] = useState<ForecastRange>("24h");
   const projection = projections.find((candidate) => candidate.scope_id === selectedId) ?? forecast.home;
@@ -133,7 +134,7 @@ export default function EnergyForecastPanel({
       <div className="energy-forecast-filters">
         <label className="energy-forecast-scope">
           <span>Area</span>
-          <select aria-label="Forecast area" onChange={(event) => setSelectedId(event.target.value)} value={projection.scope_id}>
+          <select aria-label="Forecast area" onChange={(event) => setSelectedScopeId(event.target.value)} value={projection.scope_id}>
             {projections.map((candidate) => (
               <option key={candidate.scope_id} value={candidate.scope_id}>
                 {candidate.scope_id === forecast.home.scope_id ? "Whole home" : candidate.name}

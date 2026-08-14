@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Capability } from "../types";
 
 export default function CapabilityTextControl({
@@ -12,14 +12,15 @@ export default function CapabilityTextControl({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const [value, setValue] = useState(String(capability.value));
-  useEffect(() => setValue(String(capability.value)), [capability.value]);
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? String(capability.value);
   return (
     <form
       className="inline-capability-form"
       onSubmit={(event) => {
         event.preventDefault();
         onChange(value.trim());
+        setDraft(null);
       }}
     >
       <input
@@ -30,7 +31,7 @@ export default function CapabilityTextControl({
         maxLength={capability.constraints?.maximum_length ?? undefined}
         pattern={capability.constraints?.pattern ?? undefined}
         disabled={disabled}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
       />
       <button type="submit" disabled={disabled}>Send</button>
     </form>

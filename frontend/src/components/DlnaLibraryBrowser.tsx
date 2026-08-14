@@ -13,7 +13,7 @@ type Crumb = { id: string; title: string };
 export default function DlnaLibraryBrowser() {
   const servers = useDlnaServersQuery();
   const shell = useHomeShellQuery();
-  const [serverId, setServerId] = useState<string>();
+  const [serverId, setServerId] = useState("");
   const [path, setPath] = useState<Crumb[]>([{ id: "0", title: "Library" }]);
   const [rendererId, setRendererId] = useState("");
   const [search, setSearch] = useState("");

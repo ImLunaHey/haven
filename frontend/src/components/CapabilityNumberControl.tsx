@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Capability } from "../types";
 
 export default function CapabilityNumberControl({
@@ -12,15 +12,18 @@ export default function CapabilityNumberControl({
   disabled: boolean;
   onChange: (value: number) => void;
 }) {
-  const [value, setValue] = useState(String(capability.value));
-  useEffect(() => setValue(String(capability.value)), [capability.value]);
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? String(capability.value);
   return (
     <form
       className="inline-capability-form"
       onSubmit={(event) => {
         event.preventDefault();
         const parsed = Number(value);
-        if (Number.isFinite(parsed)) onChange(parsed);
+        if (Number.isFinite(parsed)) {
+          onChange(parsed);
+          setDraft(null);
+        }
       }}
     >
       <input
@@ -31,7 +34,7 @@ export default function CapabilityNumberControl({
         step={capability.constraints?.step ?? undefined}
         value={value}
         disabled={disabled}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
       />
       {capability.unit && <span>{capability.unit}</span>}
       <button type="submit" disabled={disabled}>Set</button>

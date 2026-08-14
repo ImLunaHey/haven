@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
 import { hasTflModeLines, setTflModeLines, TFL_MODES, type TflMode } from "../tflModes";
 import type { IntegrationSettings } from "../types";
+import { readNumberInput } from "../utils/inputNumbers";
 
 const inputClass = "min-h-10 min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs text-[var(--text)]";
 
@@ -42,7 +43,7 @@ export default function TflIntegrationForm({ settings, onCancel, onSaved }: { se
 
     <section aria-labelledby="tfl-key-title" className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4"><div><b className="block text-xs" id="tfl-key-title">TfL application key</b><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">The live API currently works without a key. A registered key is recommended for sustained use.</p></div><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Application key<input aria-label="TfL application key" autoComplete="off" className={inputClass} disabled={clearKey} onChange={(event) => setAppKey(event.target.value)} placeholder={settings.app_key_configured ? "Stored securely — enter only to replace" : "Optional application key"} type="password" value={appKey} /></label>{settings.app_key_configured && <label className="flex items-center gap-2 text-[9px] text-[var(--text-muted)]"><input aria-label="Remove stored TfL application key" checked={clearKey} onChange={(event) => { setClearKey(event.target.checked); if (event.target.checked) setAppKey(""); }} type="checkbox" />Remove the stored key</label>}</section>
 
-    <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Refresh interval (seconds)<input aria-label="TfL refresh interval" className={inputClass} max={300} min={15} onChange={(event) => setPollSeconds(Number(event.target.value))} type="number" value={pollSeconds} /><small>TfL predictions can change within 30 seconds. The default balances freshness and request volume.</small></label>
+    <label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Refresh interval (seconds)<input aria-label="TfL refresh interval" className={inputClass} max={300} min={15} onChange={(event) => setPollSeconds(readNumberInput(event.currentTarget, pollSeconds))} type="number" value={pollSeconds} /><small>TfL predictions can change within 30 seconds. The default balances freshness and request volume.</small></label>
 
     {!valid && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">Choose at least one service when TfL is enabled and use a refresh interval from 15 to 300 seconds.</p>}
     {update.isError && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">{update.error instanceof Error ? update.error.message : "Could not save TfL settings."}</p>}

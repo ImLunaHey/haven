@@ -109,10 +109,14 @@ function MeterSetupRow({ meter, quality, setup, topology }: { meter: EnergyMeter
   const update = useSetupEnergyMeter();
   const currentParent = topology.links.find((link) => link.child_device_id === meter.device_id)?.parent_device_id ?? null;
   const suggestedParent = quality?.suggested_parent?.parent_device_id ?? null;
-  const [editing, setEditing] = useState(!setup);
-  const [placement, setPlacement] = useState<EnergyMeterPlacement>(setup?.placement ?? "appliance");
-  const [label, setLabel] = useState(setup?.label ?? meter.name);
-  const [parentId, setParentId] = useState(currentParent ?? suggestedParent ?? "");
+  const [editingDraft, setEditing] = useState<boolean | null>(null);
+  const [placementDraft, setPlacement] = useState<EnergyMeterPlacement | null>(null);
+  const [labelDraft, setLabel] = useState<string | null>(null);
+  const [parentIdDraft, setParentId] = useState<string | null>(null);
+  const editing = editingDraft ?? !setup;
+  const placement = placementDraft ?? setup?.placement ?? "appliance";
+  const label = labelDraft ?? setup?.label ?? meter.name;
+  const parentId = parentIdDraft ?? currentParent ?? suggestedParent ?? "";
   const parents = topology.meters.filter((candidate) => candidate.device_id !== meter.device_id && !createsCycle(meter.device_id, candidate.device_id, topology));
   const statusLabel = quality?.status === "silent" ? "Silent" : quality?.status === "unusual" ? "Unusual" : quality?.status === "ready" ? "Healthy" : quality?.status === "learning" ? "Learning" : "New";
   const statusTone = quality?.status === "silent" ? "danger" : quality?.status === "unusual" ? "warning" : quality?.status === "ready" ? "success" : quality?.status === "new" ? "warning" : "accent";
@@ -127,7 +131,7 @@ function MeterSetupRow({ meter, quality, setup, topology }: { meter: EnergyMeter
         <span className={`size-2 shrink-0 rounded-full ${dotTone[statusTone]}`} />
         <span className="min-w-0 flex-1"><b className="block truncate text-[10px]">{setup?.label || meter.name}</b><small className="block truncate text-[9px] text-[var(--text-muted)]">{meter.room_name} · {formatPower(meter.power_w)} · {statusLabel}{quality ? ` · ${quality.recording_coverage_percent.toFixed(0)}% recorded` : ""}</small></span>
         {setup && <span className="rounded bg-[var(--surface-muted)] px-2 py-1 text-[8px] font-semibold text-[var(--text-muted)]">{placementLabels[setup.placement]}</span>}
-        <button aria-label={`Set up ${meter.name}`} className="grid size-8 place-items-center rounded-md border border-[var(--separator)] text-[var(--text-muted)] hover:text-[var(--accent)]" onClick={() => setEditing((value) => !value)} type="button"><Settings2 className="size-3.5" /></button>
+        <button aria-label={`Set up ${meter.name}`} className="grid size-8 place-items-center rounded-md border border-[var(--separator)] text-[var(--text-muted)] hover:text-[var(--accent)]" onClick={() => setEditing(!editing)} type="button"><Settings2 className="size-3.5" /></button>
       </div>
       {editing && (
         <div className="mt-3 grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2 border-t border-[var(--separator)] pt-3 max-[820px]:grid-cols-2 max-[540px]:grid-cols-1">
