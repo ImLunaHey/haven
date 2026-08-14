@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DialogManagerProvider } from "@lucid-softworks/dialog-manager";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +36,7 @@ function renderPanel() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <MatterCommissioningPanel />
+      <DialogManagerProvider><MatterCommissioningPanel /></DialogManagerProvider>
     </QueryClientProvider>,
   );
 }
@@ -62,7 +63,7 @@ describe("MatterCommissioningPanel", () => {
 
   it("offers only configured transports and commissions through the backend", async () => {
     renderPanel();
-    expect(await screen.findByText("Add a Matter device")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a Matter device" }));
     expect(screen.getByText("Turn On Pairing Mode")).toBeInTheDocument();
     expect(screen.getByText(/Apple Home stays connected/)).toBeInTheDocument();
     const path = screen.getByLabelText("Pairing path");
@@ -92,6 +93,7 @@ describe("MatterCommissioningPanel", () => {
       detail: "Enable Matter in haven.toml.",
     });
     renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a Matter device" }));
     expect(await screen.findByText("Enable Matter in haven.toml.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add device" })).not.toBeInTheDocument();
   });
@@ -109,7 +111,8 @@ describe("MatterCommissioningPanel", () => {
       recording_healthy: false,
     });
     renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a Matter device" }));
     expect(await screen.findByText(/only 0 of 2 device recording subscriptions/)).toBeInTheDocument();
-    expect(screen.getByText("recording degraded")).toBeInTheDocument();
+    expect(screen.getAllByText("recording degraded")).not.toHaveLength(0);
   });
 });
