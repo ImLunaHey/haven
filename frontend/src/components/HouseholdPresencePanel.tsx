@@ -14,7 +14,7 @@ export default function HouseholdPresencePanel() {
   const { data: context, isLoading } = useHouseholdContextQuery();
 
   return (
-    <section className="panel settings-section">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
       <SectionTitle title={t("settings.presence")} />
       <p className="mb-3 text-[11px] leading-5 text-[var(--text-muted)]">
         {t("settings.presenceHelp")}

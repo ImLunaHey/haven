@@ -47,7 +47,7 @@ function sensorOptions(sensors: AutomationSensor[], includeCapability: boolean) 
 
 export default function AutomationConditionFields(props: AutomationConditionFieldsProps) {
   return (
-    <div className="rule-line condition">
+    <div className="rule-line [&_select]:[border:1px_solid_#e1e5ec] [&_select]:[border-radius:10px] [&_select]:[background:#f8f9fc] [&_select]:[padding:10px_12px] [&_select]:[color:#182235] [&_select]:[outline:none] [&_input]:[border:1px_solid_#e1e5ec] [&_input]:[border-radius:10px] [&_input]:[background:#f8f9fc] [&_input]:[padding:10px_12px] [&_input]:[color:#182235] [&_input]:[outline:none] [display:flex] [align-items:center] [gap:10px] [margin-top:14px] [padding:15px] [border-radius:var(--control-radius)] [background:var(--surface-muted)] [&_strong]:[font-size:10px] [&_strong]:[letter-spacing:1px] [&_strong]:[color:#3478f6] [&_strong]:[width:48px] [&_input]:[width:76px] [&.then_strong]:[color:#8d55d8] [[data-theme=dark]_&]:[background:var(--surface-muted)] max-[720px]:[display:grid] max-[720px]:[grid-template-columns:minmax(0,1fr)] max-[720px]:[align-items:stretch] max-[720px]:[&_select]:[width:100%] max-[720px]:[&_select]:[min-width:0] max-[720px]:[&_select]:[max-width:100%] max-[720px]:[&_input]:[width:100%] max-[720px]:[&_input]:[min-width:0] max-[720px]:[&_input]:[max-width:100%] max-[720px]:[&>strong]:[width:auto] max-[720px]:[&>strong]:[padding-top:0] max-[720px]:[&>.rule-stack]:[width:100%] condition">
       <strong>AND</strong>
       <select aria-label="Condition type" value={props.conditionType} onChange={(event) => props.onConditionTypeChange(event.target.value as ConditionType)}>
         <option value="none">no extra condition</option>

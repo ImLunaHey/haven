@@ -82,15 +82,15 @@ export default function Shell() {
     await markReadMutation.mutateAsync(item);
   };
   if (auth.isPending) {
-    return <div className="loading fixed inset-0 grid place-items-center" aria-label="Loading Haven"><span /><span /><span /></div>;
+    return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s] fixed inset-0 grid place-items-center" aria-label="Loading Haven"><span /><span /><span /></div>;
   }
   if (auth.isError) {
     return (
-      <div className="empty mx-auto grid min-h-screen max-w-sm place-content-center px-5 text-center">
+      <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)] mx-auto grid min-h-screen max-w-sm place-content-center px-5 text-center">
         <Radio />
         <h2>Haven is unavailable</h2>
         <p>The local service could not be reached. Haven will reconnect automatically.</p>
-        <button className="primary" onClick={() => void auth.refetch()}>
+        <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600]" onClick={() => void auth.refetch()}>
           Try again
         </button>
       </div>
@@ -164,17 +164,17 @@ export default function Shell() {
           </div>
         )}
         {error && !data ? (
-          <div className="empty">
+          <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)]">
             <Radio />
             <h2>Finding your home</h2>
             <p>{error}</p>
-            <button className="primary" onClick={load}>
+            <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600]" onClick={load}>
               Try again
             </button>
           </div>
         ) : data ? (
           <MainContentErrorBoundary key={location.pathname}>
-            <Suspense fallback={<div className="loading" aria-label="Loading page"><span /><span /><span /></div>}>
+            <Suspense fallback={<div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]" aria-label="Loading page"><span /><span /><span /></div>}>
               <Routes>
             <Route
               path="/"
@@ -220,7 +220,7 @@ export default function Shell() {
             </Suspense>
           </MainContentErrorBoundary>
         ) : (
-          <div className="loading">
+          <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]">
             <span />
             <span />
             <span />

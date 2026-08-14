@@ -31,9 +31,9 @@ export default function RuntimeHealthPanel({ connected, data, health }: { connec
   const hostUptime = value(host, "uptime");
 
   return <>
-    <section className="panel settings-section col-span-full">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] col-span-full">
       <SectionTitle title="Host machine" />
-      <p className="setting-description">Resource use on the machine running Haven, refreshed by the local System Monitor integration.</p>
+      <p className="setting-description [margin:-4px_0_16px] [color:var(--text-muted)] [font-size:11px] [[data-theme=dark]_&]:[color:var(--text-muted)]">Resource use on the machine running Haven, refreshed by the local System Monitor integration.</p>
       <div className="mt-3 grid grid-cols-5 gap-2 max-lg:grid-cols-3 max-sm:grid-cols-2">
         <Stat icon={Cpu} label="CPU" value={percent(cpu)} warning={cpu != null && cpu >= 85} />
         <Stat icon={MemoryStick} label="Memory" value={percent(memory)} warning={memory != null && memory >= 85} />
@@ -44,7 +44,7 @@ export default function RuntimeHealthPanel({ connected, data, health }: { connec
       {!host && <p className="m-0 mt-3 text-[10px] text-[var(--warning)]">Enable System Monitor in the local configuration to collect CPU, memory, disk, load, and host uptime.</p>}
     </section>
 
-    <section className="panel settings-section">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
       <SectionTitle title="Haven engine" />
       <SettingRow label="Service uptime" value={duration(health?.uptime_seconds)} />
       <SettingRow label="Database" value={health?.database ?? "Checking…"} good={health?.database === "connected"} />
@@ -52,7 +52,7 @@ export default function RuntimeHealthPanel({ connected, data, health }: { connec
       <SettingRow label="Integration runtime" value={`${Object.values(health?.integrations ?? {}).filter((status) => status === "connected" || status === "ready").length} ready`} />
     </section>
 
-    <section className="panel settings-section">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
       <SectionTitle title="Loaded model" />
       <SettingRow label="Rooms" value={String(data.home.rooms.length)} />
       <SettingRow label="Room devices" value={String(devices.length)} />

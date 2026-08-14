@@ -6,7 +6,7 @@ export default function AutomationPacks() {
   const packs = useAutomationPacksQuery();
   const install = useInstallAutomationPack();
   return (
-    <section className="panel overflow-hidden p-0!" aria-labelledby="automation-packs-title">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] overflow-hidden p-0!" aria-labelledby="automation-packs-title">
       <div className="flex items-start gap-3 border-b border-[var(--separator)] p-4">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Sparkles className="size-4" /></span>
         <div><h2 id="automation-packs-title" className="m-0 text-xs font-semibold">Automatic household packs</h2><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">Haven builds these only from capabilities that really exist in your rooms. Missing hardware is explained instead of simulated.</p></div>

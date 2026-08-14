@@ -37,7 +37,7 @@ export default function RailIntegrationForm({ settings, onCancel, onSaved }: { s
     </div>
     {!valid && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">Use 15–300 seconds for live data and 1–168 hours for schedules.</p>}
     {update.isError && <p className="m-0 text-[10px] text-[var(--danger)]" role="alert">{update.error instanceof Error ? update.error.message : "Could not save European rail settings."}</p>}
-    <footer className="flex justify-end gap-2 border-t border-[var(--separator)] pt-4"><button className="button" onClick={onCancel} type="button">Cancel</button><button className="primary min-w-28" disabled={!valid || update.isPending} type="submit">{update.isPending ? <><LoaderCircle className="size-3.5 animate-spin" />Saving…</> : "Save rail feeds"}</button></footer>
+    <footer className="flex justify-end gap-2 border-t border-[var(--separator)] pt-4"><button className="button" onClick={onCancel} type="button">Cancel</button><button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600] min-w-28" disabled={!valid || update.isPending} type="submit">{update.isPending ? <><LoaderCircle className="size-3.5 animate-spin" />Saving…</> : "Save rail feeds"}</button></footer>
   </form>;
 }
 

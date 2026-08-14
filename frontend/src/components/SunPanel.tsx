@@ -77,7 +77,7 @@ export default function SunPanel() {
               <h2 className="mb-1 mt-1 text-lg font-semibold tracking-tight">{above ? "Daylight is active" : "The sun is below the horizon"}</h2>
               <p className="m-0 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]"><EventIcon className="size-3.5" />{nextEventCopy(data)}</p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400"><Direction className="size-3" />{data.rising ? "Rising" : "Setting"}</span>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-600 [[data-theme=dark]_&]:text-amber-400"><Direction className="size-3" />{data.rising ? "Rising" : "Setting"}</span>
           </div>
           <div className="relative mt-5 overflow-hidden rounded-lg bg-[var(--surface-muted)] px-3 pb-2 pt-3">
             <svg className="h-28 w-full" viewBox="0 0 240 108" role="img" aria-label={`Sun at ${data.elevation.toFixed(1)} degrees elevation and ${data.azimuth.toFixed(1)} degrees azimuth`}>

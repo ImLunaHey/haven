@@ -72,7 +72,7 @@ export default function Devices({ data }: { data: AppData }) {
 
     {visibleRooms.length ? <div className="mt-5 grid grid-cols-2 gap-4 max-[760px]:grid-cols-1">
       {visibleRooms.map((room) => <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm" key={room.id}><SectionTitle title={room.name} /><div className="grid gap-1">{room.devices.map((device) => <DeviceRow device={device} key={device.id} onOpen={() => openDevice({ device, room })} />)}</div></section>)}
-    </div> : <div className="empty mt-6"><Search /><h2>No devices match this view</h2><p>Try another room, type, or search term.</p></div>}
+    </div> : <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)] mt-6"><Search /><h2>No devices match this view</h2><p>Try another room, type, or search term.</p></div>}
 
   </Page>;
 }

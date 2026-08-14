@@ -35,7 +35,7 @@ export default function EnergyMeterHierarchyPanel({ topology }: { topology: Ener
   };
 
   return (
-    <section className="panel mb-2.5 p-0" aria-label="Meter hierarchy">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] mb-2.5 p-0" aria-label="Meter hierarchy">
       <div className="flex items-start gap-3 border-b border-[var(--separator)] px-4 py-3.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Cable className="size-4" /></span>
         <div className="min-w-0 flex-1">
@@ -81,7 +81,7 @@ export default function EnergyMeterHierarchyPanel({ topology }: { topology: Ener
                 {parents.map((meter) => <option key={meter.device_id} value={meter.device_id}>{meter.name} · {meter.room_name}</option>)}
               </select>
             </label>
-            <button className="primary min-h-10" disabled={!selectedChild || !selectedParent || update.isPending || !topology.config_writable} onClick={add} type="button"><Plus className="size-3.5" />Add link</button>
+            <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600] min-h-10" disabled={!selectedChild || !selectedParent || update.isPending || !topology.config_writable} onClick={add} type="button"><Plus className="size-3.5" />Add link</button>
           </>
         )}
       </div>

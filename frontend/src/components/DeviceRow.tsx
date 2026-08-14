@@ -115,7 +115,7 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
           <AppleTvInlineControls device={device} onOpenRemote={openRemote} />
         </div>
       ) : controls.length > 0 && (
-        <div className="device-controls ml-auto flex min-w-0 items-center gap-1.5" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+        <div className="device-controls [display:flex] [flex:0_1_auto] [align-items:center] [justify-content:flex-end] [gap:7px] [min-width:0] max-[620px]:[flex:1_0_100%] max-[620px]:[justify-content:stretch] max-[620px]:[padding-left:42px] ml-auto flex min-w-0 items-center gap-1.5" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
           {controls.map((capability) => (
             <DeviceCapabilityControl
               key={capability.id}

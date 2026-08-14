@@ -31,7 +31,7 @@ export default function EnergyPanelDashboard({ topology, energy }: { topology: E
   };
 
   return (
-    <section className="panel mb-2.5 overflow-hidden p-0" aria-label="Panels and circuits">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] mb-2.5 overflow-hidden p-0" aria-label="Panels and circuits">
       <div className="flex items-start gap-3 border-b border-[var(--separator)] px-4 py-3.5"><span className="grid size-9 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><CircuitBoard className="size-4" /></span><div><h2 className="m-0 text-sm font-semibold">Panels, circuits &amp; devices</h2><p className="m-0 mt-0.5 text-[10px] text-[var(--text-muted)]">Nested live totals without double-counting upstream meters.</p></div></div>
       <div className="grid gap-2 bg-[var(--surface-muted)]/25 p-4">{roots.map((root) => renderNode(root.device_id))}</div>
     </section>

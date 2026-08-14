@@ -44,10 +44,10 @@ export default function IntegrationOnboarding() {
   const settings = settingsQuery.data;
 
   if (settingsQuery.isPending) {
-    return <section className="panel settings-section flex min-h-36 items-center justify-center gap-2 text-xs text-[var(--text-muted)]"><LoaderCircle className="size-4 animate-spin" />Preparing device setup…</section>;
+    return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] flex min-h-36 items-center justify-center gap-2 text-xs text-[var(--text-muted)]"><LoaderCircle className="size-4 animate-spin" />Preparing device setup…</section>;
   }
   if (settingsQuery.isError || !settings) {
-    return <section className="panel settings-section"><p role="alert" className="m-0 text-xs text-[var(--danger)]">Device setup is temporarily unavailable.</p></section>;
+    return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]"><p role="alert" className="m-0 text-xs text-[var(--danger)]">Device setup is temporarily unavailable.</p></section>;
   }
 
   const enabledCount = integrations.filter(({ id }) => settings[id].enabled).length;
@@ -61,7 +61,7 @@ export default function IntegrationOnboarding() {
   };
 
   return (
-    <section className="panel settings-section col-span-full overflow-hidden p-0!" aria-labelledby="integration-onboarding-title">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] col-span-full overflow-hidden p-0!" aria-labelledby="integration-onboarding-title">
       <div className="flex items-start gap-4 border-b border-[var(--separator)] p-5 max-sm:p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Unplug className="size-4.5" /></span>
         <div className="min-w-0 flex-1">

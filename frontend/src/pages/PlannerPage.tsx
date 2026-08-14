@@ -51,19 +51,19 @@ export default function PlannerPage() {
       </div>
 
       {view === "today" && (
-        <div className="planner-today">
+        <div className="planner-today [display:grid] [gap:12px]">
           <CalendarPanel />
           <TodoPanel />
         </div>
       )}
       {view === "conditions" && (
-        <div className="planner-context">
+        <div className="planner-context [display:grid] [gap:12px]">
           <WeatherPanel />
           <SunPanel />
         </div>
       )}
       {view === "assistant" && (
-        <div className="planner-assistant">
+        <div className="planner-assistant [max-width:760px]">
           <ConversationPanel />
         </div>
       )}

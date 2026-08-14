@@ -51,9 +51,9 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
 
       <SettingsSectionNav active={section} onChange={selectSection} />
 
-      {section === "devices" && <div className="settings-grid">
+      {section === "devices" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
         <IntegrationOnboarding />
-        <section className="panel settings-section col-span-full">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] col-span-full">
           <SectionTitle title="Active connection status" />
           {activeIntegrationStatuses.map(([name, status]) => (
             <SettingRow
@@ -72,8 +72,8 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
         </section>
       </div>}
 
-      {section === "household" && <div className="settings-grid">
-        <section className="panel settings-section">
+      {section === "household" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
           <SectionTitle title="Access" />
           <SettingRow
             label="Authentication"
@@ -88,7 +88,7 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
                 value={auth.user.role.charAt(0).toUpperCase() + auth.user.role.slice(1)}
               />
               <button
-                className="setting-action"
+                className="setting-action [width:100%] [margin-top:13px] [padding:10px_12px] [border:1px_solid_var(--separator)] [border-radius:11px] [color:#b2404d] [background:var(--surface-muted)] [font-size:10px] [font-weight:650] [[data-theme=dark]_&]:[color:#e599a1]"
                 disabled={logout.isPending}
                 onClick={() => logout.mutate()}
               >
@@ -100,39 +100,39 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
         <HouseholdPresencePanel />
       </div>}
 
-      {section === "notifications" && <div className="settings-grid">
+      {section === "notifications" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
         <NotificationPolicySettings />
         <NotificationDestinations />
       </div>}
 
-      {section === "appearance" && <div className="settings-grid">
-        <section className="panel settings-section">
+      {section === "appearance" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
           <SectionTitle title={t("settings.appearance")} />
-          <p className="setting-description">
+          <p className="setting-description [margin:-4px_0_16px] [color:var(--text-muted)] [font-size:11px] [[data-theme=dark]_&]:[color:var(--text-muted)]">
             {t("settings.appearanceHelp")}
           </p>
           <AppearancePicker />
         </section>
-        <section className="panel settings-section">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
           <SectionTitle title={t("settings.language")} />
           <LocalePicker />
         </section>
       </div>}
 
-      {section === "system" && <div className="settings-grid">
+      {section === "system" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
         <RuntimeHealthPanel connected={connected} data={data} health={health} />
-        <section className="panel settings-section">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
           <SectionTitle title={t("settings.network")} />
           <SettingRow label="Frontend" value={window.location.host} />
           <SettingRow label="API routing" value="Same-origin proxy" good />
           <SettingRow label="Access" value="Local network & Tailscale" good />
         </section>
-        <section className="panel settings-section">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
           <SectionTitle title={t("settings.privacy")} />
           <SettingRow label="Core cloud dependency" value="None" good />
           <SettingRow label="Telemetry" value="Stored locally" good />
         </section>
-        <section className="panel settings-section">
+        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
           <SectionTitle title={t("backup.title")} />
           <BackupControls
             canRestore={!auth?.enabled || auth.user?.role === "owner"}
@@ -140,7 +140,7 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
         </section>
       </div>}
 
-      {section === "developer" && <div className="settings-grid">
+      {section === "developer" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
         <VirtualDeviceLab rooms={rooms} />
       </div>}
     </Page>

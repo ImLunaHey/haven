@@ -70,7 +70,7 @@ export default function WeatherPanel() {
               </div>
               <p className="mb-0 mt-1.5 text-xs text-[var(--text-muted)]">{conditionLabel(current.condition)} · updated {generated}</p>
             </div>
-            <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+            <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-[10px] font-semibold text-sky-600 [[data-theme=dark]_&]:text-sky-400">
               {metric(current.precipitation_probability, "%")} rain
             </span>
           </div>

@@ -29,7 +29,7 @@ export default class MainContentErrorBoundary extends Component<
     return (
       <section className="mx-auto grid min-h-[55vh] max-w-xl place-items-center px-5 text-center">
         <div className="grid justify-items-center gap-3 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-8 shadow-sm">
-          <span className="grid size-11 place-items-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          <span className="grid size-11 place-items-center rounded-lg bg-amber-500/10 text-amber-600 [[data-theme=dark]_&]:text-amber-400">
             <AlertTriangle className="size-5" />
           </span>
           <h1 className="text-lg font-semibold text-[var(--text)]">

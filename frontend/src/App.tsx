@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DialogManagerProvider } from "@lucid-softworks/dialog-manager";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import Shell from "./Shell";
-import "./index.css";
 import ThemeProvider from "./ThemeProvider";
 import "./i18n";
 

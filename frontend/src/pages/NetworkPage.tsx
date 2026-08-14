@@ -27,8 +27,8 @@ export default function NetworkPage() {
     return (network.data?.clients ?? []).filter((client) => (filter === "all" || client.connection === filter) && (!query || [client.name, client.vendor, client.ip_address, client.connected_to].filter(Boolean).some((value) => value?.toLowerCase().includes(query))));
   }, [filter, network.data?.clients, search]);
 
-  if (network.isPending || network.data?.status === "starting") return <div className="loading" aria-label="Loading network"><span /><span /><span /></div>;
-  if (network.isError) return <div className="empty"><Network /><h2>Network data is unavailable</h2><p>Haven will reconnect to your local network controller automatically.</p></div>;
+  if (network.isPending || network.data?.status === "starting") return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]" aria-label="Loading network"><span /><span /><span /></div>;
+  if (network.isError) return <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)]"><Network /><h2>Network data is unavailable</h2><p>Haven will reconnect to your local network controller automatically.</p></div>;
 
   const overview = network.data;
   const online = overview.devices.filter((device) => device.online).length;

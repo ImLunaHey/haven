@@ -130,7 +130,7 @@ export default function EnergyForecastPanel({
   );
 
   return (
-    <section className="panel mb-2.5 min-w-0 overflow-hidden p-0" aria-label="Energy usage forecast">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] mb-2.5 min-w-0 overflow-hidden p-0" aria-label="Energy usage forecast">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--separator)] px-4 py-3.5">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
@@ -142,7 +142,7 @@ export default function EnergyForecastPanel({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="energy-forecast-view-toggle" aria-label="Forecast view">
+          <div className="energy-forecast-view-toggle [display:flex] [gap:2px] [padding:2px] [border:1px_solid_var(--separator)] [border-radius:7px] [background:var(--surface-muted)] [&_button]:[display:inline-flex] [&_button]:[align-items:center] [&_button]:[gap:4px] [&_button]:[padding:4px_7px] [&_button]:[border:0] [&_button]:[border-radius:5px] [&_button]:[color:var(--text-muted)] [&_button]:[background:transparent] [&_button]:[font-size:9px] [&_button]:[font-weight:650] [&_button[aria-pressed=true]]:[color:var(--text)] [&_button[aria-pressed=true]]:[background:var(--surface)] [&_button[aria-pressed=true]]:[box-shadow:0_1px_2px_rgb(0_0_0_/_.12)] [&_svg]:[width:11px] [&_svg]:[height:11px]" aria-label="Forecast view">
             <button aria-pressed={view === "power"} onClick={() => setView("power")} type="button"><Zap />Power</button>
             <button aria-pressed={view === "cost"} onClick={() => setView("cost")} type="button"><PoundSterling />Cost</button>
           </div>
@@ -152,8 +152,8 @@ export default function EnergyForecastPanel({
         </div>
       </div>
 
-      <div className="energy-forecast-filters">
-        <label className="energy-forecast-scope">
+      <div className="energy-forecast-filters [display:flex] [min-width:0] [align-items:center] [justify-content:space-between] [gap:10px] [padding:8px_16px] [border-bottom:1px_solid_var(--separator)] max-[720px]:[align-items:center]">
+        <label className="energy-forecast-scope [display:flex] [min-width:0] [align-items:center] [gap:8px] [color:var(--text-muted)] [font-size:9px] [font-weight:650] [&_select]:[width:min(220px,44vw)] [&_select]:[min-height:30px] [&_select]:[padding:4px_28px_4px_9px] [&_select]:[border:1px_solid_var(--separator)] [&_select]:[border-radius:7px] [&_select]:[color:var(--text)] [&_select]:[background:var(--surface-muted)] [&_select]:[font:inherit] [&_select]:[font-size:10px] [&_select]:[outline:none] [&_select:focus-visible]:[border-color:var(--accent)] [&_select:focus-visible]:[box-shadow:0_0_0_2px_color-mix(in_srgb,var(--accent)_20%,transparent)] max-[720px]:[&_select]:[width:min(190px,48vw)]">
           <span>Area</span>
           <select aria-label="Forecast area" onChange={(event) => setSelectedScopeId(event.target.value)} value={projection.scope_id}>
             {projections.map((candidate) => (
@@ -163,7 +163,7 @@ export default function EnergyForecastPanel({
             ))}
           </select>
         </label>
-        <div className="energy-forecast-range" aria-label="Forecast range">
+        <div className="energy-forecast-range [display:flex] [flex-shrink:0] [gap:2px] [padding:2px] [border:1px_solid_var(--separator)] [border-radius:7px] [background:var(--surface-muted)] [&_button]:[min-width:34px] [&_button]:[padding:4px_7px] [&_button]:[border:0] [&_button]:[border-radius:5px] [&_button]:[color:var(--text-muted)] [&_button]:[background:transparent] [&_button]:[font-size:9px] [&_button]:[font-weight:650] [&_button[aria-pressed=true]]:[color:white] [&_button[aria-pressed=true]]:[background:var(--accent)]" aria-label="Forecast range">
           {(["24h", "7d", "30d"] as const).map((candidate) => (
             <button aria-pressed={range === candidate} key={candidate} onClick={() => setRange(candidate)} type="button">{candidate}</button>
           ))}

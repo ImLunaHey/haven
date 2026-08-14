@@ -54,7 +54,7 @@ export default function TtsPanel() {
     return <section className="mt-3 min-h-64 animate-pulse rounded-xl border border-[var(--separator)] bg-[var(--surface)]" aria-label="Loading speech service" />;
   }
   if (info.isError) {
-    return <div className="empty mt-6"><TriangleAlert /><h2>Speech service unavailable</h2><p>Haven will retry without a manual refresh.</p></div>;
+    return <div className="empty [height:70vh] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center] [text-align:center] [color:#8190a6] [&_svg]:[width:45px] [&_svg]:[height:45px] [&_h2]:[color:#253047] [[data-theme=dark]_&_h2]:[color:var(--text)] mt-6"><TriangleAlert /><h2>Speech service unavailable</h2><p>Haven will retry without a manual refresh.</p></div>;
   }
 
   const enabled = info.data.enabled;

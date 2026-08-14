@@ -61,9 +61,9 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
         </header>
 
         {detail.isPending ? (
-          <div className="grid min-h-96 place-items-center" aria-label="Loading meter detail"><div className="loading"><span /><span /><span /></div></div>
+          <div className="grid min-h-96 place-items-center" aria-label="Loading meter detail"><div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s]"><span /><span /><span /></div></div>
         ) : detail.isError ? (
-          <div className="grid min-h-72 place-items-center p-6 text-center"><div><AlertTriangle className="mx-auto size-6 text-[var(--warning)]" /><h3>Meter history is unavailable</h3><p className="text-xs text-[var(--text-muted)]">{detail.error.message}</p><button className="primary" onClick={() => void detail.refetch()} type="button">Try again</button></div></div>
+          <div className="grid min-h-72 place-items-center p-6 text-center"><div><AlertTriangle className="mx-auto size-6 text-[var(--warning)]" /><h3>Meter history is unavailable</h3><p className="text-xs text-[var(--text-muted)]">{detail.error.message}</p><button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600]" onClick={() => void detail.refetch()} type="button">Try again</button></div></div>
         ) : detail.data && (
           <div className="grid gap-4 p-5 max-sm:p-4">
             <section className={`flex flex-wrap items-center gap-3 rounded-xl border p-4 ${statusTone(detail.data.status)}`} aria-label="Meter health">
@@ -83,11 +83,11 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--separator)] px-4 py-3">
                 <div><h3 className="m-0 text-xs font-semibold">Recorded and predicted</h3><p className="m-0 mt-0.5 text-[9px] text-[var(--text-muted)]">Missing recordings remain gaps; estimates begin after now.</p></div>
                 <div className="flex items-center gap-2">
-                  <div className="energy-forecast-view-toggle" aria-label="Meter graph view">
+                  <div className="energy-forecast-view-toggle [display:flex] [gap:2px] [padding:2px] [border:1px_solid_var(--separator)] [border-radius:7px] [background:var(--surface-muted)] [&_button]:[display:inline-flex] [&_button]:[align-items:center] [&_button]:[gap:4px] [&_button]:[padding:4px_7px] [&_button]:[border:0] [&_button]:[border-radius:5px] [&_button]:[color:var(--text-muted)] [&_button]:[background:transparent] [&_button]:[font-size:9px] [&_button]:[font-weight:650] [&_button[aria-pressed=true]]:[color:var(--text)] [&_button[aria-pressed=true]]:[background:var(--surface)] [&_button[aria-pressed=true]]:[box-shadow:0_1px_2px_rgb(0_0_0_/_.12)] [&_svg]:[width:11px] [&_svg]:[height:11px]" aria-label="Meter graph view">
                     <button aria-pressed={view === "power"} onClick={() => setView("power")} type="button"><Zap />Power</button>
                     <button aria-pressed={view === "cost"} onClick={() => setView("cost")} type="button"><PoundSterling />Cost</button>
                   </div>
-                  <div className="energy-forecast-range" aria-label="Meter history range">
+                  <div className="energy-forecast-range [display:flex] [flex-shrink:0] [gap:2px] [padding:2px] [border:1px_solid_var(--separator)] [border-radius:7px] [background:var(--surface-muted)] [&_button]:[min-width:34px] [&_button]:[padding:4px_7px] [&_button]:[border:0] [&_button]:[border-radius:5px] [&_button]:[color:var(--text-muted)] [&_button]:[background:transparent] [&_button]:[font-size:9px] [&_button]:[font-weight:650] [&_button[aria-pressed=true]]:[color:white] [&_button[aria-pressed=true]]:[background:var(--accent)]" aria-label="Meter history range">
                     {(["24h", "7d", "30d"] as const).map((candidate) => <button aria-pressed={range === candidate} key={candidate} onClick={() => setRange(candidate)} type="button">{candidate}</button>)}
                   </div>
                 </div>

@@ -23,7 +23,7 @@ export default function IBeaconDetails({ device }: { device: DiscoveredDevice })
       <div className="flex items-center gap-3 border-b border-[var(--separator)] px-4 py-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-500"><RadioTower className="size-4" /></span>
         <div className="min-w-0 flex-1"><strong className="block text-xs">Live proximity beacon</strong><small className="mt-0.5 block text-[9px] leading-relaxed text-[var(--text-muted)]">Presence changes travel through Haven’s realtime and automation pipeline.</small></div>
-        <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">{proximityLabel(distance)}</span>
+        <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold text-emerald-600 [[data-theme=dark]_&]:text-emerald-400">{proximityLabel(distance)}</span>
       </div>
       <dl className="grid grid-cols-2 gap-px bg-[var(--separator)] max-sm:grid-cols-1">
         <div className="bg-[var(--surface)] px-4 py-3"><dt className="flex items-center gap-1.5 text-[9px] text-[var(--text-muted)]"><MapPin className="size-3" />Estimated distance</dt><dd className="mt-1 text-sm font-semibold">{distance === null ? "Learning…" : `${distance.toFixed(1)} m`}</dd></div>

@@ -22,7 +22,7 @@ export default function EnergyUsagePanel({ energy }: { energy: EnergyOverview })
   };
 
   return (
-    <section className="panel min-w-0 p-0" aria-label="Where power is going">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] min-w-0 p-0" aria-label="Where power is going">
       <div className="border-b border-[var(--separator)] px-4 py-3.5">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -31,9 +31,9 @@ export default function EnergyUsagePanel({ energy }: { energy: EnergyOverview })
           </div>
           <span className="rounded-full bg-[var(--success-soft)] px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-[var(--success)]">Live</span>
         </div>
-        <div className="energy-usage-tabs mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-muted)] p-1" aria-label="Usage grouping">
-          <button aria-pressed={scope === "devices"} className={scope === "devices" ? "active" : ""} onClick={() => setScope("devices")} type="button"><ListFilter /> Devices</button>
-          <button aria-pressed={scope === "rooms"} className={scope === "rooms" ? "active" : ""} onClick={() => setScope("rooms")} type="button"><MapPinned /> Rooms</button>
+        <div className="energy-usage-tabs [&_button]:[display:flex] [&_button]:[align-items:center] [&_button]:[justify-content:center] [&_button]:[gap:5px] [&_button]:[padding:6px_8px] [&_button]:[border:0] [&_button]:[border-radius:5px] [&_button]:[color:var(--text-muted)] [&_button]:[background:transparent] [&_button]:[font-size:9px] [&_button]:[font-weight:650] [&_button_svg]:[width:12px] [&_button.active]:[color:var(--text)] [&_button.active]:[background:var(--surface)] [&_button.active]:[box-shadow:0_1px_2px_#11182712] mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-muted)] p-1" aria-label="Usage grouping">
+          <button aria-pressed={scope === "devices"} className={scope === "devices" ? "active [[data-theme=dark]_nav_a&]:[color:#f0f3f8] [[data-theme=dark]_nav_a&]:[background:#2b2d32] [nav_a&]:[color:#1760d8] [nav_a&]:[background:#e8efff]" : ""} onClick={() => setScope("devices")} type="button"><ListFilter /> Devices</button>
+          <button aria-pressed={scope === "rooms"} className={scope === "rooms" ? "active [[data-theme=dark]_nav_a&]:[color:#f0f3f8] [[data-theme=dark]_nav_a&]:[background:#2b2d32] [nav_a&]:[color:#1760d8] [nav_a&]:[background:#e8efff]" : ""} onClick={() => setScope("rooms")} type="button"><MapPinned /> Rooms</button>
         </div>
       </div>
       <div className="px-4 pb-2">

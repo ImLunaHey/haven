@@ -36,7 +36,7 @@ export default function VirtualDeviceLab({ rooms }: { rooms: Room[] }) {
   const fieldClass =
     "min-h-10 min-w-0 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]";
   return (
-    <section id="virtual-devices" className="panel settings-section scroll-mt-5">
+    <section id="virtual-devices" className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] scroll-mt-5">
       <div className="mb-3 flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
           <FlaskConical className="size-4" />

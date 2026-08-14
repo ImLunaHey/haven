@@ -30,7 +30,7 @@ export default function NotificationPolicySettings() {
     setForm((current) => current ? { ...current, [key]: value } : current);
   };
 
-  return <section className="panel settings-section">
+  return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
     <div className="mb-4 flex items-start gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><BellRing className="size-4" /></span>
       <div><h2 className="m-0 text-[13px] font-semibold">Notification behavior</h2><p className="mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">Set rich alert defaults once. Every destination receives the same title, priority, expiry, and retry policy.</p></div>

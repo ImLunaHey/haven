@@ -20,6 +20,7 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
           : preference;
       document.documentElement.dataset.theme = resolved;
       document.documentElement.style.colorScheme = resolved;
+      document.body.dataset.theme = resolved;
     };
     apply();
     media.addEventListener("change", apply);

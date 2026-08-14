@@ -425,14 +425,14 @@ export default function AutomationEditor({
   };
 
   return (
-    <section className="panel rule-editor">
-      <div className="rule-heading">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] rule-editor [margin-bottom:18px] [padding:16px_18px] [&>label]:[display:grid] [&>label]:[gap:7px] [&>label]:[color:#758197] [&>label]:[font-size:11px] [&>label]:[font-weight:700] [&>label_input]:[border:1px_solid_#e1e5ec] [&>label_input]:[border-radius:10px] [&>label_input]:[background:#f8f9fc] [&>label_input]:[padding:10px_12px] [&>label_input]:[color:#182235] [&>label_input]:[outline:none] [&_input:focus]:[border-color:#3478f6] [&_input:focus]:[box-shadow:0_0_0_3px_#3478f618] [&_select:focus]:[border-color:#3478f6] [&_select:focus]:[box-shadow:0_0_0_3px_#3478f618] [[data-theme=dark]_&_input]:[color:var(--text)] [[data-theme=dark]_&_input]:[border-color:var(--separator)] [[data-theme=dark]_&_input]:[background:#121316] [[data-theme=dark]_&_select]:[color:var(--text)] [[data-theme=dark]_&_select]:[border-color:var(--separator)] [[data-theme=dark]_&_select]:[background:#121316] max-[720px]:[padding:13px] max-[720px]:[overflow:hidden] [&_input]:[border-color:var(--separator)] [&_input]:[border-radius:var(--control-radius)] [&_input]:[color:var(--text)] [&_input]:[background:var(--surface-muted)] [&_select]:[border-color:var(--separator)] [&_select]:[border-radius:var(--control-radius)] [&_select]:[color:var(--text)] [&_select]:[background:var(--surface-muted)]">
+      <div className="rule-heading [display:flex] [gap:13px] [align-items:center] [margin-bottom:22px] [&>span]:[display:grid] [&>span]:[place-items:center] [&>span]:[width:43px] [&>span]:[height:43px] [&>span]:[border-radius:13px] [&>span]:[background:#eaf1ff] [&>span]:[color:#3478f6] [&_h2]:[margin:0] [&_h2]:[font-size:17px] [&_p]:[margin:3px_0_0] [&_p]:[color:#8792a3] [&_p]:[font-size:12px] [&>button]:[margin-left:auto] [&>button]:[flex:0_0_auto] [&>button]:[display:grid] [&>button]:[place-items:center] [&>button]:[width:36px] [&>button]:[height:36px] [&>button]:[padding:0] [[data-theme=dark]_&>span]:[color:#79a8ff] [[data-theme=dark]_&>span]:[background:#292a2f] max-[720px]:[&>div]:[min-width:0]">
         <span><Workflow /></span>
         <div>
           <h2>{automation ? "Edit automation" : "Create an automation"}</h2>
           <p>Describe when Haven should act, not the protocol underneath it.</p>
         </div>
-        <button className="icon-action" onClick={onClose} aria-label="Close automation editor">
+        <button className="icon-action [&_svg]:[width:16px] [display:grid] [place-items:center]" onClick={onClose} aria-label="Close automation editor">
           <X />
         </button>
       </div>
@@ -532,7 +532,7 @@ export default function AutomationEditor({
         scenes={data.scenes}
       />
       {(create.error || update.error) && <p role="alert">Haven couldn’t save this automation. Check each step and try again.</p>}
-      <button className="primary save-rule" disabled={saving || !name.trim() || !actions.length} onClick={save}>{saving ? "Saving…" : "Save automation"}</button>
+      <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600] save-rule [display:flex] [align-items:center] [gap:7px] [margin:18px_0_0_auto] [min-height:34px] [border:1px_solid_#0062db] [border-radius:var(--control-radius)] [background:var(--accent)] [font-size:11px] [font-weight:600]" disabled={saving || !name.trim() || !actions.length} onClick={save}>{saving ? "Saving…" : "Save automation"}</button>
     </section>
   );
 }

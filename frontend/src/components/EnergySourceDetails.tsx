@@ -32,7 +32,7 @@ export default function EnergySourceDetails({ panel, energy }: { panel: EnergyPa
   const copy = panelCopy[panel];
 
   return (
-    <section className="panel mb-2.5 grid min-w-0 grid-cols-[minmax(230px,.72fr)_minmax(0,1.28fr)] gap-5 p-4 max-[780px]:grid-cols-1" aria-label={`${copy.title} details`}>
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] mb-2.5 grid min-w-0 grid-cols-[minmax(230px,.72fr)_minmax(0,1.28fr)] gap-5 p-4 max-[780px]:grid-cols-1" aria-label={`${copy.title} details`}>
       <div className="min-w-0">
         <div className="flex items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">

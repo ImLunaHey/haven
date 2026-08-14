@@ -40,7 +40,7 @@ export default function EnergyMeterSetupPanel({ topology }: { topology: EnergyMe
   const scoreTone = coverage.score_percent >= 85 ? "success" : coverage.score_percent >= 55 ? "warning" : "danger";
 
   return (
-    <section className="panel mb-2.5 overflow-hidden p-0" aria-label="Meter setup and coverage">
+    <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] mb-2.5 overflow-hidden p-0" aria-label="Meter setup and coverage">
       <div className="flex flex-wrap items-start gap-3 border-b border-[var(--separator)] px-4 py-3.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Gauge className="size-4" /></span>
         <div className="min-w-0 flex-1">
@@ -56,13 +56,13 @@ export default function EnergyMeterSetupPanel({ topology }: { topology: EnergyMe
         <CoverageMetric label="24h recordings" value={`${coverage.recording_coverage_percent.toFixed(0)}%`} />
         <CoverageMetric label="Assigned" value={`${coverage.assigned_percent.toFixed(0)}%`} detail={coverage.unknown_power_w > 0 ? `${formatPower(coverage.unknown_power_w)} still unassigned` : "All current load assigned"} />
       </div>
-      <details className="energy-disclosure">
-        <summary aria-label="Review meter setup and data checks" className="energy-disclosure-summary">
+      <details className="energy-disclosure [&>summary]:[list-style:none] [&>summary::-webkit-details-marker]:[display:none] [&[open]>summary_.energy-disclosure-action_svg]:[transform:rotate(180deg)] [&[open]>summary_.energy-disclosure-chevron]:[transform:rotate(180deg)]">
+        <summary aria-label="Review meter setup and data checks" className="energy-disclosure-summary [display:flex] [min-height:54px] [align-items:center] [gap:12px] [padding:12px_16px] [cursor:pointer] [&:hover]:[background:var(--surface-muted)]">
           <span className="min-w-0 flex-1">
             <b className="block text-[10px]">{newMeters.length > 0 ? `${newMeters.length} new ${newMeters.length === 1 ? "meter" : "meters"} ready to set up` : `${configuredMeters.length} configured ${configuredMeters.length === 1 ? "meter" : "meters"}`}</b>
             <small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">{coverage.issues.length > 0 ? `${coverage.issues.length} data ${coverage.issues.length === 1 ? "check" : "checks"} available` : "No recording issues detected"}</small>
           </span>
-          <span className="energy-disclosure-action">Manage meters <ChevronDown /></span>
+          <span className="energy-disclosure-action [display:inline-flex] [align-items:center] [gap:6px] [color:var(--text-muted)] [font-size:9px] [font-weight:600] [&_svg]:[width:14px] [&_svg]:[height:14px] [&_svg]:[transition:transform_160ms_ease] max-[720px]:[font-size:0]">Manage meters <ChevronDown /></span>
         </summary>
 
         {newMeters.length > 0 && (
@@ -138,7 +138,7 @@ function MeterSetupRow({ meter, quality, setup, topology }: { meter: EnergyMeter
           <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Display label<input aria-label={`${meter.name} label`} className="min-h-9 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-2.5 text-[9px] text-[var(--text)]" maxLength={120} onChange={(event) => setLabel(event.target.value)} value={label} /></label>
           <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Measures<select aria-label={`${meter.name} placement`} className="min-h-9 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-2.5 text-[9px] text-[var(--text)]" onChange={(event) => setPlacement(event.target.value as EnergyMeterPlacement)} value={placement}>{Object.entries(placementLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
           <label className="grid gap-1 text-[8px] text-[var(--text-muted)]">Fed by<select aria-label={`${meter.name} parent meter`} className="min-h-9 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-2.5 text-[9px] text-[var(--text)]" onChange={(event) => setParentId(event.target.value)} value={parentId}><option value="">Top level / no parent</option>{parents.map((parent) => <option key={parent.device_id} value={parent.device_id}>{parent.name} · {parent.room_name}</option>)}</select></label>
-          <button className="primary min-h-9" disabled={update.isPending || !topology.config_writable} onClick={save} type="button">{update.isPending ? "Saving…" : "Save setup"}</button>
+          <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600] min-h-9" disabled={update.isPending || !topology.config_writable} onClick={save} type="button">{update.isPending ? "Saving…" : "Save setup"}</button>
           {quality?.suggested_parent && <p className="col-span-full m-0 text-[8px] text-[var(--text-muted)]"><Sparkles className="mr-1 inline size-3 text-[var(--accent)]" />Suggested parent: <b>{quality.suggested_parent.parent_name}</b> · {quality.suggested_parent.confidence_percent.toFixed(0)}% confidence. {quality.suggested_parent.reason}</p>}
           {update.isError && <p className="col-span-full m-0 text-[9px] text-[var(--danger)]" role="alert">{update.error.message}</p>}
         </div>

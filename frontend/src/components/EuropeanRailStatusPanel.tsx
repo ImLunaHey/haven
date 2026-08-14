@@ -4,8 +4,8 @@ import type { RailOverview } from "../types";
 
 export default function EuropeanRailStatusPanel({ networks }: { networks: RailOverview[] }) {
   const activeTrains = networks.reduce((count, network) => count + network.vehicles.length, 0);
-  return <section className="panel">
-    <div className="flex items-center justify-between gap-3"><div><span className="eyebrow">Europe</span><h2 className="m-0 mt-1 text-base">Live rail</h2></div><TrainFront className="size-5 text-[var(--accent)]" /></div>
+  return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)]">
+    <div className="flex items-center justify-between gap-3"><div><span className="eyebrow [font-size:9px]! [font-weight:700] [letter-spacing:.8px] [color:var(--text-muted)]! [margin-bottom:7px]!">Europe</span><h2 className="m-0 mt-1 text-base">Live rail</h2></div><TrainFront className="size-5 text-[var(--accent)]" /></div>
     {networks.length ? <>
       <div className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3"><b className="block text-lg">{activeTrains}</b><small className="text-[8px] text-[var(--text-muted)]">active train estimates across Europe</small></div>
       <div className="mt-3 grid gap-2">{networks.map((network) => {
