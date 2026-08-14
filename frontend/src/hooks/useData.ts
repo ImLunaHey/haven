@@ -1,9 +1,177 @@
-import { useCallback, useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { AppData } from "../appTypes";
-import type { RealtimeEvent } from "../types";
 import { queryKeys } from "../queries/queryKeys";
 import { useHomeShellQuery } from "../queries/useHomeShellQuery";
+import type { RealtimeEvent } from "../types";
+
+const ENERGY_CAPABILITY_KINDS = new Set([
+  "power",
+  "energy",
+  "battery",
+  "energy_storage",
+]);
+
+function capabilityKind(data: AppData, capabilityId: string) {
+  for (const room of data.home.rooms) {
+    for (const device of room.devices) {
+      const capability = device.capabilities.find(({ id }) => id === capabilityId);
+      if (capability) return capability.kind;
+    }
+  }
+  for (const device of data.home.services) {
+    const capability = device.capabilities.find(({ id }) => id === capabilityId);
+    if (capability) return capability.kind;
+  }
+  return undefined;
+}
+
+function invalidate(client: QueryClient, queryKey: readonly unknown[]) {
+  void client.invalidateQueries({ queryKey });
+}
+
+function applyRealtimeEvent(
+  client: QueryClient,
+  event: RealtimeEvent,
+  showNotice: (message: string) => void,
+) {
+  if (event.type === "state_changed" && "event" in event) {
+    const change = event.event;
+    const current = client.getQueryData<AppData>(queryKeys.homeShell);
+    const changedCapabilityKind = current
+      ? capabilityKind(current, change.capability_id)
+      : undefined;
+
+    client.setQueryData<AppData>(queryKeys.homeShell, (old) =>
+      old
+        ? {
+            ...old,
+            home: {
+              ...old.home,
+              rooms: old.home.rooms.map((room) => ({
+                ...room,
+                devices: room.devices.map((device) =>
+                  device.id === change.device_id
+                    ? {
+                        ...device,
+                        capabilities: device.capabilities.map((capability) =>
+                          capability.id === change.capability_id
+                            ? { ...capability, value: change.value }
+                            : capability,
+                        ),
+                      }
+                    : device,
+                ),
+              })),
+              services: old.home.services.map((device) =>
+                device.id === change.device_id
+                  ? {
+                      ...device,
+                      capabilities: device.capabilities.map((capability) =>
+                        capability.id === change.capability_id
+                          ? { ...capability, value: change.value }
+                          : capability,
+                      ),
+                    }
+                  : device,
+              ),
+            },
+          }
+        : old,
+    );
+
+    invalidate(client, queryKeys.deviceDetail(change.device_id));
+    if (
+      changedCapabilityKind &&
+      ENERGY_CAPABILITY_KINDS.has(changedCapabilityKind)
+    ) {
+      invalidate(client, queryKeys.energyOverview);
+    }
+    return;
+  }
+
+  if (
+    event.type === "alert_created" &&
+    "message" in event &&
+    typeof event.message === "string"
+  ) {
+    showNotice(event.message);
+  }
+
+  invalidate(client, queryKeys.homeShell);
+  if (event.type === "device_availability_changed" && "device_id" in event) {
+    invalidate(client, queryKeys.deviceDetail(event.device_id));
+  }
+  if (event.type === "alert_created") {
+    invalidate(client, queryKeys.notifications);
+  }
+  if (
+    event.type === "alert_created" ||
+    event.type === "automation_triggered" ||
+    event.type === "scene_activated" ||
+    event.type === "activity_created"
+  ) {
+    invalidate(client, queryKeys.activity);
+  }
+  if (event.type === "context_changed") {
+    invalidate(client, queryKeys.householdContext);
+  }
+  if (event.type === "automation_run_changed") {
+    invalidate(client, queryKeys.automationRuns(event.automation_id));
+  }
+  if (event.type === "calendar_changed") {
+    invalidate(client, queryKeys.calendar);
+  }
+  if (event.type === "todos_changed") {
+    invalidate(client, queryKeys.todos);
+  }
+  if (event.type === "network_changed") {
+    invalidate(client, queryKeys.networkOverview);
+    invalidate(client, queryKeys.upnpGateways);
+    invalidate(client, queryKeys.energyOverview);
+  }
+  if (event.type === "cameras_changed") {
+    invalidate(client, queryKeys.cameras);
+  }
+  if (event.type === "camera_event_created") {
+    invalidate(client, queryKeys.cameraEventsRoot);
+  }
+  if (event.type === "media_changed") {
+    invalidate(client, queryKeys.media);
+    invalidate(client, queryKeys.mediaLibrary);
+    invalidate(client, queryKeys.sonosOverview);
+    invalidate(client, queryKeys.sonosFavorites);
+    invalidate(client, queryKeys.sonosGroupsRoot);
+  }
+  if (event.type === "weather_changed") {
+    invalidate(client, queryKeys.weatherRoot);
+  }
+  if (event.type === "sun_changed") {
+    invalidate(client, queryKeys.sun);
+  }
+  if (event.type === "zigbee_changed") {
+    invalidate(client, queryKeys.zigbeeCommissioning);
+    invalidate(client, queryKeys.integrationControllers);
+    invalidate(client, queryKeys.nativeDiscovery);
+    invalidate(client, queryKeys.zigbeeOtaRoot);
+  } else if (event.type === "matter_changed") {
+    invalidate(client, queryKeys.matterCommissioning);
+    invalidate(client, queryKeys.matterDiscovery);
+    invalidate(client, queryKeys.integrationControllers);
+    invalidate(client, queryKeys.nativeDiscovery);
+  } else if (event.type === "thread_changed") {
+    invalidate(client, queryKeys.threadNetwork);
+    invalidate(client, queryKeys.integrationControllers);
+  } else if (event.type === "apple_tv_changed") {
+    invalidate(client, queryKeys.appleTvController);
+    invalidate(client, queryKeys.integrationControllers);
+    invalidate(client, queryKeys.nativeDiscovery);
+  } else if (event.type === "native_discovery_changed") {
+    invalidate(client, queryKeys.nativeDiscovery);
+    invalidate(client, queryKeys.psnOverview);
+  }
+}
+
 export default function useAppData(enabled = true) {
   const queryClient = useQueryClient();
   const { data, isError, refetch } = useHomeShellQuery(enabled);
@@ -12,171 +180,63 @@ export default function useAppData(enabled = true) {
   const load = useCallback(async () => {
     await refetch();
   }, [refetch]);
+  const handleMessage = useEffectEvent((message: MessageEvent) => {
+    applyRealtimeEvent(
+      queryClient,
+      JSON.parse(String(message.data)) as RealtimeEvent,
+      setNotice,
+    );
+  });
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4_500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- reconnecting socket and timer are both released by the returned cleanup
   useEffect(() => {
     if (!enabled) {
       setConnected(false);
       return;
     }
+
     let disposed = false;
     let reconnectTimer: number | undefined;
-    let ws: WebSocket | undefined;
-    const handleMessage = (m: MessageEvent) => {
-      const e = JSON.parse(m.data) as RealtimeEvent;
-      if (e.type === "state_changed" && "event" in e) {
-        const event = e.event;
-        const current = queryClient.getQueryData<AppData>(queryKeys.homeShell);
-        const changedCapability = current
-          ? [...current.home.rooms.flatMap((room) => room.devices), ...current.home.services]
-          .flatMap((device) => device.capabilities)
-          .find((capability) => capability.id === event.capability_id)
-          : undefined;
-        queryClient.setQueryData<AppData>(queryKeys.homeShell, (old) =>
-          old
-            ? {
-                ...old,
-                home: {
-                  ...old.home,
-                  rooms: old.home.rooms.map((r) => ({
-                    ...r,
-                    devices: r.devices.map((d) =>
-                      d.id === event.device_id
-                        ? {
-                            ...d,
-                            capabilities: d.capabilities.map((c) =>
-                              c.id === event.capability_id
-                                ? { ...c, value: event.value }
-                                : c,
-                            ),
-                          }
-                        : d,
-                    ),
-                  })),
-                  services: old.home.services.map((device) =>
-                    device.id === event.device_id
-                      ? { ...device, capabilities: device.capabilities.map((capability) => capability.id === event.capability_id ? { ...capability, value: event.value } : capability) }
-                      : device,
-                  ),
-                },
-              }
-            : old,
-        );
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.deviceDetail(event.device_id),
-        });
-        if (
-          changedCapability &&
-          ["power", "energy", "battery", "energy_storage"].includes(
-            changedCapability.kind,
-          )
-        ) {
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.energyOverview,
-          });
-        }
-      } else {
-        if (
-          e.type === "alert_created" &&
-          "message" in e &&
-          typeof e.message === "string"
-        ) {
-          setNotice(e.message);
-          window.setTimeout(() => setNotice(""), 4500);
-        }
-        void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
-        if (e.type === "device_availability_changed" && "device_id" in e)
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.deviceDetail(e.device_id),
-          });
-        if (e.type === "alert_created")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
-        if (
-          e.type === "alert_created" ||
-          e.type === "automation_triggered" ||
-          e.type === "scene_activated" ||
-          e.type === "activity_created"
-        )
-          void queryClient.invalidateQueries({ queryKey: queryKeys.activity });
-        if (e.type === "context_changed")
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.householdContext,
-          });
-        if (e.type === "automation_run_changed")
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.automationRuns(e.automation_id),
-          });
-        if (e.type === "calendar_changed")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.calendar });
-        if (e.type === "todos_changed")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.todos });
-        if (e.type === "network_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.upnpGateways });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.energyOverview });
-        }
-        if (e.type === "cameras_changed")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.cameras });
-        if (e.type === "camera_event_created")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.cameraEventsRoot });
-        if (e.type === "media_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.media });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.mediaLibrary });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.sonosOverview });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.sonosFavorites });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.sonosGroupsRoot });
-        }
-        if (e.type === "weather_changed")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.weatherRoot });
-        if (e.type === "sun_changed")
-          void queryClient.invalidateQueries({ queryKey: queryKeys.sun });
-        if (e.type === "zigbee_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.zigbeeCommissioning });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.zigbeeOtaRoot });
-        } else if (e.type === "matter_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.matterCommissioning });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.matterDiscovery });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
-        } else if (e.type === "thread_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.threadNetwork });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
-        } else if (e.type === "apple_tv_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.appleTvController });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
-        } else if (e.type === "native_discovery_changed") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.nativeDiscovery });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.psnOverview });
-        }
-      }
-    };
+    let socket: WebSocket | undefined;
+
     const connect = () => {
-      ws = new WebSocket(
+      const nextSocket = new WebSocket(
         `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/realtime`,
       );
-      ws.onopen = () => {
+      socket = nextSocket;
+      nextSocket.onopen = () => {
         setConnected(true);
-        void queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.networkOverview });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.upnpGateways });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.threadNetwork });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.appleTvController });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.psnOverview });
+        invalidate(queryClient, queryKeys.homeShell);
+        invalidate(queryClient, queryKeys.networkOverview);
+        invalidate(queryClient, queryKeys.upnpGateways);
+        invalidate(queryClient, queryKeys.threadNetwork);
+        invalidate(queryClient, queryKeys.appleTvController);
+        invalidate(queryClient, queryKeys.psnOverview);
       };
-      ws.onmessage = handleMessage;
-      ws.onclose = () => {
+      nextSocket.onmessage = handleMessage;
+      nextSocket.onclose = () => {
         setConnected(false);
         if (!disposed) reconnectTimer = window.setTimeout(connect, 2_000);
       };
     };
+
     connect();
     return () => {
       disposed = true;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
-      ws?.close();
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
     };
   }, [enabled, queryClient]);
+
   return {
     data,
     error: isError ? "Haven is reconnecting to your home…" : "",
