@@ -1,5 +1,5 @@
 import { Cloudy, Droplets, Gauge, Sun, Thermometer, Wind } from "lucide-react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useManager } from "@lucid-softworks/dialog-manager";
 import { capability, displayValue, numericValue, roomCapability, roomCapabilityReading } from "../domain";
 import { formatCapabilityValue } from "../devicePresentation";
@@ -28,6 +28,7 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
     .map((metric) => ({ ...metric, capability: metric.reading.capability }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [range, setRange] = useState<HistoryRange>("24h");
+  const [isRangePending, startRangeTransition] = useTransition();
   const selected = availableMetrics.find((metric) => metric.capability.id === selectedId)
     ?? availableMetrics[0];
   const quality = roomCapability(room, "air_quality") ?? roomCapability(room, "aqi");
@@ -109,20 +110,23 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
       {selected ? (
         <>
           <div className="mb-3 flex justify-end">
-            <div className="flex rounded-md bg-[var(--surface-muted)] p-0.5" aria-label="History range">
+            <div aria-busy={isRangePending} className={`flex rounded-md bg-[var(--surface-muted)] p-0.5 ${isRangePending ? "opacity-70" : ""}`} aria-label="History range">
               {HISTORY_RANGES.map(({ value, shortLabel, label }) => (
                 <button
                   aria-label={label}
                   aria-pressed={range === value}
                   className={`rounded px-2.5 py-1.5 text-[9px] font-semibold ${range === value ? "bg-[var(--surface)] text-[var(--accent)] shadow-sm" : "text-[var(--text-muted)]"}`}
                   key={value}
-                  onClick={() => setRange(value)}
+                  onClick={() => {
+                    startRangeTransition(() => setRange(value));
+                  }}
                   title={label}
                   type="button"
                 >
                   {shortLabel}
                 </button>
               ))}
+              <span className="sr-only" role="status">{isRangePending ? "Updating history…" : ""}</span>
             </div>
           </div>
           <CapabilityHistoryChart capability={selected.capability} range={range} />

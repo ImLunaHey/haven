@@ -805,8 +805,15 @@ describe("shared components", () => {
     expect(onChange).toHaveBeenCalledWith("press");
   });
   it("renders MiniChart", async () => {
-    wrap(<MiniChart capability={lounge.devices[0].capabilities[0]} />);
-    await waitFor(() => expect(api.history).toHaveBeenCalled());
+    wrap(<MiniChart capability={lounge.devices[0].capabilities[0]} points={[{
+      capability_id: "temperature",
+      timestamp: "2026-08-14T12:00:00Z",
+      value: 22.1,
+      recording_state: "recorded",
+      missing_reason: null,
+      recovered_change: null,
+    }]} />);
+    expect(screen.getByRole("img", { name: "temperature history" })).toBeInTheDocument();
   });
   it("renders SettingRow", () => {
     wrap(<SettingRow label="Database" value="Connected" good />);

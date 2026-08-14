@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { displayValue } from "../domain";
 import type { Capability, Home } from "../types";
-import MiniChart from "../components/MiniChart";
+import HistoryQueryBoundary from "../components/HistoryQueryBoundary";
+import HistoryRangeContent from "../components/HistoryRangeContent";
 import Page from "../components/Page";
 import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
-import { useHistoryQuery } from "../queries/useHistoryQuery";
 
 type HistorySource = {
   capability: Capability;
@@ -41,28 +41,16 @@ function initialSourceId(sources: HistorySource[]) {
   );
 }
 
-function statistic(value: number | undefined, unit?: string | null) {
-  return value == null ? "—" : `${value.toFixed(1)}${unit ?? ""}`;
-}
-
 export default function HistoryPage({ home }: { home: Home }) {
   const sources = useMemo(() => historySources(home), [home]);
   const [selectedId, setSelectedId] = useState(() => initialSourceId(sources));
   const [range, setRange] = useState<HistoryRange>("24h");
+  const [isRangePending, startRangeTransition] = useTransition();
   const source = sources.find(({ capability }) => capability.id === selectedId);
-  const { data: points = [] } = useHistoryQuery(source?.capability.id, range);
 
   useEffect(() => {
     if (!source) setSelectedId(initialSourceId(sources));
   }, [source, sources]);
-
-  const recordedPoints = points.filter((point) => point.recording_state === "recorded" && point.value != null);
-  const values = recordedPoints.map((point) => point.value as number);
-  const min = values.length ? Math.min(...values) : undefined;
-  const max = values.length ? Math.max(...values) : undefined;
-  const avg = values.length
-    ? values.reduce((total, value) => total + value, 0) / values.length
-    : undefined;
 
   return (
     <Page title="History" sub="Explore recorded readings from around your home">
@@ -85,20 +73,23 @@ export default function HistoryPage({ home }: { home: Home }) {
                 ))}
               </select>
             </label>
-            <div className="ranges [[data-theme=dark]_&]:[background:var(--surface-muted)] [[data-theme=dark]_&_button]:[color:var(--text-muted)] [[data-theme=dark]_&_button.active]:[color:var(--text)] [[data-theme=dark]_&_button.active]:[background:#3a3b40] [[data-theme=dark]_&_button.active]:[box-shadow:none] [display:grid] [grid-template-columns:repeat(5,minmax(42px,1fr))] [background:var(--surface-muted)] [border-radius:var(--control-radius)] [padding:3px] [height:min-content] [&_button]:[border:0] [&_button]:[background:none] [&_button]:[min-width:0] [&_button]:[padding:7px_10px] [&_button]:[font-size:11px] [&_button]:[color:#617087] [&_button]:[border-radius:8px] [&_button.active]:[background:white] [&_button.active]:[color:#3478f6] [&_button.active]:[box-shadow:0_2px_7px_#0000000c] max-[720px]:[display:grid] max-[720px]:[grid-template-columns:repeat(5,minmax(0,1fr))] max-[720px]:[width:100%] max-[720px]:[&_button]:[padding-inline:8px]">
+            <div aria-busy={isRangePending} className={`ranges [[data-theme=dark]_&]:[background:var(--surface-muted)] [[data-theme=dark]_&_button]:[color:var(--text-muted)] [[data-theme=dark]_&_button.active]:[color:var(--text)] [[data-theme=dark]_&_button.active]:[background:#3a3b40] [[data-theme=dark]_&_button.active]:[box-shadow:none] [display:grid] [grid-template-columns:repeat(5,minmax(42px,1fr))] [background:var(--surface-muted)] [border-radius:var(--control-radius)] [padding:3px] [height:min-content] [&_button]:[border:0] [&_button]:[background:none] [&_button]:[min-width:0] [&_button]:[padding:7px_10px] [&_button]:[font-size:11px] [&_button]:[color:#617087] [&_button]:[border-radius:8px] [&_button.active]:[background:white] [&_button.active]:[color:#3478f6] [&_button.active]:[box-shadow:0_2px_7px_#0000000c] max-[720px]:[display:grid] max-[720px]:[grid-template-columns:repeat(5,minmax(0,1fr))] max-[720px]:[width:100%] max-[720px]:[&_button]:[padding-inline:8px] ${isRangePending ? "opacity-70" : ""}`}>
               {HISTORY_RANGES.map(({ value, shortLabel, label }) => (
                 <button
                   aria-label={label}
                   aria-pressed={range === value}
                   key={value}
                   className={range === value ? "active [[data-theme=dark]_nav_a&]:[color:#f0f3f8] [[data-theme=dark]_nav_a&]:[background:#2b2d32] [nav_a&]:[color:#1760d8] [nav_a&]:[background:#e8efff]" : ""}
-                  onClick={() => setRange(value)}
+                  onClick={() => {
+                    startRangeTransition(() => setRange(value));
+                  }}
                   title={label}
                   type="button"
                 >
                   {shortLabel}
                 </button>
               ))}
+              <span className="sr-only" role="status">{isRangePending ? "Updating history…" : ""}</span>
             </div>
           </div>
           <div className="history-head [display:flex] [justify-content:space-between] [&_small]:[color:#7f8a9a] [&_h2]:[font-size:35px] [&_h2]:[margin:7px_0_0] [&_p]:[font-size:12px] [&_p]:[color:#4cad81] max-[720px]:[gap:20px] max-[720px]:[flex-direction:column]">
@@ -108,25 +99,9 @@ export default function HistoryPage({ home }: { home: Home }) {
               <p>{source.capability.name} · current reading</p>
             </div>
           </div>
-          <MiniChart capability={source.capability} range={range} points={points} />
-          <div className="history-stats [display:grid] [grid-template-columns:repeat(4,1fr)] [border-top:1px_solid_#eaedf2] [margin-top:8px] [padding-top:20px] [&_div]:[display:flex] [&_div]:[flex-direction:column] [&_div]:[align-items:center] [&_div+div]:[border-left:1px_solid_#eaedf2] [&_b]:[font-size:16px] [&_small]:[color:#8994a5] [&_small]:[font-size:10px] [&_small]:[margin-top:3px] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&_div+div]:[border-color:var(--separator)]">
-            <div>
-              <b>{statistic(avg, source.capability.unit)}</b>
-              <small>Recorded average</small>
-            </div>
-            <div>
-              <b>{statistic(max, source.capability.unit)}</b>
-              <small>Recorded maximum</small>
-            </div>
-            <div>
-              <b>{statistic(min, source.capability.unit)}</b>
-              <small>Recorded minimum</small>
-            </div>
-            <div>
-              <b>{recordedPoints.length}</b>
-              <small>Recorded readings</small>
-            </div>
-          </div>
+          <HistoryQueryBoundary capabilityId={source.capability.id} loadingMessage="Loading history…" range={range}>
+            <HistoryRangeContent capability={source.capability} range={range} />
+          </HistoryQueryBoundary>
         </section>
       ) : (
         <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] history-empty [padding:28px] [&_h2]:[margin:0_0_6px] [&_h2]:[font-size:16px] [&_p]:[margin:0] [&_p]:[color:var(--text-muted)] [&_p]:[font-size:12px]">

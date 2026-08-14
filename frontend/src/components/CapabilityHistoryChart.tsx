@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useHistoryQuery } from "../queries/useHistoryQuery";
+import { useSuspenseHistoryQuery } from "../queries/useHistoryQuery";
 import type { Capability } from "../types";
 import CapabilityHistoryMessage from "./CapabilityHistoryMessage";
 import CapabilityHistoryStatistic from "./CapabilityHistoryStatistic";
@@ -12,14 +12,27 @@ import {
   capabilityHistoryRangeLabel,
 } from "./capabilityHistoryFormat";
 import { historyChartData, recordingReasonLabel, recordingReasonLabels } from "./historyChartData";
+import HistoryQueryBoundary from "./HistoryQueryBoundary";
 import TimeSeriesChart from "./TimeSeriesChart";
 
 const MAX_POINTS = 400;
 
 export default function CapabilityHistoryChart({ capability, range = "24h" }: { capability: Capability; range?: string }) {
-  const history = useHistoryQuery(capability.id, range);
-  const points = (history.data ?? []).slice(-MAX_POINTS);
-  const chartPoints = historyChartData(points, range);
+  return (
+    <HistoryQueryBoundary
+      capabilityId={capability.id}
+      loadingMessage={`Loading ${capability.name.toLowerCase()} history…`}
+      range={range}
+    >
+      <CapabilityHistoryContent capability={capability} range={range} />
+    </HistoryQueryBoundary>
+  );
+}
+
+function CapabilityHistoryContent({ capability, range }: { capability: Capability; range: string }) {
+  const { data } = useSuspenseHistoryQuery(capability.id, range);
+  const points = useMemo(() => data.slice(-MAX_POINTS), [data]);
+  const chartPoints = useMemo(() => historyChartData(points, range), [points, range]);
   const recordedPoints = points.filter((point) => point.recording_state === "recorded" && point.value != null);
   const continuityPoints = points.filter((point) => point.recording_state === "missing" || point.recording_state === "reconstructed");
   const missingReasons = recordingReasonLabels(continuityPoints);
@@ -66,14 +79,6 @@ export default function CapabilityHistoryChart({ capability, range = "24h" }: { 
   ], [capability.unit, chartPoints, points.length]);
   const formatX = useCallback((timestamp: Date) => formatCapabilityHistoryAxisTime(timestamp.toISOString(), range), [range]);
   const formatY = useCallback((value: number) => formatCapabilityHistoryAxisNumber(value), []);
-
-  if (history.isPending) {
-    return <CapabilityHistoryMessage message={`Loading ${capability.name.toLowerCase()} history…`} />;
-  }
-
-  if (history.isError) {
-    return <CapabilityHistoryMessage message="History will return when the backend reconnects." />;
-  }
 
   if (points.length === 0) {
     return <CapabilityHistoryMessage message="Collecting the first readings for this device." />;

@@ -1,5 +1,5 @@
 import "./componentTestHarness";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -748,6 +748,39 @@ describe("page components", () => {
     await waitFor(() =>
       expect(api.history).toHaveBeenCalledWith("temperature", "lifetime"),
     );
+  });
+  it("retains the History page chart while transitioned range data loads", async () => {
+    const initialPoint = {
+      capability_id: "temperature",
+      timestamp: "2026-08-14T12:00:00Z",
+      value: 22.1,
+      recording_state: "recorded" as const,
+      missing_reason: null,
+      recovered_change: null,
+    };
+    let resolveThirtyDays!: (points: typeof initialPoint[]) => void;
+    vi.mocked(api.history).mockImplementation((_capabilityId, range) =>
+      range === "30d"
+        ? new Promise((resolve) => {
+            resolveThirtyDays = resolve;
+          })
+        : Promise.resolve([initialPoint]),
+    );
+    wrap(<HistoryPage home={{ ...data.home, rooms: [lounge] }} />);
+
+    const initialChart = await screen.findByRole("img", { name: "temperature history" });
+    const chartHost = initialChart.closest(".ts-chart-host");
+    await userEvent.click(screen.getByRole("button", { name: "30 days" }));
+
+    expect(screen.getByRole("img", { name: "temperature history" }).closest(".ts-chart-host")).toBe(chartHost);
+    expect(screen.getByRole("status")).toHaveTextContent("Updating history…");
+
+    await act(async () => {
+      resolveThirtyDays([{ ...initialPoint, timestamp: "2026-07-15T12:00:00Z", value: 21.4 }]);
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByRole("img", { name: "temperature history" }).closest(".ts-chart-host")).toBe(chartHost);
   });
   it("uses only recorded history for statistics and preserves missing reasons", async () => {
     vi.mocked(api.history).mockResolvedValueOnce([
