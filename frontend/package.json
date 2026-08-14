@@ -15,6 +15,7 @@
     "@lucid-softworks/dialog-manager": "^0.2.0",
     "@maplibre/maplibre-gl-leaflet": "^0.1.3",
     "@tanstack/charts": "^0.13.0",
+    "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.101.4",
     "@tanstack/react-table": "^9.1.2",
     "d3-scale": "^4.0.2",
