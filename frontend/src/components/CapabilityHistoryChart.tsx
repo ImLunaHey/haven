@@ -103,7 +103,7 @@ export default function CapabilityHistoryChart({ capability, range = "24h" }: { 
         </div>
       )}
       <div
-        className="h-72 min-w-0 max-w-full overflow-hidden rounded-md bg-[var(--surface-muted)]/35 pt-2 max-sm:h-64"
+        className="h-72 min-w-0 max-w-full overflow-hidden rounded-md bg-[var(--surface-muted)]/35 p-1"
       >
         <span className="sr-only">Vertical axis: {axisLabel}</span>
         <span className="sr-only">Horizontal axis: Time</span>

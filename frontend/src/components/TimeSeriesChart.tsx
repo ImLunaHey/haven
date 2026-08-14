@@ -101,7 +101,7 @@ export default function TimeSeriesChart({
     return defineChart({
       marks,
       guides: !hideAxes,
-      margin: hideAxes ? 0 : { top: 8, right: 12, bottom: 8, left: 8 },
+      margin: hideAxes ? 6 : { top: 10, right: 12 },
       theme: {
         foreground: "var(--text-muted)",
         muted: "var(--text-muted)",
