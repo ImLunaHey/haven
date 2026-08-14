@@ -3,6 +3,7 @@ import {
   ELECTRICITY_PRICE_CAP,
   cumulativeEnergyCostPoints,
   effectiveElectricityTariff,
+  forecastValuesWithRecordedHandoff,
   formatEnergy,
   formatEnergyCost,
   formatPower,
@@ -98,6 +99,33 @@ describe("energy formatting", () => {
     expect(cost.recorded_power_w).toBe(400);
     expect(cost.recorded_cost_gbp).toBeCloseTo(0.1);
     expect(cost.recording_missing).toBe(false);
+  });
+
+  it("joins a forecast only to the immediately preceding recorded value", () => {
+    const joined = forecastValuesWithRecordedHandoff(
+      [{ recorded: 100, estimated: null }, { recorded: null, estimated: 120 }],
+      (point) => point.recorded,
+      (point) => point.estimated,
+    );
+    const genuineGap = forecastValuesWithRecordedHandoff(
+      [
+        { recorded: 100, estimated: null },
+        { recorded: null, estimated: null },
+        { recorded: null, estimated: 120 },
+      ],
+      (point) => point.recorded,
+      (point) => point.estimated,
+    );
+
+    expect(joined).toEqual([
+      { handoff: true, value: 100 },
+      { handoff: false, value: 120 },
+    ]);
+    expect(genuineGap).toEqual([
+      { handoff: false, value: null },
+      { handoff: false, value: null },
+      { handoff: false, value: 120 },
+    ]);
   });
 
   it("prices each forecast point with the provider interval active at that time", () => {

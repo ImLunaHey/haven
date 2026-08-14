@@ -15,6 +15,7 @@ export type TimeSeriesDatum = {
   lower?: number | null;
   upper?: number | null;
   detail?: string;
+  tooltip?: boolean;
 };
 
 export type TimeSeries = {
@@ -135,6 +136,7 @@ export default function TimeSeriesChart({
         content: (points) => ({
           title: points[0] ? formatX(points[0].xValue as Date) : undefined,
           rows: points
+            .filter((point) => point.datum.tooltip !== false)
             .filter((point, index, all) => all.findIndex((candidate) => candidate.datum.seriesId === point.datum.seriesId) === index)
             .map((point) => ({
               label: point.datum.seriesLabel,

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { BrainCircuit, CalendarDays, PoundSterling, Sparkles, Zap } from "lucide-react";
 import type { EnergyForecast, EnergyProjection, EnergyTariff } from "../types";
-import { cumulativeEnergyCostPoints, formatEnergy, formatEnergyCost, formatMajorCurrency, formatPower } from "../energy";
+import { cumulativeEnergyCostPoints, forecastValuesWithRecordedHandoff, formatEnergy, formatEnergyCost, formatMajorCurrency, formatPower } from "../energy";
 import { recordingReasonLabels } from "./historyChartData";
 import TimeSeriesChart from "./TimeSeriesChart";
 
@@ -85,37 +85,49 @@ export default function EnergyForecastPanel({
       ),
     [appliedStandingCharge, selectedPoints, tariff.rates, unitRatePencePerKwh],
   );
-  const chartSeries = useMemo(() => [
-    ...(view === "power" ? [{
-      id: "expected-range",
-      label: "Expected range",
-      color: "var(--warning)",
-      interval: true,
-      fillOpacity: 0.12,
-      data: chartPoints.map((point) => ({ id: `range-${point.timestamp}`, timestamp: new Date(point.timestamp), value: null, lower: point.lower_power_w, upper: point.upper_power_w })),
-    }] : []),
-    {
-      id: "recorded",
-      label: view === "power" ? "Recorded" : "Recorded cost",
-      color: "var(--accent)",
-      area: true,
-      data: chartPoints.map((point) => ({
-        id: `recorded-${point.timestamp}`,
-        timestamp: new Date(point.timestamp),
-        value: view === "power" ? point.recorded_power_w : point.recorded_cost_gbp,
-        detail: view === "power" && point.known_power_w != null && point.recorded_coverage_percent != null
-          ? `${formatPower(point.recorded_power_w ?? 0)} · ${point.recorded_coverage_percent.toFixed(0)}% meter coverage`
-          : undefined,
-      })),
-    },
-    {
-      id: "estimated",
-      label: view === "power" ? "Estimated" : "Estimated cost",
-      color: "var(--warning)",
-      area: true,
-      data: chartPoints.map((point) => ({ id: `estimated-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.estimated_power_w : point.estimated_cost_gbp })),
-    },
-  ], [chartPoints, view]);
+  const chartSeries = useMemo(() => {
+    const estimatedValues = forecastValuesWithRecordedHandoff(
+      chartPoints,
+      (point) => view === "power" ? point.recorded_power_w : point.recorded_cost_gbp,
+      (point) => view === "power" ? point.estimated_power_w : point.estimated_cost_gbp,
+    );
+    return [
+      ...(view === "power" ? [{
+        id: "expected-range",
+        label: "Expected range",
+        color: "var(--warning)",
+        interval: true,
+        fillOpacity: 0.12,
+        data: chartPoints.map((point) => ({ id: `range-${point.timestamp}`, timestamp: new Date(point.timestamp), value: null, lower: point.lower_power_w, upper: point.upper_power_w })),
+      }] : []),
+      {
+        id: "recorded",
+        label: view === "power" ? "Recorded" : "Recorded cost",
+        color: "var(--accent)",
+        area: true,
+        data: chartPoints.map((point) => ({
+          id: `recorded-${point.timestamp}`,
+          timestamp: new Date(point.timestamp),
+          value: view === "power" ? point.recorded_power_w : point.recorded_cost_gbp,
+          detail: view === "power" && point.known_power_w != null && point.recorded_coverage_percent != null
+            ? `${formatPower(point.recorded_power_w ?? 0)} · ${point.recorded_coverage_percent.toFixed(0)}% meter coverage`
+            : undefined,
+        })),
+      },
+      {
+        id: "estimated",
+        label: view === "power" ? "Estimated" : "Estimated cost",
+        color: "var(--warning)",
+        area: true,
+        data: chartPoints.map((point, index) => ({
+          id: `estimated-${point.timestamp}`,
+          timestamp: new Date(point.timestamp),
+          tooltip: !estimatedValues[index].handoff,
+          value: estimatedValues[index].value,
+        })),
+      },
+    ];
+  }, [chartPoints, view]);
   const formatChartTime = useCallback((timestamp: Date) => forecastTick(timestamp.toISOString(), range), [range]);
   const formatChartValue = useCallback((value: number) => view === "power" ? formatPower(value) : formatMajorCurrency(value, tariff.currency), [tariff.currency, view]);
   const costForDays = (kwh: number, days: number) => formatEnergyCost(

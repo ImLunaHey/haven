@@ -59,6 +59,23 @@ export function recordedEnergyPower(point: {
   return point.measured_power_w ?? point.known_power_w ?? null;
 }
 
+export function forecastValuesWithRecordedHandoff<T>(
+  points: T[],
+  recordedValue: (point: T) => number | null,
+  estimatedValue: (point: T) => number | null,
+) {
+  const firstEstimatedIndex = points.findIndex((point) => estimatedValue(point) != null);
+  const handoffIndex = firstEstimatedIndex > 0
+    && recordedValue(points[firstEstimatedIndex - 1]) != null
+    ? firstEstimatedIndex - 1
+    : -1;
+
+  return points.map((point, index) => ({
+    handoff: index === handoffIndex,
+    value: estimatedValue(point) ?? (index === handoffIndex ? recordedValue(point) : null),
+  }));
+}
+
 export function cumulativeEnergyCostPoints<T extends {
     timestamp: string;
     power_w: number | null;
