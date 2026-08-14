@@ -8,6 +8,8 @@ use crate::{
     recording_continuity::RecordingContinuity,
 };
 
+mod history;
+
 #[derive(Clone, Copy)]
 pub(super) struct PointSpec {
     pub(super) horizon_hours: i64,
@@ -38,7 +40,7 @@ pub(super) fn build(
         .step_by(spec.interval_hours as usize)
         .map(|offset| {
             let values = if offset <= 0 {
-                historical_values(scope_id, start, offset, samples, spec, continuity)
+                history::values(scope_id, start, offset, samples, spec, continuity)
             } else {
                 predicted_values(offset, spec.interval_hours, prediction)
             };
@@ -74,38 +76,6 @@ pub(super) fn build(
         .collect()
 }
 
-fn historical_values(
-    scope_id: Uuid,
-    start: DateTime<Utc>,
-    offset: i64,
-    samples: &[StoredEnergySample],
-    spec: PointSpec,
-    continuity: &RecordingContinuity,
-) -> PointValues {
-    let recordings = (offset - spec.interval_hours + 1..=offset)
-        .map(|hour_offset| {
-            let timestamp = start + Duration::hours(hour_offset);
-            continuity
-                .known_reason(Some(scope_id), timestamp, timestamp + Duration::hours(1))
-                .is_none()
-                .then(|| recorded_sample(samples, timestamp))
-                .flatten()
-        })
-        .collect::<Vec<_>>();
-    PointValues {
-        measured_power_w: average_observations(&recordings, |sample| {
-            sample.recorded_power_w(spec.expected_samples_per_hour)
-        }),
-        known_power_w: average_observations(&recordings, |sample| {
-            sample.known_power_w(spec.expected_samples_per_hour)
-        }),
-        recorded_coverage_percent: average_observations(&recordings, |sample| {
-            sample.recorded_coverage_percent(spec.expected_samples_per_hour)
-        }),
-        ..PointValues::default()
-    }
-}
-
 fn predicted_values(
     offset: i64,
     interval_hours: i64,
@@ -133,33 +103,12 @@ fn predicted_values(
     }
 }
 
-fn average_observations(
-    samples: &[Option<&StoredEnergySample>],
-    value: impl Fn(&StoredEnergySample) -> Option<f64>,
-) -> Option<f64> {
-    let values = samples
-        .iter()
-        .map(|sample| sample.and_then(&value))
-        .collect::<Option<Vec<_>>>()?;
-    (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
-}
-
 fn recording_state(measured: Option<f64>, estimated: Option<f64>) -> RecordingState {
     match (measured, estimated) {
         (Some(_), _) => RecordingState::Recorded,
         (None, Some(_)) => RecordingState::Estimated,
         (None, None) => RecordingState::Missing,
     }
-}
-
-fn recorded_sample(
-    samples: &[StoredEnergySample],
-    timestamp: DateTime<Utc>,
-) -> Option<&StoredEnergySample> {
-    samples
-        .binary_search_by_key(&timestamp, |sample| sample.recorded_at)
-        .ok()
-        .map(|index| &samples[index])
 }
 
 #[cfg(test)]
@@ -368,6 +317,66 @@ mod tests {
             point.missing_reason,
             Some(crate::domain::RecordingMissingReason::DeviceUnavailable)
         );
+    }
+
+    #[test]
+    fn current_hour_uses_available_samples_without_relaxing_completed_hours() {
+        let scope_id = Uuid::new_v4();
+        let start = DateTime::parse_from_rfc3339("2026-08-12T12:00:00Z")
+            .expect("timestamp")
+            .with_timezone(&Utc);
+        let samples = [
+            StoredEnergySample {
+                scope_id,
+                recorded_at: start - Duration::hours(1),
+                measured_power_w: Some(70.0),
+                known_power_w: Some(70.0),
+                recorded_coverage_percent: Some(100.0),
+                sample_count: 6,
+                measured_count: 6,
+                known_count: 6,
+                coverage_count: 6,
+            },
+            StoredEnergySample {
+                scope_id,
+                recorded_at: start,
+                measured_power_w: Some(80.0),
+                known_power_w: Some(80.0),
+                recorded_coverage_percent: Some(100.0),
+                sample_count: 6,
+                measured_count: 6,
+                known_count: 6,
+                coverage_count: 6,
+            },
+        ];
+
+        let points = build(
+            scope_id,
+            start,
+            &samples,
+            PointSpec {
+                horizon_hours: 24,
+                interval_hours: 1,
+                expected_samples_per_hour: 12,
+            },
+            &prediction,
+            &RecordingContinuity::default(),
+        );
+
+        let previous = points
+            .iter()
+            .find(|point| point.timestamp == start - Duration::hours(1))
+            .expect("previous hour");
+        let current = points
+            .iter()
+            .find(|point| point.timestamp == start)
+            .expect("current hour");
+
+        assert_eq!(previous.measured_power_w, None);
+        assert_eq!(previous.known_power_w, None);
+        assert_eq!(current.measured_power_w, Some(80.0));
+        assert_eq!(current.known_power_w, Some(80.0));
+        assert_eq!(current.recording_state, RecordingState::Recorded);
     }
 
     #[test]
