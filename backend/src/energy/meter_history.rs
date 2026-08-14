@@ -89,7 +89,12 @@ pub(super) fn points(
     let mut result = Vec::new();
     while timestamp <= end {
         let point = by_timestamp.get(&timestamp);
-        let measured_power_w = point.and_then(|point| point.recorded_power_w(expected_samples));
+        let required_samples = if timestamp + Duration::minutes(i64::from(duration_minutes)) > end {
+            1
+        } else {
+            expected_samples
+        };
+        let measured_power_w = point.and_then(|point| point.recorded_power_w(required_samples));
         let known_reason = measured_power_w
             .is_none()
             .then(|| {
@@ -365,6 +370,35 @@ mod tests {
             statistics(&[partial], &[], spec(15, 3, 1, 25.0),).energy_kwh,
             None
         );
+    }
+
+    #[test]
+    fn the_open_bucket_uses_available_samples_without_relaxing_completed_buckets() {
+        let start = DateTime::parse_from_rfc3339("2026-08-12T12:00:00Z")
+            .expect("timestamp")
+            .with_timezone(&Utc);
+        let mut completed = point(40.0);
+        completed.sample_count = 2;
+        completed.measured_count = 2;
+        let mut open = point(50.0);
+        open.timestamp = start + Duration::minutes(15);
+        open.sample_count = 2;
+        open.measured_count = 2;
+
+        let history = points(
+            &[completed, open],
+            Uuid::nil(),
+            start,
+            start + Duration::minutes(20),
+            15,
+            3,
+            &RecordingContinuity::default(),
+        );
+
+        assert_eq!(history[0].recording_state, RecordingState::Missing);
+        assert_eq!(history[0].measured_power_w, None);
+        assert_eq!(history[1].recording_state, RecordingState::Recorded);
+        assert_eq!(history[1].measured_power_w, Some(50.0));
     }
 
     #[test]
