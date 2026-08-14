@@ -1,11 +1,12 @@
 import "./componentTestHarness";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import EnergyPage from "../pages/EnergyPage";
 import { api } from "../api";
 import {
   energyForecast,
+  energyMeterDetail,
   energyOverview,
   wrap,
 } from "./componentTestHarness";
@@ -144,6 +145,34 @@ describe("energy page", () => {
     expect(api.energyMeterDetail).toHaveBeenCalledWith("rack", "24h");
     await userEvent.click(within(meterDetail).getByRole("button", { name: "7d" }));
     await waitFor(() => expect(api.energyMeterDetail).toHaveBeenCalledWith("rack", "7d"));
+  });
+  it("retains the meter chart while a different range loads", async () => {
+    let resolveSevenDays!: (detail: typeof energyMeterDetail) => void;
+    vi.mocked(api.energyMeterDetail).mockImplementation((_deviceId, range) =>
+      range === "7d"
+        ? new Promise((resolve) => {
+            resolveSevenDays = resolve;
+          })
+        : Promise.resolve(energyMeterDetail),
+    );
+    wrap(<EnergyPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Show details for Network Rack" }));
+    await userEvent.click(screen.getByRole("button", { name: "View history and forecast" }));
+    const meterDetail = await screen.findByRole("dialog", { name: "Network Rack energy meter details" });
+    const initialChart = within(meterDetail).getByRole("img", { name: "Power history for Network Rack" });
+    const chartHost = initialChart.closest(".ts-chart-host");
+
+    await userEvent.click(within(meterDetail).getByRole("button", { name: "7d" }));
+
+    expect(within(meterDetail).getByRole("img", { name: "Power history for Network Rack" }).closest(".ts-chart-host")).toBe(chartHost);
+    expect(meterDetail.firstElementChild).toHaveAttribute("aria-busy", "true");
+
+    await act(async () => {
+      resolveSevenDays({ ...energyMeterDetail, range: "7d" });
+    });
+
+    await waitFor(() => expect(meterDetail.firstElementChild).toHaveAttribute("aria-busy", "false"));
+    expect(within(meterDetail).getByRole("img", { name: "Power history for Network Rack" }).closest(".ts-chart-host")).toBe(chartHost);
   });
   it("keeps an unavailable recorded energy total unknown", async () => {
     vi.mocked(api.energy).mockResolvedValueOnce({

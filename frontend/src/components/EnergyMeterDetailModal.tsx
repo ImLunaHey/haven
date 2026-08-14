@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, Cable, Clock3, PoundSterling, TrendingDown, TrendingUp, X, Zap } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { cumulativeEnergyCostPoints, formatEnergy, formatMajorCurrency, formatPower } from "../energy";
+import { cumulativeEnergyCostPoints, forecastValuesWithRecordedHandoff, formatEnergy, formatMajorCurrency, formatPower } from "../energy";
 import { type EnergyMeterRange, useEnergyMeterDetailQuery } from "../queries/useEnergyMeterDetailQuery";
 import { recordingReasonLabels } from "./historyChartData";
 import TimeSeriesChart from "./TimeSeriesChart";
@@ -30,27 +30,39 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
     recovered_change: null,
   })) ?? []);
   const currency = detail.data?.currency ?? "GBP";
-  const chartSeries = useMemo(() => [
-    {
-      id: "recorded",
-      label: "Recorded",
-      color: "var(--accent)",
-      area: true,
-      data: chartPoints.map((point) => ({ id: `recorded-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.measured_power_w : point.recorded_cost_gbp })),
-    },
-    {
-      id: "predicted",
-      label: "Predicted",
-      color: "var(--warning)",
-      area: true,
-      data: chartPoints.map((point) => ({ id: `predicted-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.estimated_power_w : point.estimated_cost_gbp })),
-    },
-  ], [chartPoints, view]);
+  const chartSeries = useMemo(() => {
+    const predictedValues = forecastValuesWithRecordedHandoff(
+      chartPoints,
+      (point) => view === "power" ? point.recorded_power_w : point.recorded_cost_gbp,
+      (point) => view === "power" ? point.estimated_power_w : point.estimated_cost_gbp,
+    );
+    return [
+      {
+        id: "recorded",
+        label: "Recorded",
+        color: "var(--accent)",
+        area: true,
+        data: chartPoints.map((point) => ({ id: `recorded-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.measured_power_w : point.recorded_cost_gbp })),
+      },
+      {
+        id: "predicted",
+        label: "Predicted",
+        color: "var(--warning)",
+        area: true,
+        data: chartPoints.map((point, index) => ({
+          id: `predicted-${point.timestamp}`,
+          timestamp: new Date(point.timestamp),
+          tooltip: !predictedValues[index].handoff,
+          value: predictedValues[index].value,
+        })),
+      },
+    ];
+  }, [chartPoints, view]);
   const formatChartTime = useCallback((timestamp: Date) => tickLabel(timestamp.toISOString(), range), [range]);
   const formatChartValue = useCallback((value: number) => view === "power" ? formatPower(value) : formatMajorCurrency(value, currency), [currency, view]);
 
   return (
-      <section aria-labelledby="energy-meter-detail-title">
+      <section aria-busy={detail.isFetching} aria-labelledby="energy-meter-detail-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-xl">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Zap className="size-5" /></span>
           <div className="min-w-0 flex-1">
