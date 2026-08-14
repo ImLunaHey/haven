@@ -8,6 +8,7 @@ import DeviceDetailModal from "../components/DeviceDetailModal";
 import RoomEnvironmentPanel from "../components/RoomEnvironmentPanel";
 import RoomPowerSummary from "../components/RoomPowerSummary";
 import SectionTitle from "../components/SectionTitle";
+import { roomArtwork } from "../components/roomArtwork";
 import NotFoundPage from "./NotFoundPage";
 import { openHavenDialog } from "../dialogs";
 export default function RoomDetail({ data }: { data: AppData }) {
@@ -26,10 +27,12 @@ export default function RoomDetail({ data }: { data: AppData }) {
   const temp = roomCapabilityReading(room, "temperature");
   const humidity = roomCapabilityReading(room, "humidity");
   const retainedEnvironment = [temp, humidity].some((reading) => reading && !reading.device.available);
+  const roomImage = roomArtwork(room.name);
   return (
     <>
-      <div className="-mx-[clamp(24px,3.2vw,48px)] -mt-7.5 mb-4.5 flex h-56 items-end gap-5 bg-[linear-gradient(15deg,#0c1423dd,#0c142344),linear-gradient(140deg,#bda58f,#4c5b50)] px-[clamp(24px,3.2vw,48px)] py-9 text-white max-[720px]:-mx-2.5 max-[720px]:mt-0 max-[720px]:h-47.5 max-[720px]:px-4 max-[720px]:py-6">
-        <NavLink className="self-start rounded-full bg-white/15 p-2 text-white" to="/rooms">
+      <div className="relative -mx-[clamp(24px,3.2vw,48px)] -mt-7.5 mb-4.5 flex h-56 isolate items-end gap-5 overflow-hidden bg-[linear-gradient(15deg,#0c1423dd,#0c142344),linear-gradient(140deg,#bda58f,#4c5b50)] px-[clamp(24px,3.2vw,48px)] py-9 text-white max-[720px]:-mx-2.5 max-[720px]:mt-0 max-[720px]:h-47.5 max-[720px]:px-4 max-[720px]:py-6">
+        {roomImage && <><img alt="" aria-hidden="true" className="absolute inset-0 -z-2 size-full object-cover object-center" decoding="async" src={roomImage} /><span aria-hidden="true" className="absolute inset-0 -z-1 bg-[linear-gradient(15deg,#0c1423e6,#0c142344)]" /></>}
+        <NavLink className="self-start rounded-full bg-black/30 p-2 text-white backdrop-blur-sm" to="/rooms">
           <ArrowLeft className="size-5" />
         </NavLink>
         <div>

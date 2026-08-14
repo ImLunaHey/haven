@@ -208,12 +208,13 @@ describe("page components", () => {
     expect(screen.getByText(/room by room/i)).toBeInTheDocument();
   });
   it("controls RoomDetail target", async () => {
-    wrap(
+    const { container } = wrap(
       <Routes>
         <Route path="/rooms/:id" element={<RoomDetail data={data} />} />
       </Routes>,
       "/rooms/r1",
     );
+    expect(container.querySelector('img[src*="lounge.webp"]')).toHaveAttribute("alt", "");
     const roomPower = screen.getByLabelText("Room power use");
     await waitFor(() => expect(roomPower).toHaveTextContent("Power 204 W"));
     expect(roomPower).toHaveAttribute("title", "195 W measured · 9 W estimated · 4.82 kWh recorded today");

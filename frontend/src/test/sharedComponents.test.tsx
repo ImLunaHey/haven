@@ -331,8 +331,12 @@ describe("shared components", () => {
     );
   });
   it("renders RoomCard", () => {
-    wrap(<RoomCard room={lounge} index={0} />);
+    const { container } = wrap(<RoomCard room={lounge} index={0} />);
     expect(screen.getByRole("link", { name: /Lounge/ })).toBeInTheDocument();
+    const image = container.querySelector("img");
+    expect(image).toHaveAttribute("alt", "");
+    expect(image).toHaveAttribute("loading", "lazy");
+    expect(image?.getAttribute("src")).toContain("lounge.webp");
   });
   it("creates and assigns areas", async () => {
     wrap(<AreaManager home={data.home} />);

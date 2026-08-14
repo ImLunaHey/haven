@@ -2,6 +2,8 @@ import { ChevronRight } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { displayValue, roomCapability } from "../domain";
 import type { Room } from "../types";
+import { roomArtwork } from "./roomArtwork";
+
 const roomTones = [
   "from-[#d4b18d] to-[#87674b]",
   "from-[#ddd2c4] to-[#9c836c]",
@@ -17,9 +19,11 @@ export default function RoomCard({
   index: number;
 }) {
   const occupied = roomCapability(room, "occupancy")?.value === true;
+  const roomImage = roomArtwork(room.name);
   return (
     <NavLink to={`/rooms/${room.id}`} className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] text-inherit no-underline shadow-sm transition-colors hover:bg-[var(--surface-hover)]">
-      <div className={`relative h-23 bg-linear-to-br ${roomTones[index % roomTones.length]} max-[450px]:h-19.5`}>
+      <div className={`relative aspect-video bg-linear-to-br ${roomTones[index % roomTones.length]}`}>
+        {roomImage && <img alt="" aria-hidden="true" className="absolute inset-0 size-full object-cover object-center" decoding="async" loading="lazy" src={roomImage} />}
         <span className="absolute right-2 top-2 z-1 rounded bg-[#101317b8] px-2 py-1 text-[9px] text-white">{occupied ? "Occupied" : "Quiet"}</span>
       </div>
       <div className="px-3 py-2.5">
