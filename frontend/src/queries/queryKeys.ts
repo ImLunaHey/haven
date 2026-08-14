@@ -6,8 +6,9 @@ export const queryKeys = {
   world: ["world"] as const,
   energyOverview: ["energy-overview"] as const,
   energyMeterTopology: ["energy-meter-topology"] as const,
+  energyMeterDetailRoot: ["energy-meter-detail"] as const,
   energyMeterDetail: (deviceId?: string, range = "24h") =>
-    ["energy-meter-detail", deviceId, range] as const,
+    [...queryKeys.energyMeterDetailRoot, deviceId, range] as const,
   energyForecast: ["energy-forecast"] as const,
   energyTariff: ["energy-tariff"] as const,
   energyTariffSnapshot: ["energy-tariff", "snapshot"] as const,

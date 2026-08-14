@@ -11,7 +11,7 @@ export function useSetupEnergyMeter() {
     onSuccess: (topology) => {
       client.setQueryData(queryKeys.energyMeterTopology, topology);
       void client.invalidateQueries({ queryKey: queryKeys.energyOverview });
-      void client.invalidateQueries({ queryKey: ["energy-meter-detail"] });
+      void client.invalidateQueries({ queryKey: queryKeys.energyMeterDetailRoot });
     },
   });
 }
