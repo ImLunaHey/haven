@@ -1,11 +1,8 @@
 import "leaflet/dist/leaflet.css";
-import "maplibre-gl/dist/maplibre-gl.css";
-import "@maplibre/maplibre-gl-leaflet";
 
-import * as L from "leaflet";
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { AlertTriangle, Globe2, Layers3, LocateFixed, TrainFront } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 const arrivalClockFormatter = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 import { useWorldQuery } from "../queries/useWorldQuery";
@@ -17,30 +14,14 @@ import EuropeanRailStatusPanel from "../components/EuropeanRailStatusPanel";
 import TflModeFilters from "../components/TflModeFilters";
 import { TFL_MODES, tflOverviewForModes, type TflModeId } from "../tflModes";
 
+const OpenFreeMapLayer = lazy(() => import("../components/OpenFreeMapLayer"));
+
 type View = "world" | "london";
 
 const viewSettings: Record<View, { center: [number, number]; zoom: number }> = {
   world: { center: [20, 0], zoom: 2 },
   london: { center: [51.505, -0.09], zoom: 11 },
 };
-
-const openFreeMapAttribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-
-function OpenFreeMapLayer() {
-  const map = useMap();
-  useEffect(() => {
-    const layer = L.maplibreGL({
-      attributionControl: false,
-      style: "https://tiles.openfreemap.org/styles/liberty",
-    }).addTo(map);
-    map.attributionControl.addAttribution(openFreeMapAttribution);
-    return () => {
-      map.attributionControl.removeAttribution(openFreeMapAttribution);
-      layer.remove();
-    };
-  }, [map]);
-  return null;
-}
 
 function MapViewport({ view }: { view: View }) {
   const map = useMap();
@@ -156,7 +137,9 @@ export default function WorldPage() {
       <MapContainer center={viewSettings.world.center} className="h-[min(62vh,620px)] min-h-100 w-full bg-slate-200" minZoom={2} scrollWheelZoom zoom={viewSettings.world.zoom} worldCopyJump>
         <MapViewport view={view} />
         <MapZoomObserver onZoom={setMapZoom} />
-        <OpenFreeMapLayer />
+        <Suspense fallback={null}>
+          <OpenFreeMapLayer />
+        </Suspense>
         {showTflLayer && visibleTransport && visibleTransport.lines.flatMap((line) => line.routes.flatMap((route, routeIndex) => {
           const positions = route.map((stop) => [stop.latitude, stop.longitude] as [number, number]);
           return [
