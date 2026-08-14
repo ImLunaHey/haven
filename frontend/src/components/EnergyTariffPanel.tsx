@@ -1,11 +1,10 @@
 import { ChevronDown, CircleDollarSign, Save, Settings2 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { EnergyTariff, EnergyTariffProvider, EnergyTariffSchedulePeriod, EnergyTariffSettings } from "../types";
 import { formatEnergyCost, formatMajorCurrency } from "../energy";
 import { useUpdateEnergyTariffSettings } from "../queries/useUpdateEnergyTariffSettings";
 import EnergyTariffScheduleEditor from "./EnergyTariffScheduleEditor";
-import ChartTooltip from "./ChartTooltip";
+import TimeSeriesChart from "./TimeSeriesChart";
 
 export default function EnergyTariffPanel({
   settings,
@@ -79,6 +78,23 @@ export default function EnergyTariffPanel({
     });
     return points;
   }, [tariff.rates]);
+  const chartSeries = useMemo(() => [
+    {
+      id: "live",
+      label: "Provider rate",
+      color: "var(--accent)",
+      curve: "step-after" as const,
+      data: graphPoints.map((point) => ({ id: `live-${point.timestamp}`, timestamp: new Date(point.timestamp), value: point.live })),
+    },
+    {
+      id: "estimated",
+      label: "Estimated rate",
+      color: "var(--warning)",
+      curve: "step-after" as const,
+      dashed: true,
+      data: graphPoints.map((point) => ({ id: `estimated-${point.timestamp}`, timestamp: new Date(point.timestamp), value: point.estimated })),
+    },
+  ], [graphPoints]);
   const connectedProviders = providers.filter((item) => !["manual", "price_cap"].includes(item.id));
   const legacyProvider = settings?.provider && !connectedProviders.some((item) => item.id === settings.provider)
     ? settings.provider
@@ -87,6 +103,8 @@ export default function EnergyTariffPanel({
     ? "p"
     : ["AUD", "EUR"].includes(tariff.currency) ? "c" : `${tariff.currency} minor`;
   const rateUnit = `${minorUnit}/kWh`;
+  const formatChartTime = useCallback((timestamp: Date) => timestamp.toLocaleString([], { day: "numeric", hour: "2-digit" }), []);
+  const formatChartRate = useCallback((value: number) => `${value.toFixed(2)} ${rateUnit}`, [rateUnit]);
   const inputClass = "min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] px-3 text-[10px] text-[var(--text)] outline-none focus:border-[var(--accent)]";
 
   return (
@@ -105,26 +123,8 @@ export default function EnergyTariffPanel({
         <span><small>Recorded today</small><b>{estimatedToday}</b></span>
         <span><small>Next 24 hours</small><b>{estimatedNext24Hours}</b></span>
       </div>
-      <div className="energy-tariff-chart" role="img" aria-label="Electricity price timeline">
-        <ResponsiveContainer height="100%" minWidth={0} width="100%">
-          <LineChart data={graphPoints} margin={{ bottom: 0, left: 0, right: 12, top: 8 }}>
-            <XAxis axisLine={false} dataKey="timestamp" minTickGap={38} tick={{ fill: "var(--text-muted)", fontSize: 9 }} tickFormatter={(value) => new Date(String(value)).toLocaleString([], { day: "numeric", hour: "2-digit" })} tickLine={false} />
-            <YAxis axisLine={false} domain={["auto", "auto"]} tick={{ fill: "var(--text-muted)", fontSize: 9 }} tickFormatter={(value) => `${Number(value).toFixed(1)}`} tickLine={false} width={34} />
-            <Tooltip content={({ active, label, payload }) => (
-              <ChartTooltip
-                active={active}
-                items={(payload ?? []).filter((entry) => entry.value != null).map((entry) => ({
-                  color: entry.color,
-                  label: String(entry.name ?? "Rate"),
-                  value: `${Number(entry.value).toFixed(2)} ${rateUnit}`,
-                }))}
-                title={label == null ? undefined : new Date(String(label)).toLocaleString()}
-              />
-            )} />
-            <Line connectNulls={false} dataKey="live" dot={false} isAnimationActive={false} name="Provider rate" stroke="var(--accent)" strokeWidth={2.25} type="stepAfter" />
-            <Line connectNulls={false} dataKey="estimated" dot={false} isAnimationActive={false} name="Estimated rate" stroke="var(--warning)" strokeDasharray="5 4" strokeWidth={2.25} type="stepAfter" />
-          </LineChart>
-        </ResponsiveContainer>
+      <div className="energy-tariff-chart">
+        <TimeSeriesChart ariaLabel="Electricity price timeline" ariaDescription={`Provider and estimated prices in ${rateUnit}.`} formatX={formatChartTime} formatY={formatChartRate} height={180} series={chartSeries} />
       </div>
       <div className="flex justify-between px-4 pb-3 text-[9px] text-[var(--text-muted)]"><span>Live prices use blue; assumptions use the estimate colour.</span><span>{formatMajorCurrency(tariff.unit_rate_minor_per_kwh / 100, tariff.currency)}/kWh</span></div>
       <details className="energy-disclosure border-t border-[var(--separator)]">

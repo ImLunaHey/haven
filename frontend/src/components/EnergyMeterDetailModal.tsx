@@ -1,10 +1,9 @@
 import { Activity, AlertTriangle, Cable, Clock3, PoundSterling, TrendingDown, TrendingUp, X, Zap } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useCallback, useMemo, useState } from "react";
 import { cumulativeEnergyCostPoints, formatEnergy, formatMajorCurrency, formatPower } from "../energy";
 import { type EnergyMeterRange, useEnergyMeterDetailQuery } from "../queries/useEnergyMeterDetailQuery";
 import { recordingReasonLabels } from "./historyChartData";
-import ChartTooltip from "./ChartTooltip";
+import TimeSeriesChart from "./TimeSeriesChart";
 
 type ChartView = "power" | "cost";
 
@@ -30,6 +29,25 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
     missing_reason: point.missing_reason,
     recovered_change: null,
   })) ?? []);
+  const currency = detail.data?.currency ?? "GBP";
+  const chartSeries = useMemo(() => [
+    {
+      id: "recorded",
+      label: "Recorded",
+      color: "var(--accent)",
+      area: true,
+      data: chartPoints.map((point) => ({ id: `recorded-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.measured_power_w : point.recorded_cost_gbp })),
+    },
+    {
+      id: "predicted",
+      label: "Predicted",
+      color: "var(--warning)",
+      area: true,
+      data: chartPoints.map((point) => ({ id: `predicted-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.estimated_power_w : point.estimated_cost_gbp })),
+    },
+  ], [chartPoints, view]);
+  const formatChartTime = useCallback((timestamp: Date) => tickLabel(timestamp.toISOString(), range), [range]);
+  const formatChartValue = useCallback((value: number) => view === "power" ? formatPower(value) : formatMajorCurrency(value, currency), [currency, view]);
 
   return (
       <section aria-labelledby="energy-meter-detail-title">
@@ -75,28 +93,8 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-4 px-4 pt-3 text-[9px] font-semibold text-[var(--text-muted)]"><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[var(--accent)]" />Recorded</span><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[var(--warning)]" />Predicted</span>{missingReasons.length > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-0 w-3 border-t border-dashed border-[var(--text-muted)]" />Gap · {missingReasons.join(" · ")}</span>}</div>
-              <div className="h-72 min-w-0 p-3" role="img" aria-label={`${view === "power" ? "Power" : "Cost"} history for ${detail.data.name}`}>
-                <ResponsiveContainer height="100%" minWidth={0} width="100%">
-                  <AreaChart data={chartPoints} margin={{ bottom: 4, left: 0, right: 12, top: 8 }}>
-                    <defs><linearGradient id="meterRecorded" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity={0.32} /><stop offset="1" stopColor="var(--accent)" stopOpacity={0.02} /></linearGradient><linearGradient id="meterEstimated" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--warning)" stopOpacity={0.32} /><stop offset="1" stopColor="var(--warning)" stopOpacity={0.02} /></linearGradient></defs>
-                    <CartesianGrid stroke="var(--separator)" strokeDasharray="3 5" vertical={false} />
-                    <XAxis axisLine={false} dataKey="timestamp" minTickGap={38} tick={{ fill: "var(--text-muted)", fontSize: 9 }} tickFormatter={(value) => tickLabel(String(value), range)} tickLine={false} />
-                    <YAxis axisLine={false} tick={{ fill: "var(--text-muted)", fontSize: 9 }} tickFormatter={(value) => view === "power" ? formatPower(Number(value)) : formatMajorCurrency(Number(value), detail.data.currency)} tickLine={false} width={62} />
-                    <Tooltip content={({ active, label, payload }) => (
-                      <ChartTooltip
-                        active={active}
-                        items={(payload ?? []).filter((entry) => entry.value != null).map((entry) => ({
-                          color: entry.color,
-                          label: String(entry.name ?? "Value"),
-                          value: view === "power" ? formatPower(Number(entry.value)) : formatMajorCurrency(Number(entry.value), detail.data.currency),
-                        }))}
-                        title={label == null ? undefined : new Date(String(label)).toLocaleString()}
-                      />
-                    )} />
-                    <Area connectNulls={false} dataKey={view === "power" ? "measured_power_w" : "recorded_cost_gbp"} dot={false} fill="url(#meterRecorded)" isAnimationActive={false} name="Recorded" stroke="var(--accent)" strokeWidth={2.2} type="linear" />
-                    <Area connectNulls={false} dataKey={view === "power" ? "estimated_power_w" : "estimated_cost_gbp"} dot={false} fill="url(#meterEstimated)" isAnimationActive={false} name="Predicted" stroke="var(--warning)" strokeWidth={2.2} type="linear" />
-                  </AreaChart>
-                </ResponsiveContainer>
+              <div className="h-72 min-w-0 p-3">
+                <TimeSeriesChart ariaLabel={`${view === "power" ? "Power" : "Cost"} history for ${detail.data.name}`} ariaDescription="Recorded meter values remain distinct from future predictions." formatX={formatChartTime} formatY={formatChartValue} height={264} series={chartSeries} />
               </div>
             </section>
 

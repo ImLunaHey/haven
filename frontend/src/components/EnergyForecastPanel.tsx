@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useCallback, useMemo, useState } from "react";
 import { BrainCircuit, CalendarDays, PoundSterling, Sparkles, Zap } from "lucide-react";
 import type { EnergyForecast, EnergyProjection, EnergyTariff } from "../types";
 import { cumulativeEnergyCostPoints, formatEnergy, formatEnergyCost, formatMajorCurrency, formatPower } from "../energy";
 import { recordingReasonLabels } from "./historyChartData";
-import ChartTooltip from "./ChartTooltip";
+import TimeSeriesChart from "./TimeSeriesChart";
 
 type ForecastView = "power" | "cost";
 type ForecastRange = "24h" | "7d" | "30d";
@@ -32,17 +31,6 @@ function forecastPoints(projection: EnergyProjection, range: ForecastRange) {
   if (range === "7d") return projection.points_7d;
   if (range === "30d") return projection.points_30d;
   return projection.points;
-}
-
-function partialCoverageFooter(payload: unknown) {
-  if (!Array.isArray(payload)) return undefined;
-  const chartPoint = payload.find((entry) => (
-    typeof entry === "object" && entry != null && "payload" in entry
-  ))?.payload;
-  if (typeof chartPoint !== "object" || chartPoint == null) return undefined;
-  if (!("known_power_w" in chartPoint) || !("recorded_coverage_percent" in chartPoint)) return undefined;
-  if (typeof chartPoint.known_power_w !== "number" || typeof chartPoint.recorded_coverage_percent !== "number") return undefined;
-  return `${chartPoint.recorded_coverage_percent.toFixed(0)}% meter coverage · unavailable devices excluded`;
 }
 
 export default function EnergyForecastPanel({
@@ -101,6 +89,39 @@ export default function EnergyForecastPanel({
       })),
     [appliedStandingCharge, selectedPoints, tariff.rates, unitRatePencePerKwh],
   );
+  const chartSeries = useMemo(() => [
+    ...(view === "power" ? [{
+      id: "expected-range",
+      label: "Expected range",
+      color: "var(--warning)",
+      interval: true,
+      fillOpacity: 0.12,
+      data: chartPoints.map((point) => ({ id: `range-${point.timestamp}`, timestamp: new Date(point.timestamp), value: null, lower: point.lower_power_w, upper: point.upper_power_w })),
+    }] : []),
+    {
+      id: "recorded",
+      label: view === "power" ? "Recorded" : "Recorded cost",
+      color: "var(--accent)",
+      area: true,
+      data: chartPoints.map((point) => ({
+        id: `recorded-${point.timestamp}`,
+        timestamp: new Date(point.timestamp),
+        value: view === "power" ? point.recorded_power_w : point.recorded_cost_gbp,
+        detail: view === "power" && point.known_power_w != null && point.recorded_coverage_percent != null
+          ? `${formatPower(point.recorded_power_w ?? 0)} · ${point.recorded_coverage_percent.toFixed(0)}% meter coverage`
+          : undefined,
+      })),
+    },
+    {
+      id: "estimated",
+      label: view === "power" ? "Estimated" : "Estimated cost",
+      color: "var(--warning)",
+      area: true,
+      data: chartPoints.map((point) => ({ id: `estimated-${point.timestamp}`, timestamp: new Date(point.timestamp), value: view === "power" ? point.estimated_power_w : point.estimated_cost_gbp })),
+    },
+  ], [chartPoints, view]);
+  const formatChartTime = useCallback((timestamp: Date) => forecastTick(timestamp.toISOString(), range), [range]);
+  const formatChartValue = useCallback((value: number) => view === "power" ? formatPower(value) : formatMajorCurrency(value, tariff.currency), [tariff.currency, view]);
   const costForDays = (kwh: number, days: number) => formatEnergyCost(
     kwh,
     unitRatePencePerKwh,
@@ -156,43 +177,8 @@ export default function EnergyForecastPanel({
             <span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[var(--warning)]" />Estimated{view === "power" ? " · expected range shaded" : ""}</span>
             {missingRecordings > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-0 w-3 border-t border-dashed border-[var(--text-muted)]" />Gap · {missingReasons.join(" · ")}</span>}
           </div>
-          <div className="h-64 min-w-0" role="img" aria-label={view === "power" ? `Recorded and estimated power for ${projection.name} across ${rangeLabels[range]}` : `Recorded and estimated cost for ${projection.name} across ${rangeLabels[range]}`}>
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <AreaChart data={chartPoints} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
-                <defs>
-                  <linearGradient id="energyRecordedFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.01} />
-                  </linearGradient>
-                  <linearGradient id="energyEstimatedFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--warning)" stopOpacity={0.34} />
-                    <stop offset="100%" stopColor="var(--warning)" stopOpacity={0.03} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="var(--separator)" strokeDasharray="3 5" vertical={false} />
-                <XAxis axisLine={false} dataKey="timestamp" minTickGap={34} tick={{ fill: "var(--text-muted)", fontSize: 9 }} tickFormatter={(timestamp) => forecastTick(String(timestamp), range)} tickLine={false} />
-                <YAxis axisLine={false} tick={{ fill: "var(--text-muted)", fontSize: 9 }} tickFormatter={(value) => view === "power" ? formatPower(Number(value)) : formatMajorCurrency(Number(value), tariff.currency)} tickLine={false} width={62} />
-                <Tooltip content={({ active, label, payload }) => (
-                  <ChartTooltip
-                    active={active}
-                    items={(payload ?? []).filter((entry) => entry.value != null).map((entry) => ({
-                      color: entry.color,
-                      label: String(entry.name ?? "Value"),
-                      value: Array.isArray(entry.value)
-                        ? `${formatPower(Number(entry.value[0]))}–${formatPower(Number(entry.value[1]))}`
-                        : view === "power"
-                        ? formatPower(Number(entry.value))
-                        : formatMajorCurrency(Number(entry.value), tariff.currency),
-                    }))}
-                    footer={view === "power" ? partialCoverageFooter(payload) : undefined}
-                    title={label == null ? undefined : new Date(String(label)).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}
-                  />
-                )} />
-                {view === "power" && <Area connectNulls={false} dataKey="confidence_band" dot={false} fill="var(--warning)" fillOpacity={0.12} isAnimationActive={false} name="Expected range" stroke="none" type="linear" />}
-                <Area connectNulls={false} dataKey={view === "power" ? "recorded_power_w" : "recorded_cost_gbp"} dot={false} fill="url(#energyRecordedFill)" isAnimationActive={false} name={view === "power" ? "Recorded" : "Recorded cost"} stroke="var(--accent)" strokeWidth={2.25} type="linear" />
-                <Area connectNulls={false} dataKey={view === "power" ? "estimated_power_w" : "estimated_cost_gbp"} dot={false} fill="url(#energyEstimatedFill)" isAnimationActive={false} name={view === "power" ? "Estimated" : "Estimated cost"} stroke="var(--warning)" strokeWidth={2.25} type="linear" />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="h-64 min-w-0">
+            <TimeSeriesChart ariaLabel={view === "power" ? `Recorded and estimated power for ${projection.name} across ${rangeLabels[range]}` : `Recorded and estimated cost for ${projection.name} across ${rangeLabels[range]}`} ariaDescription="Recorded values remain distinct from forecast values and confidence ranges." formatX={formatChartTime} formatY={formatChartValue} height={256} series={chartSeries} />
           </div>
         </div>
 
