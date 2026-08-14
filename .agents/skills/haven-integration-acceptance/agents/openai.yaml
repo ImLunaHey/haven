@@ -1,0 +1,4 @@
+interface:
+  display_name: "Haven Integration Acceptance"
+  short_description: "Ship complete native Haven integrations"
+  default_prompt: "Use $haven-integration-acceptance to implement or review this Haven integration end to end."
