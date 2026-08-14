@@ -2,6 +2,8 @@ import { ArrowDownRight, ArrowUpRight, Clock3, Sunrise, Sunset, Sun } from "luci
 import { useSunQuery } from "../queries/useSunQuery";
 import type { SunOverview } from "../types";
 
+const sunTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
 const eventLabels: Array<[keyof SunOverview, string]> = [
   ["next_dawn", "Dawn"],
   ["next_sunrise", "Sunrise"],
@@ -13,10 +15,7 @@ const eventLabels: Array<[keyof SunOverview, string]> = [
 
 function eventTime(value: SunOverview[keyof SunOverview]) {
   if (typeof value !== "string") return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+  return sunTimeFormatter.format(new Date(value));
 }
 
 function nextEventCopy(sun: SunOverview) {

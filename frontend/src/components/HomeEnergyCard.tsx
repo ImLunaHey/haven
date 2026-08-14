@@ -11,7 +11,7 @@ export default function HomeEnergyCard() {
   if (energy.isPending || energy.isError) return null;
 
   const overview = energy.data;
-  const topLoad = [...overview.devices].sort((left, right) => right.power_w - left.power_w)[0];
+  const topLoad = overview.devices.toSorted((left, right) => right.power_w - left.power_w)[0];
   const source = overview.solar_generation_w > 0
     ? { icon: Sun, label: t("home.solarGenerating", { power: formatPower(overview.solar_generation_w) }) }
     : overview.grid_import_w > 0

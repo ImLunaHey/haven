@@ -1,4 +1,5 @@
 import { Bell } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppData } from "../appTypes";
 import ActivityFeed from "../components/ActivityFeed";
@@ -35,6 +36,11 @@ export default function Dashboard({
   const { data: notifications = [] } = useNotificationsQuery(true);
   const now = new Date();
   const locale = i18n.resolvedLanguage ?? "en-GB";
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }), [locale]);
   const greeting = now.getHours() < 12
     ? "morning"
     : now.getHours() < 18
@@ -48,11 +54,7 @@ export default function Dashboard({
       <header className="mb-4 flex items-center justify-between sm:mb-5">
         <div>
           <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[.1em] text-[var(--text-muted)]">
-            {new Intl.DateTimeFormat(locale, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            }).format(now).toLocaleUpperCase(locale)}
+            {dateFormatter.format(now).toLocaleUpperCase(locale)}
           </p>
           <h1 className="mb-1 text-[26px] font-semibold tracking-[-.65px]">
             {t(`home.${greeting}`)}

@@ -7,6 +7,7 @@ afterEach(cleanup);
 
 function action(overrides: Partial<AutomationActionDraft> = {}): AutomationActionDraft {
   return {
+    draftId: 0,
     type: "create_notification",
     capabilityId: "",
     message: "The house needs attention",

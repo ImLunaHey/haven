@@ -13,6 +13,9 @@ import {
 } from "lucide-react";
 import { useWeatherQuery } from "../queries/useWeatherQuery";
 
+const weatherGeneratedFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const weatherPointFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit" });
+
 function forecastIcon(condition: string, className: string) {
   if (condition.includes("lightning")) return <CloudLightning className={className} />;
   if (condition.includes("snow")) return <Snowflake className={className} />;
@@ -52,10 +55,7 @@ export default function WeatherPanel() {
 
   const current = data.points[0];
   const points = data.points.filter((_, index) => index % 6 === 0).slice(0, 8);
-  const generated = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(data.generated_at));
+  const generated = weatherGeneratedFormatter.format(new Date(data.generated_at));
 
   return (
     <section className="col-span-full overflow-hidden rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-sm">
@@ -106,7 +106,7 @@ export default function WeatherPanel() {
             {points.map((point) => (
               <div className="min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] px-2 py-3 text-center" key={point.timestamp}>
                 <time className="block truncate text-[9px] text-[var(--text-muted)]" dateTime={point.timestamp}>
-                  {new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit" }).format(new Date(point.timestamp))}
+                  {weatherPointFormatter.format(new Date(point.timestamp))}
                 </time>
                 <span title={conditionLabel(point.condition)}>{forecastIcon(point.condition, "mx-auto my-2 size-5 text-sky-500")}</span>
                 <strong className="block text-xs font-semibold tabular-nums">{point.temperature.toFixed(1)}{data.unit}</strong>

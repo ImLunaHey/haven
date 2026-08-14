@@ -4,6 +4,8 @@ import { useCalendarQuery } from "../queries/useCalendarQuery";
 import { useCreateCalendarEvent } from "../queries/useCreateCalendarEvent";
 import { useDeleteCalendarEvent } from "../queries/useDeleteCalendarEvent";
 
+const calendarDateFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
 function initialDateTime(hours = 0) {
   const date = new Date(Date.now() + hours * 3_600_000);
   date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15, 0, 0);
@@ -34,7 +36,7 @@ export default function CalendarPanel() {
         {!isPending && events.length === 0 && <p className="planner-empty [color:var(--text-muted)] [font-size:11px]">No upcoming events.</p>}
         {events.map((event) => (
           <div className="calendar-row [&_svg]:[width:14px] [display:grid] [align-items:center] [gap:9px] [min-height:44px] [border-bottom:1px_solid_var(--separator)] [grid-template-columns:minmax(150px,auto)_minmax(0,1fr)_30px] [&_time]:[color:var(--text-muted)] [&_time]:[font-size:11px] max-[760px]:[grid-template-columns:1fr_30px] max-[760px]:[&_time]:[grid-column:1_/_-1] max-[760px]:[&_time]:[padding-top:8px]" key={event.id}>
-            <time dateTime={event.start}>{new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(event.start))}</time>
+            <time dateTime={event.start}>{calendarDateFormatter.format(new Date(event.start))}</time>
             <span>{event.title}</span>
             <button className="icon-action [&_svg]:[width:16px] [display:grid] [place-items:center]" aria-label={`Delete ${event.title}`} onClick={() => deleteEvent.mutate(event.id)}><Trash2 /></button>
           </div>

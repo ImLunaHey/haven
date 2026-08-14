@@ -59,6 +59,7 @@ const nav = [
   [CalendarDays, "planner", "/planner"],
   [Cog, "settings", "/settings"],
 ] as const;
+const mobileNavLabels = new Set(["home", "rooms", "services", "world", "automations", "energy", "network", "cameras", "media", "settings"]);
 export default function Shell() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -229,7 +230,7 @@ export default function Shell() {
         <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-10 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
           {nav
             .filter(([, label]) =>
-              ["home", "rooms", "services", "world", "automations", "energy", "network", "cameras", "media", "settings"].includes(label),
+              mobileNavLabels.has(label),
             )
             .map(([Icon, label, to]) => (
             <NavLink

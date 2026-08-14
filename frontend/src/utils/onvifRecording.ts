@@ -1,5 +1,7 @@
 import type { OnvifRecordingStatus, OnvifRecordingTrackType } from "../types";
 
+const recordingDateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export function recordingStatusLabel(status: OnvifRecordingStatus | null): string {
   if (!status) return "Available";
   return {
@@ -21,7 +23,7 @@ export function recordingDate(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return recordingDateFormatter.format(date);
 }
 
 export function recordingRetention(value: string | null): string | null {

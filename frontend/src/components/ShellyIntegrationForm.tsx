@@ -12,7 +12,7 @@ export default function ShellyIntegrationForm({ settings, onCancel, onSaved }: {
   const [enabled, setEnabled] = useState(settings.enabled);
   const [pollSeconds, setPollSeconds] = useState(settings.poll_seconds);
   const [timeoutSeconds, setTimeoutSeconds] = useState(settings.timeout_seconds);
-  const [devices, setDevices] = useState<DeviceDraft[]>(settings.devices.map((device) => ({ ...device, password: "" })));
+  const [devices, setDevices] = useState<DeviceDraft[]>(() => settings.devices.map((device) => ({ ...device, password: "" })));
 
   const changeDevice = <K extends keyof DeviceDraft>(index: number, key: K, value: DeviceDraft[K]) => {
     setDevices((current) => current.map((device, deviceIndex) => deviceIndex === index ? { ...device, [key]: value } : device));
@@ -73,7 +73,7 @@ export default function ShellyIntegrationForm({ settings, onCancel, onSaved }: {
     {devices.length === 0 ? <button className="grid min-h-28 place-items-center rounded-xl border border-dashed border-[var(--separator-strong)] bg-[var(--surface-muted)] text-center" onClick={addDevice} type="button"><span><Cpu className="mx-auto mb-2 size-5 text-[var(--text-muted)]" /><b className="block text-xs">Add your first Shelly</b><small className="mt-1 block text-[9px] text-[var(--text-muted)]">Relays, lights, covers, sensors and energy meters are detected automatically.</small></span></button> : null}
 
     <div className="grid gap-3">
-      {devices.map((device, index) => <fieldset className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4" key={`${device.id}-${index}`}>
+      {devices.map((device, index) => <fieldset className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4" key={device.id}>
         <legend className="sr-only">Shelly device {index + 1}</legend>
         <div className="flex items-center gap-3"><span className="grid size-8 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><Cpu className="size-3.5" /></span><div className="min-w-0 flex-1"><b className="block truncate text-[11px]">{device.name || `Shelly ${index + 1}`}</b><small className="block truncate text-[9px] text-[var(--text-muted)]">{device.base_url || "Local RPC address"}</small></div><button aria-label={`Remove ${device.name || `Shelly ${index + 1}`}`} className="grid size-8 place-items-center rounded-lg border border-[var(--separator)] text-[var(--text-muted)] hover:text-[var(--danger)]" onClick={() => setDevices((current) => current.filter((_, deviceIndex) => deviceIndex !== index))} type="button"><Trash2 className="size-3.5" /></button></div>
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">

@@ -87,8 +87,8 @@ export default function EnergyMeterSetupPanel({ topology }: { topology: EnergyMe
           <div className="border-t border-[var(--separator)] bg-[var(--surface-muted)]/35 px-4 py-3">
             <b className="mb-2 block text-[10px]">Data checks</b>
             <div className="grid gap-1.5">
-              {coverage.issues.slice(0, 6).map((issue, index) => (
-                <div className="flex items-start gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 py-2" key={`${issue.code}-${issue.device_id ?? index}`}>
+              {coverage.issues.slice(0, 6).map((issue) => (
+                <div className="flex items-start gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 py-2" key={`${issue.code}:${issue.device_id ?? "home"}:${issue.detail}`}>
                   {issue.severity === "critical" ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-[var(--danger)]" /> : <Activity className={`mt-0.5 size-3.5 shrink-0 ${issue.severity === "warning" ? "text-[var(--warning)]" : "text-[var(--accent)]"}`} />}
                   <span><b className="block text-[9px]">{issue.title}</b><small className="block text-[9px] leading-relaxed text-[var(--text-muted)]">{issue.detail}</small></span>
                 </div>

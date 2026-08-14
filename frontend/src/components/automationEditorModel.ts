@@ -11,6 +11,7 @@ export type AutomationSensor = {
 };
 
 export type AutomationActionDraft = {
+  draftId: number;
   type: AutomationAction["type"];
   capabilityId: string;
   message: string;

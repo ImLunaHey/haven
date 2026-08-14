@@ -1,10 +1,30 @@
 import { ChevronDown, CircleDollarSign, Save, Settings2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useReducer, type FormEvent } from "react";
 import type { EnergyTariff, EnergyTariffProvider, EnergyTariffSchedulePeriod, EnergyTariffSettings } from "../types";
 import { formatEnergyCost, formatMajorCurrency } from "../energy";
 import { useUpdateEnergyTariffSettings } from "../queries/useUpdateEnergyTariffSettings";
 import EnergyTariffScheduleEditor from "./EnergyTariffScheduleEditor";
 import TimeSeriesChart from "./TimeSeriesChart";
+
+type TariffDraft = {
+  provider: string;
+  rate: string;
+  standingCharge: string;
+  monthlyBudget: string;
+  scheduledRates: EnergyTariffSchedulePeriod[];
+};
+
+const emptyTariffDraft: TariffDraft = { provider: "", rate: "", standingCharge: "", monthlyBudget: "", scheduledRates: [] };
+
+function tariffDraft(settings: EnergyTariffSettings): TariffDraft {
+  return {
+    provider: settings.provider ?? "",
+    rate: settings.unit_rate_pence_per_kwh?.toString() ?? "",
+    standingCharge: settings.standing_charge_pence_per_day?.toString() ?? "",
+    monthlyBudget: settings.monthly_budget_pence == null ? "" : (settings.monthly_budget_pence / 100).toString(),
+    scheduledRates: settings.scheduled_rates,
+  };
+}
 
 export default function EnergyTariffPanel({
   settings,
@@ -20,19 +40,15 @@ export default function EnergyTariffPanel({
   forecastNext24hKwh?: number;
 }) {
   const update = useUpdateEnergyTariffSettings();
-  const [provider, setProvider] = useState("");
-  const [rate, setRate] = useState("");
-  const [standingCharge, setStandingCharge] = useState("");
-  const [monthlyBudget, setMonthlyBudget] = useState("");
-  const [scheduledRates, setScheduledRates] = useState<EnergyTariffSchedulePeriod[]>([]);
+  const [draft, updateDraft] = useReducer(
+    (current: TariffDraft, patch: Partial<TariffDraft>) => ({ ...current, ...patch }),
+    emptyTariffDraft,
+  );
+  const { provider, rate, standingCharge, monthlyBudget, scheduledRates } = draft;
 
   useEffect(() => {
     if (!settings) return;
-    setProvider(settings.provider ?? "");
-    setRate(settings.unit_rate_pence_per_kwh?.toString() ?? "");
-    setStandingCharge(settings.standing_charge_pence_per_day?.toString() ?? "");
-    setMonthlyBudget(settings.monthly_budget_pence == null ? "" : (settings.monthly_budget_pence / 100).toString());
-    setScheduledRates(settings.scheduled_rates);
+    updateDraft(tariffDraft(settings));
   }, [settings]);
 
   const parsedRate = rate.trim() === "" ? null : Number(rate);
@@ -135,16 +151,16 @@ export default function EnergyTariffPanel({
         </summary>
         <form className="energy-tariff-form [display:grid] [grid-template-columns:repeat(4,minmax(120px,1fr))] [align-items:end] [gap:8px] [padding:16px] [&_label]:[display:grid] [&_label]:[gap:5px] [&_label]:[color:var(--text-muted)] [&_label]:[font-size:9px] [&_label]:[font-weight:600] max-[900px]:[grid-template-columns:repeat(2,minmax(0,1fr))] max-[720px]:[grid-template-columns:minmax(0,1fr)] border-t border-[var(--separator)]" onSubmit={submit}>
           <label htmlFor="energy-provider">Power provider
-            <input aria-label="Power provider" className={inputClass} id="energy-provider" list="energy-provider-options" maxLength={120} onChange={(event) => setProvider(event.target.value)} placeholder="UK price cap fallback" value={provider} />
+            <input aria-label="Power provider" className={inputClass} id="energy-provider" list="energy-provider-options" maxLength={120} onChange={(event) => updateDraft({ provider: event.target.value })} placeholder="UK price cap fallback" value={provider} />
           </label>
           <datalist id="energy-provider-options">
             {legacyProvider && <option value={legacyProvider}>{legacyProvider}</option>}
             {connectedProviders.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </datalist>
-          <label htmlFor="energy-unit-rate">Unit rate (p/kWh)<input aria-label="Unit rate (p/kWh)" className={inputClass} id="energy-unit-rate" inputMode="decimal" max="1000" min="0" onChange={(event) => setRate(event.target.value)} placeholder="Use live provider rate" step="0.01" type="number" value={rate} /></label>
-          <label htmlFor="energy-standing-charge">Standing charge (p/day)<input aria-label="Standing charge (p/day)" className={inputClass} id="energy-standing-charge" min="0" onChange={(event) => setStandingCharge(event.target.value)} placeholder="Use cap fallback" step="0.01" type="number" value={standingCharge} /></label>
-          <label htmlFor="energy-monthly-budget">Monthly budget (£)<input aria-label="Monthly budget (£)" className={inputClass} id="energy-monthly-budget" min="0" onChange={(event) => setMonthlyBudget(event.target.value)} placeholder="Optional" step="1" type="number" value={monthlyBudget} /></label>
-          <EnergyTariffScheduleEditor inputClass={inputClass} onChange={setScheduledRates} periods={scheduledRates} />
+          <label htmlFor="energy-unit-rate">Unit rate (p/kWh)<input aria-label="Unit rate (p/kWh)" className={inputClass} id="energy-unit-rate" inputMode="decimal" max="1000" min="0" onChange={(event) => updateDraft({ rate: event.target.value })} placeholder="Use live provider rate" step="0.01" type="number" value={rate} /></label>
+          <label htmlFor="energy-standing-charge">Standing charge (p/day)<input aria-label="Standing charge (p/day)" className={inputClass} id="energy-standing-charge" min="0" onChange={(event) => updateDraft({ standingCharge: event.target.value })} placeholder="Use cap fallback" step="0.01" type="number" value={standingCharge} /></label>
+          <label htmlFor="energy-monthly-budget">Monthly budget (£)<input aria-label="Monthly budget (£)" className={inputClass} id="energy-monthly-budget" min="0" onChange={(event) => updateDraft({ monthlyBudget: event.target.value })} placeholder="Optional" step="1" type="number" value={monthlyBudget} /></label>
+          <EnergyTariffScheduleEditor inputClass={inputClass} onChange={(scheduledRates) => updateDraft({ scheduledRates })} periods={scheduledRates} />
           {connectedProviders.length === 0 && <p className="col-span-full m-0 text-[9px] text-[var(--text-muted)]">No live tariff source is configured. Enter a fixed or scheduled price here, or Haven will use the price cap.</p>}
           <button className="primary [border:1px_solid_#0062db] [background:var(--accent)] [color:white] [border-radius:var(--control-radius)] [padding:10px_18px] [min-height:34px] [font-size:11px] [font-weight:600] energy-tariff-save [display:inline-flex] [min-height:40px] [align-items:center] [justify-content:center] [gap:6px] [padding-inline:14px] [white-space:nowrap]" disabled={update.isPending || !settings || !formValid} type="submit"><Save className="size-3.5" />{update.isPending ? "Saving…" : update.isSuccess ? "Saved" : "Save plan"}</button>
         </form>

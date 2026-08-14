@@ -8,6 +8,7 @@ import { deviceAllowsAutomaticControl } from "../domain";
 import { readNumberInput } from "../utils/inputNumbers";
 
 type ActionDraft = {
+  draftId: number;
   capabilityId: string;
   value: Value;
 };
@@ -38,12 +39,13 @@ export default function SceneEditor({
   const [icon, setIcon] = useState(scene?.icon ?? "sparkles");
   const [actions, setActions] = useState<ActionDraft[]>(
     scene?.actions.length
-      ? scene.actions.map((action) => ({
+      ? scene.actions.map((action, draftId) => ({
+          draftId,
           capabilityId: action.capability_id,
           value: action.value,
         }))
       : controls[0]
-        ? [{ capabilityId: controls[0].capability.id, value: controls[0].capability.value }]
+        ? [{ draftId: 0, capabilityId: controls[0].capability.id, value: controls[0].capability.value }]
         : [],
   );
 
@@ -114,7 +116,7 @@ export default function SceneEditor({
             ({ capability }) => capability.id === action.capabilityId,
           );
           return (
-            <div className="scene-action-editor [display:grid] [grid-template-columns:minmax(0,1fr)_minmax(90px,160px)_auto] [gap:8px] [align-items:center] max-[720px]:[grid-template-columns:minmax(0,1fr)] max-[720px]:[&_.rule-remove]:[justify-self:end]" key={`${index}-${action.capabilityId}`}>
+            <div className="scene-action-editor [display:grid] [grid-template-columns:minmax(0,1fr)_minmax(90px,160px)_auto] [gap:8px] [align-items:center] max-[720px]:[grid-template-columns:minmax(0,1fr)] max-[720px]:[&_.rule-remove]:[justify-self:end]" key={action.draftId}>
               <select
                 aria-label={`Scene action ${index + 1} device`}
                 value={action.capabilityId}
@@ -181,7 +183,7 @@ export default function SceneEditor({
         <button
           className="rule-add [display:inline-flex] [align-items:center] [justify-content:center] [gap:5px] [border:0] [color:var(--accent)] [background:none] [font-size:10px] [justify-self:start] [padding:7px_2px] [&.standalone]:[margin:9px_0_0_63px] [&_svg]:[width:13px] max-[720px]:[&.standalone]:[margin-left:0]"
           disabled={!controls.length}
-          onClick={() => controls[0] && setActions((current) => [...current, { capabilityId: controls[0].capability.id, value: controls[0].capability.value }])}
+          onClick={() => controls[0] && setActions((current) => [...current, { draftId: Date.now(), capabilityId: controls[0].capability.id, value: controls[0].capability.value }])}
         >
           <Plus /> Add device state
         </button>

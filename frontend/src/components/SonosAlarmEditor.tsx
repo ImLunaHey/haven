@@ -10,7 +10,7 @@ export default function SonosAlarmEditor({ players, favorites, alarm, onClose }:
   const create = useCreateSonosAlarm();
   const update = useUpdateSonosAlarm();
   const customExisting = Boolean(alarm && alarm.source_title === "Custom source" && !alarm.favorite_id);
-  const [time, setTime] = useState(alarm?.start_time.slice(0, 5) ?? "07:00");
+  const [time, setTime] = useState(() => alarm?.start_time.slice(0, 5) ?? "07:00");
   const [recurrence, setRecurrence] = useState(alarm?.recurrence ?? "WEEKDAYS");
   const [playerId, setPlayerId] = useState(alarm?.player_id ?? players[0]?.id ?? "");
   const [source, setSource] = useState(customExisting ? "existing" : alarm?.favorite_id ?? "chime");

@@ -31,6 +31,7 @@ import {
 } from "./automationEditorModel";
 import { deviceAllowsAutomaticControl } from "../domain";
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- orchestration boundary; trigger, condition, reliability, and action UIs are already isolated components
 export default function AutomationEditor({
   data,
   automation,
@@ -193,7 +194,7 @@ export default function AutomationEditor({
   const [retryDelaySeconds, setRetryDelaySeconds] = useState(
     policy?.retry_delay_seconds ?? 5,
   );
-  const initialActions = automation?.actions.map<AutomationActionDraft>((action) => {
+  const initialActions = automation?.actions.map<AutomationActionDraft>((action, draftId) => {
     const actionCondition =
       action.type === "wait_until" || action.type === "choose"
         ? action.condition
@@ -208,6 +209,7 @@ export default function AutomationEditor({
         ? action.else_actions.find((item) => item.type === "activate_scene")
         : undefined;
     return {
+      draftId,
       type: action.type,
       capabilityId: action.type === "set_capability" ? action.capability_id : "",
       message:
@@ -242,6 +244,7 @@ export default function AutomationEditor({
     };
   });
   const newActionDraft = (): AutomationActionDraft => ({
+    draftId: Date.now(),
     type: "set_capability",
     capabilityId: controls[0]?.capability.id ?? "",
     message: "Haven took care of it.",

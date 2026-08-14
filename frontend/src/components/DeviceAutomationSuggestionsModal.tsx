@@ -15,6 +15,7 @@ export default function DeviceAutomationSuggestionsModal({
   const suggestions = useDeviceAutomationSuggestionsQuery(deviceId);
   const install = useInstallDeviceAutomationSuggestion();
   const [installed, setInstalled] = useState<string[]>([]);
+  const installedSet = new Set(installed);
 
   return (
       <section aria-labelledby="device-automation-title">
@@ -34,7 +35,7 @@ export default function DeviceAutomationSuggestionsModal({
           {suggestions.data?.length === 0 && <p className="rounded-lg border border-[var(--separator)] p-5 text-center text-[10px] text-[var(--text-muted)]">There are no safe one-tap routines for this device yet. Haven will offer more as compatible devices join the room.</p>}
           <div className="grid gap-2">
             {suggestions.data?.map((suggestion) => {
-              const done = installed.includes(suggestion.key);
+              const done = installedSet.has(suggestion.key);
               const pending = install.isPending && install.variables?.key === suggestion.key;
               return (
                 <article key={suggestion.key} className="flex items-center gap-3 rounded-lg border border-[var(--separator)] p-3 max-sm:items-start">

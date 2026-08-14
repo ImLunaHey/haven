@@ -5,9 +5,12 @@ import { useGoogleTtsQuery } from "../queries/useGoogleTtsQuery";
 import { useHomeShellQuery } from "../queries/useHomeShellQuery";
 import { useSynthesizeSpeech } from "../queries/useSynthesizeSpeech";
 
+const languageDisplayNames = new Intl.DisplayNames(undefined, { type: "language" });
+const expiryTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
 function languageName(code: string) {
   try {
-    return new Intl.DisplayNames(undefined, { type: "language" }).of(code) ?? code;
+    return languageDisplayNames.of(code) ?? code;
   } catch {
     return code;
   }
@@ -99,7 +102,7 @@ export default function TtsPanel() {
           <strong className="mt-1 block truncate text-base">{selectedTarget}</strong>
           {synthesis.data ? (
             <div className="mt-4 rounded-lg bg-[var(--surface-muted)] p-4">
-              <p className="m-0 text-[10px] text-[var(--text-muted)]">Fresh audio · expires {new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(synthesis.data.expires_at))}</p>
+              <p className="m-0 text-[10px] text-[var(--text-muted)]">Fresh audio · expires {expiryTimeFormatter.format(new Date(synthesis.data.expires_at))}</p>
               {!renderer && <audio aria-label="Speech preview" className="mt-3 w-full" controls src={synthesis.data.audio_url} />}
               {renderer && <p className="mb-0 mt-3 text-xs leading-5">The renderer accepted the generated audio through Haven’s normal media command path.</p>}
             </div>

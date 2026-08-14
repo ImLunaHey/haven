@@ -4,6 +4,8 @@ import type { RailOverview, RailVehicle } from "../types";
 import { estimatedVehicleHeading, estimatedVehiclePosition } from "../worldMapModel";
 import { stationIcon, trainIcon } from "../worldMapIcons";
 
+const railClockFormatter = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+
 type Station = {
   key: string;
   name: string;
@@ -80,5 +82,5 @@ function minutesUntil(expectedAt: number, now: number) {
 }
 
 function clockTime(expectedAt: number) {
-  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(expectedAt);
+  return railClockFormatter.format(expectedAt);
 }

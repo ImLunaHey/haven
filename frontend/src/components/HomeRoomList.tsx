@@ -19,11 +19,12 @@ export default function HomeRoomList({
   rooms: Room[];
 }) {
   const { t } = useTranslation();
+  const occupiedRooms = new Set(context?.occupied_rooms ?? []);
   const visibleRooms = rooms
     .filter((room) => room.name !== "Outside" && hasHomeSignal(room))
     .sort((left, right) => {
-      const leftOccupied = context?.occupied_rooms.includes(left.name) ? 1 : 0;
-      const rightOccupied = context?.occupied_rooms.includes(right.name) ? 1 : 0;
+      const leftOccupied = occupiedRooms.has(left.name) ? 1 : 0;
+      const rightOccupied = occupiedRooms.has(right.name) ? 1 : 0;
       return rightOccupied - leftOccupied || right.devices.length - left.devices.length;
     });
 
@@ -36,7 +37,7 @@ export default function HomeRoomList({
       {visibleRooms.map((room) => {
         const temperature = roomCapability(room, "temperature");
         const humidity = roomCapability(room, "humidity");
-        const occupied = context?.occupied_rooms.includes(room.name)
+        const occupied = occupiedRooms.has(room.name)
           || roomCapability(room, "occupancy")?.value === true;
         const available = room.devices.filter((device) => device.available).length;
         return (

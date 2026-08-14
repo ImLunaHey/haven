@@ -52,11 +52,13 @@ export default function DeviceDetailModal({
   const preferredHistoryCapability = historyCapabilities.find((capability) => capability.kind === "power") ?? historyCapabilities[0];
   const [historyCapabilityId, setHistoryCapabilityId] = useState(preferredHistoryCapability?.id ?? null);
   const historyCapability = historyCapabilities.find((capability) => capability.id === historyCapabilityId) ?? historyCapabilities[0];
+  const automationIds = new Set(detail.data?.automation_ids ?? []);
+  const sceneIds = new Set(detail.data?.scene_ids ?? []);
   const linkedAutomations = detail.data
-    ? automations.filter((automation) => detail.data.automation_ids.includes(automation.id))
+    ? automations.filter((automation) => automationIds.has(automation.id))
     : relatedAutomations(device, automations);
   const linkedScenes = detail.data
-    ? scenes.filter((scene) => detail.data.scene_ids.includes(scene.id))
+    ? scenes.filter((scene) => sceneIds.has(scene.id))
     : relatedScenes(device, scenes);
   const cleanerKinds = new Set(["vacuum_command", "vacuum_fan_speed", "vacuum_areas", "lawn_mower_command", "remote_command", "ups_command", "sanitising_cycle", "sanitising_duration", "sanitising_indicator", "light_zones", "light_matrix", "lighting_effect", "switch_channel", "button_configuration"]);
   const isCleaner = device.capabilities.some((capability) => ["vacuum_state", "lawn_mower_state"].includes(capability.kind));

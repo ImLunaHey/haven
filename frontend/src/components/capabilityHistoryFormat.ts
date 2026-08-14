@@ -1,5 +1,9 @@
 import { isLifetimeHistoryRange } from "../historyRanges";
 
+const oneDecimalFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const twoDecimalFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const threeDecimalFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+
 export function formatCapabilityHistoryAxisTime(timestamp: string, range = "24h") {
   const date = new Date(timestamp);
   if (isLifetimeHistoryRange(range)) return date.toLocaleDateString([], { month: "short", year: "2-digit" });
@@ -27,10 +31,11 @@ export function formatCapabilityHistoryTooltipTime(timestamp: string) {
 }
 
 export function formatCapabilityHistoryAxisNumber(value: number) {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value);
+  return oneDecimalFormatter.format(value);
 }
 
 export function formatCapabilityHistoryValue(value: number, unit?: string | null) {
   const maximumFractionDigits = Math.abs(value) > 0 && Math.abs(value) < 1 ? 3 : 2;
-  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits }).format(value)}${unit ?? ""}`;
+  const formatter = maximumFractionDigits === 3 ? threeDecimalFormatter : twoDecimalFormatter;
+  return `${formatter.format(value)}${unit ?? ""}`;
 }

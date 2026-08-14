@@ -22,6 +22,8 @@ import {
 import type { Automation, Capability, Device, Scene, Value } from "./types";
 import { isButtonConfiguration, isLightColors, isLightMatrix, isLightingEffect, isStringList } from "./capabilityValues";
 
+const capabilityNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
 const historicalKinds = new Set([
   "temperature",
   "humidity",
@@ -76,7 +78,7 @@ export function formatCapabilityValue(capability?: Capability) {
 export function formatCapabilityStateValue(value: Value, unit?: string | null) {
   if (typeof value === "boolean") return value ? "On" : "Off";
   if (typeof value === "number") {
-    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)}${unit ?? ""}`;
+    return `${capabilityNumberFormatter.format(value)}${unit ?? ""}`;
   }
   if (typeof value === "string") return `${value.replaceAll("_", " ")}${unit ?? ""}`;
   if (isLightColors(value)) return `${value.length} zones`;

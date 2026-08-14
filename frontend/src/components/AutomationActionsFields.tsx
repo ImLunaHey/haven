@@ -38,7 +38,7 @@ export default function AutomationActionsFields({
       <strong>THEN</strong>
       <div className="rule-stack [display:grid] [flex:1] [gap:8px]">
         {actions.map((action, index) => (
-          <div className="rule-choice [display:flex] [align-items:center] [gap:8px] [min-width:0] [&_select]:[flex:1] [&_select]:[min-width:0] [&_span]:[color:var(--text-muted)] [&_span]:[font-size:10px] max-[720px]:[flex-wrap:wrap] max-[720px]:[&>select]:[flex:1_1_100%] max-[720px]:[&>select]:[width:100%] max-[720px]:[&>input]:[flex:1_1_100%] max-[720px]:[&>input]:[width:100%] max-[720px]:[width:100%]" key={index}>
+          <div className="rule-choice [display:flex] [align-items:center] [gap:8px] [min-width:0] [&_select]:[flex:1] [&_select]:[min-width:0] [&_span]:[color:var(--text-muted)] [&_span]:[font-size:10px] max-[720px]:[flex-wrap:wrap] max-[720px]:[&>select]:[flex:1_1_100%] max-[720px]:[&>select]:[width:100%] max-[720px]:[&>input]:[flex:1_1_100%] max-[720px]:[&>input]:[width:100%] max-[720px]:[width:100%]" key={action.draftId}>
             <select
               value={action.type}
               onChange={(event) =>

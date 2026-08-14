@@ -6,6 +6,8 @@ import * as L from "leaflet";
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { AlertTriangle, Globe2, Layers3, LocateFixed, TrainFront } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+
+const arrivalClockFormatter = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 import { useWorldQuery } from "../queries/useWorldQuery";
 import type { TflOverview, WorldEvent } from "../types";
 import { estimatedVehicleHeading, estimatedVehiclePosition, tflMapStations } from "../worldMapModel";
@@ -85,7 +87,7 @@ function arrivalTiming(timeToStation: number, expectedArrival: string | null, ge
   const expectedAtMs = expectedArrival ? new Date(expectedArrival).getTime() : generatedAtMs + timeToStation * 1000;
   const remainingSeconds = Math.max(0, Math.round((expectedAtMs - now) / 1000));
   const due = remainingSeconds <= 30 ? "Due" : `${Math.ceil(remainingSeconds / 60)} min`;
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(expectedAtMs);
+  const clock = arrivalClockFormatter.format(expectedAtMs);
   return { due, clock, expectedAtMs };
 }
 

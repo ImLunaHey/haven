@@ -45,7 +45,7 @@ function timeToMinutes(value: string) {
 }
 
 function daySetName(days: number[]): keyof typeof daySets {
-  const value = [...days].sort().join(",");
+  const value = days.toSorted().join(",");
   if (value === daySets.weekdays.join(",")) return "weekdays";
   if (value === daySets.weekend.join(",")) return "weekend";
   return "every_day";

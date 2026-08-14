@@ -1,4 +1,4 @@
-import type { Capability, Device, DeviceControlPolicy, Home, Room } from "./types";
+import type { Capability, Device, DeviceControlPolicy, Room } from "./types";
 export const deviceControlPolicy = (device: Device): DeviceControlPolicy =>
   device.metadata.control_policy ?? "controllable";
 export const deviceAllowsAutomaticControl = (device: Device) =>
@@ -28,10 +28,3 @@ export const comfortLabel = (item?: Capability) => {
   if (item.value > 25) return "Warm";
   return "Comfortable";
 };
-export const countActiveLights = (home: Home) =>
-  home.rooms
-    .flatMap((r) => r.devices)
-    .filter(
-      (d) =>
-        d.name.includes("Light") && capability(d, "switch")?.value === true,
-    ).length;

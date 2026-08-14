@@ -37,6 +37,7 @@ export default function CleanerControls({
   const [selectedAreas, setSelectedAreas] = useState<string[]>(
     areas && isStringList(areas.value) ? areas.value : [],
   );
+  const selectedAreaSet = new Set(selectedAreas);
 
   useEffect(() => {
     if (areas && isStringList(areas.value)) setSelectedAreas(areas.value);
@@ -102,7 +103,7 @@ export default function CleanerControls({
           </div>
           <div className="flex flex-wrap gap-2">
             {areas.options.map((area) => {
-              const selected = selectedAreas.includes(area);
+              const selected = selectedAreaSet.has(area);
               return (
                 <button
                   key={area}

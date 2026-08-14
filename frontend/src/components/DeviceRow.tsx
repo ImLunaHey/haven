@@ -38,9 +38,11 @@ export default function DeviceRow({ device, onOpen }: { device: Device; onOpen?:
   );
   const control = controls[0];
   const rotaryChannelCount = new Set(device.capabilities
-    .filter((capability) => capability.kind === "dimmer_event")
-    .map((capability) => /^Channel (\d+) dial$/.exec(capability.name)?.[1])
-    .filter(Boolean)).size;
+    .flatMap((capability) => {
+      if (capability.kind !== "dimmer_event") return [];
+      const channel = /^Channel (\d+) dial$/.exec(capability.name)?.[1];
+      return channel ? [channel] : [];
+    })).size;
   const battery = device.capabilities.find((capability) => capability.kind === "battery");
   const isDualButton = device.metadata.model?.toLowerCase() === "bilresa dual button";
   const buttonCount = isDualButton

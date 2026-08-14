@@ -5,7 +5,7 @@ import type { DlnaObject } from "../types";
 export default function DlnaObjectCard({ item, canPlay, playing, onOpen, onPlay }: { item: DlnaObject; canPlay: boolean; playing: boolean; onOpen: () => void; onPlay: () => void }) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const Icon = item.kind === "container" ? Folder : item.kind === "audio" ? Music2 : item.kind === "video" ? Film : item.kind === "image" ? Image : Radio;
-  const formats = [...new Set(item.resources.map((resource) => resource.mime_type).filter(Boolean))];
+  const formats = [...new Set(item.resources.flatMap((resource) => resource.mime_type ? [resource.mime_type] : []))];
   const formatSummary = formats.length > 1 ? `${formats.length} compatible formats` : formats[0];
   const subtitle = item.kind === "container" ? `${item.child_count ?? 0} items` : [item.artist, item.album, formatSummary].filter(Boolean).join(" · ") || item.kind;
   return <article className="group overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm">

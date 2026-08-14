@@ -12,7 +12,8 @@ export default function SonosGroupCard({ group, players, devices, groups }: { gr
   const command = useSonosGroupCommand();
   const grouping = useSonosGrouping();
   const [showQueue, setShowQueue] = useState(false);
-  const members = players.filter((player) => group.member_ids.includes(player.id));
+  const memberIds = new Set(group.member_ids);
+  const members = players.filter((player) => memberIds.has(player.id));
   const coordinator = deviceFor(devices, group.coordinator_id);
   const state = coordinator?.capabilities.find((capability) => capability.kind === "media_state");
   const title = capabilityText(coordinator, "media_title");
