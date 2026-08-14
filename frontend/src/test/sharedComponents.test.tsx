@@ -44,6 +44,7 @@ import NetworkDeviceModal from "../components/NetworkDeviceModal";
 import VirtualDeviceLab from "../components/VirtualDeviceLab";
 import NotificationPolicySettings from "../components/NotificationPolicySettings";
 import NotificationDestinations from "../components/NotificationDestinations";
+import { roomArtwork } from "../components/roomArtwork";
 import { api } from "../api";
 import { comfortLabel } from "../domain";
 import type { Device, Room } from "../types";
@@ -338,6 +339,12 @@ describe("shared components", () => {
     expect(image).toHaveAttribute("loading", "lazy");
     expect(image?.getAttribute("src")).toContain("lounge.webp");
   });
+  it.each(["Bathroom", "Bedroom", "Kitchen", "Laundry", "Lounge", "Office"])(
+    "maps %s to its room artwork",
+    (roomName) => {
+      expect(roomArtwork(roomName)).toContain(`${roomName.toLowerCase()}.webp`);
+    },
+  );
   it("creates and assigns areas", async () => {
     wrap(<AreaManager home={data.home} />);
     await userEvent.type(screen.getByRole("textbox", { name: "New area name" }), "Upstairs");
