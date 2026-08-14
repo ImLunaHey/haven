@@ -259,7 +259,7 @@ export default function Shell() {
                 <h2 className="m-0 text-2xl">Notifications</h2>
                 <p className="mb-0 mt-1 text-xs text-[var(--text-muted)]">Recent moments from your home</p>
               </div>
-              <button className="grid size-9 place-items-center rounded-md border-0 bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={() => setNotificationOpen(false)}>
+              <button aria-label="Close notifications" className="grid size-9 place-items-center rounded-md border-0 bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={() => setNotificationOpen(false)}>
                 <X className="size-4.5" />
               </button>
             </div>

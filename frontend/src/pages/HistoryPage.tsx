@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { displayValue } from "../domain";
-import type { Capability, HistoryPoint, Home } from "../types";
+import type { Capability, Home } from "../types";
 import MiniChart from "../components/MiniChart";
 import Page from "../components/Page";
 import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
+import { useHistoryQuery } from "../queries/useHistoryQuery";
 
 type HistorySource = {
   capability: Capability;
@@ -48,14 +49,13 @@ export default function HistoryPage({ home }: { home: Home }) {
   const sources = useMemo(() => historySources(home), [home]);
   const [selectedId, setSelectedId] = useState(() => initialSourceId(sources));
   const [range, setRange] = useState<HistoryRange>("24h");
-  const [points, setPoints] = useState<HistoryPoint[]>([]);
   const source = sources.find(({ capability }) => capability.id === selectedId);
+  const { data: points = [] } = useHistoryQuery(source?.capability.id, range);
 
   useEffect(() => {
     if (!source) setSelectedId(initialSourceId(sources));
   }, [source, sources]);
 
-  const capture = useCallback((items: HistoryPoint[]) => setPoints(items), []);
   const recordedPoints = points.filter((point) => point.recording_state === "recorded" && point.value != null);
   const values = recordedPoints.map((point) => point.value as number);
   const min = values.length ? Math.min(...values) : undefined;
@@ -75,7 +75,6 @@ export default function HistoryPage({ home }: { home: Home }) {
                 aria-label="History reading"
                 value={source.capability.id}
                 onChange={(event) => {
-                  setPoints([]);
                   setSelectedId(event.target.value);
                 }}
               >
@@ -109,7 +108,7 @@ export default function HistoryPage({ home }: { home: Home }) {
               <p>{source.capability.name} · current reading</p>
             </div>
           </div>
-          <MiniChart capability={source.capability} range={range} onData={capture} />
+          <MiniChart capability={source.capability} range={range} points={points} />
           <div className="history-stats">
             <div>
               <b>{statistic(avg, source.capability.unit)}</b>

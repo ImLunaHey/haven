@@ -852,7 +852,7 @@ describe("shared components", () => {
     wrap(<NetworkClientTable clients={[...networkOverview.clients, secondClient]} onSelect={onSelect} />);
     expect(screen.getByRole("heading", { name: "Apple TV" })).toBeInTheDocument();
     expect(screen.getAllByText(/Cloud Gateway/)).toHaveLength(2);
-    await userEvent.click(screen.getByRole("button", { name: "Client" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sort by Client" }));
     expect(screen.getAllByRole("heading")[0]).toHaveTextContent("Zed TV");
     await userEvent.click(screen.getByRole("row", { name: "Open Apple TV details" }));
     expect(onSelect).toHaveBeenCalledWith(networkOverview.clients[0]);

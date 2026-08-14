@@ -32,7 +32,6 @@ export default function LoginPage() {
             <input
               autoCapitalize="none"
               autoComplete="username"
-              autoFocus
               name="username"
               onChange={(event) => setUsername(event.target.value)}
               spellCheck={false}

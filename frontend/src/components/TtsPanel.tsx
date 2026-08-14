@@ -100,7 +100,7 @@ export default function TtsPanel() {
           {synthesis.data ? (
             <div className="mt-4 rounded-lg bg-[var(--surface-muted)] p-4">
               <p className="m-0 text-[10px] text-[var(--text-muted)]">Fresh audio · expires {new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(synthesis.data.expires_at))}</p>
-              {!renderer && <audio aria-label="Speech preview" className="mt-3 w-full" controls autoPlay src={synthesis.data.audio_url} />}
+              {!renderer && <audio aria-label="Speech preview" className="mt-3 w-full" controls src={synthesis.data.audio_url} />}
               {renderer && <p className="mb-0 mt-3 text-xs leading-5">The renderer accepted the generated audio through Haven’s normal media command path.</p>}
             </div>
           ) : (

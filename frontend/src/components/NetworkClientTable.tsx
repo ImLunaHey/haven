@@ -94,6 +94,7 @@ export default function NetworkClientTable({
                 className={`px-4 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)] ${header.id === "name" ? "w-[38%] max-md:w-[72%]" : ""} ${header.id === "connected" || header.id === "traffic" ? "max-md:hidden" : ""} ${header.id === "connection" ? "w-[18%] text-right max-md:w-[28%]" : ""}`}
               >
                 <button
+                  aria-label={`Sort by ${String(header.column.columnDef.header)}`}
                   type="button"
                   className={`inline-flex items-center gap-1 hover:text-[var(--text)] ${header.id === "connection" ? "ml-auto" : ""}`}
                   onClick={header.column.getToggleSortingHandler()}

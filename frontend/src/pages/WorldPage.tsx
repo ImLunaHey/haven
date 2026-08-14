@@ -51,7 +51,6 @@ function MapViewport({ view }: { view: View }) {
 
 function MapZoomObserver({ onZoom }: { onZoom: (zoom: number) => void }) {
   const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) });
-  useEffect(() => onZoom(map.getZoom()), [map, onZoom]);
   return null;
 }
 

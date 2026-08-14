@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { Capability, HistoryPoint } from "../types";
 import { useHistoryQuery } from "../queries/useHistoryQuery";
 import { formatCapabilityHistoryAxisTime } from "./capabilityHistoryFormat";
@@ -8,15 +8,14 @@ const EMPTY_POINTS: HistoryPoint[] = [];
 export default function MiniChart({
   capability,
   range = "24h",
-  onData,
+  points: providedPoints,
 }: {
   capability?: Capability;
   range?: string;
-  onData?: (points: HistoryPoint[]) => void;
+  points?: HistoryPoint[];
 }) {
-  const { data: points = EMPTY_POINTS } = useHistoryQuery(capability?.id, range);
-  const reportData = useEffectEvent(() => onData?.(points));
-  useEffect(() => reportData(), [points]);
+  const { data: queriedPoints = EMPTY_POINTS } = useHistoryQuery(capability?.id, range);
+  const points = providedPoints ?? queriedPoints;
   const data = historyChartData(points.slice(-400), range).map((p) => ({
     ...p,
     time: formatCapabilityHistoryAxisTime(p.timestamp, range),

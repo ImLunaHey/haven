@@ -45,7 +45,7 @@ export default function AppleTvRemoteModal({ device, onClose }: { device: Device
             <h2 className="m-0 truncate text-sm font-semibold" id="apple-tv-remote-title">{device.name} remote</h2>
             <p className="m-0 mt-0.5 text-[10px] text-[var(--text-muted)]">{device.available ? "Connected locally" : "Device unavailable"}</p>
           </div>
-          <button aria-label="Close" autoFocus className="grid size-9 place-items-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} type="button"><X className="size-4" /></button>
+          <button aria-label="Close" className="grid size-9 place-items-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} type="button"><X className="size-4" /></button>
         </header>
 
         <div className="grid place-items-center bg-[radial-gradient(circle_at_top,color-mix(in_srgb,var(--accent)_12%,transparent),transparent_58%)] px-5 py-6">

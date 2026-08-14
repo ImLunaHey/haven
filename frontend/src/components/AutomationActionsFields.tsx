@@ -60,6 +60,7 @@ export default function AutomationActionsFields({
             </select>
             {action.type === "set_capability" && (
               <select
+                aria-label={`Action ${index + 1} capability`}
                 value={action.capabilityId}
                 onChange={(event) => {
                   const selected = controls.find(
