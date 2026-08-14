@@ -1,5 +1,6 @@
 import { Cloudy, Droplets, Gauge, Sun, Thermometer, Wind } from "lucide-react";
 import { useState } from "react";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import { capability, displayValue, numericValue, roomCapability, roomCapabilityReading } from "../domain";
 import { formatCapabilityValue } from "../devicePresentation";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
@@ -8,6 +9,7 @@ import { HISTORY_RANGES, type HistoryRange } from "../historyRanges";
 import CapabilityHistoryChart from "./CapabilityHistoryChart";
 import AirQualityDetailModal from "./AirQualityDetailModal";
 import { airQualityLevel } from "./airQualityLevels";
+import { openHavenDialog } from "../dialogs";
 
 const metricKinds: Array<{ kind: Capability["kind"]; label: string; icon: typeof Thermometer }> = [
   { kind: "temperature", label: "Temperature", icon: Thermometer },
@@ -18,6 +20,7 @@ const metricKinds: Array<{ kind: Capability["kind"]; label: string; icon: typeof
 ];
 
 export default function RoomEnvironmentPanel({ room }: { room: Room }) {
+  const dialogs = useManager();
   const command = useDeviceCommand();
   const availableMetrics = metricKinds
     .map((metric) => ({ ...metric, reading: roomCapabilityReading(room, metric.kind) }))
@@ -25,7 +28,6 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
     .map((metric) => ({ ...metric, capability: metric.reading.capability }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [range, setRange] = useState<HistoryRange>("24h");
-  const [qualityOpen, setQualityOpen] = useState(false);
   const selected = availableMetrics.find((metric) => metric.capability.id === selectedId)
     ?? availableMetrics[0];
   const quality = roomCapability(room, "air_quality") ?? roomCapability(room, "aqi");
@@ -40,6 +42,22 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
       value: Math.round((numericValue(target) + delta) * 2) / 2,
     });
   };
+  const openAirQuality = () => {
+    if (!quality) return;
+    openHavenDialog(dialogs, {
+      id: `air-quality-${room.id}`,
+      ariaLabel: `${room.name} air quality details`,
+      render: (close) => (
+        <AirQualityDetailModal
+          carbonDioxide={roomCapability(room, "carbon_dioxide")}
+          onClose={close}
+          pm25={roomCapability(room, "pm25")}
+          quality={quality}
+          roomName={room.name}
+        />
+      ),
+    });
+  };
 
   return (
     <section className="min-w-0 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm">
@@ -49,7 +67,7 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
           <p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Local readings and recorded trends</p>
         </div>
         {quality && (
-          <button aria-label={`Open air quality details: ${qualityPresentation?.label}`} className={`flex shrink-0 items-center gap-2 rounded-full border-0 px-3 py-1.5 text-[10px] font-semibold transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${qualityPresentation?.tone}`} onClick={() => setQualityOpen(true)} type="button">
+          <button aria-label={`Open air quality details: ${qualityPresentation?.label}`} className={`flex shrink-0 items-center gap-2 rounded-full border-0 px-3 py-1.5 text-[10px] font-semibold transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${qualityPresentation?.tone}`} onClick={openAirQuality} type="button">
             <Gauge className="size-3.5" />
             {qualityPresentation?.label} air
           </button>
@@ -111,15 +129,6 @@ export default function RoomEnvironmentPanel({ room }: { room: Room }) {
         </>
       ) : (
         <p className="m-0 rounded-md bg-[var(--surface-muted)] p-4 text-xs text-[var(--text-muted)]">Waiting for the first environmental reading.</p>
-      )}
-      {qualityOpen && quality && (
-        <AirQualityDetailModal
-          carbonDioxide={roomCapability(room, "carbon_dioxide")}
-          onClose={() => setQualityOpen(false)}
-          pm25={roomCapability(room, "pm25")}
-          quality={quality}
-          roomName={room.name}
-        />
       )}
     </section>
   );

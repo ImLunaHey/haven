@@ -1,5 +1,6 @@
 import { ArrowDownUp, CheckCircle2, LayoutDashboard, Network, RadioTower, Router, Search, Users, WifiOff, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import NetworkClientModal from "../components/NetworkClientModal";
 import NetworkClientTable from "../components/NetworkClientTable";
 import NetworkDeviceCard from "../components/NetworkDeviceCard";
@@ -9,6 +10,8 @@ import ThreadNetworkPanel from "../components/ThreadNetworkPanel";
 import UpnpGatewayPanel from "../components/UpnpGatewayPanel";
 import { formatDataRate } from "../network";
 import { useNetworkQuery } from "../queries/useNetworkQuery";
+import { openHavenDialog } from "../dialogs";
+import type { NetworkClient, NetworkInfrastructure, NetworkPort } from "../types";
 
 type ConnectionFilter = "all" | "wired" | "wireless";
 type NetworkView = "overview" | "infrastructure" | "mesh" | "clients";
@@ -18,9 +21,7 @@ export default function NetworkPage() {
   const [view, setView] = useState<NetworkView>("overview");
   const [filter, setFilter] = useState<ConnectionFilter>("all");
   const [search, setSearch] = useState("");
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
-  const [selectedPortIndex, setSelectedPortIndex] = useState<number | null>(null);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const dialogs = useManager();
   const clients = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (network.data?.clients ?? []).filter((client) => (filter === "all" || client.connection === filter) && (!query || [client.name, client.vendor, client.ip_address, client.connected_to].filter(Boolean).some((value) => value?.toLowerCase().includes(query))));
@@ -30,9 +31,6 @@ export default function NetworkPage() {
   if (network.isError) return <div className="empty"><Network /><h2>Network data is unavailable</h2><p>Haven will reconnect to your local network controller automatically.</p></div>;
 
   const overview = network.data;
-  const selectedDevice = overview.devices.find((device) => device.id === selectedDeviceId) ?? null;
-  const selectedPort = selectedDevice?.ports.find((port) => port.index === selectedPortIndex) ?? null;
-  const selectedClient = overview.clients.find((client) => client.id === selectedClientId) ?? null;
   const online = overview.devices.filter((device) => device.online).length;
   const offline = overview.devices.filter((device) => !device.online);
   const live = overview.status === "connected";
@@ -42,9 +40,22 @@ export default function NetworkPage() {
     { icon: Zap, label: "PoE output", value: live ? `${overview.total_poe_power_w.toFixed(1)} W` : "—" },
     { icon: ArrowDownUp, label: "Live traffic", value: live ? formatDataRate(overview.download_bps + overview.upload_bps) : "—" },
   ];
-  const openDevice = (id: string, portIndex: number | null = null) => {
-    setSelectedDeviceId(id);
-    setSelectedPortIndex(portIndex);
+  const openClient = (client: NetworkClient) => {
+    openHavenDialog(dialogs, {
+      id: `network-client-${client.id}`,
+      ariaLabel: `${client.name} network details`,
+      size: "sm",
+      render: (close) => <NetworkClientModal client={client} onClose={close} />,
+    });
+  };
+  const openDevice = (device: NetworkInfrastructure, port: NetworkPort | null = null) => {
+    const deviceClients = device.kind === "gateway" ? overview.clients : overview.clients.filter((client) => client.connected_to_id === device.id);
+    openHavenDialog(dialogs, {
+      id: `network-device-${device.id}`,
+      ariaLabel: `${device.name} network details`,
+      size: "lg",
+      render: (close) => <NetworkDeviceModal device={device} initialSelectedPort={port} clients={deviceClients} onSelectClient={openClient} onClose={close} />,
+    });
   };
 
   return <Page title="Network" sub="Live infrastructure, clients and local mesh health">
@@ -62,16 +73,13 @@ export default function NetworkPage() {
         {offline.length ? <WifiOff className="mt-0.5 size-5 shrink-0 text-[var(--warning)]" /> : <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[var(--success)]" />}
         <div><h2 className="m-0 text-sm font-semibold">{offline.length ? `${offline.length} network device${offline.length === 1 ? "" : "s"} need attention` : "Network infrastructure is settled"}</h2><p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">{offline.length ? offline.map((device) => device.name).join(" · ") : "Every gateway, switch, and access point is reporting normally."}</p></div>
       </section>
-      <section className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)]"><header className="border-b border-[var(--separator)] p-4"><h2 className="m-0 text-sm font-semibold">Infrastructure at a glance</h2><p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Open a device for ports, clients, traffic, and PoE detail.</p></header><div>{overview.devices.map((device) => <button aria-label={`Open ${device.name} details`} className="flex min-h-14 w-full items-center gap-3 border-0 border-b border-[var(--separator)] bg-transparent px-4 text-left last:border-b-0 hover:bg-[var(--surface-muted)]" key={device.id} onClick={() => openDevice(device.id)} type="button"><span className={`size-2 shrink-0 rounded-full ${device.online ? "bg-emerald-500" : "bg-amber-500"}`} /><span className="min-w-0 flex-1"><b className="block truncate text-[11px]">{device.name}</b><small className="mt-0.5 block truncate text-[9px] text-[var(--text-muted)]">{device.model} · {device.client_count} clients</small></span><span className="shrink-0 text-right"><b className="block text-[10px]">{device.poe_power_w.toFixed(1)} W PoE</b><small className="text-[8px] text-[var(--text-muted)]">{formatDataRate(device.download_bps + device.upload_bps)}</small></span></button>)}</div></section>
+      <section className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)]"><header className="border-b border-[var(--separator)] p-4"><h2 className="m-0 text-sm font-semibold">Infrastructure at a glance</h2><p className="m-0 mt-1 text-[10px] text-[var(--text-muted)]">Open a device for ports, clients, traffic, and PoE detail.</p></header><div>{overview.devices.map((device) => <button aria-label={`Open ${device.name} details`} className="flex min-h-14 w-full items-center gap-3 border-0 border-b border-[var(--separator)] bg-transparent px-4 text-left last:border-b-0 hover:bg-[var(--surface-muted)]" key={device.id} onClick={() => openDevice(device)} type="button"><span className={`size-2 shrink-0 rounded-full ${device.online ? "bg-emerald-500" : "bg-amber-500"}`} /><span className="min-w-0 flex-1"><b className="block truncate text-[11px]">{device.name}</b><small className="mt-0.5 block truncate text-[9px] text-[var(--text-muted)]">{device.model} · {device.client_count} clients</small></span><span className="shrink-0 text-right"><b className="block text-[10px]">{device.poe_power_w.toFixed(1)} W PoE</b><small className="text-[8px] text-[var(--text-muted)]">{formatDataRate(device.download_bps + device.upload_bps)}</small></span></button>)}</div></section>
     </div>}
 
-    {view === "infrastructure" && <><div className="mb-3 mt-6 flex items-end justify-between gap-4"><div><h2 className="text-sm font-semibold text-[var(--text)]">Infrastructure</h2><p className="mt-1 text-xs text-[var(--text-muted)]">Gateways, switching, wireless, and internet exposure</p></div><span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]"><i className="size-1.5 rounded-full bg-emerald-500" />Live</span></div><section className="grid grid-cols-3 gap-3 max-xl:grid-cols-2 max-md:grid-cols-1">{overview.devices.map((device) => <NetworkDeviceCard device={device} key={device.id} onOpen={() => openDevice(device.id)} onPortOpen={(port) => openDevice(device.id, port.index)} />)}</section><UpnpGatewayPanel /></>}
+    {view === "infrastructure" && <><div className="mb-3 mt-6 flex items-end justify-between gap-4"><div><h2 className="text-sm font-semibold text-[var(--text)]">Infrastructure</h2><p className="mt-1 text-xs text-[var(--text-muted)]">Gateways, switching, wireless, and internet exposure</p></div><span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]"><i className="size-1.5 rounded-full bg-emerald-500" />Live</span></div><section className="grid grid-cols-3 gap-3 max-xl:grid-cols-2 max-md:grid-cols-1">{overview.devices.map((device) => <NetworkDeviceCard device={device} key={device.id} onOpen={() => openDevice(device)} onPortOpen={(port) => openDevice(device, port)} />)}</section><UpnpGatewayPanel /></>}
 
     {view === "mesh" && <ThreadNetworkPanel />}
 
-    {view === "clients" && <section className="mt-5 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm"><div className="flex items-center justify-between gap-4 border-b border-[var(--separator)] p-4 max-md:flex-col max-md:items-stretch"><div><h2 className="text-sm font-semibold text-[var(--text)]">Connected clients</h2><p className="mt-1 text-xs text-[var(--text-muted)]">{clients.length} visible now</p></div><div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch"><label className="flex h-9 min-w-56 items-center gap-2 rounded-md border border-[var(--separator)] bg-[var(--canvas)] px-3 text-[var(--text-muted)] max-sm:min-w-0"><Search className="size-4" /><input aria-label="Search clients" className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]" onChange={(event) => setSearch(event.target.value)} placeholder="Search clients" value={search} /></label><div aria-label="Client connection filter" className="flex rounded-md bg-[var(--surface-muted)] p-1" role="group">{(["all", "wired", "wireless"] as const).map((value) => <button aria-pressed={filter === value} className={`h-7 flex-1 rounded px-3 text-xs font-medium capitalize transition ${filter === value ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`} key={value} onClick={() => setFilter(value)} type="button">{value}</button>)}</div></div></div><NetworkClientTable clients={clients} onSelect={(client) => setSelectedClientId(client.id)} /></section>}
-
-    {selectedDevice && !selectedClient && <NetworkDeviceModal device={selectedDevice} selectedPort={selectedPort} clients={selectedDevice.kind === "gateway" ? overview.clients : overview.clients.filter((client) => client.connected_to_id === selectedDevice.id)} onSelectPort={(port) => setSelectedPortIndex(port?.index ?? null)} onSelectClient={(client) => setSelectedClientId(client.id)} onClose={() => { setSelectedDeviceId(null); setSelectedPortIndex(null); }} />}
-    {selectedClient && <NetworkClientModal client={selectedClient} onClose={() => setSelectedClientId(null)} />}
+    {view === "clients" && <section className="mt-5 overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-sm"><div className="flex items-center justify-between gap-4 border-b border-[var(--separator)] p-4 max-md:flex-col max-md:items-stretch"><div><h2 className="text-sm font-semibold text-[var(--text)]">Connected clients</h2><p className="mt-1 text-xs text-[var(--text-muted)]">{clients.length} visible now</p></div><div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch"><label className="flex h-9 min-w-56 items-center gap-2 rounded-md border border-[var(--separator)] bg-[var(--canvas)] px-3 text-[var(--text-muted)] max-sm:min-w-0"><Search className="size-4" /><input aria-label="Search clients" className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]" onChange={(event) => setSearch(event.target.value)} placeholder="Search clients" value={search} /></label><div aria-label="Client connection filter" className="flex rounded-md bg-[var(--surface-muted)] p-1" role="group">{(["all", "wired", "wireless"] as const).map((value) => <button aria-pressed={filter === value} className={`h-7 flex-1 rounded px-3 text-xs font-medium capitalize transition ${filter === value ? "bg-[var(--surface)] text-[var(--text)] shadow-sm" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`} key={value} onClick={() => setFilter(value)} type="button">{value}</button>)}</div></div></div><NetworkClientTable clients={clients} onSelect={openClient} /></section>}
   </Page>;
 }

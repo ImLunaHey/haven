@@ -1,10 +1,21 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter } from "react-router-dom";
+import { DialogManagerProvider } from "@lucid-softworks/dialog-manager";
+import { BrowserRouter, useLocation } from "react-router-dom";
 import Shell from "./Shell";
 import "./index.css";
 import ThemeProvider from "./ThemeProvider";
 import "./i18n";
+
+function RoutedShell() {
+  const location = useLocation();
+  return (
+    <DialogManagerProvider navigationKey={location.key}>
+      <Shell />
+    </DialogManagerProvider>
+  );
+}
+
 export default function App() {
   const [queryClient] = useState(
     () =>
@@ -16,7 +27,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <BrowserRouter>
-          <Shell />
+          <RoutedShell />
         </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>

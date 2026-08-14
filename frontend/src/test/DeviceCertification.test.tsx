@@ -69,7 +69,7 @@ describe("device certification", () => {
   it("guides a newly claimed device from evidence into automation", async () => {
     const onAutomate = vi.fn();
     wrap(<DeviceAcceptanceModal device={device} room={room} onAutomate={onAutomate} onClose={vi.fn()} />);
-    expect(screen.getByRole("dialog", { name: /Bathroom humidity joined Bathroom/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Bathroom humidity joined Bathroom/ })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Choose routines" }));
     expect(onAutomate).toHaveBeenCalledOnce();
   });

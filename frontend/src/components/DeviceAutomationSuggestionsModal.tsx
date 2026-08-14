@@ -1,5 +1,5 @@
 import { Check, LoaderCircle, Sparkles, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useDeviceAutomationSuggestionsQuery } from "../queries/useDeviceAutomationSuggestionsQuery";
 import { useInstallDeviceAutomationSuggestion } from "../queries/useInstallDeviceAutomationSuggestion";
 
@@ -16,23 +16,8 @@ export default function DeviceAutomationSuggestionsModal({
   const install = useInstallDeviceAutomationSuggestion();
   const [installed, setInstalled] = useState<string[]>([]);
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button type="button" className="absolute inset-0 border-0 bg-black/50 backdrop-blur-[2px]" aria-label="Close automation suggestions" onClick={onClose} />
-      <section className="relative z-1 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="device-automation-title">
+      <section aria-labelledby="device-automation-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--success)_13%,transparent)] text-[var(--success)]"><Sparkles className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -75,6 +60,5 @@ export default function DeviceAutomationSuggestionsModal({
           <div className="mt-5 flex justify-end"><button type="button" onClick={onClose} className="h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-4 text-xs font-semibold text-[var(--text)]">{installed.length ? "Done" : "Not now"}</button></div>
         </div>
       </section>
-    </div>
   );
 }

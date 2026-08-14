@@ -1,42 +1,26 @@
 import { ArrowDown, ArrowUp, Cable, Router, Wifi, X, Zap } from "lucide-react";
-import { useEffect } from "react";
+import { useState } from "react";
 import { formatDataRate, formatNetworkKind, formatPortSpeed, formatUptime } from "../network";
 import type { NetworkClient, NetworkInfrastructure, NetworkPort } from "../types";
 import NetworkClientTable from "./NetworkClientTable";
 
 export default function NetworkDeviceModal({
   device,
-  selectedPort,
+  initialSelectedPort = null,
   clients,
-  onSelectPort,
   onSelectClient,
   onClose,
 }: {
   device: NetworkInfrastructure;
-  selectedPort: NetworkPort | null;
+  initialSelectedPort?: NetworkPort | null;
   clients: NetworkClient[];
-  onSelectPort: (port: NetworkPort | null) => void;
   onSelectClient: (client: NetworkClient) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
+  const [selectedPort, setSelectedPort] = useState(initialSelectedPort);
   const Icon = device.kind === "gateway" ? Router : device.kind === "access_point" ? Wifi : Cable;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4 max-[720px]:items-end max-[720px]:p-0" role="presentation">
-      <button className="absolute inset-0 border-0 bg-black/45 backdrop-blur-[2px]" aria-label="Close network details" onClick={onClose} />
-      <section className="relative z-1 max-h-[min(760px,90vh)] w-full max-w-2xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-[720px]:max-h-[88vh] max-[720px]:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="network-device-title">
+      <section aria-labelledby="network-device-title">
         <header className="sticky top-0 z-2 mb-0 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Icon className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -72,14 +56,14 @@ export default function NetworkDeviceModal({
             <section className="mt-5">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="m-0 text-xs font-semibold">Ports</h3>
-                {selectedPort && <button className="text-[10px] text-[var(--accent)]" onClick={() => onSelectPort(null)}>Show all ports</button>}
+                {selectedPort && <button className="text-[10px] text-[var(--accent)]" onClick={() => setSelectedPort(null)}>Show all ports</button>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {device.ports.map((port) => (
                   <button
                     type="button"
                     key={port.index}
-                    onClick={() => onSelectPort(port)}
+                    onClick={() => setSelectedPort(port)}
                     aria-pressed={selectedPort?.index === port.index}
                     className={`flex min-w-14 items-center gap-2 rounded-md border px-2.5 py-2 text-left ${selectedPort?.index === port.index ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--separator)] bg-[var(--surface-muted)]"}`}
                   >
@@ -121,6 +105,5 @@ export default function NetworkDeviceModal({
           </footer>
         </div>
       </section>
-    </div>
   );
 }

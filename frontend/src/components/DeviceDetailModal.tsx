@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, Battery, CheckCircle2, Clock, Cpu, History, LockKeyhole, MapPin, Radio, Workflow, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Automation, Device, Scene } from "../types";
 import {
   deviceIcon,
@@ -69,27 +69,12 @@ export default function DeviceDetailModal({
   const battery = device.capabilities.find((capability) => capability.kind === "battery");
   const DeviceIcon = deviceIcon(device);
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
   const lastSeen = device.metadata.last_seen
     ? new Date(device.metadata.last_seen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
     : "Not reported";
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4 max-[720px]:items-end max-[720px]:p-0" role="presentation">
-      <button className="absolute inset-0 border-0 bg-black/45 backdrop-blur-[2px]" aria-label="Close device details" onClick={onClose} />
-      <section className="relative z-1 max-h-[min(820px,92vh)] w-full max-w-3xl overflow-x-hidden overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-[720px]:max-h-[90vh] max-[720px]:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="device-detail-title">
+      <section aria-labelledby="device-detail-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><DeviceIcon className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -274,6 +259,5 @@ export default function DeviceDetailModal({
           </details>
         </div>
       </section>
-    </div>
   );
 }

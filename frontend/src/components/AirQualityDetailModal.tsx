@@ -1,5 +1,4 @@
 import { Gauge, Wind, X } from "lucide-react";
-import { useEffect } from "react";
 import { displayValue } from "../domain";
 import type { Capability } from "../types";
 import { AIR_QUALITY_LEVELS, airQualityLevel } from "./airQualityLevels";
@@ -16,21 +15,8 @@ export default function AirQualityDetailModal({ quality, carbonDioxide, pm25, ro
   const current = airQualityLevel(String(quality.value));
   const position = AIR_QUALITY_LEVELS.findIndex((level) => level.id === current.id);
 
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-60 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button aria-label="Close air quality details" className="absolute inset-0 border-0 bg-black/55 backdrop-blur-[3px]" onClick={onClose} type="button" />
-      <section aria-labelledby="air-quality-title" aria-modal="true" className="relative z-1 max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:max-h-[94vh] max-sm:rounded-b-none" role="dialog">
+      <section aria-labelledby="air-quality-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-xl">
           <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${current.tone}`}><Gauge className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -81,6 +67,5 @@ export default function AirQualityDetailModal({ quality, carbonDioxide, pm25, ro
           <p className="m-0 text-[9px] leading-relaxed text-[var(--text-muted)]">The overall level is reported by the sensor’s own combined assessment. CO₂ and PM2.5 are shown separately so you can see which reading may need attention.</p>
         </div>
       </section>
-    </div>
   );
 }

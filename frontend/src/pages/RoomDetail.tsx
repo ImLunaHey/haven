@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import { NavLink, useParams } from "react-router-dom";
 import { displayValue, roomCapabilityReading } from "../domain";
 import type { AppData } from "../appTypes";
@@ -9,12 +9,20 @@ import RoomEnvironmentPanel from "../components/RoomEnvironmentPanel";
 import RoomPowerSummary from "../components/RoomPowerSummary";
 import SectionTitle from "../components/SectionTitle";
 import NotFoundPage from "./NotFoundPage";
+import { openHavenDialog } from "../dialogs";
 export default function RoomDetail({ data }: { data: AppData }) {
+  const dialogs = useManager();
   const { id } = useParams();
   const room = data.home.rooms.find((r) => r.id === id);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
-  const selectedDevice = room?.devices.find((device) => device.id === selectedDeviceId);
   if (!room) return <NotFoundPage />;
+  const openDevice = (device: (typeof room.devices)[number]) => {
+    openHavenDialog(dialogs, {
+      id: `device-${device.id}`,
+      ariaLabel: `${device.name} details`,
+      size: "xl",
+      render: (close) => <DeviceDetailModal device={device} locationName={room.name} automations={data.automations} scenes={data.scenes} onClose={close} />,
+    });
+  };
   const temp = roomCapabilityReading(room, "temperature");
   const humidity = roomCapabilityReading(room, "humidity");
   const retainedEnvironment = [temp, humidity].some((reading) => reading && !reading.device.available);
@@ -41,14 +49,11 @@ export default function RoomDetail({ data }: { data: AppData }) {
           <SectionTitle title="Devices" action="View all" actionTo="/devices" />
           <div className="grid gap-1">
             {room.devices.map((d) => (
-                <DeviceRow key={d.id} device={d} onOpen={() => setSelectedDeviceId(d.id)} />
+                <DeviceRow key={d.id} device={d} onOpen={() => openDevice(d)} />
               ))}
           </div>
         </section>
       </div>
-      {selectedDevice && (
-        <DeviceDetailModal device={selectedDevice} locationName={room.name} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />
-      )}
     </>
   );
 }

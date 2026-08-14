@@ -1,5 +1,4 @@
 import { ArrowDown, ArrowUp, Cable, Clock, Network, Wifi, X } from "lucide-react";
-import { useEffect } from "react";
 import { formatDataRate, formatUptime } from "../network";
 import type { NetworkClient } from "../types";
 
@@ -10,26 +9,11 @@ export default function NetworkClientModal({
   client: NetworkClient;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
   const wired = client.connection === "wired";
   const ConnectionIcon = wired ? Cable : Wifi;
 
   return (
-    <div className="fixed inset-0 z-60 grid place-items-center p-4 max-[720px]:items-end max-[720px]:p-0" role="presentation">
-      <button className="absolute inset-0 border-0 bg-black/45 backdrop-blur-[2px]" aria-label="Close client details" onClick={onClose} />
-      <section className="relative z-1 w-full max-w-lg overflow-hidden rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-[720px]:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="network-client-title">
+      <section aria-labelledby="network-client-title">
         <header className="flex items-center gap-3 border-b border-[var(--separator)] p-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><ConnectionIcon className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -69,6 +53,5 @@ export default function NetworkClientModal({
           <p className="mb-0 mt-4 text-[10px] text-[var(--text-muted)]">Live telemetry updates automatically from your local UniFi controller.</p>
         </div>
       </section>
-    </div>
   );
 }

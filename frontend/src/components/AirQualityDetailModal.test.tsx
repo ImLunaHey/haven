@@ -16,7 +16,7 @@ it("shows every quality level, highlights the current assessment, and exposes po
     />,
   );
 
-  expect(screen.getByRole("dialog")).toHaveTextContent("Office · live sensor assessment");
+  expect(screen.getByRole("region", { name: "Air quality" })).toHaveTextContent("Office · live sensor assessment");
   expect(screen.getByText("Level 4 of 6")).toBeInTheDocument();
   expect(screen.getByText("Extremely poor")).toBeInTheDocument();
   expect(screen.getByText("932.0ppm")).toBeInTheDocument();

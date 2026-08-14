@@ -13,7 +13,6 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { useEffect } from "react";
 import { useDeviceCommand } from "../queries/useDeviceCommand";
 import type { Capability, Device, Value } from "../types";
 
@@ -38,23 +37,8 @@ export default function AppleTvRemoteModal({ device, onClose }: { device: Device
   const backCommand = supports("back") ? "back" : supports("menu") ? "menu" : null;
   const remoteButtonClass = "grid size-12 place-items-center rounded-full border border-white/8 bg-white/7 text-white/85 shadow-sm transition hover:bg-white/14 hover:text-white active:scale-95 disabled:opacity-30";
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-60 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button aria-label="Close Apple TV remote" className="absolute inset-0 border-0 bg-black/55 backdrop-blur-sm" onClick={onClose} type="button" />
-      <section aria-labelledby="apple-tv-remote-title" aria-modal="true" className="relative z-1 max-h-[94vh] w-full max-w-sm overflow-y-auto rounded-3xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:rounded-b-none" role="dialog">
+      <section aria-labelledby="apple-tv-remote-title">
         <header className="flex items-center gap-3 border-b border-[var(--separator)] px-4 py-3.5">
           <span className={`size-2 rounded-full ${device.available ? "bg-emerald-500" : "bg-amber-500"}`} />
           <div className="min-w-0 flex-1">
@@ -102,6 +86,5 @@ export default function AppleTvRemoteModal({ device, onClose }: { device: Device
           </div>
         </div>
       </section>
-    </div>
   );
 }

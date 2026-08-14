@@ -1,52 +1,35 @@
 import { Bluetooth, Check, CloudCog, Radio, Signal, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatCapabilityStateValue } from "../devicePresentation";
-import type { ClaimDeviceInput, DiscoveredDevice, Room } from "../types";
+import { useClaimDiscoveredDevice } from "../queries/useClaimDiscoveredDevice";
+import type { Device, DiscoveredDevice, Room } from "../types";
 import IBeaconDetails from "./IBeaconDetails";
 
 export default function NativeDiscoveryModal({
   device,
   rooms,
-  pending,
-  error,
-  onClaim,
+  onClaimed,
   onClose,
 }: {
   device: DiscoveredDevice;
   rooms: Room[];
-  pending: boolean;
-  error: boolean;
-  onClaim: (input: ClaimDeviceInput) => void;
+  onClaimed: (device: Device) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(device.name);
   const [roomId, setRoomId] = useState(rooms[0]?.id ?? "");
+  const claim = useClaimDiscoveredDevice();
   const homeScoped = device.scope === "home";
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button type="button" className="absolute inset-0 border-0 bg-black/45 backdrop-blur-[2px]" aria-label="Close device setup" onClick={onClose} />
-      <section className="relative z-1 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="native-device-title">
+      <section aria-labelledby="native-device-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg">
           <span className="grid size-10 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">{homeScoped ? <CloudCog className="size-5" /> : <Bluetooth className="size-5" />}</span>
           <div className="min-w-0 flex-1"><h2 id="native-device-title" className="m-0 truncate text-base font-semibold">Add {device.name}</h2><p className="m-0 mt-0.5 text-[10px] text-[var(--text-muted)]">Review what Haven found before adding it</p></div>
           <button type="button" className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
         </header>
 
-        <form className="p-4" onSubmit={(event) => { event.preventDefault(); onClaim({ address: device.address, room_id: homeScoped ? null : roomId, name: name.trim() }); }}>
+        <form className="p-4" onSubmit={(event) => { event.preventDefault(); claim.mutate({ address: device.address, room_id: homeScoped ? null : roomId, name: name.trim() }, { onSuccess: onClaimed }); }}>
           <div className="mb-5 flex gap-3 rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-4">
             <Radio className="mt-0.5 size-4 shrink-0 text-emerald-500" />
             <div><strong className="block text-xs">{homeScoped ? "Home-wide service" : "Direct local connection"}</strong><p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">{homeScoped ? `This ${device.protocol} feed belongs to the whole home. Haven will keep it in Services and make its readings available to history and automations.` : `This device connects through Haven’s native ${device.protocol} adapter and joins the normal device, history, and automation pipeline.`}</p></div>
@@ -73,10 +56,9 @@ export default function NativeDiscoveryModal({
             <dl className="mt-3 grid grid-cols-2 gap-3 text-[10px] max-sm:grid-cols-1"><div><dt className="text-[var(--text-muted)]">Protocol</dt><dd className="mt-1 capitalize">{device.protocol}</dd></div><div><dt className="text-[var(--text-muted)]">Signal</dt><dd className="mt-1 flex items-center gap-1"><Signal className="size-3" />{typeof device.rssi === "number" ? `${device.rssi} dBm` : "Not reported"}</dd></div>{device.manufacturer && <div><dt className="text-[var(--text-muted)]">Manufacturer</dt><dd className="mt-1">{device.manufacturer}</dd></div>}{device.model && <div><dt className="text-[var(--text-muted)]">Model</dt><dd className="mt-1">{device.model}</dd></div>}<div className="col-span-2 max-sm:col-span-1"><dt className="text-[var(--text-muted)]">Address</dt><dd className="mt-1 break-all font-mono">{device.address}</dd></div></dl>
           </details>
 
-          {error && <p role="alert" className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-[10px] text-red-600">Haven couldn’t add this {homeScoped ? "service" : "device"}. Check its connection, then try again.</p>}
-          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-4 text-xs font-medium text-[var(--text)]">Cancel</button><button type="submit" disabled={pending || (!homeScoped && !roomId) || !name.trim()} className="inline-flex min-h-10 items-center gap-2 rounded-md border-0 bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:opacity-50"><Check className="size-4" />{pending ? "Adding…" : homeScoped ? "Add to Services" : "Add to Haven"}</button></div>
+          {claim.isError && <p role="alert" className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-[10px] text-red-600">Haven couldn’t add this {homeScoped ? "service" : "device"}. Check its connection, then try again.</p>}
+          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="min-h-10 rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] px-4 text-xs font-medium text-[var(--text)]">Cancel</button><button type="submit" disabled={claim.isPending || (!homeScoped && !roomId) || !name.trim()} className="inline-flex min-h-10 items-center gap-2 rounded-md border-0 bg-[var(--accent)] px-4 text-xs font-semibold text-white disabled:opacity-50"><Check className="size-4" />{claim.isPending ? "Adding…" : homeScoped ? "Add to Services" : "Add to Haven"}</button></div>
         </form>
       </section>
-    </div>
   );
 }

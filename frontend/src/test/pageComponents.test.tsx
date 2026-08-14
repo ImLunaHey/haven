@@ -476,7 +476,7 @@ describe("page components", () => {
     expect(screen.getByRole("button", { name: "Hide details for Network Rack" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("1.20 kWh")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "View history and forecast" }));
-    const meterDetail = await screen.findByRole("dialog", { name: "Network Rack" });
+    const meterDetail = await screen.findByRole("dialog", { name: "Network Rack energy meter details" });
     expect(meterDetail).toHaveTextContent("Recorded and predicted");
     expect(meterDetail).toHaveTextContent("Recorded always-on baseline");
     expect(meterDetail).toHaveTextContent("Recording source was unavailable");
@@ -651,7 +651,7 @@ describe("page components", () => {
   it("shows reconciled Protect and network details in the camera modal", async () => {
     const onClose = vi.fn();
     wrap(<CameraDetailModal camera={protectCamera} onClose={onClose} />);
-    const dialog = screen.getByRole("dialog", { name: "Balcony camera" });
+    const dialog = screen.getByRole("region", { name: "Balcony camera" });
     expect(dialog).toHaveTextContent("2688×1512 · 30fps");
     expect(dialog).toHaveTextContent("Lounge Switch");
     expect(dialog).toHaveTextContent("G5 Flex");
@@ -660,7 +660,7 @@ describe("page components", () => {
   });
   it("shows generic camera provenance without unsupported Protect controls", () => {
     wrap(<CameraDetailModal camera={genericCamera} onClose={vi.fn()} />);
-    const dialog = screen.getByRole("dialog", { name: "Hallway camera" });
+    const dialog = screen.getByRole("region", { name: "Hallway camera" });
     expect(dialog).toHaveTextContent("Live MJPEG");
     expect(dialog).toHaveTextContent("Direct local HTTP");
     expect(within(dialog).queryByRole("heading", { name: "Recording" })).not.toBeInTheDocument();
@@ -691,7 +691,7 @@ describe("page components", () => {
     expect(screen.getByText("1/1 online")).toBeInTheDocument();
     expect(screen.getAllByText("4.2 W")).toHaveLength(2);
     await userEvent.click(await screen.findByText("person"));
-    expect(screen.getByRole("dialog", { name: "person" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Camera event details" })).toBeInTheDocument();
   });
   it("does not turn an unavailable camera PoE reading into zero", async () => {
     vi.mocked(api.cameras).mockResolvedValueOnce([{ ...protectCamera, poe_power_w: null }]);
@@ -705,12 +705,12 @@ describe("page components", () => {
     wrap(<NetworkPage />);
     expect(await screen.findByRole("heading", { name: "Network infrastructure is settled" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Open Cloud Gateway details" }));
-    expect(screen.getByRole("dialog", { name: "Cloud Gateway" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Cloud Gateway network details" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await userEvent.click(screen.getByRole("button", { name: "Clients" }));
     expect(screen.getByRole("heading", { name: "Apple TV" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("row", { name: "Open Apple TV details" }));
-    expect(screen.getByRole("dialog", { name: "Apple TV" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Apple TV network details" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await userEvent.click(within(screen.getByRole("group", { name: "Client connection filter" })).getByRole("button", { name: "wireless" }));
     expect(screen.getByText("No clients match this view.")).toBeInTheDocument();

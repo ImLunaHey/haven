@@ -1,5 +1,5 @@
 import { Cable, LoaderCircle, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useCreateUpnpPortMapping } from "../queries/useCreateUpnpPortMapping";
 import type { UpnpGateway, UpnpPortProtocol } from "../types";
 
@@ -20,23 +20,8 @@ export default function UpnpPortMappingDialog({
   const [remoteHost, setRemoteHost] = useState("");
   const valid = externalPort > 0 && externalPort <= 65_535 && internalPort > 0 && internalPort <= 65_535 && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(internalClient.trim()) && description.trim().length <= 64 && leaseSeconds >= 0 && leaseSeconds <= 604_800;
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !create.isPending) onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [create.isPending, onClose]);
-
   return (
-    <div className="fixed inset-0 z-70 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button aria-label="Close port mapping" className="absolute inset-0 border-0 bg-black/50 backdrop-blur-[2px]" disabled={create.isPending} onClick={onClose} type="button" />
-      <section aria-labelledby="port-mapping-title" aria-modal="true" className="relative z-1 max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:max-h-[94vh] max-sm:rounded-b-none" role="dialog">
+      <section aria-labelledby="port-mapping-title">
         <header className="flex items-center gap-3 border-b border-[var(--separator)] p-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Cable className="size-5" /></span>
           <div className="min-w-0 flex-1"><h2 className="m-0 truncate text-base font-semibold" id="port-mapping-title">Open a local service</h2><p className="m-0 mt-0.5 truncate text-[10px] text-[var(--text-muted)]">{gateway.name}</p></div>
@@ -77,6 +62,5 @@ export default function UpnpPortMappingDialog({
           <footer className="flex justify-end gap-2 border-t border-[var(--separator)] pt-4"><button className="min-h-10 rounded-md border border-[var(--separator)] px-4 text-xs font-medium" disabled={create.isPending} onClick={onClose} type="button">Cancel</button><button className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[var(--accent)] px-5 text-xs font-semibold text-white disabled:opacity-50" disabled={!valid || create.isPending} type="submit">{create.isPending && <LoaderCircle className="size-4 animate-spin" />}Open port</button></footer>
         </form>
       </section>
-    </div>
   );
 }

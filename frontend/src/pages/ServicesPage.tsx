@@ -1,12 +1,14 @@
 import { Activity, CloudCog, Search, Wifi, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import type { AppData } from "../appTypes";
 import DeviceDetailModal from "../components/DeviceDetailModal";
 import DeviceRow from "../components/DeviceRow";
 import Page from "../components/Page";
+import { openHavenDialog } from "../dialogs";
 
 export default function ServicesPage({ data }: { data: AppData }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const dialogs = useManager();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const services = useMemo(
@@ -15,7 +17,14 @@ export default function ServicesPage({ data }: { data: AppData }) {
       .some((value) => value?.toLowerCase().includes(query))),
     [data.home.services, query],
   );
-  const selected = data.home.services.find((service) => service.id === selectedId) ?? null;
+  const openService = (service: (typeof data.home.services)[number]) => {
+    openHavenDialog(dialogs, {
+      id: `service-${service.id}`,
+      ariaLabel: `${service.name} details`,
+      size: "xl",
+      render: (close) => <DeviceDetailModal device={service} locationName="Services · whole home" service automations={data.automations} scenes={data.scenes} onClose={close} />,
+    });
+  };
   const available = data.home.services.filter((service) => service.available).length;
   const readings = data.home.services.reduce((total, service) => total + service.capabilities.length, 0);
 
@@ -26,8 +35,6 @@ export default function ServicesPage({ data }: { data: AppData }) {
 
     <label className="mt-5 flex h-10 items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-[var(--text-muted)]"><Search className="size-4" /><input aria-label="Search services" className="min-w-0 flex-1 border-0 bg-transparent text-xs text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]" onChange={(event) => setSearch(event.target.value)} placeholder="Search services or providers" value={search} /></label>
 
-    {services.length ? <section className="mt-4 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm"><div className="grid gap-1">{services.map((service) => <DeviceRow device={service} key={service.id} onOpen={() => setSelectedId(service.id)} />)}</div></section> : <div className="empty mt-6">{data.home.services.length ? <Search /> : <WifiOff />}<h2>{data.home.services.length ? "No services match" : "No services connected"}</h2><p>{data.home.services.length ? "Try another provider or service name." : "Home-wide feeds such as GitHub and earthquake alerts will appear here after setup."}</p></div>}
-
-    {selected && <DeviceDetailModal device={selected} locationName="Services · whole home" service automations={data.automations} scenes={data.scenes} onClose={() => setSelectedId(null)} />}
+    {services.length ? <section className="mt-4 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm"><div className="grid gap-1">{services.map((service) => <DeviceRow device={service} key={service.id} onOpen={() => openService(service)} />)}</div></section> : <div className="empty mt-6">{data.home.services.length ? <Search /> : <WifiOff />}<h2>{data.home.services.length ? "No services match" : "No services connected"}</h2><p>{data.home.services.length ? "Try another provider or service name." : "Home-wide feeds such as GitHub and earthquake alerts will appear here after setup."}</p></div>}
   </Page>;
 }

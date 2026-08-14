@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DialogManagerProvider } from "@lucid-softworks/dialog-manager";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -552,7 +553,7 @@ export const wrap = (ui: ReactNode, path = "/") =>
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><DialogManagerProvider>{ui}</DialogManagerProvider></MemoryRouter>
     </QueryClientProvider>,
   );
 beforeEach(() => {

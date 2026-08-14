@@ -1,8 +1,9 @@
 import { ChevronRight, Circle, Gamepad2, ShieldCheck, Sparkles, Trophy } from "lucide-react";
-import { useState } from "react";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import { useTranslation } from "react-i18next";
 import { usePsnOverviewQuery } from "../queries/usePsnOverviewQuery";
 import PsnActivityModal from "./PsnActivityModal";
+import { openHavenDialog } from "../dialogs";
 
 function lastOnlineLabel(value: string | null, locale: string) {
   if (!value) return null;
@@ -15,7 +16,7 @@ function lastOnlineLabel(value: string | null, locale: string) {
 }
 
 export default function HomePsnCard() {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const dialogs = useManager();
   const { t, i18n } = useTranslation();
   const activity = usePsnOverviewQuery();
   if (activity.isPending || activity.isError || !activity.data) return null;
@@ -41,11 +42,19 @@ export default function HomePsnCard() {
       : lastOnline
         ? t("home.psnLastOnline", { value: lastOnline })
         : t("home.psnNoRecentActivity");
+  const openDetails = () => {
+    openHavenDialog(dialogs, {
+      id: "psn-activity",
+      ariaLabel: t("home.psnActivity"),
+      size: "lg",
+      render: (close) => <PsnActivityModal onClose={close} overview={overview} />,
+    });
+  };
 
   return (
     <>
       <section aria-label={t("home.psnActivity")} className="group relative mt-3 overflow-hidden rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-sm transition-colors hover:bg-[var(--surface-muted)]">
-        <button aria-label={t("home.psnOpenDetails")} className="absolute inset-0 z-1 cursor-pointer rounded-xl border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]" onClick={() => setDetailsOpen(true)} type="button" />
+        <button aria-label={t("home.psnOpenDetails")} className="absolute inset-0 z-1 cursor-pointer rounded-xl border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]" onClick={openDetails} type="button" />
         <ChevronRight className="pointer-events-none absolute right-3 top-3 size-3.5 text-[var(--text-subtle)] transition-transform group-hover:translate-x-0.5" />
         <div className="pointer-events-none flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-500/10 text-indigo-500">
@@ -85,7 +94,6 @@ export default function HomePsnCard() {
           </dl>
         </div>
       </section>
-      {detailsOpen && <PsnActivityModal onClose={() => setDetailsOpen(false)} overview={overview} />}
     </>
   );
 }

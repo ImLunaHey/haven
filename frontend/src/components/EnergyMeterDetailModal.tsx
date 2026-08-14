@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, Cable, Clock3, PoundSterling, TrendingDown, TrendingUp, X, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cumulativeEnergyCostPoints, formatEnergy, formatMajorCurrency, formatPower } from "../energy";
 import { type EnergyMeterRange, useEnergyMeterDetailQuery } from "../queries/useEnergyMeterDetailQuery";
@@ -12,17 +12,6 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
   const [range, setRange] = useState<EnergyMeterRange>("24h");
   const [view, setView] = useState<ChartView>("power");
   const detail = useEnergyMeterDetailQuery(deviceId, range);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [onClose]);
 
   const chartPoints = useMemo(() => {
     if (!detail.data) return [];
@@ -43,9 +32,7 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
   })) ?? []);
 
   return (
-    <div className="fixed inset-0 z-60 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button aria-label="Close meter details" className="absolute inset-0 border-0 bg-black/55 backdrop-blur-[3px]" onClick={onClose} type="button" />
-      <section aria-labelledby="energy-meter-detail-title" aria-modal="true" className="relative z-1 max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:rounded-b-none" role="dialog">
+      <section aria-labelledby="energy-meter-detail-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-xl">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Zap className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -130,7 +117,6 @@ export default function EnergyMeterDetailModal({ deviceId, name, onClose }: { de
           </div>
         )}
       </section>
-    </div>
   );
 }
 

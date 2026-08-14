@@ -1,15 +1,25 @@
 import { ListFilter, MapPinned } from "lucide-react";
 import { useState } from "react";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import type { EnergyBreakdown, EnergyOverview } from "../types";
 import EnergyBreakdownList from "./EnergyBreakdownList";
 import EnergyMeterDetailModal from "./EnergyMeterDetailModal";
+import { openHavenDialog } from "../dialogs";
 
 type UsageScope = "devices" | "rooms";
 
 export default function EnergyUsagePanel({ energy }: { energy: EnergyOverview }) {
+  const dialogs = useManager();
   const [scope, setScope] = useState<UsageScope>("devices");
-  const [selectedMeter, setSelectedMeter] = useState<EnergyBreakdown | null>(null);
   const items = scope === "devices" ? energy.devices : energy.rooms;
+  const openMeter = (meter: EnergyBreakdown) => {
+    openHavenDialog(dialogs, {
+      id: `energy-meter-${meter.id}`,
+      ariaLabel: `${meter.name} energy meter details`,
+      size: "xl",
+      render: (close) => <EnergyMeterDetailModal deviceId={meter.id} name={meter.name} onClose={close} />,
+    });
+  };
 
   return (
     <section className="panel min-w-0 p-0" aria-label="Where power is going">
@@ -31,12 +41,11 @@ export default function EnergyUsagePanel({ energy }: { energy: EnergyOverview })
           embedded
           emptyMessage={scope === "devices" ? "No device-level power meters yet." : "Assign power meters to rooms to see this breakdown."}
           items={items}
-          onOpenDetail={scope === "devices" ? setSelectedMeter : undefined}
+          onOpenDetail={scope === "devices" ? openMeter : undefined}
           showHeader={false}
           title={scope === "devices" ? "Usage by device" : "Usage by room"}
         />
       </div>
-      {selectedMeter && <EnergyMeterDetailModal deviceId={selectedMeter.id} name={selectedMeter.name} onClose={() => setSelectedMeter(null)} />}
     </section>
   );
 }

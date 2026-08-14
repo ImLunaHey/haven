@@ -26,7 +26,7 @@ it("behaves like a focused physical remote without device-detail controls", asyn
   vi.mocked(api.command).mockReset().mockResolvedValue(undefined);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><AppleTvRemoteModal device={device} onClose={onClose} /></QueryClientProvider>);
 
-  expect(screen.getByRole("dialog", { name: "Lounge Apple TV remote" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Lounge Apple TV remote" })).toBeInTheDocument();
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Lounge Apple TV select" }));

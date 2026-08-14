@@ -516,23 +516,23 @@ describe("shared components", () => {
       scope: "room" as const,
       observations: [{ kind: "humidity", value: 48, unit: "%" }],
     };
-    const onClaim = vi.fn();
-    wrap(<NativeDiscoveryModal device={discovered} rooms={[lounge]} pending={false} error={false} onClaim={onClaim} onClose={vi.fn()} />);
+    vi.mocked(api.claimDiscoveredDevice).mockResolvedValueOnce(light);
+    wrap(<NativeDiscoveryModal device={discovered} rooms={[lounge]} onClaimed={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("Acme Sensors")).toBeInTheDocument();
     expect(screen.getByText("Climate Mini")).toBeInTheDocument();
     await userEvent.clear(screen.getByRole("textbox", { name: "Device name" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Device name" }), "Bathroom humidity");
     await userEvent.click(screen.getByRole("button", { name: "Add to Haven" }));
-    expect(onClaim).toHaveBeenCalledWith({ address: "sensor-2", room_id: "r1", name: "Bathroom humidity" });
+    await waitFor(() => expect(api.claimDiscoveredDevice).toHaveBeenCalledWith({ address: "sensor-2", room_id: "r1", name: "Bathroom humidity" }));
   });
   it("claims a home-wide feed into Services without a room", async () => {
-    const onClaim = vi.fn();
-    wrap(<NativeDiscoveryModal device={{ address: "github:repo", name: "Repository", protocol: "github", last_seen: new Date().toISOString(), rssi: null, scope: "home", observations: [{ kind: "connectivity", value: true }] }} rooms={[lounge]} pending={false} error={false} onClaim={onClaim} onClose={vi.fn()} />);
+    vi.mocked(api.claimDiscoveredDevice).mockResolvedValueOnce(light);
+    wrap(<NativeDiscoveryModal device={{ address: "github:repo", name: "Repository", protocol: "github", last_seen: new Date().toISOString(), rssi: null, scope: "home", observations: [{ kind: "connectivity", value: true }] }} rooms={[lounge]} onClaimed={vi.fn()} onClose={vi.fn()} />);
 
     expect(screen.getByText("Services · whole home")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Room" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add to Services" }));
-    expect(onClaim).toHaveBeenCalledWith({ address: "github:repo", room_id: null, name: "Repository" });
+    await waitFor(() => expect(api.claimDiscoveredDevice).toHaveBeenCalledWith({ address: "github:repo", room_id: null, name: "Repository" }));
   });
   it("opens setup from a discovered-device row", async () => {
     const onReview = vi.fn();
@@ -709,8 +709,7 @@ describe("shared components", () => {
       actions: [{ device_id: light.id, capability_id: light.capabilities[0].id, value: true }],
     };
     wrap(<DeviceDetailModal device={light} locationName={lounge.name} automations={data.automations} scenes={[linkedScene]} onClose={onClose} />);
-    const dialog = screen.getByRole("dialog", { name: "Floor Lamp" });
-    expect(dialog).toHaveClass("overflow-x-hidden");
+    const dialog = screen.getByRole("region", { name: "Floor Lamp" });
     expect(dialog).toHaveTextContent("Automated behaviour");
     expect(dialog).toHaveTextContent("Lamp rule");
     expect(dialog).toHaveTextContent("Movie Night");
@@ -834,14 +833,13 @@ describe("shared components", () => {
     wrap(
       <NetworkDeviceModal
         device={networkOverview.devices[0]}
-        selectedPort={networkOverview.devices[0].ports[0]}
+        initialSelectedPort={networkOverview.devices[0].ports[0]}
         clients={networkOverview.clients}
-        onSelectPort={vi.fn()}
         onSelectClient={vi.fn()}
         onClose={onClose}
       />,
     );
-    expect(screen.getByRole("dialog", { name: "Cloud Gateway" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cloud Gateway" })).toBeInTheDocument();
     expect(screen.getByLabelText("Port 1 details")).toHaveTextContent("Apple TV");
     expect(screen.getAllByRole("heading", { name: "Apple TV" })).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
@@ -862,8 +860,8 @@ describe("shared components", () => {
   it("shows live network client details in a modal", async () => {
     const onClose = vi.fn();
     wrap(<NetworkClientModal client={networkOverview.clients[0]} onClose={onClose} />);
-    expect(screen.getByRole("dialog", { name: "Apple TV" })).toHaveTextContent("Connected now");
-    expect(screen.getByRole("dialog", { name: "Apple TV" })).toHaveTextContent("10.0.0.20");
+    expect(screen.getByRole("heading", { name: "Apple TV" }).closest("section")).toHaveTextContent("Connected now");
+    expect(screen.getByRole("heading", { name: "Apple TV" }).closest("section")).toHaveTextContent("10.0.0.20");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
   });

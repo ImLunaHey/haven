@@ -1,5 +1,4 @@
 import { Circle, Clock3, Gamepad2, ShieldCheck, Trophy, Tv, X } from "lucide-react";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { PsnOverview } from "../types";
 
@@ -33,16 +32,8 @@ export default function PsnActivityModal({ overview, onClose }: { overview: PsnO
       }[overview.latest_trophy.trophy_type] ?? overview.latest_trophy.trophy_type)
     : null;
 
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-70 grid place-items-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
-      <button aria-label={t("home.psnCloseDetails")} className="absolute inset-0 border-0 bg-black/55 backdrop-blur-[3px]" onClick={onClose} type="button" />
-      <section aria-labelledby="psn-activity-detail-title" aria-modal="true" className="relative z-1 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-sm:max-h-[94vh] max-sm:rounded-b-none" role="dialog">
+      <section aria-labelledby="psn-activity-detail-title">
         <header className="sticky top-0 z-2 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg sm:p-5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-500/10 text-indigo-500"><Gamepad2 className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -139,6 +130,5 @@ export default function PsnActivityModal({ overview, onClose }: { overview: PsnO
           {updatedAt && <p className="m-0 text-center text-[8px] text-[var(--text-subtle)]">{t("home.psnUpdated", { value: updatedAt })}</p>}
         </div>
       </section>
-    </div>
   );
 }

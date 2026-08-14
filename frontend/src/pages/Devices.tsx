@@ -1,12 +1,14 @@
 import { Gauge, Power, Search, Settings2, ShieldCheck, Unplug, Wifi } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useManager } from "@lucid-softworks/dialog-manager";
 import type { AppData } from "../appTypes";
 import DeviceDetailModal from "../components/DeviceDetailModal";
 import DeviceRow from "../components/DeviceRow";
 import Page from "../components/Page";
 import SectionTitle from "../components/SectionTitle";
 import { deviceAllowsRegularControl } from "../domain";
+import { openHavenDialog } from "../dialogs";
 
 type DeviceFilter = "all" | "controls" | "sensors" | "energy" | "unavailable";
 
@@ -14,7 +16,7 @@ const energyKinds = new Set(["power", "energy", "voltage", "current", "frequency
 const passiveKinds = new Set(["connectivity", "signal_strength", "battery", "firmware"]);
 
 export default function Devices({ data }: { data: AppData }) {
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const dialogs = useManager();
   const [search, setSearch] = useState("");
   const [roomId, setRoomId] = useState("all");
   const [filter, setFilter] = useState<DeviceFilter>("all");
@@ -39,7 +41,14 @@ export default function Devices({ data }: { data: AppData }) {
     return (roomId === "all" || room.id === roomId) && matchesFilter && matchesSearch;
   });
   const visibleRooms = rooms.map((room) => ({ ...room, devices: visible.filter((item) => item.room.id === room.id).map((item) => item.device) })).filter((room) => room.devices.length);
-  const selected = devices.find(({ device }) => device.id === selectedDeviceId) ?? null;
+  const openDevice = ({ device, room }: (typeof devices)[number]) => {
+    openHavenDialog(dialogs, {
+      id: `device-${device.id}`,
+      ariaLabel: `${device.name} details`,
+      size: "xl",
+      render: (close) => <DeviceDetailModal device={device} locationName={room.name} automations={data.automations} scenes={data.scenes} onClose={close} />,
+    });
+  };
   const online = devices.filter(({ device }) => device.available).length;
   const controllable = devices.filter(({ device }) => deviceAllowsRegularControl(device) && device.capabilities.some((capability) => capability.writable)).length;
   const metered = devices.filter(({ device }) => device.capabilities.some((capability) => energyKinds.has(capability.kind))).length;
@@ -62,9 +71,8 @@ export default function Devices({ data }: { data: AppData }) {
     </div>
 
     {visibleRooms.length ? <div className="mt-5 grid grid-cols-2 gap-4 max-[760px]:grid-cols-1">
-      {visibleRooms.map((room) => <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm" key={room.id}><SectionTitle title={room.name} /><div className="grid gap-1">{room.devices.map((device) => <DeviceRow device={device} key={device.id} onOpen={() => setSelectedDeviceId(device.id)} />)}</div></section>)}
+      {visibleRooms.map((room) => <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-sm" key={room.id}><SectionTitle title={room.name} /><div className="grid gap-1">{room.devices.map((device) => <DeviceRow device={device} key={device.id} onOpen={() => openDevice({ device, room })} />)}</div></section>)}
     </div> : <div className="empty mt-6"><Search /><h2>No devices match this view</h2><p>Try another room, type, or search term.</p></div>}
 
-    {selected && <DeviceDetailModal device={selected.device} locationName={selected.room.name} automations={data.automations} scenes={data.scenes} onClose={() => setSelectedDeviceId(null)} />}
   </Page>;
 }

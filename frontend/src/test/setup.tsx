@@ -8,4 +8,6 @@ Object.assign(globalThis,{
   WebSocket:TestWebSocket,
   matchMedia:()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()})
 });
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 vi.mock("recharts",async()=>{const actual=await vi.importActual<typeof import("recharts")>("recharts");return{...actual,ResponsiveContainer:({children}:{children:ReactNode})=><div>{children}</div>}});

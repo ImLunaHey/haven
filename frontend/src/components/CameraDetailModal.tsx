@@ -1,5 +1,4 @@
 import { Brain, CircleDot, Clock, Cpu, Mic, Network, Radio, Video, X, Zap } from "lucide-react";
-import { useEffect } from "react";
 import type { CameraDevice } from "../types";
 import CameraLivePreview from "./CameraLivePreview";
 import CameraRecordingControls from "./CameraRecordingControls";
@@ -12,18 +11,8 @@ export default function CameraDetailModal({ camera, onClose }: { camera: CameraD
   const isProtect = camera.integration === "unifi_protect";
   const isOnvif = camera.integration === "onvif";
   const snapshotIntervalMs = primaryChannel && primaryChannel.fps > 0 ? Math.max(1_000, Math.round(1_000 / primaryChannel.fps)) : 1_500;
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", closeOnEscape); };
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4 max-[720px]:items-end max-[720px]:p-0" role="presentation">
-      <button type="button" className="absolute inset-0 border-0 bg-black/55 backdrop-blur-[2px]" aria-label="Close camera details" onClick={onClose} />
-      <section className="relative z-1 max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-[var(--separator)] bg-[var(--surface)] shadow-2xl max-[720px]:max-h-[94vh] max-[720px]:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="camera-detail-title">
+      <section aria-labelledby="camera-detail-title">
         <header className="sticky top-0 z-3 flex items-center gap-3 border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-4 backdrop-blur-lg"><span className="grid size-10 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><Video className="size-5" /></span><div className="min-w-0 flex-1"><h2 id="camera-detail-title" className="m-0 truncate text-base font-semibold capitalize">{camera.name}</h2><p className="m-0 mt-0.5 text-[10px] text-[var(--text-muted)]">{camera.model} · {camera.online ? "Live locally" : "Unavailable"}</p></div><button type="button" className="grid size-8 place-items-center rounded-md border border-[var(--separator)] bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={onClose} aria-label="Close"><X className="size-4" /></button></header>
         <div className="p-4">
           <div className="aspect-video overflow-hidden rounded-lg border border-black/40 bg-black"><CameraLivePreview cameraId={camera.id} cameraName={camera.name} online={camera.online} streamUrl={camera.live_stream_url} intervalMs={snapshotIntervalMs} /></div>
@@ -40,6 +29,5 @@ export default function CameraDetailModal({ camera, onClose }: { camera: CameraD
           <details className="mt-3 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-4"><summary className="cursor-pointer list-none text-xs font-semibold">Advanced details</summary><dl className="mt-4 grid grid-cols-2 gap-3 text-[10px] max-sm:grid-cols-1"><div><dt className="text-[var(--text-muted)]">Firmware</dt><dd className="mt-1 font-medium">{camera.firmware ?? "Unknown"}</dd></div><div><dt className="text-[var(--text-muted)]">Last seen</dt><dd className="mt-1 flex items-center gap-1 font-medium"><Clock className="size-3" />{camera.last_seen ? new Date(camera.last_seen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Not reported"}</dd></div><div className="col-span-2 max-sm:col-span-1"><dt className="text-[var(--text-muted)]">{isProtect ? "Protect camera ID" : "Camera ID"}</dt><dd className="mt-1 break-all font-mono">{camera.id}</dd></div></dl></details>
         </div>
       </section>
-    </div>
   );
 }
