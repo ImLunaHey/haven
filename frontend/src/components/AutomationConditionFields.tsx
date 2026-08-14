@@ -1,10 +1,7 @@
 import type { Room } from "../types";
-import type { AutomationCondition } from "../types";
 import { readNumberInput } from "../utils/inputNumbers";
 import type { AutomationSensor, HouseholdMode } from "./automationEditorModel";
-
-export type ConditionType = AutomationCondition["type"] | "none";
-export type ConditionOperator = "equal" | "not_equal" | "greater_than" | "less_than";
+import type { ConditionOperator, ConditionType } from "./automationEditorDraft";
 
 interface AutomationConditionFieldsProps {
   conditionType: ConditionType;
