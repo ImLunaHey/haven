@@ -4,7 +4,6 @@ import {
   BatteryCharging,
   CalendarDays,
   Bell,
-  Check,
   ChevronRight,
   Cog,
   Cctv,
@@ -17,16 +16,13 @@ import {
   Radio,
   Tv,
   Workflow,
-  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Notification as HomeNotification } from "./types";
-import { useNotificationsQuery } from "./queries/useNotificationsQuery";
-import { useMarkNotificationRead } from "./queries/useMarkNotificationRead";
 import { useAuthStatusQuery } from "./queries/useAuthStatusQuery";
 import useData from "./hooks/useData";
 import LoginPage from "./pages/LoginPage";
 import MainContentErrorBoundary from "./components/MainContentErrorBoundary";
+import NotificationDrawer from "./components/NotificationDrawer";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomDetail = lazy(() => import("./pages/RoomDetail"));
@@ -67,8 +63,6 @@ export default function Shell() {
   const accessGranted = auth.data?.authenticated === true;
   const { data, error, connected, notice, load } = useData(accessGranted);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const { data: notifications = [] } = useNotificationsQuery(notificationOpen);
-  const markReadMutation = useMarkNotificationRead();
   const openNotifications = () => {
     setNotificationOpen(true);
   };
@@ -79,9 +73,6 @@ export default function Shell() {
   const mobileTitle = mobileKey
     ? t(`nav.${mobileKey}`)
     : "Haven";
-  const markRead = async (item: HomeNotification) => {
-    await markReadMutation.mutateAsync(item);
-  };
   if (auth.isPending) {
     return <div className="loading [height:70vh] [display:grid] [place-content:center] [grid-auto-flow:column] [gap:6px] [&_span]:[width:8px] [&_span]:[height:8px] [&_span]:[border-radius:50%] [&_span]:[background:#3478f6] [&_span]:animate-bounce [&_span:nth-child(2)]:[animation-delay:0.2s] [&_span:nth-child(3)]:[animation-delay:0.4s] fixed inset-0 grid place-items-center" aria-label="Loading Haven"><span /><span /><span /></div>;
   }
@@ -247,58 +238,10 @@ export default function Shell() {
           ))}
         </nav>
       </main>
-      {notificationOpen && (
-        <>
-          <button
-            className="fixed inset-0 z-[39] border-0 bg-[#10182736] backdrop-blur-[2px]"
-            aria-label="Close notifications"
-            onClick={() => setNotificationOpen(false)}
-          />
-          <aside className="fixed inset-y-0 right-0 z-40 w-[min(420px,100vw)] border-l border-[var(--separator)] bg-[var(--canvas)] p-6 shadow-[-12px_0_32px_#1118271a]">
-            <div className="flex items-center justify-between px-0.5 pb-5 pt-1">
-              <div>
-                <h2 className="m-0 text-2xl">Notifications</h2>
-                <p className="mb-0 mt-1 text-xs text-[var(--text-muted)]">Recent moments from your home</p>
-              </div>
-              <button aria-label="Close notifications" className="grid size-9 place-items-center rounded-md border-0 bg-[var(--surface-muted)] text-[var(--text-muted)]" onClick={() => setNotificationOpen(false)}>
-                <X className="size-4.5" />
-              </button>
-            </div>
-            <div className="grid gap-2">
-              {notifications.length ? (
-                notifications.map((item) => (
-                  <button
-                    key={item.id}
-                    className={`relative flex w-full items-center gap-3 rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-3.5 text-left ${item.read ? "opacity-65" : ""}`}
-                    onClick={() => markRead(item)}
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]">
-                      <Bell className="size-4" />
-                    </span>
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex items-center gap-2"><b className="text-xs">{item.title}</b><small className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[8px] capitalize text-[var(--text-muted)]">{item.priority}</small></span>
-                      <span className="mt-1 text-[11px] text-[var(--text-muted)]">{item.message}</span>
-                      <small className="mt-1 text-[10px] text-[var(--text-muted)]">
-                        {new Date(item.created_at).toLocaleString([], {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </small>
-                    </div>
-                    {!item.read && <i className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" />}
-                  </button>
-                ))
-              ) : (
-                <div className="grid place-items-center px-5 py-20 text-center text-[var(--text-muted)]">
-                  <Check className="mb-3 size-9 text-emerald-500" />
-                  <b>All quiet</b>
-                  <p className="mt-2 text-xs">There are no notifications yet.</p>
-                </div>
-              )}
-            </div>
-          </aside>
-        </>
-      )}
+      <NotificationDrawer
+        onClose={() => setNotificationOpen(false)}
+        open={notificationOpen}
+      />
     </div>
   );
 }
