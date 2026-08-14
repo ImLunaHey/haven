@@ -2,9 +2,10 @@ import type { Capability } from "../types";
 import type { HistoryRange } from "../historyRanges";
 import { useSuspenseHistoryQuery } from "../queries/useHistoryQuery";
 import MiniChart from "./MiniChart";
+import { formatCapabilityNumber } from "../capabilityValueFormat";
 
 function statistic(value: number | undefined, unit?: string | null) {
-  return value == null ? "—" : `${value.toFixed(1)}${unit ?? ""}`;
+  return value == null ? "—" : formatCapabilityNumber(value, unit);
 }
 
 export default function HistoryRangeContent({

@@ -507,6 +507,49 @@ describe("page components", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByRole("img", { name: "temperature history" }).closest(".ts-chart-host")).toBe(chartHost);
   });
+  it("retains the History page chart while a different reading loads", async () => {
+    const temperaturePoint = {
+      capability_id: "temperature",
+      timestamp: "2026-08-14T12:00:00Z",
+      value: 22.1,
+      recording_state: "recorded" as const,
+      missing_reason: null,
+      recovered_change: null,
+    };
+    let resolveCarbonDioxide!: (points: typeof temperaturePoint[]) => void;
+    vi.mocked(api.history).mockImplementation((capabilityId) =>
+      capabilityId === "carbon-dioxide"
+        ? new Promise((resolve) => {
+            resolveCarbonDioxide = resolve;
+          })
+        : Promise.resolve([temperaturePoint]),
+    );
+    const historyRoom = {
+      ...lounge,
+      devices: [{
+        ...lounge.devices[0],
+        capabilities: [
+          cap("temperature", "temperature", 22.1, "°C"),
+          cap("carbon-dioxide", "carbon_dioxide", 466, "ppm"),
+        ],
+      }],
+    };
+    wrap(<HistoryPage home={{ ...data.home, rooms: [historyRoom] }} />);
+
+    const initialChart = await screen.findByRole("img", { name: "temperature history" });
+    const chartHost = initialChart.closest(".ts-chart-host");
+    await userEvent.selectOptions(screen.getByLabelText("History reading"), "carbon-dioxide");
+
+    expect(screen.getByRole("img", { name: "temperature history" }).closest(".ts-chart-host")).toBe(chartHost);
+    expect(screen.getByRole("status")).toHaveTextContent("Updating history…");
+
+    await act(async () => {
+      resolveCarbonDioxide([{ ...temperaturePoint, capability_id: "carbon-dioxide", value: 466 }]);
+    });
+
+    const updatedChart = await screen.findByRole("img", { name: "carbon_dioxide history" });
+    expect(updatedChart.closest(".ts-chart-host")).toBe(chartHost);
+  });
   it("uses only recorded history for statistics and preserves missing reasons", async () => {
     vi.mocked(api.history).mockResolvedValueOnce([
       { capability_id: "temperature", timestamp: "2026-08-12T10:00:00Z", value: null, recording_state: "missing", missing_reason: "device_unavailable", recovered_change: null },

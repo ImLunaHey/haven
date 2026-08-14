@@ -6,17 +6,25 @@ import CapabilityHistoryMessage from "./CapabilityHistoryMessage";
 type ErrorBoundaryProps = {
   children: ReactNode;
   onRetry: () => void;
+  resetKey: string;
 };
 
 type ErrorBoundaryState = {
   failed: boolean;
+  resetKey: string;
 };
 
 class HistoryErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { failed: false };
+  state: ErrorBoundaryState = { failed: false, resetKey: this.props.resetKey };
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
+  static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  static getDerivedStateFromProps(props: ErrorBoundaryProps, state: ErrorBoundaryState) {
+    return props.resetKey === state.resetKey
+      ? null
+      : { failed: false, resetKey: props.resetKey };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -62,10 +70,10 @@ export default function HistoryQueryBoundary({
 
   return (
     <HistoryErrorBoundary
-      key={capabilityId}
       onRetry={() => {
         void queryClient.resetQueries({ exact: true, queryKey });
       }}
+      resetKey={`${capabilityId}:${range}`}
     >
       <Suspense fallback={<CapabilityHistoryMessage message={loadingMessage} />}>
         {children}

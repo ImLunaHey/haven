@@ -3,6 +3,7 @@ import type { Capability, HistoryPoint } from "../types";
 import { formatCapabilityHistoryAxisTime } from "./capabilityHistoryFormat";
 import { historyChartData, recordingReasonLabel, recordingReasonLabels } from "./historyChartData";
 import TimeSeriesChart from "./TimeSeriesChart";
+import { formatCapabilityNumber } from "../capabilityValueFormat";
 export default function MiniChart({
   capability,
   range = "24h",
@@ -40,7 +41,7 @@ export default function MiniChart({
             : `${point.recovered_change.toFixed(2)}${capability.unit ?? ""} recovered`
           : point.value == null
           ? "No value"
-          : `${point.value.toFixed(1)}${capability.unit ?? ""}`,
+          : formatCapabilityNumber(point.value, capability.unit),
       })),
     },
     {
@@ -52,7 +53,7 @@ export default function MiniChart({
     },
   ], [capability.unit, data]);
   const formatX = useCallback((timestamp: Date) => formatCapabilityHistoryAxisTime(timestamp.toISOString(), range), [range]);
-  const formatY = useCallback((value: number) => `${value.toFixed(1)}${capability.unit ?? ""}`, [capability.unit]);
+  const formatY = useCallback((value: number) => formatCapabilityNumber(value, capability.unit), [capability.unit]);
   return (
     <div className="chart mt-[15px]">
       <TimeSeriesChart ariaLabel={`${capability.name} history`} ariaDescription="Recorded readings and reconstructed estimates over time." formatX={formatX} formatY={formatY} height={260} hideAxes series={series} />
