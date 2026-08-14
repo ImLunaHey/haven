@@ -31,6 +31,16 @@ describe("historyChartData", () => {
     expect(chart[2]).toMatchObject({ value: null, timestamp: "2026-08-12T02:50:00.000Z" });
   });
 
+  it("keeps change-driven readings continuous between reports", () => {
+    const points = [
+      point("2026-08-11T20:00:00Z", 3),
+      point("2026-08-11T20:10:00Z", 4),
+      point("2026-08-12T09:30:00Z", 8),
+    ];
+
+    expect(historyChartData(points, "24h", true)).toHaveLength(3);
+  });
+
   it("uses the selected range aggregation cadence as a minimum threshold", () => {
     const points = [
       point("2026-08-01T10:00:00Z", 24.1),

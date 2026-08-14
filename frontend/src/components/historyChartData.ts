@@ -1,4 +1,4 @@
-import type { HistoryPoint } from "../types";
+import type { Capability, HistoryPoint } from "../types";
 
 export type HistoryChartPoint = Omit<HistoryPoint, "value"> & {
   value: number | null;
@@ -16,8 +16,12 @@ const MINIMUM_GAP_MS: Record<string, number> = {
   lifetime: 15 * 60 * 1_000,
 };
 
-export function historyChartData(points: HistoryPoint[], range: string): HistoryChartPoint[] {
-  const expanded = hasExplicitContinuity(points) ? points : insertLegacyGaps(points, range);
+export function capabilityHistoryHoldsLastValue(kind: Capability["kind"]) {
+  return kind === "battery" || kind === "illuminance";
+}
+
+export function historyChartData(points: HistoryPoint[], range: string, holdsLastValue = false): HistoryChartPoint[] {
+  const expanded = hasExplicitContinuity(points) || holdsLastValue ? points : insertLegacyGaps(points, range);
   return expanded.map((point) => {
     return {
       ...point,

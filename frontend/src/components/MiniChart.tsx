@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { Capability, HistoryPoint } from "../types";
 import { formatCapabilityHistoryAxisTime } from "./capabilityHistoryFormat";
-import { historyChartData, recordingReasonLabel, recordingReasonLabels } from "./historyChartData";
+import { capabilityHistoryHoldsLastValue, historyChartData, recordingReasonLabel, recordingReasonLabels } from "./historyChartData";
 import TimeSeriesChart from "./TimeSeriesChart";
 import { formatCapabilityNumber } from "../capabilityValueFormat";
 export default function MiniChart({
@@ -13,12 +13,13 @@ export default function MiniChart({
   range?: string;
   points: HistoryPoint[];
 }) {
+  const holdsLastValue = capabilityHistoryHoldsLastValue(capability.kind);
   const data = useMemo(
-    () => historyChartData(points.slice(-400), range).map((point) => ({
+    () => historyChartData(points.slice(-400), range, holdsLastValue).map((point) => ({
       ...point,
       time: formatCapabilityHistoryAxisTime(point.timestamp, range),
     })),
-    [points, range],
+    [holdsLastValue, points, range],
   );
   const continuity = points.filter((point) => point.recording_state === "missing" || point.recording_state === "reconstructed");
   const reasons = recordingReasonLabels(continuity);
@@ -29,6 +30,7 @@ export default function MiniChart({
       color: "#3478f6",
       area: true,
       areaBaseline: "data-min" as const,
+      curve: holdsLastValue ? "step-after" as const : undefined,
       data: data.map((point) => ({
         id: `recorded-${point.timestamp}`,
         timestamp: new Date(point.timestamp),
@@ -51,7 +53,7 @@ export default function MiniChart({
       dashed: true,
       data: data.map((point) => ({ id: `estimated-${point.timestamp}`, timestamp: new Date(point.timestamp), value: point.estimated_value })),
     },
-  ], [capability.unit, data]);
+  ], [capability.unit, data, holdsLastValue]);
   const formatX = useCallback((timestamp: Date) => formatCapabilityHistoryAxisTime(timestamp.toISOString(), range), [range]);
   const formatY = useCallback((value: number) => formatCapabilityNumber(value, capability.unit), [capability.unit]);
   return (

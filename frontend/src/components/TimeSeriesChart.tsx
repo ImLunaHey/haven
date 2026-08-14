@@ -72,6 +72,7 @@ export default function TimeSeriesChart({
           z: "seriesId",
           fill: item.color,
           fillOpacity: item.fillOpacity ?? 0.15,
+          curve: item.curve === "step-after" ? d3Curve(curveStepAfter) : undefined,
         })];
       }
       const line = lineY(itemRows, {
@@ -95,6 +96,7 @@ export default function TimeSeriesChart({
           z: "seriesId",
           fill: item.color,
           fillOpacity: item.fillOpacity ?? 0.18,
+          curve: item.curve === "step-after" ? d3Curve(curveStepAfter) : undefined,
         }),
         line,
       ];

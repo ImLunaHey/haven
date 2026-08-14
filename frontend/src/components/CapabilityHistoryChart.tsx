@@ -11,7 +11,7 @@ import {
   capabilityHistoryRangeDescription,
   capabilityHistoryRangeLabel,
 } from "./capabilityHistoryFormat";
-import { historyChartData, recordingReasonLabel, recordingReasonLabels } from "./historyChartData";
+import { capabilityHistoryHoldsLastValue, historyChartData, recordingReasonLabel, recordingReasonLabels } from "./historyChartData";
 import HistoryQueryBoundary from "./HistoryQueryBoundary";
 import TimeSeriesChart from "./TimeSeriesChart";
 
@@ -32,7 +32,8 @@ export default function CapabilityHistoryChart({ capability, range = "24h" }: { 
 function CapabilityHistoryContent({ capability, range }: { capability: Capability; range: string }) {
   const { data } = useSuspenseHistoryQuery(capability.id, range);
   const points = useMemo(() => data.slice(-MAX_POINTS), [data]);
-  const chartPoints = useMemo(() => historyChartData(points, range), [points, range]);
+  const holdsLastValue = capabilityHistoryHoldsLastValue(capability.kind);
+  const chartPoints = useMemo(() => historyChartData(points, range, holdsLastValue), [holdsLastValue, points, range]);
   const recordedPoints = points.filter((point) => point.recording_state === "recorded" && point.value != null);
   const continuityPoints = points.filter((point) => point.recording_state === "missing" || point.recording_state === "reconstructed");
   const missingReasons = recordingReasonLabels(continuityPoints);
@@ -55,6 +56,7 @@ function CapabilityHistoryContent({ capability, range }: { capability: Capabilit
       color: "var(--accent)",
       area: true,
       areaBaseline: "data-min" as const,
+      curve: holdsLastValue ? "step-after" as const : undefined,
       points: points.length < 12,
       data: chartPoints.map((point) => ({
         id: `recorded-${point.timestamp}`,
@@ -76,7 +78,7 @@ function CapabilityHistoryContent({ capability, range }: { capability: Capabilit
       dashed: true,
       data: chartPoints.map((point) => ({ id: `estimated-${point.timestamp}`, timestamp: new Date(point.timestamp), value: point.estimated_value })),
     },
-  ], [capability.unit, chartPoints, points.length]);
+  ], [capability.unit, chartPoints, holdsLastValue, points.length]);
   const formatX = useCallback((timestamp: Date) => formatCapabilityHistoryAxisTime(timestamp.toISOString(), range), [range]);
   const formatY = useCallback((value: number) => formatCapabilityHistoryAxisNumber(value), []);
 

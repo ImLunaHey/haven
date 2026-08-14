@@ -89,14 +89,16 @@ pub(super) fn points(
     let mut result = Vec::new();
     while timestamp <= end {
         let point = by_timestamp.get(&timestamp);
-        let known_reason = continuity.known_reason(
-            Some(device_id),
-            timestamp,
-            timestamp + Duration::minutes(i64::from(duration_minutes)),
-        );
-        let measured_power_w = known_reason
+        let measured_power_w = point.and_then(|point| point.recorded_power_w(expected_samples));
+        let known_reason = measured_power_w
             .is_none()
-            .then(|| point.and_then(|point| point.recorded_power_w(expected_samples)))
+            .then(|| {
+                continuity.known_reason(
+                    Some(device_id),
+                    timestamp,
+                    timestamp + Duration::minutes(i64::from(duration_minutes)),
+                )
+            })
             .flatten();
         let estimated_power_w = None;
         let recording_state = if measured_power_w.is_some() {
@@ -121,27 +123,13 @@ pub(super) fn points(
 pub(super) fn statistics(
     current: &[StoredPoint],
     previous: &[StoredPoint],
-    device_id: Uuid,
-    continuity: &RecordingContinuity,
     spec: StatisticsSpec,
 ) -> EnergyMeterStatistics {
-    let mut powers = recorded_powers(
-        current,
-        device_id,
-        continuity,
-        spec.minutes,
-        spec.expected_samples_per_bucket,
-    );
+    let mut powers = recorded_powers(current, spec.expected_samples_per_bucket);
     powers.sort_by(f64::total_cmp);
     let average = (!powers.is_empty()).then(|| powers.iter().sum::<f64>() / powers.len() as f64);
     let energy = (!powers.is_empty()).then(|| energy_kwh(&powers, spec.minutes));
-    let previous_powers = recorded_powers(
-        previous,
-        device_id,
-        continuity,
-        spec.minutes,
-        spec.expected_samples_per_bucket,
-    );
+    let previous_powers = recorded_powers(previous, spec.expected_samples_per_bucket);
     let previous_energy =
         (!previous_powers.is_empty()).then(|| energy_kwh(&previous_powers, spec.minutes));
     let always_on = powers.get(powers.len().saturating_sub(1) / 10).copied();
@@ -171,24 +159,9 @@ pub(super) fn statistics(
     }
 }
 
-fn recorded_powers(
-    points: &[StoredPoint],
-    device_id: Uuid,
-    continuity: &RecordingContinuity,
-    minutes: u32,
-    expected_samples: i64,
-) -> Vec<f64> {
+fn recorded_powers(points: &[StoredPoint], expected_samples: i64) -> Vec<f64> {
     points
         .iter()
-        .filter(|point| {
-            continuity
-                .known_reason(
-                    Some(device_id),
-                    point.timestamp,
-                    point.timestamp + Duration::minutes(i64::from(minutes)),
-                )
-                .is_none()
-        })
         .filter_map(|point| point.recorded_power_w(expected_samples))
         .collect()
 }
@@ -293,8 +266,6 @@ mod tests {
         let stats = statistics(
             &[point(100.0), point(200.0)],
             &[point(100.0), point(100.0)],
-            Uuid::nil(),
-            &RecordingContinuity::default(),
             spec(60, 1, 2, 25.0),
         );
         assert_eq!(stats.energy_kwh, Some(0.3));
@@ -338,13 +309,7 @@ mod tests {
             1,
             &RecordingContinuity::default(),
         );
-        let stats = statistics(
-            &[recorded],
-            &[unknown],
-            Uuid::nil(),
-            &RecordingContinuity::default(),
-            spec(15, 1, 2, 25.0),
-        );
+        let stats = statistics(&[recorded], &[unknown], spec(15, 1, 2, 25.0));
 
         assert_eq!(points[1].measured_power_w, None);
         assert_eq!(points[1].estimated_power_w, None);
@@ -374,13 +339,7 @@ mod tests {
             1,
             &RecordingContinuity::default(),
         );
-        let stats = statistics(
-            &[missing],
-            &[],
-            Uuid::nil(),
-            &RecordingContinuity::default(),
-            spec(15, 1, 1, 25.0),
-        );
+        let stats = statistics(&[missing], &[], spec(15, 1, 1, 25.0));
 
         assert_eq!(history[0].recording_state, RecordingState::Missing);
         assert_eq!(history[0].estimated_power_w, None);
@@ -403,20 +362,13 @@ mod tests {
 
         assert_eq!(partial.recorded_power_w(3), None);
         assert_eq!(
-            statistics(
-                &[partial],
-                &[],
-                Uuid::nil(),
-                &RecordingContinuity::default(),
-                spec(15, 3, 1, 25.0),
-            )
-            .energy_kwh,
+            statistics(&[partial], &[], spec(15, 3, 1, 25.0),).energy_kwh,
             None
         );
     }
 
     #[test]
-    fn an_outage_inside_a_complete_bucket_excludes_it_from_statistics() {
+    fn a_recorded_bucket_takes_precedence_over_a_brief_availability_flap() {
         let device_id = Uuid::new_v4();
         let recorded = point(50.0);
         let continuity = RecordingContinuity::with_offline(
@@ -424,15 +376,21 @@ mod tests {
             recorded.timestamp + Duration::minutes(2),
         );
 
-        let stats = statistics(
-            &[recorded],
-            &[],
+        let history = points(
+            std::slice::from_ref(&recorded),
             device_id,
+            recorded.timestamp,
+            recorded.timestamp,
+            15,
+            1,
             &continuity,
-            spec(15, 1, 1, 25.0),
         );
+        let stats = statistics(&[recorded], &[], spec(15, 1, 1, 25.0));
 
-        assert_eq!(stats.average_power_w, None);
-        assert_eq!(stats.recorded_coverage_percent, 0.0);
+        assert_eq!(history[0].recording_state, RecordingState::Recorded);
+        assert_eq!(history[0].measured_power_w, Some(50.0));
+        assert_eq!(history[0].missing_reason, None);
+        assert_eq!(stats.average_power_w, Some(50.0));
+        assert_eq!(stats.recorded_coverage_percent, 100.0);
     }
 }

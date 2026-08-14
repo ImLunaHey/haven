@@ -98,8 +98,6 @@ async fn build_detail(
     let statistics = meter_history::statistics(
         &current,
         &previous,
-        device_id,
-        &continuity,
         meter_history::StatisticsSpec {
             minutes: range.bucket_minutes,
             expected_samples_per_bucket,

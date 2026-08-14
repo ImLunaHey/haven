@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::{HistoryPoint, HistoryResponsePoint};
 use crate::{
     AppState,
-    domain::{CapabilityStateClass, RecordingMissingReason, RecordingState},
+    domain::{CapabilityKind, CapabilityStateClass, RecordingMissingReason, RecordingState},
     recording_continuity::RecordingContinuity,
 };
 
@@ -14,6 +14,7 @@ use crate::{
 pub(super) struct CapabilityRecording {
     device_id: Uuid,
     total_increasing: bool,
+    holds_last_value: bool,
 }
 
 pub(super) async fn metadata(state: &AppState) -> HashMap<Uuid, CapabilityRecording> {
@@ -30,6 +31,10 @@ pub(super) async fn metadata(state: &AppState) -> HashMap<Uuid, CapabilityRecord
                         device_id: device.id,
                         total_increasing: capability.state_class
                             == Some(CapabilityStateClass::TotalIncreasing),
+                        holds_last_value: matches!(
+                            capability.kind,
+                            CapabilityKind::Battery | CapabilityKind::Illuminance
+                        ),
                     },
                 )
             })
@@ -66,6 +71,10 @@ pub(super) fn annotate(
                 point.timestamp,
                 next.timestamp,
             );
+            if metadata.is_some_and(|metadata| metadata.holds_last_value) && known_reason.is_none()
+            {
+                continue;
+            }
             result.push(gap(
                 point,
                 Some(next),
@@ -83,6 +92,10 @@ pub(super) fn annotate(
                 last.timestamp,
                 now,
             );
+            if metadata.is_some_and(|metadata| metadata.holds_last_value) && known_reason.is_none()
+            {
+                continue;
+            }
             result.push(gap(
                 last,
                 None,
@@ -139,6 +152,20 @@ fn gap(
 mod tests {
     use super::*;
 
+    fn recording_metadata(
+        capability_id: Uuid,
+        holds_last_value: bool,
+    ) -> HashMap<Uuid, CapabilityRecording> {
+        HashMap::from([(
+            capability_id,
+            CapabilityRecording {
+                device_id: Uuid::new_v4(),
+                total_increasing: false,
+                holds_last_value,
+            },
+        )])
+    }
+
     #[test]
     fn a_real_zero_remains_a_recorded_value() {
         let capability_id = Uuid::new_v4();
@@ -163,7 +190,6 @@ mod tests {
     #[test]
     fn a_sparse_measurement_gets_a_typed_missing_marker() {
         let capability_id = Uuid::new_v4();
-        let device_id = Uuid::new_v4();
         let start = DateTime::from_timestamp(1_800_000_000, 0).expect("timestamp");
         let points = [
             HistoryPoint {
@@ -177,13 +203,7 @@ mod tests {
                 value: 21.0,
             },
         ];
-        let metadata = HashMap::from([(
-            capability_id,
-            CapabilityRecording {
-                device_id,
-                total_increasing: false,
-            },
-        )]);
+        let metadata = recording_metadata(capability_id, false);
 
         let result = annotate(
             &points,
@@ -223,6 +243,7 @@ mod tests {
             CapabilityRecording {
                 device_id: Uuid::new_v4(),
                 total_increasing: true,
+                holds_last_value: false,
             },
         )]);
 
@@ -237,6 +258,72 @@ mod tests {
         assert_eq!(result[1].recording_state, RecordingState::Reconstructed);
         assert_eq!(result[1].value, None);
         assert!((result[1].recovered_change.expect("change") - 0.6).abs() < 0.000_001);
+    }
+
+    #[test]
+    fn a_change_driven_reading_holds_its_value_between_reports() {
+        let capability_id = Uuid::new_v4();
+        let start = DateTime::from_timestamp(1_800_000_000, 0).expect("timestamp");
+        let points = [
+            HistoryPoint {
+                capability_id,
+                timestamp: start,
+                value: 3.0,
+            },
+            HistoryPoint {
+                capability_id,
+                timestamp: start + Duration::hours(1),
+                value: 6.0,
+            },
+        ];
+        let metadata = recording_metadata(capability_id, true);
+
+        let result = annotate(
+            &points,
+            300,
+            points[1].timestamp + Duration::hours(1),
+            &metadata,
+            &RecordingContinuity::default(),
+        );
+
+        assert_eq!(result.len(), 2);
+        assert!(
+            result
+                .iter()
+                .all(|point| point.recording_state == RecordingState::Recorded)
+        );
+    }
+
+    #[test]
+    fn a_known_outage_still_breaks_a_change_driven_reading() {
+        let capability_id = Uuid::new_v4();
+        let start = DateTime::from_timestamp(1_800_000_000, 0).expect("timestamp");
+        let points = [
+            HistoryPoint {
+                capability_id,
+                timestamp: start,
+                value: 3.0,
+            },
+            HistoryPoint {
+                capability_id,
+                timestamp: start + Duration::hours(1),
+                value: 6.0,
+            },
+        ];
+        let metadata = recording_metadata(capability_id, true);
+        let continuity = RecordingContinuity::with_offline(
+            start + Duration::minutes(10),
+            start + Duration::minutes(50),
+        );
+
+        let result = annotate(&points, 300, points[1].timestamp, &metadata, &continuity);
+
+        assert_eq!(result.len(), 3);
+        assert_eq!(result[1].recording_state, RecordingState::Missing);
+        assert_eq!(
+            result[1].missing_reason,
+            Some(RecordingMissingReason::HavenOffline)
+        );
     }
 
     #[test]

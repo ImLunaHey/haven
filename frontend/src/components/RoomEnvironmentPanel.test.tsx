@@ -39,6 +39,9 @@ it("exposes every room air-quality reading and switches chart ranges", async () 
   expect(screen.getByRole("button", { name: "CO₂: 405.0ppm" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "PM2.5: 9.0µg/m³" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Light: 18.0lx" })).toBeInTheDocument();
+  const initialChartHost = (await screen.findByRole("img", { name: "temperature history chart for the last 24 hours" })).closest(".ts-chart-host");
+  await userEvent.click(screen.getByRole("button", { name: "CO₂: 405.0ppm" }));
+  expect((await screen.findByRole("img", { name: "carbon_dioxide history chart for the last 24 hours" })).closest(".ts-chart-host")).toBe(initialChartHost);
   await userEvent.click(screen.getByRole("button", { name: "7 days" }));
   expect(await screen.findByText("7 day history")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Lifetime" }));
