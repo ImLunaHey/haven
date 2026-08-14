@@ -71,6 +71,7 @@ describe("shared components", () => {
     wrap(<NotificationDestinations />);
     await screen.findByText("brrr");
     await userEvent.click(screen.getByRole("button", { name: "Edit brrr" }));
+    expect(screen.getByRole("dialog", { name: "Edit brrr" })).toBeInTheDocument();
     expect(screen.getByLabelText("Webhook key")).toHaveValue("");
     expect(screen.getByText("Deliver native rich alerts to Apple devices through a brrr webhook key.")).toBeInTheDocument();
   });
@@ -82,7 +83,9 @@ describe("shared components", () => {
     expect(screen.getByLabelText("Webhook URL")).toHaveValue("");
     expect(screen.getByLabelText("Webhook URL")).toHaveAttribute("placeholder", "Configured — leave blank to keep");
     await userEvent.click(screen.getByRole("button", { name: "Close destination editor" }));
+    expect(screen.queryByRole("dialog", { name: "Edit family-chat" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("dialog", { name: "Add notification destination" })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Destination name"), "night-watch");
     await userEvent.type(screen.getByLabelText("Webhook URL"), "https://discord.com/api/webhooks/id/token");
     await userEvent.click(screen.getByRole("button", { name: "Save destination" }));
