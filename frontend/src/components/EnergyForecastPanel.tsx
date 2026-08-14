@@ -82,11 +82,7 @@ export default function EnergyForecastPanel({
         unitRatePencePerKwh,
         appliedStandingCharge,
         tariff.rates,
-      ).map((point) => ({
-        ...point,
-        confidence_band: point.lower_power_w == null || point.upper_power_w == null ? null : [point.lower_power_w, point.upper_power_w],
-        recorded_power_w: point.measured_power_w ?? point.known_power_w ?? null,
-      })),
+      ),
     [appliedStandingCharge, selectedPoints, tariff.rates, unitRatePencePerKwh],
   );
   const chartSeries = useMemo(() => [

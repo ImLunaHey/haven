@@ -6,6 +6,7 @@ import {
   formatEnergy,
   formatEnergyCost,
   formatPower,
+  recordedEnergyPower,
 } from "./energy";
 
 describe("energy formatting", () => {
@@ -81,6 +82,22 @@ describe("energy formatting", () => {
     expect(points[2].recording_missing).toBe(true);
     expect(points[2].cumulative_cost_gbp).toBeNull();
     expect(points[2].cost_coverage_complete).toBe(false);
+  });
+
+  it("prices the same partial recorded power shown by the forecast chart", () => {
+    const point = {
+      timestamp: "2026-08-12T10:00:00Z",
+      power_w: null,
+      measured_power_w: null,
+      known_power_w: 400,
+      estimated_power_w: null,
+    };
+    const [cost] = cumulativeEnergyCostPoints([point], 25);
+
+    expect(recordedEnergyPower(point)).toBe(400);
+    expect(cost.recorded_power_w).toBe(400);
+    expect(cost.recorded_cost_gbp).toBeCloseTo(0.1);
+    expect(cost.recording_missing).toBe(false);
   });
 
   it("prices each forecast point with the provider interval active at that time", () => {

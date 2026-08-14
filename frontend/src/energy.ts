@@ -52,10 +52,18 @@ export function formatMajorCurrency(value: number, currency = "GBP") {
   }).format(value);
 }
 
+export function recordedEnergyPower(point: {
+  measured_power_w?: number | null;
+  known_power_w?: number | null;
+}) {
+  return point.measured_power_w ?? point.known_power_w ?? null;
+}
+
 export function cumulativeEnergyCostPoints<T extends {
     timestamp: string;
     power_w: number | null;
     measured_power_w?: number | null;
+    known_power_w?: number | null;
     estimated_power_w?: number | null;
     duration_hours?: number;
   }>(
@@ -74,8 +82,10 @@ export function cumulativeEnergyCostPoints<T extends {
   return points.map((point) => {
     const durationHours = point.duration_hours ?? 1;
     const hasComponentData = point.measured_power_w !== undefined
+      || point.known_power_w !== undefined
       || point.estimated_power_w !== undefined;
     const measuredPowerW = point.measured_power_w ?? null;
+    const recordedPowerW = recordedEnergyPower(point);
     const estimatedPowerW = point.estimated_power_w
       ?? (hasComponentData ? null : point.power_w);
     const standingChargeGbp = standingChargePencePerDay / 24 * durationHours / 100;
@@ -84,17 +94,18 @@ export function cumulativeEnergyCostPoints<T extends {
       return new Date(rate.starts_at).getTime() <= timestamp
         && timestamp < new Date(rate.ends_at).getTime();
     })?.unit_rate_minor_per_kwh ?? unitRatePencePerKwh;
-    const recordedCostGbp = measuredPowerW == null ? null : measuredPowerW / 1_000
+    const recordedCostGbp = recordedPowerW == null ? null : recordedPowerW / 1_000
       * durationHours * timedRate / 100 + standingChargeGbp;
     const estimatedCostGbp = estimatedPowerW == null ? null : estimatedPowerW / 1_000
-      * durationHours * timedRate / 100 + (measuredPowerW == null ? standingChargeGbp : 0);
-    const recordingMissing = measuredPowerW == null && estimatedPowerW == null;
+      * durationHours * timedRate / 100 + (recordedPowerW == null ? standingChargeGbp : 0);
+    const recordingMissing = recordedPowerW == null && estimatedPowerW == null;
     if (recordingMissing) costCoverageComplete = false;
     if (recordedCostGbp != null) cumulativeRecordedCostGbp += recordedCostGbp;
     if (estimatedCostGbp != null) cumulativeEstimatedCostGbp += estimatedCostGbp;
     return {
       ...point,
       measured_power_w: measuredPowerW,
+      recorded_power_w: recordedPowerW,
       estimated_power_w: estimatedPowerW,
       duration_hours: durationHours,
       unit_rate_minor_per_kwh: timedRate,
