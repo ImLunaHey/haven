@@ -18,6 +18,9 @@ import type {
   MatterCommissionInput,
   PsnOverview,
   RestoreZWaveNetworkInput,
+  RoborockCodeRequest,
+  RoborockLoginContext,
+  RoborockLoginInput,
   SamsungTvAuthorizationInput,
   SamsungTvDeviceSummary,
   ShellyCandidate,
@@ -93,6 +96,16 @@ export const integrationsApi = {
     request<ShellyCandidate[]>("/api/integrations/shelly/discover"),
   discoverTpLinkDevices: () =>
     request<TpLinkCandidate[]>("/api/integrations/tp-link/discover"),
+  requestRoborockCode: (input: RoborockCodeRequest) =>
+    request<RoborockLoginContext>("/api/integrations/roborock/request-code", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  completeRoborockLogin: (input: RoborockLoginInput) =>
+    request<IntegrationSettings>("/api/integrations/roborock/login", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>(
       "/api/integrations/matter/commissioning",

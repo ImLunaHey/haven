@@ -5,7 +5,9 @@ import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSet
 import type { IntegrationSettings } from "../types";
 
 type Settings = IntegrationSettings["tp_link"];
-type DeviceDraft = Settings["devices"][number] & { password: string };
+type DeviceDraft = Settings["devices"][number] & { password: string; draftKey: string };
+let nextDraftKey = 0;
+const draftKey = () => `tp-link-draft-${++nextDraftKey}`;
 
 const inputClass = "min-h-10 rounded-lg border border-[var(--separator)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]";
 
@@ -17,12 +19,12 @@ export default function TpLinkIntegrationForm({ settings, onCancel, onSaved }: {
   const [searchSeconds, setSearchSeconds] = useState(settings.search_seconds);
   const [pollSeconds, setPollSeconds] = useState(settings.poll_seconds);
   const [timeoutSeconds, setTimeoutSeconds] = useState(settings.timeout_seconds);
-  const [devices, setDevices] = useState<DeviceDraft[]>(() => settings.devices.map((device) => ({ ...device, password: "" })));
+  const [devices, setDevices] = useState<DeviceDraft[]>(() => settings.devices.map((device) => ({ ...device, password: "", draftKey: draftKey() })));
   const discovery = useTpLinkDeviceDiscoveryQuery(enabled && discoveryEnabled);
 
   const changeDevice = <K extends keyof DeviceDraft>(index: number, key: K, value: DeviceDraft[K]) => setDevices((current) => current.map((device, item) => item === index ? { ...device, [key]: value } : device));
-  const addDevice = () => setDevices((current) => [...current, { id: `tp-link-${current.length + 1}`, name: `TP-Link ${current.length + 1}`, host: "", protocol: "legacy", username: "", password: "", password_configured: false }]);
-  const addCandidate = (candidate: NonNullable<typeof discovery.data>[number]) => setDevices((current) => current.some((device) => device.id === candidate.id) ? current : [...current, { ...candidate, username: "", password: "", password_configured: false }]);
+  const addDevice = () => setDevices((current) => [...current, { id: `tp-link-${current.length + 1}`, name: `TP-Link ${current.length + 1}`, host: "", protocol: "legacy", username: "", password: "", password_configured: false, draftKey: draftKey() }]);
+  const addCandidate = (candidate: NonNullable<typeof discovery.data>[number]) => setDevices((current) => current.some((device) => device.id === candidate.id) ? current : [...current, { ...candidate, username: "", password: "", password_configured: false, draftKey: draftKey() }]);
   const complete = devices.every((device) => device.id.trim() && device.name.trim() && device.host.trim());
 
   const submit = (event: FormEvent) => {
@@ -56,7 +58,7 @@ export default function TpLinkIntegrationForm({ settings, onCancel, onSaved }: {
 
     <div className="flex items-center justify-between"><div><h3 className="m-0 text-xs font-semibold">Devices</h3><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Reserve each address in your router so the connection remains stable.</p></div><button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--separator)] px-3 text-[10px] font-semibold" onClick={addDevice} type="button"><Plus className="size-3.5" />Add device</button></div>
     {devices.length === 0 && <button className="grid min-h-24 place-items-center rounded-xl border border-dashed border-[var(--separator-strong)] bg-[var(--surface-muted)] text-xs" onClick={addDevice} type="button">Add your first Kasa or Tapo device</button>}
-    <div className="grid gap-3">{devices.map((device, index) => <fieldset className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4" key={`${device.id}-${index}`}>
+    <div className="grid gap-3">{devices.map((device, index) => <fieldset className="grid gap-3 rounded-xl border border-[var(--separator)] bg-[var(--surface-muted)] p-4" key={device.draftKey}>
       <legend className="sr-only">TP-Link device {index + 1}</legend>
       <div className="flex items-center gap-3"><Cpu className="size-4 text-[var(--accent)]" /><b className="min-w-0 flex-1 truncate text-[11px]">{device.name || `Device ${index + 1}`}</b><button aria-label={`Remove ${device.name || `device ${index + 1}`}`} className="grid size-8 place-items-center rounded-lg border border-[var(--separator)] text-[var(--text-muted)]" onClick={() => setDevices((current) => current.filter((_, item) => item !== index))} type="button"><Trash2 className="size-3.5" /></button></div>
       <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1"><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Display name<input aria-label={`TP-Link device ${index + 1} name`} className={inputClass} value={device.name} onChange={(event) => changeDevice(index, "name", event.target.value)} /></label><label className="grid gap-1.5 text-[9px] text-[var(--text-muted)]">Stable ID<input aria-label={`TP-Link device ${index + 1} ID`} className={inputClass} value={device.id} onChange={(event) => changeDevice(index, "id", event.target.value)} /></label></div>

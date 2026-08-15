@@ -23,6 +23,7 @@ import SnmpIntegrationForm from "../components/SnmpIntegrationForm";
 import PsnIntegrationForm from "../components/PsnIntegrationForm";
 import TpLinkIntegrationForm from "../components/TpLinkIntegrationForm";
 import ReolinkIntegrationForm from "../components/ReolinkIntegrationForm";
+import RoborockIntegrationForm from "../components/RoborockIntegrationForm";
 
 vi.mock("../api", () => ({
   api: {
@@ -37,6 +38,8 @@ vi.mock("../api", () => ({
     samsungTvDevices: vi.fn(),
     authorizeSamsungTv: vi.fn(),
     forgetSamsungTvAuthorization: vi.fn(),
+    requestRoborockCode: vi.fn(),
+    completeRoborockLogin: vi.fn(),
   },
 }));
 
@@ -94,6 +97,7 @@ const settings: IntegrationSettings = {
   smart_life: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
   tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
   reolink: { enabled: false, poll_seconds: 10, timeout_seconds: 10, cameras: [] },
+  roborock: { enabled: false, email: "", account_connected: false, poll_seconds: 60, timeout_seconds: 20 },
   tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
   rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
   usgs_earthquakes: { enabled: false, poll_seconds: 60 },
@@ -120,6 +124,8 @@ describe("native integration onboarding", () => {
     vi.mocked(api.samsungTvDevices).mockReset().mockResolvedValue([]);
     vi.mocked(api.authorizeSamsungTv).mockReset();
     vi.mocked(api.forgetSamsungTvAuthorization).mockReset();
+    vi.mocked(api.requestRoborockCode).mockReset();
+    vi.mocked(api.completeRoborockLogin).mockReset();
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -143,7 +149,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 34 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 35 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -174,6 +180,22 @@ describe("native integration onboarding", () => {
     await userEvent.type(screen.getByLabelText("Reolink host 1 password"), "private");
     await userEvent.click(screen.getByRole("button", { name: "Save Reolink setup" }));
     await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith(expect.objectContaining({ integration: "reolink", enabled: true, cameras: [expect.objectContaining({ host: "camera.local", username: "haven", password: "private" })] })));
+  });
+
+  it("connects a Roborock account with an emailed code", async () => {
+    const context = { email: "luna@example.test", base_url: "https://euiot.roborock.com", country: "GB", country_code: "44", device_identifier: "device-id" };
+    vi.mocked(api.requestRoborockCode).mockResolvedValueOnce(context);
+    vi.mocked(api.completeRoborockLogin).mockResolvedValueOnce(settings);
+    const onSaved = vi.fn();
+    renderWithQuery(<RoborockIntegrationForm settings={settings.roborock} onCancel={vi.fn()} onSaved={onSaved} />);
+    await userEvent.type(screen.getByLabelText("Roborock account email"), context.email);
+    await userEvent.selectOptions(screen.getByLabelText("Roborock account region"), "eu");
+    await userEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+    await waitFor(() => expect(api.requestRoborockCode).toHaveBeenCalledWith({ email: context.email, region: "eu" }));
+    await userEvent.type(await screen.findByLabelText("Roborock sign-in code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Connect Roborock" }));
+    await waitFor(() => expect(api.completeRoborockLogin).toHaveBeenCalledWith({ context, code: "123456" }));
+    expect(onSaved).toHaveBeenCalled();
   });
 
   it("configures read-only PlayStation activity without echoing the credential", async () => {
