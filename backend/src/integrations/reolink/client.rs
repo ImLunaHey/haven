@@ -5,7 +5,10 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use thiserror::Error;
 
-use crate::config::ReolinkHostConfig;
+use crate::{
+    config::ReolinkHostConfig,
+    domain::{CapabilityKind, CapabilityValue},
+};
 
 use super::mapping::{self, HostSnapshot};
 
@@ -120,7 +123,40 @@ impl Client {
 
     pub async fn set(&self, command: Value) -> Result<(), ReolinkError> {
         let token = self.login().await?;
-        let response = self.batch(&token, vec![command]).await?;
+        self.set_with_token(&token, command).await
+    }
+
+    pub async fn set_capability(
+        &self,
+        channel: u8,
+        kind: &CapabilityKind,
+        name: &str,
+        value: &CapabilityValue,
+        options: &[String],
+    ) -> Result<(), ReolinkError> {
+        let token = self.login().await?;
+        let command =
+            if kind == &CapabilityKind::ButtonEvent && name.eq_ignore_ascii_case("PTZ preset") {
+                let preset = match value {
+                    CapabilityValue::Text(value) => value,
+                    _ => return Err(ReolinkError::UnsupportedCommand),
+                };
+                let response = self
+                    .batch(
+                        &token,
+                        vec![json!({"cmd":"GetPtzPreset","action":0,"param":{"channel":channel}})],
+                    )
+                    .await?;
+                mapping::ptz_command(channel, &response, preset)
+            } else {
+                mapping::command(channel, kind, name, value, options)
+            }
+            .ok_or(ReolinkError::UnsupportedCommand)?;
+        self.set_with_token(&token, command).await
+    }
+
+    async fn set_with_token(&self, token: &str, command: Value) -> Result<(), ReolinkError> {
+        let response = self.batch(token, vec![command]).await?;
         let result = response
             .first()
             .ok_or_else(|| ReolinkError::InvalidResponse("missing command response".into()))?;

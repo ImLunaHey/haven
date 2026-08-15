@@ -142,26 +142,27 @@ async fn command_reolink(
         .iter()
         .find(|host| host.id.eq_ignore_ascii_case(host_id))
         .ok_or(StatusCode::NOT_FOUND)?;
-    let command = integrations::reolink::command(
-        channel,
-        &target.capability.kind,
-        &target.capability.name,
-        value,
-        &target.capability.options,
-    )
-    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
     let client = integrations::reolink::Client::new(host, config.timeout_seconds)
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
-    client.set(command).await.map_err(|error| {
-        tracing::warn!(%error, host_id, channel, "Reolink capability command failed");
-        match error {
-            integrations::reolink::ReolinkError::Authentication => StatusCode::UNAUTHORIZED,
-            integrations::reolink::ReolinkError::UnsupportedCommand => {
-                StatusCode::UNPROCESSABLE_ENTITY
+    client
+        .set_capability(
+            channel,
+            &target.capability.kind,
+            &target.capability.name,
+            value,
+            &target.capability.options,
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, host_id, channel, "Reolink capability command failed");
+            match error {
+                integrations::reolink::ReolinkError::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::reolink::ReolinkError::UnsupportedCommand => {
+                    StatusCode::UNPROCESSABLE_ENTITY
+                }
+                _ => StatusCode::BAD_GATEWAY,
             }
-            _ => StatusCode::BAD_GATEWAY,
-        }
-    })
+        })
 }
 
 async fn command_tp_link(
