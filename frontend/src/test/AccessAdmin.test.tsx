@@ -108,6 +108,24 @@ describe("profile and access administration", () => {
     await waitFor(() => expect(authClient.admin.setRole).toHaveBeenCalledWith({ userId: "casey", role: "member" }));
   });
 
+  it("offers passkey step-up when the admin verification window expires", async () => {
+    mockHouseholdAccounts();
+    const refetch = vi.fn();
+    vi.mocked(authClient.useSession).mockReturnValue({
+      data: {
+        user: { id: "user-id", name: "Luna", role: "owner" },
+        session: { id: "current-session", assurance: "password_and_passkey", stepUpRequired: true },
+      },
+      error: null,
+      isPending: false,
+      refetch,
+    } as never);
+    wrap(<AdminPage />, "/admin");
+    await userEvent.click(await screen.findByRole("button", { name: "Verify admin actions" }));
+    await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledOnce());
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
   it("creates a household account through the official Better Auth admin client", async () => {
     mockHouseholdAccounts();
     wrap(<AdminPage />, "/admin");
