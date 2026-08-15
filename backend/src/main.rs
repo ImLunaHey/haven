@@ -83,6 +83,7 @@ mod integration_settings_rail;
 mod integration_settings_roku;
 mod integration_settings_rpi_power;
 mod integration_settings_samsung_tv;
+mod integration_settings_smartthings;
 mod integration_settings_snapshot;
 mod integration_settings_snmp;
 mod integration_settings_sonos;

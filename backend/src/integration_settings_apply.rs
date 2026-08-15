@@ -4,8 +4,9 @@ use crate::{
     integration_settings_ipp, integration_settings_lan, integration_settings_lifx,
     integration_settings_matter, integration_settings_onvif, integration_settings_rail,
     integration_settings_roku, integration_settings_rpi_power, integration_settings_samsung_tv,
-    integration_settings_snmp, integration_settings_sonos, integration_settings_tfl,
-    integration_settings_thread, integration_settings_usgs_earthquakes, integration_settings_wiz,
+    integration_settings_smartthings, integration_settings_snmp, integration_settings_sonos,
+    integration_settings_tfl, integration_settings_thread, integration_settings_usgs_earthquakes,
+    integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -121,6 +122,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
             integration_settings_gdacs::apply(&mut config.gdacs, enabled, poll_seconds, minimum_alert_level);
         }
         UpdateIntegrationSettingsInput::Github { enabled, owner, repository, token, poll_seconds } => crate::integration_settings_github::apply(&mut config.github, enabled, owner, repository, token, poll_seconds),
+        UpdateIntegrationSettingsInput::Smartthings { enabled, access_token, poll_seconds, timeout_seconds } => integration_settings_smartthings::apply(&mut config.smartthings, enabled, access_token, poll_seconds, timeout_seconds),
         UpdateIntegrationSettingsInput::Tfl { enabled, app_key, line_ids, poll_seconds } => integration_settings_tfl::apply(&mut config.tfl, enabled, app_key, line_ids, poll_seconds),
         UpdateIntegrationSettingsInput::Rail { eurostar_enabled, sncf_enabled, poll_seconds, static_refresh_hours } => integration_settings_rail::apply(&mut config.rail, eurostar_enabled, sncf_enabled, poll_seconds, static_refresh_hours),
         UpdateIntegrationSettingsInput::UsgsEarthquakes { enabled, poll_seconds } => {

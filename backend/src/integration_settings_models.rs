@@ -5,6 +5,7 @@ use crate::integration_settings_rail::RailIntegrationSettings;
 use crate::integration_settings_samsung_tv::{
     SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
 };
+use crate::integration_settings_smartthings::SmartThingsIntegrationSettings;
 use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
 use crate::integration_settings_tfl::TflIntegrationSettings;
 use crate::integration_settings_usgs_earthquakes::UsgsEarthquakesIntegrationSettings;
@@ -56,6 +57,7 @@ pub struct IntegrationSettings {
     pub snmp: SnmpIntegrationSettings,
     pub gdacs: GdacsIntegrationSettings,
     pub github: GithubIntegrationSettings,
+    pub smartthings: SmartThingsIntegrationSettings,
     pub tfl: TflIntegrationSettings,
     pub rail: RailIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
@@ -293,6 +295,14 @@ pub enum UpdateIntegrationSettingsInput {
         token: Option<String>,
         #[ts(type = "number")]
         poll_seconds: u64,
+    },
+    Smartthings {
+        enabled: bool,
+        access_token: Option<String>,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
     },
     Tfl {
         enabled: bool,
