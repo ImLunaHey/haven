@@ -18,9 +18,57 @@ pub(super) async fn dispatch(
         Some("tp_link") => command_tp_link(state, target, value).await?,
         Some("reolink") => command_reolink(state, target, value).await?,
         Some("roborock") => command_roborock(state, target, value).await?,
+        Some("ring") => command_ring(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_ring(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let id = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("ring:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().ring.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .ring_devices
+        .read()
+        .await
+        .get(id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command = integrations::ring::command(
+        &device.family,
+        &target.capability.kind,
+        &target.capability.name,
+        value,
+    )
+    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let client = integrations::ring::Client::new(config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    client
+        .command(&config, id, &device.family, command)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_id = id, "Ring capability command failed");
+            match error {
+                integrations::ring::RingError::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::ring::RingError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+                integrations::ring::RingError::UnsupportedCommand => {
+                    StatusCode::UNPROCESSABLE_ENTITY
+                }
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })
 }
 
 async fn command_roborock(

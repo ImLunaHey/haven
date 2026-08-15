@@ -26,6 +26,7 @@ pub mod radio_browser;
 pub mod recipe_monitor;
 pub mod reolink;
 pub mod rest;
+pub mod ring;
 pub mod roborock;
 pub mod roku;
 pub mod rpi_power;

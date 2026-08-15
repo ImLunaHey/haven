@@ -14,6 +14,9 @@ pub struct RoborockLoginInput {
     pub code: String,
 }
 
+pub type RingLoginInput = integrations::ring::RingLoginInput;
+pub type RingLoginResult = integrations::ring::RingLoginResult;
+
 pub(crate) async fn integration_settings(
     State(state): State<AppState>,
 ) -> Json<IntegrationSettings> {
@@ -139,6 +142,55 @@ pub(crate) async fn complete_roborock_login(
     Ok(Json(integration_settings_snapshot::snapshot(&saved, true)))
 }
 
+pub(crate) async fn complete_ring_login(
+    State(state): State<AppState>,
+    Json(input): Json<RingLoginInput>,
+) -> Result<Json<RingLoginResult>, (StatusCode, String)> {
+    let _guard = state.config_write_lock.lock().await;
+    let path = writable_config_path(&state)?;
+    let timeout = state.config.load().ring.timeout_seconds;
+    let client = integrations::ring::Client::new(timeout).map_err(ring_api_error)?;
+    let hardware_id = input
+        .hardware_id
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string().to_ascii_uppercase());
+    let token = match client.login(&input, &hardware_id).await {
+        Ok(token) => token,
+        Err(integrations::ring::RingError::TwoFactorRequired) => {
+            return Ok(Json(RingLoginResult {
+                two_factor_required: true,
+                hardware_id,
+            }));
+        }
+        Err(error) => return Err(ring_api_error(error)),
+    };
+    let mut next = (*state.config.load_full()).clone();
+    next.ring.enabled = true;
+    next.ring.username = input.username.trim().to_owned();
+    next.ring.hardware_id = hardware_id.clone();
+    next.ring.access_token = token.access_token;
+    next.ring.refresh_token = token.refresh_token;
+    next.ring.expires_at = token.expires_at;
+    let saved = save_config(next, path).await?;
+    state.config.store(Arc::new(saved));
+    Ok(Json(RingLoginResult {
+        two_factor_required: false,
+        hardware_id,
+    }))
+}
+
+fn ring_api_error(error: integrations::ring::RingError) -> (StatusCode, String) {
+    let status = match error {
+        integrations::ring::RingError::Authentication => StatusCode::UNAUTHORIZED,
+        integrations::ring::RingError::TwoFactorRequired => StatusCode::PRECONDITION_REQUIRED,
+        integrations::ring::RingError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+        integrations::ring::RingError::InvalidResponse(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        _ => StatusCode::BAD_GATEWAY,
+    };
+    (status, error.to_string())
+}
+
 fn roborock_api_error(error: integrations::roborock::RoborockError) -> (StatusCode, String) {
     let status = match error {
         integrations::roborock::RoborockError::Authentication => StatusCode::UNAUTHORIZED,
@@ -151,7 +203,9 @@ fn roborock_api_error(error: integrations::roborock::RoborockError) -> (StatusCo
     (status, error.to_string())
 }
 
-fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusCode, String)> {
+pub(crate) fn writable_config_path(
+    state: &AppState,
+) -> Result<std::path::PathBuf, (StatusCode, String)> {
     state.config_path.as_ref().map(|path| path.as_ref().clone()).ok_or_else(|| {
         (
             StatusCode::CONFLICT,
@@ -161,7 +215,7 @@ fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusC
     })
 }
 
-async fn save_config(
+pub(crate) async fn save_config(
     config: Config,
     path: std::path::PathBuf,
 ) -> Result<Config, (StatusCode, String)> {

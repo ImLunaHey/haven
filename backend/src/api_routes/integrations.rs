@@ -36,6 +36,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/integrations/roborock/login",
             post(complete_roborock_login),
         )
+        .route("/api/integrations/ring/login", post(complete_ring_login))
         .route(
             "/api/integrations/matter/commissioning",
             get(matter_commissioning_status).post(commission_matter_device),

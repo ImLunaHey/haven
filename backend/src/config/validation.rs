@@ -16,6 +16,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     tp_link::validate(&config.tp_link, path)?;
     reolink::validate(&config.reolink, path)?;
     roborock::validate(&config.roborock, path)?;
+    ring::validate(&config.ring, path)?;
     tfl::validate(&config.tfl, path)?;
     rail::validate(&config.rail, path)?;
     usgs_earthquakes::validate(&config.usgs_earthquakes, path)?;

@@ -28,6 +28,7 @@ mod psn;
 mod rail;
 mod reolink;
 mod rest;
+mod ring;
 mod roborock;
 mod roku;
 mod rpi_power;
@@ -69,6 +70,7 @@ pub use psn::*;
 pub use rail::*;
 pub use reolink::*;
 pub use rest::*;
+pub use ring::*;
 pub use roborock::*;
 pub use roku::*;
 pub use rpi_power::*;
@@ -136,6 +138,7 @@ pub struct Config {
     pub tp_link: TpLinkConfig,
     pub reolink: ReolinkConfig,
     pub roborock: RoborockConfig,
+    pub ring: RingConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,

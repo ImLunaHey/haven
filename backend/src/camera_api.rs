@@ -9,6 +9,7 @@ pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>
     let mut cameras = s.cameras.read().await.clone();
     cameras.extend(s.generic_cameras.read().await.clone());
     cameras.extend(s.reolink_cameras.read().await.clone());
+    cameras.extend(s.ring_cameras.read().await.clone());
     cameras.extend(s.onvif.cameras().await);
     let home = s.home.read().await;
     cameras.extend(virtual_cameras(&home));
@@ -126,6 +127,19 @@ pub(crate) async fn update_camera_recording(
     if id.starts_with("reolink:") {
         return if s
             .reolink_cameras
+            .read()
+            .await
+            .iter()
+            .any(|camera| camera.id == id)
+        {
+            Err(StatusCode::METHOD_NOT_ALLOWED)
+        } else {
+            Err(StatusCode::NOT_FOUND)
+        };
+    }
+    if id.starts_with("ring:") {
+        return if s
+            .ring_cameras
             .read()
             .await
             .iter()
@@ -414,6 +428,27 @@ pub(crate) async fn camera_snapshot(
             .map_err(|_| StatusCode::BAD_GATEWAY)?;
         let bytes = client.snapshot(channel).await.map_err(|error| {
             tracing::warn!(%error, host_id, channel, "Reolink snapshot failed");
+            StatusCode::BAD_GATEWAY
+        })?;
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "image/jpeg")
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from(bytes))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if let Some(device_id) = id.strip_prefix("ring:").filter(|value| !value.is_empty()) {
+        let config = s.config.load().ring.clone();
+        if !config.enabled {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        if !s.ring_devices.read().await.contains_key(device_id) {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        let client = integrations::ring::Client::new(config.timeout_seconds)
+            .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        let bytes = client.snapshot(&config, device_id).await.map_err(|error| {
+            tracing::warn!(%error, device_id, "Ring snapshot failed");
             StatusCode::BAD_GATEWAY
         })?;
         return Response::builder()
