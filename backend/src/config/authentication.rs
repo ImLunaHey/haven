@@ -19,6 +19,7 @@ pub struct AuthConfig {
     pub passkey_rp_id: Option<String>,
     pub passkey_origin: Option<String>,
     pub passkey_rp_name: String,
+    pub mfa_required_roles: Vec<UserRole>,
     pub users: Vec<AuthUserConfig>,
 }
 
@@ -45,6 +46,7 @@ impl Default for AuthConfig {
             passkey_rp_id: None,
             passkey_origin: None,
             passkey_rp_name: "Haven".into(),
+            mfa_required_roles: Vec::new(),
             users: Vec::new(),
         }
     }
@@ -79,6 +81,11 @@ pub(super) fn validate(config: &AuthConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
         config.passkey_rp_id.is_some() == config.passkey_origin.is_some(),
         "{}: auth.passkey_rp_id and auth.passkey_origin must be configured together",
+        path.display()
+    );
+    anyhow::ensure!(
+        !config.enabled || config.mfa_required_roles.is_empty() || config.passkey_rp_id.is_some(),
+        "{}: enforced MFA requires passkey relying-party configuration",
         path.display()
     );
     if let Some(origin) = &config.passkey_origin {

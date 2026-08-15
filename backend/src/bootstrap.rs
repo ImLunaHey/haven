@@ -93,6 +93,16 @@ async fn initialize_auth(
             rp_origin: rp_origin.clone(),
             rp_name: config.passkey_rp_name.clone(),
         });
+    auth_config.required_mfa_roles = config
+        .mfa_required_roles
+        .iter()
+        .map(|role| match role {
+            crate::domain::UserRole::Owner => "owner",
+            crate::domain::UserRole::Member => "member",
+            crate::domain::UserRole::Viewer => "viewer",
+        })
+        .map(str::to_owned)
+        .collect();
     let auth = Arc::new(AuthService::new(store, auth_config));
     for user in &config.users {
         let role = match user.role {
