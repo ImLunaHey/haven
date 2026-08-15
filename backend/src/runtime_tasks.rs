@@ -47,6 +47,7 @@ use crate::{
     tasmota_runtime::tasmota_adapter,
     tfl_runtime::tfl_adapter,
     thread,
+    tp_link_runtime::tp_link_adapter,
     tuya_cloud_runtime::{smart_life_adapter, tuya_adapter},
     unifi_runtime::unifi_adapter,
     upnp_runtime::upnp_adapter,
@@ -176,6 +177,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(smartthings_adapter(state.clone()));
     tokio::spawn(tuya_adapter(state.clone()));
     tokio::spawn(smart_life_adapter(state.clone()));
+    tokio::spawn(tp_link_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));
     tokio::spawn(rail_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));

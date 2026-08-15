@@ -37,6 +37,7 @@ pub mod sun;
 pub mod system_monitor;
 pub mod tasmota;
 pub mod tfl;
+pub mod tp_link;
 pub mod tuya_cloud;
 pub mod unifi;
 pub mod unifi_protect;

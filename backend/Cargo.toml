@@ -8,6 +8,7 @@ anyhow = "1.0.104"
 arc-swap = "1.8"
 argon2 = "0.5"
 aes = "0.8"
+cbc = { version = "0.1", features = ["alloc", "block-padding"] }
 apis-saltans-coordinator = "0.13"
 apis-saltans-hw = "0.13"
 apis-saltans-zcl = "0.9"
@@ -39,6 +40,7 @@ esphome-native-api = "3.0.0"
 matter-controller = { version = "0.5.0", default-features = false, features = ["ble"] }
 matter-codec = "0.3"
 mdns-sd = "0.20.3"
+md-5 = "0.10"
 rust_cast = { version = "0.21.0", features = ["thread_safe"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"

@@ -15,9 +15,52 @@ pub(super) async fn dispatch(
         Some("rest") => command_rest(state, target, value).await?,
         Some("smartthings") => command_smartthings(state, target, value).await?,
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
+        Some("tp_link") => command_tp_link(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_tp_link(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let id = address
+        .strip_prefix("tp_link:")
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().tp_link.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = config
+        .devices
+        .iter()
+        .find(|device| device.id.eq_ignore_ascii_case(id))
+        .ok_or(StatusCode::NOT_FOUND)?;
+    integrations::tp_link::command(
+        device,
+        config.timeout_seconds,
+        &target.capability.kind,
+        &target.capability.name,
+        value,
+    )
+    .await
+    .map_err(|error| {
+        tracing::warn!(%error, device_id = id, "TP-Link capability command failed");
+        match error {
+            integrations::tp_link::TpLinkError::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::tp_link::TpLinkError::UnsupportedCommand => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })
 }
 
 async fn command_tuya_cloud(
