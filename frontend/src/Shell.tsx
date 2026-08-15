@@ -92,7 +92,7 @@ export default function Shell() {
   if (!accessGranted) {
     return <LoginPage />;
   }
-  const currentUser = auth.data.user;
+  const currentUser = auth.data?.user;
   const initials = currentUser?.name
     .split(/\s+/)
     .map((part) => part[0])

@@ -5,14 +5,19 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { ReactNode } from "react";
 import { api } from "../api";
+import { authClient } from "../authClient";
 import type { AppData } from "../appTypes";
 import type { CameraDevice, CameraEvent, Capability, Device, EnergyForecast, EnergyMeterDetail, EnergyOverview, EnergyTariff, EnergyTariffSettings, MediaItem, MediaOverview, NetworkOverview, NotificationDestinations, Room } from "../types";
 import "../i18n";
+vi.mock("../authClient", () => ({
+  authClient: {
+    useSession: vi.fn(),
+    signIn: { username: vi.fn() },
+    signOut: vi.fn(),
+  },
+}));
 vi.mock("../api", () => ({
   api: {
-    authStatus: vi.fn(),
-    login: vi.fn(),
-    logout: vi.fn(),
     exportBackup: vi.fn(),
     restoreBackup: vi.fn(),
     health: vi.fn(),
@@ -558,17 +563,28 @@ export const wrap = (ui: ReactNode, path = "/") =>
   );
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(api.authStatus).mockResolvedValue({
-    enabled: false,
-    authenticated: true,
-    user: null,
-  });
-  vi.mocked(api.login).mockResolvedValue({
-    enabled: true,
-    authenticated: true,
-    user: { username: "luna", name: "Luna Williams", role: "owner" },
-  });
-  vi.mocked(api.logout).mockResolvedValue();
+  vi.mocked(authClient.useSession).mockReturnValue({
+    data: {
+      user: {
+        id: "00000000-0000-0000-0000-000000000000",
+        username: "local",
+        name: "Local Haven",
+        role: "owner",
+      },
+      session: {},
+    },
+    error: null,
+    isPending: false,
+    refetch: vi.fn(),
+  } as never);
+  vi.mocked(authClient.signIn.username).mockResolvedValue({
+    data: { user: { id: "user-id", username: "luna", name: "Luna" } },
+    error: null,
+  } as never);
+  vi.mocked(authClient.signOut).mockResolvedValue({
+    data: { success: true },
+    error: null,
+  } as never);
   vi.mocked(api.exportBackup).mockResolvedValue(new Blob(["{}"], { type: "application/json" }));
   vi.mocked(api.restoreBackup).mockResolvedValue({
     restored_at: new Date().toISOString(),

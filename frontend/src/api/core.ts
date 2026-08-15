@@ -1,7 +1,6 @@
 import type {
   Area,
   AreaInput,
-  AuthStatus,
   Automation,
   AutomationPack,
   AutomationSuggestion,
@@ -24,13 +23,6 @@ import type {
 import { request, requestStatus } from "./request";
 
 export const coreApi = {
-  authStatus: () => request<AuthStatus>("/api/auth/status"),
-  login: (username: string, password: string) =>
-    request<AuthStatus>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
-    }),
-  logout: () => requestStatus("/api/auth/logout", { method: "POST" }),
   exportBackup: async () => {
     const response = await fetch("/api/backups/export");
     if (!response.ok) throw new Error(`Request failed (${response.status})`);

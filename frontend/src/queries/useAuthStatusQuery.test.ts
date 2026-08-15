@@ -1,13 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { authStatusRefetchInterval } from "./useAuthStatusQuery";
+import { authStatusFromSession } from "./useAuthStatusQuery";
 
-describe("authStatusRefetchInterval", () => {
-  it("retries periodically while the local backend is unavailable", () => {
-    expect(authStatusRefetchInterval({ state: { status: "error" } })).toBe(2_000);
+describe("authStatusFromSession", () => {
+  it("maps an official Better Auth session into Haven's authorization view", () => {
+    expect(
+      authStatusFromSession({
+        user: { id: "user-id", username: "luna", name: "Luna", role: "owner" },
+      }),
+    ).toEqual({
+      enabled: true,
+      authenticated: true,
+      user: { username: "luna", name: "Luna", role: "owner" },
+    });
   });
 
-  it("stops periodic requests after the backend responds", () => {
-    expect(authStatusRefetchInterval({ state: { status: "success" } })).toBe(false);
-    expect(authStatusRefetchInterval({ state: { status: "pending" } })).toBe(false);
+  it("recognizes the explicit local development session", () => {
+    const status = authStatusFromSession({
+      user: {
+        id: "00000000-0000-0000-0000-000000000000",
+        username: "local",
+        name: "Local Haven",
+        role: "owner",
+      },
+    });
+    expect(status.enabled).toBe(false);
+    expect(status.authenticated).toBe(true);
   });
 });

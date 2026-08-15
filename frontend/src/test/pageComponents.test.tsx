@@ -32,6 +32,7 @@ import DeviceAutomationSuggestionsModal from "../components/DeviceAutomationSugg
 import CamerasPage from "../pages/CamerasPage";
 import MediaPage from "../pages/MediaPage";
 import { api } from "../api";
+import { authClient } from "../authClient";
 import type { CameraEvent, Device } from "../types";
 import { cap, data, energyOverview, genericCamera, light, lounge, mediaOverview, metadata, networkOverview, protectCamera, protectEvent, wrap } from "./componentTestHarness";
 describe("page components", () => {
@@ -40,7 +41,12 @@ describe("page components", () => {
     await userEvent.type(screen.getByLabelText("Username"), "luna");
     await userEvent.type(screen.getByLabelText("Password"), "secret");
     await userEvent.click(screen.getByRole("button", { name: /Enter Haven/ }));
-    await waitFor(() => expect(api.login).toHaveBeenCalledWith("luna", "secret"));
+    await waitFor(() =>
+      expect(authClient.signIn.username).toHaveBeenCalledWith({
+        username: "luna",
+        password: "secret",
+      }),
+    );
   });
   it("renders Dashboard and opens notifications", async () => {
     const fn = vi.fn();
