@@ -29,7 +29,9 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
   const navigate = useNavigate();
   const { data: health } = useHealthQuery();
   const { data: auth } = useAuthStatusQuery();
-  const integrations = useIntegrationSettingsQuery();
+  const canConfigureIntegrations = auth != null && (!auth.enabled || auth.user?.role === "owner");
+  const integrations = useIntegrationSettingsQuery(canConfigureIntegrations);
+  const showErrorDetails = import.meta.env.DEV || auth?.user?.role === "owner";
   const rooms = data.home.rooms;
   const section = settingsSectionFromHash(route.hash);
   const integrationStatuses = Object.entries(health?.integrations ?? {}).filter(([name]) => name !== "brrr");
@@ -50,7 +52,10 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
       <SettingsSectionNav active={section} onChange={selectSection} />
 
       {section === "devices" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
-        <IntegrationOnboarding />
+        <IntegrationOnboarding
+          canConfigure={canConfigureIntegrations}
+          showErrorDetails={showErrorDetails}
+        />
         <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] col-span-full">
           <SectionTitle title="Active connection status" />
           {activeIntegrationStatuses.map(([name, status]) => (

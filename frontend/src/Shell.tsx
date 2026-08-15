@@ -184,7 +184,10 @@ export default function Shell() {
             </button>
           </div>
         ) : data ? (
-          <MainContentErrorBoundary key={location.pathname}>
+          <MainContentErrorBoundary
+            key={`${location.pathname}${location.search}${location.hash}`}
+            showDetails={import.meta.env.DEV || isOwner}
+          >
             <Suspense fallback={<LoadingDots label="Loading page" />}>
               <Routes>
             <Route

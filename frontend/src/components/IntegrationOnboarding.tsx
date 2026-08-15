@@ -4,6 +4,7 @@ import { useIntegrationControllersQuery } from "../queries/useIntegrationControl
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
 import IntegrationSetupDialog, { type IntegrationId } from "./IntegrationSetupDialog";
 import { openHavenDialog } from "../dialogs";
+import type { IntegrationSettings } from "../types";
 
 const integrations = [
   { id: "apple_tv" as const, name: "Apple TV & HomePod", summary: "Automatic local media, push state, pairing and remote control", icon: Tv },
@@ -44,20 +45,42 @@ const integrations = [
   { id: "usgs_earthquakes" as const, name: "USGS Earthquakes", summary: "Official past-day hazard feed with magnitude, place and tsunami state", icon: Activity },
 ];
 
-export default function IntegrationOnboarding() {
-  const settingsQuery = useIntegrationSettingsQuery();
+function integrationSetting(settings: IntegrationSettings, id: IntegrationId) {
+  return (settings as Partial<Record<IntegrationId, { enabled: boolean }>>)[id];
+}
+
+export default function IntegrationOnboarding({
+  canConfigure = true,
+  showErrorDetails = false,
+}: {
+  canConfigure?: boolean;
+  showErrorDetails?: boolean;
+}) {
+  const settingsQuery = useIntegrationSettingsQuery(canConfigure);
   const controllers = useIntegrationControllersQuery();
   const dialogs = useManager();
   const settings = settingsQuery.data;
+
+  if (!canConfigure) {
+    return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
+      <h2 className="m-0 text-sm font-semibold">Device setup is restricted</h2>
+      <p className="mb-0 mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">Only the household owner can view or change integration credentials and controller configuration. You can still use devices shared with your account.</p>
+    </section>;
+  }
 
   if (settingsQuery.isPending) {
     return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px] flex min-h-36 items-center justify-center gap-2 text-xs text-[var(--text-muted)]"><LoaderCircle className="size-4 animate-spin" />Preparing device setup…</section>;
   }
   if (settingsQuery.isError || !settings) {
-    return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]"><p role="alert" className="m-0 text-xs text-[var(--danger)]">Device setup is temporarily unavailable.</p></section>;
+    return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
+      <p role="alert" className="m-0 text-xs font-semibold text-[var(--danger)]">Device setup could not be loaded.</p>
+      <p className="mb-0 mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">Haven could not read the local integration configuration. Try again after checking the service status.</p>
+      {showErrorDetails && settingsQuery.error instanceof Error && <pre className="mb-0 mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--surface-muted)] p-3 font-mono text-[9px] leading-relaxed text-[var(--text)]" tabIndex={0}>{settingsQuery.error.stack ?? settingsQuery.error.message}</pre>}
+    </section>;
   }
 
-  const enabledCount = integrations.filter(({ id }) => settings[id].enabled).length;
+  const missingIntegrations = integrations.filter(({ id }) => !integrationSetting(settings, id));
+  const enabledCount = integrations.filter(({ id }) => integrationSetting(settings, id)?.enabled).length;
   const openIntegration = (id: IntegrationId, name: string, icon: typeof Unplug) => {
     openHavenDialog(dialogs, {
       id: `integration-${id}`,
@@ -80,25 +103,33 @@ export default function IntegrationOnboarding() {
 
       <div className="grid grid-cols-2 divide-x divide-y divide-[var(--separator)] max-md:grid-cols-1 max-md:divide-x-0">
         {integrations.map(({ id, name, summary, icon: Icon }) => {
-          const configured = settings[id].enabled;
+          const entry = integrationSetting(settings, id);
+          const configured = entry?.enabled === true;
+          const updateRequired = !entry;
           const controller = controllers.data?.find((item) => item.id === id);
           const operational = controller?.status === "ready" || controller?.status === "connected";
           return (
             <button
               aria-label={`Configure ${name}`}
               className="group flex min-w-0 items-center gap-3 border-0 bg-transparent p-5 text-left text-[var(--text)] transition hover:bg-[var(--surface-muted)] focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--accent)] max-sm:p-4"
-              disabled={!settings.config_writable}
+              disabled={!settings.config_writable || updateRequired}
               key={id}
               onClick={() => openIntegration(id, name, Icon)}
               type="button"
             >
               <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${configured ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface-muted)] text-[var(--text-muted)]"}`}><Icon className="size-4.5" /></span>
-              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="text-xs">{name}</b>{configured && <span className={`inline-flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wide ${operational ? "text-[var(--success)]" : "text-[var(--text-muted)]"}`}><Check className="size-2.5" />{operational ? "Ready" : controller?.status.replaceAll("_", " ") ?? "Enabled"}</span>}</span><small className="mt-1 block text-[9px] leading-relaxed text-[var(--text-muted)]">{summary}</small></span>
+              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="text-xs">{name}</b>{updateRequired ? <span className="text-[8px] font-semibold uppercase tracking-wide text-[var(--warning)]">Update required</span> : configured && <span className={`inline-flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wide ${operational ? "text-[var(--success)]" : "text-[var(--text-muted)]"}`}><Check className="size-2.5" />{operational ? "Ready" : controller?.status.replaceAll("_", " ") ?? "Enabled"}</span>}</span><small className="mt-1 block text-[9px] leading-relaxed text-[var(--text-muted)]">{summary}</small></span>
               <ChevronRight className="size-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
             </button>
           );
         })}
       </div>
+
+      {missingIntegrations.length > 0 && <div role="alert" className="border-t border-[color-mix(in_srgb,var(--warning)_35%,var(--separator))] bg-[color-mix(in_srgb,var(--warning)_7%,var(--surface))] px-5 py-4">
+        <p className="m-0 text-[10px] font-semibold text-[var(--warning)]">Haven service update required</p>
+        <p className="mb-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">This interface is newer than the running Haven service. Restart the service to finish updating device setup.</p>
+        {showErrorDetails && <p className="mb-0 mt-2 font-mono text-[8px] text-[var(--text-muted)]">Missing: {missingIntegrations.map(({ id }) => id).join(", ")}</p>}
+      </div>}
 
       {!settings.config_writable && <p role="alert" className="m-0 border-t border-[var(--separator)] px-5 py-3 text-[10px] text-[var(--warning)]">Create a haven.toml file and restart once before configuring integrations from this screen.</p>}
 

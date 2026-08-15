@@ -159,6 +159,27 @@ describe("native integration onboarding", () => {
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
   });
 
+  it("explains owner-only setup without making a forbidden settings request", () => {
+    renderWithQuery(<IntegrationOnboarding canConfigure={false} />);
+
+    expect(screen.getByText("Device setup is restricted")).toBeInTheDocument();
+    expect(screen.getByText(/Only the household owner/)).toBeInTheDocument();
+    expect(api.integrationSettings).not.toHaveBeenCalled();
+  });
+
+  it("keeps older service responses usable and identifies missing setup data", async () => {
+    const outdatedSettings = { ...settings } as Partial<IntegrationSettings>;
+    delete outdatedSettings.ring;
+    vi.mocked(api.integrationSettings).mockResolvedValueOnce(outdatedSettings as IntegrationSettings);
+
+    renderWithQuery(<IntegrationOnboarding showErrorDetails />);
+
+    expect(await screen.findByText("Haven service update required")).toBeInTheDocument();
+    expect(screen.getByText("Missing: ring")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Configure Ring" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Configure Bluetooth" })).toBeEnabled();
+  });
+
   it("configures an encrypted Tapo device without returning its password", async () => {
     renderWithQuery(<TpLinkIntegrationForm settings={settings.tp_link} onCancel={vi.fn()} onSaved={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Direct TP-Link devices" }));
