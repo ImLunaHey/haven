@@ -44,86 +44,13 @@ impl SystemMonitor {
         self.refresh_current_process();
 
         let total_memory = self.system.total_memory();
-        let host_memory_percent = memory_percent(self.system.used_memory(), total_memory);
-        let mut values = vec![
-            named_percentage(
-                HOST_CPU_USAGE,
-                CapabilityKind::CpuUsage,
-                self.system.global_cpu_usage().into(),
-            ),
-            named_percentage(
-                HOST_MEMORY_USAGE,
-                CapabilityKind::MemoryUsage,
-                host_memory_percent,
-            ),
-            named_number(
-                HOST_UPTIME,
-                CapabilityKind::Uptime,
-                System::uptime() as f64,
-                "s",
-            ),
-            number(
-                CapabilityKind::LoadAverage,
-                System::load_average().one,
-                "load",
-            ),
-            named_number(
-                HOST_MEMORY_USED,
-                CapabilityKind::DataSize,
-                mebibytes(self.system.used_memory()),
-                "MiB",
-            ),
-            named_number(
-                HOST_MEMORY_TOTAL,
-                CapabilityKind::DataSize,
-                mebibytes(total_memory),
-                "MiB",
-            ),
-        ];
-
-        if let Some(process) = self.current_pid.and_then(|pid| self.system.process(pid)) {
-            let resident_memory = process.memory();
-            values.extend([
-                named_percentage(
-                    HAVEN_CPU_USAGE,
-                    CapabilityKind::CpuUsage,
-                    normalized_process_cpu(process.cpu_usage(), self.system.cpus().len()),
-                ),
-                named_percentage(
-                    HAVEN_MEMORY_USAGE,
-                    CapabilityKind::MemoryUsage,
-                    memory_percent(resident_memory, total_memory),
-                ),
-                named_number(
-                    HAVEN_RESIDENT_MEMORY,
-                    CapabilityKind::DataSize,
-                    mebibytes(resident_memory),
-                    "MiB",
-                ),
-                named_number(
-                    HAVEN_PROCESS_UPTIME,
-                    CapabilityKind::Uptime,
-                    process.run_time() as f64,
-                    "s",
-                ),
-            ]);
-        }
-
-        let disks = Disks::new_with_refreshed_list();
-        if let Some(disk) = disks
-            .iter()
-            .filter(|disk| disk_path.starts_with(disk.mount_point()))
-            .max_by_key(|disk| disk.mount_point().components().count())
-        {
-            let total = disk.total_space();
-            if total > 0 {
-                let used = total.saturating_sub(disk.available_space());
-                values.push(percentage(
-                    CapabilityKind::DiskUsage,
-                    used as f64 / total as f64 * 100.0,
-                ));
-            }
-        }
+        let mut values = host_observations(&self.system, total_memory);
+        values.extend(process_observations(
+            &self.system,
+            self.current_pid,
+            total_memory,
+        ));
+        values.extend(disk_observation(disk_path));
         values
     }
 
@@ -137,6 +64,95 @@ impl SystemMonitor {
             ProcessRefreshKind::nothing().with_cpu().with_memory(),
         );
     }
+}
+
+fn host_observations(system: &System, total_memory: u64) -> Vec<ObservedCapability> {
+    vec![
+        named_percentage(
+            HOST_CPU_USAGE,
+            CapabilityKind::CpuUsage,
+            system.global_cpu_usage().into(),
+        ),
+        named_percentage(
+            HOST_MEMORY_USAGE,
+            CapabilityKind::MemoryUsage,
+            memory_percent(system.used_memory(), total_memory),
+        ),
+        named_number(
+            HOST_UPTIME,
+            CapabilityKind::Uptime,
+            System::uptime() as f64,
+            "s",
+        ),
+        number(
+            CapabilityKind::LoadAverage,
+            System::load_average().one,
+            "load",
+        ),
+        named_number(
+            HOST_MEMORY_USED,
+            CapabilityKind::DataSize,
+            mebibytes(system.used_memory()),
+            "MiB",
+        ),
+        named_number(
+            HOST_MEMORY_TOTAL,
+            CapabilityKind::DataSize,
+            mebibytes(total_memory),
+            "MiB",
+        ),
+    ]
+}
+
+fn process_observations(
+    system: &System,
+    current_pid: Option<Pid>,
+    total_memory: u64,
+) -> Vec<ObservedCapability> {
+    let Some(process) = current_pid.and_then(|pid| system.process(pid)) else {
+        return vec![];
+    };
+    let resident_memory = process.memory();
+    vec![
+        named_percentage(
+            HAVEN_CPU_USAGE,
+            CapabilityKind::CpuUsage,
+            normalized_process_cpu(process.cpu_usage(), system.cpus().len()),
+        ),
+        named_percentage(
+            HAVEN_MEMORY_USAGE,
+            CapabilityKind::MemoryUsage,
+            memory_percent(resident_memory, total_memory),
+        ),
+        named_number(
+            HAVEN_RESIDENT_MEMORY,
+            CapabilityKind::DataSize,
+            mebibytes(resident_memory),
+            "MiB",
+        ),
+        named_number(
+            HAVEN_PROCESS_UPTIME,
+            CapabilityKind::Uptime,
+            process.run_time() as f64,
+            "s",
+        ),
+    ]
+}
+
+fn disk_observation(disk_path: &Path) -> Option<ObservedCapability> {
+    let disks = Disks::new_with_refreshed_list();
+    let disk = disks
+        .iter()
+        .filter(|disk| disk_path.starts_with(disk.mount_point()))
+        .max_by_key(|disk| disk.mount_point().components().count())?;
+    let total = disk.total_space();
+    (total > 0).then(|| {
+        let used = total.saturating_sub(disk.available_space());
+        percentage(
+            CapabilityKind::DiskUsage,
+            used as f64 / total as f64 * 100.0,
+        )
+    })
 }
 
 fn memory_percent(used: u64, total: u64) -> f64 {
