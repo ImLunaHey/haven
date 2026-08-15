@@ -78,64 +78,22 @@ async fn poll(
         };
         match result {
             Ok(snapshot) => {
-                partial_failure |= snapshot.partial_failure;
-                let mut host_addresses = HashSet::new();
-                for channel in snapshot.channels {
-                    let address =
-                        reolink::camera_address(&host.id, channel.channel, channel.uid.as_deref());
-                    host_addresses.insert(address.clone());
-                    if !channel.refresh_succeeded
-                        && let Some(camera) =
-                            previous.iter().find(|camera| camera.id == address).cloned()
-                    {
-                        cameras.push(camera);
-                        continue;
-                    }
-                    ingest_observations_with_metadata(
-                        state,
-                        &address,
-                        &channel.name,
-                        PROTOCOL,
-                        None,
-                        Some("Reolink".into()),
-                        Some(channel.model.clone()),
-                        reolink::observations(&channel),
-                    )
-                    .await;
-                    targets.insert(
-                        address.clone(),
-                        reolink::ChannelTarget {
-                            host_id: host.id.clone(),
-                            channel: channel.channel,
-                            stream_url: channel.stream_url.clone(),
-                        },
-                    );
-                    collect_events(
-                        state,
-                        &address,
-                        &channel,
-                        active_events,
-                        &mut current_events,
-                        *events_initialized,
-                    )
-                    .await;
-                    cameras.push(camera_device(host, channel, address));
-                }
-                targets
-                    .retain(|id, target| target.host_id != host.id || host_addresses.contains(id));
+                let mut update = SnapshotUpdate {
+                    state,
+                    host,
+                    previous: &previous,
+                    cameras: &mut cameras,
+                    targets: &mut targets,
+                    active_events,
+                    current_events: &mut current_events,
+                    events_initialized: *events_initialized,
+                };
+                partial_failure |= apply_snapshot(&mut update, snapshot).await;
             }
             Err(error) => {
                 failures += 1;
                 tracing::warn!(%error, host_id = %host.id, "Reolink camera update failed; retaining the last inventory");
-                for mut camera in previous
-                    .iter()
-                    .filter(|camera| camera.connected_to_id.as_deref() == Some(&host.id))
-                    .cloned()
-                {
-                    camera.online = false;
-                    ingest_availability(state, &camera.id, false, PROTOCOL).await;
-                    cameras.push(camera);
-                }
+                retain_failed_host(state, &host.id, &previous, &mut cameras).await;
             }
         }
     }
@@ -149,6 +107,89 @@ async fn poll(
         status(failures, partial_failure, config.cameras.len()).into();
     if changed {
         let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+    }
+}
+
+struct SnapshotUpdate<'a> {
+    state: &'a AppState,
+    host: &'a crate::config::ReolinkHostConfig,
+    previous: &'a [CameraDevice],
+    cameras: &'a mut Vec<CameraDevice>,
+    targets: &'a mut std::collections::HashMap<String, reolink::ChannelTarget>,
+    active_events: &'a HashSet<String>,
+    current_events: &'a mut HashSet<String>,
+    events_initialized: bool,
+}
+
+async fn apply_snapshot(update: &mut SnapshotUpdate<'_>, snapshot: reolink::HostSnapshot) -> bool {
+    let partial_failure = snapshot.partial_failure;
+    let mut host_addresses = HashSet::new();
+    for channel in snapshot.channels {
+        let address =
+            reolink::camera_address(&update.host.id, channel.channel, channel.uid.as_deref());
+        host_addresses.insert(address.clone());
+        if !channel.refresh_succeeded
+            && let Some(camera) = update
+                .previous
+                .iter()
+                .find(|camera| camera.id == address)
+                .cloned()
+        {
+            update.cameras.push(camera);
+            continue;
+        }
+        ingest_observations_with_metadata(
+            update.state,
+            &address,
+            &channel.name,
+            PROTOCOL,
+            None,
+            Some("Reolink".into()),
+            Some(channel.model.clone()),
+            reolink::observations(&channel),
+        )
+        .await;
+        update.targets.insert(
+            address.clone(),
+            reolink::ChannelTarget {
+                host_id: update.host.id.clone(),
+                channel: channel.channel,
+                stream_url: channel.stream_url.clone(),
+            },
+        );
+        collect_events(
+            update.state,
+            &address,
+            &channel,
+            update.active_events,
+            update.current_events,
+            update.events_initialized,
+        )
+        .await;
+        update
+            .cameras
+            .push(camera_device(update.host, channel, address));
+    }
+    update
+        .targets
+        .retain(|id, target| target.host_id != update.host.id || host_addresses.contains(id));
+    partial_failure
+}
+
+async fn retain_failed_host(
+    state: &AppState,
+    host_id: &str,
+    previous: &[CameraDevice],
+    cameras: &mut Vec<CameraDevice>,
+) {
+    for mut camera in previous
+        .iter()
+        .filter(|camera| camera.connected_to_id.as_deref() == Some(host_id))
+        .cloned()
+    {
+        camera.online = false;
+        ingest_availability(state, &camera.id, false, PROTOCOL).await;
+        cameras.push(camera);
     }
 }
 
