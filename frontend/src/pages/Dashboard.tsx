@@ -74,7 +74,7 @@ export default function Dashboard({
       </header>
 
       <div className="mb-3 grid gap-3">
-        <WeatherPanel hours={24} />
+        <WeatherPanel />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(260px,.75fr)]">

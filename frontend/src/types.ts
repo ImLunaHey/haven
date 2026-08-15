@@ -53,6 +53,7 @@ export type { CalendarEvent } from "../../shared/generated/CalendarEvent";
 export type { TodoItem } from "../../shared/generated/TodoItem";
 export type { ConversationResponse } from "../../shared/generated/ConversationResponse";
 export type { WeatherForecast } from "../../shared/generated/WeatherForecast";
+export type { WeatherForecastPoint } from "../../shared/generated/WeatherForecastPoint";
 export type { SunHorizonState } from "../../shared/generated/SunHorizonState";
 export type { SunOverview } from "../../shared/generated/SunOverview";
 export type { EnergyRole } from "../../shared/generated/EnergyRole";

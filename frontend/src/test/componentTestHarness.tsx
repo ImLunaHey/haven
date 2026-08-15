@@ -851,24 +851,24 @@ beforeEach(() => {
   vi.mocked(api.deleteTodo).mockResolvedValue();
   vi.mocked(api.conversation).mockResolvedValue({ speech: "Lounge is 22.1°C.", action: "state_queried" });
   vi.mocked(api.weather).mockResolvedValue({
-    generated_at: new Date().toISOString(),
+    generated_at: "2026-08-15T08:00:00Z",
     unit: "°C",
-    points: [{
-      timestamp: new Date().toISOString(),
-      condition: "partly_cloudy",
-      temperature: 15.2,
-      temperature_low: 12.8,
-      precipitation_probability: 20,
-      wind_speed: 9,
+    points: Array.from({ length: 168 }, (_, index) => ({
+      timestamp: new Date(Date.UTC(2026, 7, 15, 8 + index)).toISOString(),
+      condition: index % 48 < 24 ? "partly_cloudy" : "rainy",
+      temperature: 15.2 + Math.sin((index % 24) / 24 * Math.PI * 2) * 6,
+      temperature_low: 9.2,
+      precipitation_probability: (index % 24) * 2,
+      wind_speed: 9 + index % 8,
       wind_bearing: 215,
-      humidity: 74,
-      pressure: 1024,
-      cloud_coverage: 43,
-      precipitation: 0,
+      humidity: 60 + index % 20,
+      pressure: 1016 + index % 9,
+      cloud_coverage: 40 + index % 50,
+      precipitation: index % 48 < 24 ? 0 : 0.4,
       dew_point: 11,
-      uv_index: 0,
+      uv_index: index % 24 < 12 ? 2 : 0,
       visibility: 20_000,
-    }],
+    })),
   });
   vi.mocked(api.sun).mockResolvedValue(null);
   vi.mocked(api.scenes).mockResolvedValue(data.scenes);

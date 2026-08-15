@@ -51,8 +51,8 @@ describe("page components", () => {
     expect(fn).toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "Everything is settled" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1 active automation" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Next 24 hours" })).toBeInTheDocument();
-    expect(api.weather).toHaveBeenCalledWith(24);
+    expect(await screen.findByRole("heading", { name: "Next 6 days" })).toBeInTheDocument();
+    expect(api.weather).toHaveBeenCalledWith(168);
     expect(screen.getByText("Around your home")).toBeInTheDocument();
   });
   it("shows home-wide feeds in Services instead of a room", () => {
