@@ -12,7 +12,7 @@ use argon2::{
 use chrono::Utc;
 use lucid_auth::{
     AuthConfig as LucidAuthConfig, AuthService, AuthStore, HashedPasswordUser, MemoryStore,
-    postgres::PostgresStore,
+    PasskeyConfig, postgres::PostgresStore,
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{collections::VecDeque, path::PathBuf, sync::Arc};
@@ -80,6 +80,15 @@ async fn initialize_auth(
     auth_config.development_bypass = !config.enabled;
     auth_config.max_attempts = config.max_attempts;
     auth_config.lockout_window = chrono::Duration::seconds(config.lockout_seconds);
+    auth_config.passkeys = config
+        .passkey_rp_id
+        .as_ref()
+        .zip(config.passkey_origin.as_ref())
+        .map(|(rp_id, rp_origin)| PasskeyConfig {
+            rp_id: rp_id.clone(),
+            rp_origin: rp_origin.clone(),
+            rp_name: config.passkey_rp_name.clone(),
+        });
     let auth = Arc::new(AuthService::new(store, auth_config));
     for user in &config.users {
         let role = match user.role {

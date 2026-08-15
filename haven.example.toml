@@ -136,6 +136,10 @@ secret = ""
 allow_anonymous = false
 # Enable when Haven is served over HTTPS rather than the local HTTP dev proxy.
 secure_cookies = false
+# WebAuthn passkeys require a stable HTTPS origin (localhost is the browser exception).
+# passkey_rp_id = "haven.example.com"
+# passkey_origin = "https://haven.example.com"
+passkey_rp_name = "Haven"
 session_hours = 24
 max_attempts = 5
 lockout_seconds = 300

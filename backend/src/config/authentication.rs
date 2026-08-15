@@ -14,6 +14,9 @@ pub struct AuthConfig {
     pub session_hours: i64,
     pub max_attempts: usize,
     pub lockout_seconds: i64,
+    pub passkey_rp_id: Option<String>,
+    pub passkey_origin: Option<String>,
+    pub passkey_rp_name: String,
     pub users: Vec<AuthUserConfig>,
 }
 
@@ -35,6 +38,9 @@ impl Default for AuthConfig {
             session_hours: 24,
             max_attempts: 5,
             lockout_seconds: 300,
+            passkey_rp_id: None,
+            passkey_origin: None,
+            passkey_rp_name: "Haven".into(),
             users: Vec::new(),
         }
     }
@@ -61,6 +67,24 @@ pub(super) fn validate(config: &AuthConfig, path: &Path) -> Result<()> {
         "{}: auth.lockout_seconds must be between 30 and 86400",
         path.display()
     );
+    anyhow::ensure!(
+        config.passkey_rp_id.is_some() == config.passkey_origin.is_some(),
+        "{}: auth.passkey_rp_id and auth.passkey_origin must be configured together",
+        path.display()
+    );
+    if let Some(origin) = &config.passkey_origin {
+        let parsed = reqwest::Url::parse(origin).map_err(|error| {
+            anyhow::anyhow!(
+                "{}: auth.passkey_origin is invalid: {error}",
+                path.display()
+            )
+        })?;
+        anyhow::ensure!(
+            parsed.scheme() == "https" || parsed.host_str() == Some("localhost"),
+            "{}: passkeys require HTTPS, except on localhost",
+            path.display()
+        );
+    }
     validate_users(config, path)?;
     anyhow::ensure!(
         !config.enabled || config.users.iter().any(|user| user.role == UserRole::Owner),
