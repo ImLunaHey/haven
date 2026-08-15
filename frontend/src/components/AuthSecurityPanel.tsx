@@ -3,12 +3,27 @@ import { KeyRound, LoaderCircle, ShieldCheck } from "lucide-react";
 import { authClient } from "../authClient";
 import SectionTitle from "./SectionTitle";
 
+function passkeyUnavailableMessage() {
+  if (!window.isSecureContext) {
+    return "Passkeys are unavailable on this address. Open Haven over HTTPS or from localhost.";
+  }
+  if (!("PublicKeyCredential" in window)) {
+    return "This browser does not support WebAuthn passkeys.";
+  }
+  return null;
+}
+
 export default function AuthSecurityPanel() {
   const passkeys = authClient.useListPasskeys();
   const [operation, setOperation] = useState<"enroll" | "verify" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const unavailableMessage = passkeyUnavailableMessage();
 
   const enroll = async () => {
+    if (unavailableMessage) {
+      setMessage(unavailableMessage);
+      return;
+    }
     setOperation("enroll");
     setMessage(null);
     const result = await authClient.passkey.addPasskey({ name: "Haven passkey" });
@@ -17,6 +32,10 @@ export default function AuthSecurityPanel() {
   };
 
   const verify = async () => {
+    if (unavailableMessage) {
+      setMessage(unavailableMessage);
+      return;
+    }
     setOperation("verify");
     setMessage(null);
     const result = await authClient.signIn.passkey();
@@ -31,7 +50,7 @@ export default function AuthSecurityPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface-muted)] p-3">
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><KeyRound className="size-4" /></span>
-          <span><b className="block text-[10px]">{count ? `${count} passkey${count === 1 ? "" : "s"} enrolled` : "No passkeys enrolled"}</b><small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">Enrollment requires your current password session. WebAuthn needs localhost or HTTPS.</small></span>
+          <span><b className="block text-[10px]">{count ? `${count} passkey${count === 1 ? "" : "s"} enrolled` : "No passkeys enrolled"}</b><small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">{unavailableMessage ?? "Enrollment requires your current password session."}</small></span>
         </span>
         <span className="flex gap-2">
           {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={verify} type="button"><ShieldCheck className="mr-1.5 inline size-3" />Verify MFA</button>}

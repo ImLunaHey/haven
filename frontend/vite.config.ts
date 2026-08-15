@@ -6,5 +6,5 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { dedupe: ['react', 'react-dom'] },
-  server: { host: '0.0.0.0', port: 5173, proxy: { '/api': { target: 'http://127.0.0.1:8080', ws: true } } },
+  server: { allowedHosts: ['pulsar.tail3275e2.ts.net'], host: '0.0.0.0', port: 5173, proxy: { '/api': { target: 'http://127.0.0.1:8080', ws: true } } },
 })

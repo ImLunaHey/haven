@@ -23,6 +23,13 @@ describe("profile and access administration", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
+  it("explains that an insecure address prevents passkey enrollment", async () => {
+    wrap(<ProfilePage />, "/profile");
+    await userEvent.click(screen.getByRole("button", { name: "Add passkey" }));
+    expect(screen.getAllByText("Passkeys are unavailable on this address. Open Haven over HTTPS or from localhost.")).toHaveLength(2);
+    expect(authClient.passkey.addPasskey).not.toHaveBeenCalled();
+  });
+
   it("uses the official Better Auth admin client to change a role", async () => {
     vi.mocked(authClient.admin.listUsers).mockResolvedValue({
       data: {
