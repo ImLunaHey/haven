@@ -95,7 +95,7 @@ recordings are available.
 - [x] Record Home Assistant and upstream source revisions used for protocol research
 - [x] Record which flows were validated with real hardware/accounts and which remain fixture-tested
 - [x] Commit every coherent adapter, vertical slice, frontend surface, and final validation separately
-- [ ] Leave the branch with an empty index and clean worktree
+- [x] Leave the branch with an empty index and clean worktree
 
 ## Research and validation record
 
@@ -118,3 +118,8 @@ yet reconcile a vendor channel with an existing ONVIF device, subscribe to push 
 RTSP live view; SmartThings location/room placement is not imported; Roborock non-V1 protocols,
 consumables, maps and fan mode remain read-only/unavailable; Ring uses polled dings and snapshots,
 not push/WebRTC, recordings, or Ring Alarm sensor inventory.
+
+Final validation passed with 1,262 backend tests, 417 frontend tests, strict Clippy across every
+backend target, frontend and documentation lint/production builds, 23 documentation catalogue
+tests, and a 100/100 React Doctor result. The structural audit confirmed the new provider adapters
+remain modular and contain no interpreter, CLI, helper-process, or sidecar runtime dependency.
