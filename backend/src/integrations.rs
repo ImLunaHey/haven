@@ -21,6 +21,7 @@ pub mod moon;
 pub mod nest;
 pub mod netatmo;
 pub mod notifications;
+pub mod nuki;
 pub mod nut;
 pub mod onvif;
 pub mod open_meteo;

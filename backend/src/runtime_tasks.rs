@@ -29,6 +29,7 @@ use crate::{
     nest_runtime::nest_adapter,
     netatmo_runtime::netatmo_adapter,
     network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
+    nuki_runtime::nuki_adapter,
     nut_runtime::nut_adapter,
     onvif_runtime::onvif_adapter,
     rail_runtime::rail_adapter,
@@ -193,6 +194,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(ring_adapter(state.clone()));
     tokio::spawn(nest_adapter(state.clone()));
     tokio::spawn(netatmo_adapter(state.clone()));
+    tokio::spawn(nuki_adapter(state.clone()));
     tokio::spawn(august_adapter(state.clone()));
     tokio::spawn(yale_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));

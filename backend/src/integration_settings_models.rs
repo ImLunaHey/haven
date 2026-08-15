@@ -7,6 +7,7 @@ use crate::integration_settings_gdacs::GdacsIntegrationSettings;
 use crate::integration_settings_github::GithubIntegrationSettings;
 use crate::integration_settings_nest::NestIntegrationSettings;
 use crate::integration_settings_netatmo::NetatmoIntegrationSettings;
+use crate::integration_settings_nuki::{NukiBridgeSettingsInput, NukiIntegrationSettings};
 use crate::integration_settings_rail::RailIntegrationSettings;
 use crate::integration_settings_reolink::{ReolinkHostSettingsInput, ReolinkIntegrationSettings};
 use crate::integration_settings_ring::RingIntegrationSettings;
@@ -84,6 +85,7 @@ pub struct IntegrationSettings {
     pub ring: RingIntegrationSettings,
     pub nest: NestIntegrationSettings,
     pub netatmo: NetatmoIntegrationSettings,
+    pub nuki: NukiIntegrationSettings,
     pub august: YaleXsIntegrationSettings,
     pub yale: YaleXsIntegrationSettings,
     pub tfl: TflIntegrationSettings,
@@ -457,6 +459,14 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         timeout_seconds: u64,
         disconnect: bool,
+    },
+    Nuki {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        bridges: Vec<NukiBridgeSettingsInput>,
     },
     August {
         enabled: bool,

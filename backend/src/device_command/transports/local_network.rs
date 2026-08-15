@@ -23,10 +23,63 @@ pub(super) async fn dispatch(
         Some("roborock") => command_roborock(state, target, value).await?,
         Some("ring") => command_ring(state, target, value).await?,
         Some("nest") => command_nest(state, target, value).await?,
+        Some("nuki") => command_nuki(state, target, value).await?,
         Some("august" | "yale") => command_yalexs(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_nuki(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let identity = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("nuki:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().nuki.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let mut device = state
+        .nuki_devices
+        .read()
+        .await
+        .get(identity)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command = integrations::nuki::command(
+        &device,
+        &target.capability.name,
+        &target.capability.kind,
+        value,
+    )
+    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let bridge = config
+        .bridges
+        .iter()
+        .find(|bridge| bridge.id == device.bridge_config_id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = integrations::nuki::Client::new(bridge, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let confirmed = client.command(&device, command).await.map_err(|error| {
+        tracing::warn!(%error, %identity, "Nuki protected access command failed");
+        match error {
+            integrations::nuki::NukiError::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::nuki::NukiError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+            integrations::nuki::NukiError::Offline => StatusCode::SERVICE_UNAVAILABLE,
+            integrations::nuki::NukiError::NotFound => StatusCode::NOT_FOUND,
+            integrations::nuki::NukiError::Rejected(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })?;
+    device.merge_state(confirmed);
+    crate::nuki_runtime::ingest_confirmed_device(state, &device).await;
+    Ok(())
 }
 
 async fn command_yalexs(

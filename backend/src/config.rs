@@ -25,6 +25,7 @@ mod moon;
 mod nest;
 mod netatmo;
 mod notifications;
+mod nuki;
 mod nut;
 mod onvif;
 mod ping;
@@ -74,6 +75,7 @@ pub use nest::*;
 pub use netatmo::*;
 pub(crate) use notifications::route_complete;
 pub use notifications::*;
+pub use nuki::*;
 pub use nut::*;
 pub use onvif::*;
 pub use ping::*;
@@ -159,6 +161,7 @@ pub struct Config {
     pub ring: RingConfig,
     pub nest: NestConfig,
     pub netatmo: NetatmoConfig,
+    pub nuki: NukiConfig,
     pub august: YaleXsConfig,
     pub yale: YaleXsConfig,
     pub tfl: TflConfig,

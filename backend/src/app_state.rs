@@ -121,6 +121,8 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) doorbird_devices:
         Arc<RwLock<HashMap<String, integrations::doorbird::DeviceSnapshot>>>,
     pub(crate) doorbird_cameras: Arc<RwLock<Vec<CameraDevice>>>,
+    pub(crate) nuki_status: Arc<RwLock<String>>,
+    pub(crate) nuki_devices: Arc<RwLock<HashMap<String, integrations::nuki::DeviceSnapshot>>>,
     pub(crate) tuya_status: Arc<RwLock<String>>,
     pub(crate) smart_life_status: Arc<RwLock<String>>,
     pub(crate) tp_link_status: Arc<RwLock<String>>,
@@ -279,6 +281,8 @@ impl Default for IntegrationRuntimeState {
             doorbird_status: status(),
             doorbird_devices: Arc::new(RwLock::new(HashMap::new())),
             doorbird_cameras: Arc::new(RwLock::new(Vec::new())),
+            nuki_status: status(),
+            nuki_devices: Arc::new(RwLock::new(HashMap::new())),
             tuya_status: status(),
             smart_life_status: status(),
             tp_link_status: status(),

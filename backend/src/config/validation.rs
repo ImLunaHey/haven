@@ -15,6 +15,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     tahoma::validate(&config.tahoma, path)?;
     flo::validate(&config.flo, path)?;
     doorbird::validate(&config.doorbird, path)?;
+    nuki::validate(&config.nuki, path)?;
     tuya_cloud::validate(&config.tuya, "tuya", path)?;
     tuya_cloud::validate(&config.smart_life, "smart_life", path)?;
     tp_link::validate(&config.tp_link, path)?;

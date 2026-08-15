@@ -370,6 +370,22 @@ username = ""
 password = ""
 verify_tls = false
 
+# Direct Nuki Bridge HTTP API. Enable the API in the Nuki app and copy its
+# token. Callback delivery is optional; polling always remains as recovery.
+[nuki]
+enabled = false
+poll_seconds = 30
+timeout_seconds = 10
+
+[[nuki.bridges]]
+id = "hall"
+name = "Hall bridge"
+host = "http://nuki-bridge.local:8080"
+token = ""
+# The hardware bridge accepts HTTP callbacks only. Leave both values empty to poll.
+callback_url = ""
+callback_secret = ""
+
 [tuya]
 # Link a Tuya IoT Cloud project to the app account, then copy its project
 # credentials and linked user ID. Regions are selected from Haven's allowlist.

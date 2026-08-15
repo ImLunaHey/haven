@@ -84,6 +84,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         ring: crate::integration_settings_ring::snapshot(&config.ring),
         nest: crate::integration_settings_nest::snapshot(&config.nest),
         netatmo: crate::integration_settings_netatmo::snapshot(&config.netatmo),
+        nuki: crate::integration_settings_nuki::snapshot(&config.nuki),
         august: crate::integration_settings_yalexs::snapshot(&config.august),
         yale: crate::integration_settings_yalexs::snapshot(&config.yale),
         tfl: crate::integration_settings_tfl::snapshot(&config.tfl),

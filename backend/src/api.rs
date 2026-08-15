@@ -4,7 +4,7 @@ use crate::{
     api_routes,
     auth_api::{auth_status, authorize_request},
     health_api::health,
-    netatmo_webhook_api,
+    netatmo_webhook_api, nuki_callback_api,
     tts_api::tts_audio,
     upnp_event_api,
 };
@@ -29,6 +29,12 @@ pub(crate) fn router(state: AppState) -> Router {
             post(netatmo_webhook_api::webhook),
         )
         .layer(DefaultBodyLimit::max(64 * 1024));
+    let nuki_events = Router::new()
+        .route(
+            "/api/integrations/nuki/callback/{bridge_id}/{secret}",
+            post(nuki_callback_api::callback),
+        )
+        .layer(DefaultBodyLimit::max(16 * 1024));
     let protected = Router::new()
         .merge(api_routes::core::routes())
         .merge(api_routes::cameras_media::routes())
@@ -53,6 +59,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/integrations/commands", get(adapter_commands))
         .merge(upnp_events)
         .merge(netatmo_events)
+        .merge(nuki_events)
         .merge(protected)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
