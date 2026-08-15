@@ -11,7 +11,7 @@ use crate::{
     },
     onvif_api,
     radio_api::{radio_facets, radio_playback, radio_stations},
-    sonos_api,
+    reolink_api, sonos_api,
     tts_api::{google_tts_info, synthesize_speech},
 };
 use axum::{
@@ -44,6 +44,12 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/cameras/{id}/onvif/ptz", post(onvif_api::ptz))
         .route("/api/cameras/{id}/onvif/imaging", put(onvif_api::imaging))
+        .route("/api/cameras/{id}/reolink", get(reolink_api::details))
+        .route("/api/cameras/{id}/reolink/stream", get(reolink_api::stream))
+        .route(
+            "/api/cameras/{id}/reolink/recordings/{recording_id}",
+            get(reolink_api::recording),
+        )
         .route("/api/camera-events", get(camera_events))
         .route(
             "/api/camera-events/{id}/thumbnail",

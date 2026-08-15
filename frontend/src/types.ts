@@ -161,6 +161,8 @@ export type { ShellyDeviceSettings } from "../../shared/generated/ShellyDeviceSe
 export type { ShellyCandidate } from "../../shared/generated/ShellyCandidate";
 export type { TpLinkCandidate } from "../../shared/generated/TpLinkCandidate";
 export type { ReolinkIntegrationSettings } from "../../shared/generated/ReolinkIntegrationSettings";
+export type { ReolinkCameraDetails } from "../../shared/generated/ReolinkCameraDetails";
+export type { ReolinkRecordingInfo } from "../../shared/generated/ReolinkRecordingInfo";
 export type { RoborockIntegrationSettings } from "../../shared/generated/RoborockIntegrationSettings";
 export type { RoborockCodeRequest } from "../../shared/generated/RoborockCodeRequest";
 export type { RoborockLoginContext } from "../../shared/generated/RoborockLoginContext";

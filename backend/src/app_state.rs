@@ -13,7 +13,7 @@ use lucid_auth::AuthService;
 use rumqttc::AsyncClient;
 use sqlx::PgPool;
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
     sync::{Arc, atomic::AtomicBool},
     time::Instant,
@@ -126,6 +126,9 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) tp_link_status: Arc<RwLock<String>>,
     pub(crate) reolink_status: Arc<RwLock<String>>,
     pub(crate) reolink_targets: Arc<RwLock<HashMap<String, integrations::reolink::ChannelTarget>>>,
+    pub(crate) reolink_clients: Arc<RwLock<HashMap<String, Arc<integrations::reolink::Client>>>>,
+    pub(crate) reolink_event_hosts: Arc<RwLock<HashSet<String>>>,
+    pub(crate) reolink_event_supported_hosts: Arc<RwLock<HashSet<String>>>,
     pub(crate) roborock_status: Arc<RwLock<String>>,
     pub(crate) roborock_devices:
         Arc<RwLock<HashMap<String, integrations::roborock::DeviceSnapshot>>>,
@@ -281,6 +284,9 @@ impl Default for IntegrationRuntimeState {
             tp_link_status: status(),
             reolink_status: status(),
             reolink_targets: Arc::new(RwLock::new(HashMap::new())),
+            reolink_clients: Arc::new(RwLock::new(HashMap::new())),
+            reolink_event_hosts: Arc::new(RwLock::new(HashSet::new())),
+            reolink_event_supported_hosts: Arc::new(RwLock::new(HashSet::new())),
             roborock_status: status(),
             roborock_devices: Arc::new(RwLock::new(HashMap::new())),
             ring_status: status(),

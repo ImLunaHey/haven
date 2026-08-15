@@ -5,6 +5,7 @@ import CameraRecordingControls from "./CameraRecordingControls";
 import ProtectDiagnosticsPanel from "./ProtectDiagnosticsPanel";
 import OnvifCameraPanel from "./OnvifCameraPanel";
 import DoorBirdTalkback from "./DoorBirdTalkback";
+import ReolinkCameraPanel from "./ReolinkCameraPanel";
 
 export default function CameraDetailModal({ camera, onClose }: { camera: CameraDevice; onClose: () => void }) {
   const primaryChannel = camera.channels[0];
@@ -12,6 +13,7 @@ export default function CameraDetailModal({ camera, onClose }: { camera: CameraD
   const isProtect = camera.integration === "unifi_protect";
   const isOnvif = camera.integration === "onvif";
   const isDoorBird = camera.integration === "doorbird";
+  const isReolink = camera.integration === "reolink";
   const snapshotIntervalMs = primaryChannel && primaryChannel.fps > 0 ? Math.max(1_000, Math.round(1_000 / primaryChannel.fps)) : 1_500;
   return (
       <section aria-labelledby="camera-detail-title">
@@ -21,9 +23,10 @@ export default function CameraDetailModal({ camera, onClose }: { camera: CameraD
           <div className="mt-3 grid grid-cols-4 overflow-hidden rounded-lg border border-[var(--separator)] max-sm:grid-cols-2">
             {[[Radio, "Status", camera.online ? "Online" : "Unavailable"], [CircleDot, isGeneric ? "View" : "Recording", isGeneric ? primaryChannel?.name ?? "Snapshot" : camera.recording ? "Active" : "Standby"], [Brain, "Detection", isGeneric ? "Not configured" : camera.has_smart_detect ? "Smart detection" : "Motion"], [Zap, "PoE draw", camera.poe_power_w != null ? `${camera.poe_power_w.toFixed(1)} W` : "Not reported"]].map(([Icon, label, value]) => { const SummaryIcon = Icon as typeof Radio; return <div key={String(label)} className="min-w-0 border-r border-[var(--separator)] p-3 last:border-r-0 max-sm:border-b max-sm:[&:nth-child(2)]:border-r-0 max-sm:[&:nth-last-child(-n+2)]:border-b-0"><SummaryIcon className="mb-2 size-3.5 text-[var(--text-muted)]" /><strong className="block truncate text-xs">{String(value)}</strong><small className="text-[9px] text-[var(--text-muted)]">{String(label)}</small></div>; })}
           </div>
-          {!isGeneric && !isOnvif && !isDoorBird && <CameraRecordingControls camera={camera} />}
+          {!isGeneric && !isOnvif && !isDoorBird && !isReolink && <CameraRecordingControls camera={camera} />}
           {isProtect && <ProtectDiagnosticsPanel />}
           {isOnvif && <OnvifCameraPanel cameraId={camera.id} />}
+          {isReolink && <ReolinkCameraPanel cameraId={camera.id} />}
           {isDoorBird && camera.has_speaker && <DoorBirdTalkback cameraId={camera.id} disabled={!camera.online} />}
           <div className="mt-5 grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <section className="rounded-lg border border-[var(--separator)] p-4"><h3 className="m-0 flex items-center gap-2 text-xs font-semibold"><Network className="size-3.5 text-[var(--accent)]" />Network identity</h3><dl className="mt-4 grid gap-3 text-[10px]"><div className="flex justify-between gap-4"><dt className="text-[var(--text-muted)]">IP address</dt><dd className="font-medium">{camera.ip_address ?? "Not reported"}</dd></div><div className="flex justify-between gap-4"><dt className="text-[var(--text-muted)]">Connected through</dt><dd className="text-right font-medium">{camera.connected_to ?? (isProtect ? "UniFi Protect" : "Haven")}</dd></div><div className="flex justify-between gap-4"><dt className="text-[var(--text-muted)]">Network client</dt><dd className="break-all text-right font-mono text-[9px]">{camera.network_client_id ?? "Not reconciled"}</dd></div></dl></section>

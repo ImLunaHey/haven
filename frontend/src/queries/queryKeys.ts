@@ -19,6 +19,7 @@ export const queryKeys = {
   upnpGateways: ["network", "upnp-gateways"] as const,
   cameras: ["cameras"] as const,
   onvifCameraDetails: (cameraId?: string) => ["cameras", cameraId, "onvif"] as const,
+  reolinkCameraDetails: (cameraId?: string) => ["cameras", cameraId, "reolink"] as const,
   onvifCameraDiscovery: ["onvif-camera-discovery"] as const,
   protectDiagnostics: ["protect-diagnostics"] as const,
   cameraEventsRoot: ["camera-events"] as const,

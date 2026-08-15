@@ -7,6 +7,7 @@ import type {
   OnvifImagingInput,
   OnvifPtzInput,
   ProtectDiagnostics,
+  ReolinkCameraDetails,
 } from "../types";
 import { request, requestStatus } from "./request";
 
@@ -14,6 +15,8 @@ export const camerasApi = {
   cameras: () => request<CameraDevice[]>("/api/cameras"),
   onvifCameraDetails: (id: string) =>
     request<OnvifCameraDetails>(`/api/cameras/${encodeURIComponent(id)}/onvif`),
+  reolinkCameraDetails: (id: string) =>
+    request<ReolinkCameraDetails>(`/api/cameras/${encodeURIComponent(id)}/reolink`),
   onvifPtz: (id: string, input: OnvifPtzInput) =>
     requestStatus(`/api/cameras/${encodeURIComponent(id)}/onvif/ptz`, {
       method: "POST",

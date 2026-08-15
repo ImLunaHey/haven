@@ -1,9 +1,13 @@
+mod events;
+
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use chrono::Utc;
+use tokio::task::JoinHandle;
 
 use crate::{
     AppState,
@@ -23,10 +27,18 @@ pub(crate) async fn reolink_adapter(state: AppState) {
     let mut last_poll: Option<Instant> = None;
     let mut active_events = HashSet::new();
     let mut events_initialized = false;
+    let mut event_workers = Vec::<JoinHandle<()>>::new();
     loop {
         let config = state.config.load().reolink.clone();
         let changed = previous.as_ref() != Some(&config);
         previous = Some(config.clone());
+        if changed {
+            for worker in event_workers.drain(..) {
+                worker.abort();
+            }
+            replace_clients(&state, &config).await;
+            spawn_event_workers(&state, &config, &mut event_workers).await;
+        }
         if !config.enabled {
             clear(&state, "disabled").await;
             active_events.clear();
@@ -53,19 +65,32 @@ async fn poll(
     let previous = state.reolink_cameras.read().await.clone();
     let mut cameras = Vec::new();
     let mut failures = 0;
+    let mut partial_failure = false;
     let mut targets = state.reolink_targets.read().await.clone();
     let mut current_events = HashSet::new();
     for host in &config.cameras {
-        let result = match reolink::Client::new(host, config.timeout_seconds) {
-            Ok(client) => client.poll(&host.name).await,
-            Err(error) => Err(error),
+        let client = state.reolink_clients.read().await.get(&host.id).cloned();
+        let result = match client {
+            Some(client) => client.poll(&host.name).await,
+            None => Err(reolink::ReolinkError::InvalidResponse(
+                "Reolink client is unavailable".into(),
+            )),
         };
         match result {
             Ok(snapshot) => {
-                targets.retain(|_, target| target.host_id != host.id);
+                partial_failure |= snapshot.partial_failure;
+                let mut host_addresses = HashSet::new();
                 for channel in snapshot.channels {
                     let address =
                         reolink::camera_address(&host.id, channel.channel, channel.uid.as_deref());
+                    host_addresses.insert(address.clone());
+                    if !channel.refresh_succeeded
+                        && let Some(camera) =
+                            previous.iter().find(|camera| camera.id == address).cloned()
+                    {
+                        cameras.push(camera);
+                        continue;
+                    }
                     ingest_observations_with_metadata(
                         state,
                         &address,
@@ -96,6 +121,8 @@ async fn poll(
                     .await;
                     cameras.push(camera_device(host, channel, address));
                 }
+                targets
+                    .retain(|id, target| target.host_id != host.id || host_addresses.contains(id));
             }
             Err(error) => {
                 failures += 1;
@@ -118,7 +145,8 @@ async fn poll(
     *state.reolink_targets.write().await = targets;
     let changed = *state.reolink_cameras.read().await != cameras;
     *state.reolink_cameras.write().await = cameras;
-    *state.reolink_status.write().await = status(failures, config.cameras.len()).into();
+    *state.reolink_status.write().await =
+        status(failures, partial_failure, config.cameras.len()).into();
     if changed {
         let _ = state.tx.send(RealtimeEvent::CamerasChanged);
     }
@@ -255,11 +283,59 @@ async fn clear(state: &AppState, status: &str) {
     }
 }
 
-fn status(failures: usize, total: usize) -> &'static str {
-    match failures {
-        0 => "connected",
-        count if count == total => "error",
-        _ => "degraded",
+async fn replace_clients(state: &AppState, config: &ReolinkConfig) {
+    let clients =
+        if config.enabled {
+            config
+            .cameras
+            .iter()
+            .filter_map(|host| match reolink::Client::new(host, config.timeout_seconds) {
+                Ok(client) => Some((host.id.clone(), Arc::new(client))),
+                Err(error) => {
+                    tracing::warn!(host_id = %host.id, %error, "Reolink client setup failed");
+                    None
+                }
+            })
+            .collect::<HashMap<_, _>>()
+        } else {
+            HashMap::new()
+        };
+    *state.reolink_clients.write().await = clients;
+    state.reolink_event_hosts.write().await.clear();
+    state.reolink_event_supported_hosts.write().await.clear();
+}
+
+async fn spawn_event_workers(
+    state: &AppState,
+    config: &ReolinkConfig,
+    workers: &mut Vec<JoinHandle<()>>,
+) {
+    if !config.enabled {
+        return;
+    }
+    let clients = state.reolink_clients.read().await;
+    for host in &config.cameras {
+        let Some(client) = clients.get(&host.id).cloned() else {
+            continue;
+        };
+        let worker_state = state.clone();
+        let host_id = host.id.clone();
+        let timeout_seconds = config.timeout_seconds.max(PULL_TIMEOUT_SECONDS + 1);
+        workers.push(tokio::spawn(async move {
+            events::supervise(worker_state, host_id, client, timeout_seconds).await;
+        }));
+    }
+}
+
+const PULL_TIMEOUT_SECONDS: u64 = 5;
+
+fn status(failures: usize, partial_failure: bool, total: usize) -> &'static str {
+    if failures >= total {
+        "error"
+    } else if failures > 0 || partial_failure {
+        "degraded"
+    } else {
+        "connected"
     }
 }
 
@@ -269,8 +345,9 @@ mod tests {
 
     #[test]
     fn reports_partial_host_failure_as_degraded() {
-        assert_eq!(status(0, 2), "connected");
-        assert_eq!(status(1, 2), "degraded");
-        assert_eq!(status(2, 2), "error");
+        assert_eq!(status(0, false, 2), "connected");
+        assert_eq!(status(0, true, 1), "degraded");
+        assert_eq!(status(1, false, 2), "degraded");
+        assert_eq!(status(2, false, 2), "error");
     }
 }

@@ -33,9 +33,9 @@ pub enum ReolinkError {
 pub struct Client {
     http: reqwest::Client,
     root: String,
-    host: String,
-    username: String,
-    password: String,
+    pub(super) host: String,
+    pub(super) username: String,
+    pub(super) password: String,
     session: Mutex<Option<Session>>,
 }
 
@@ -70,14 +70,14 @@ impl Client {
             .await?;
         let channels = mapping::channel_descriptors(&host);
         let mut states = Vec::with_capacity(channels.len());
+        let mut partial_failure = false;
         for descriptor in &channels {
             if !descriptor.online {
                 continue;
             }
             let channel = descriptor.channel;
-            states.push((
-                channel,
-                self.batch(vec![
+            match self
+                .batch(vec![
                     json!({"cmd":"GetMdState","action":0,"param":{"channel":channel}}),
                     json!({"cmd":"GetAiState","action":0,"param":{"channel":channel}}),
                     json!({"cmd":"GetEvents","action":0,"param":{"channel":channel}}),
@@ -90,10 +90,16 @@ impl Client {
                     json!({"cmd":"GetRec","action":1,"param":{"channel":channel}}),
                 ])
                 .await
-                .unwrap_or_default(),
-            ));
+            {
+                Ok(state) => states.push((channel, state)),
+                Err(error) => {
+                    partial_failure = true;
+                    tracing::warn!(%error, channel, "Reolink channel refresh failed");
+                }
+            }
         }
         let mut snapshot = mapping::snapshot(configured_name, &host, &states)?;
+        snapshot.partial_failure = partial_failure;
         for channel in &mut snapshot.channels {
             channel.stream_url = channel
                 .stream_url
@@ -270,16 +276,19 @@ impl Client {
     pub(super) async fn authenticated_get(
         &self,
         params: &[(&str, String)],
+        range: Option<&str>,
     ) -> Result<reqwest::Response, ReolinkError> {
         for attempt in 0..2 {
             let token = self.token().await?;
-            let response = self
+            let mut request = self
                 .http
                 .get(&self.root)
                 .query(params)
-                .query(&[("token", token.as_str())])
-                .send()
-                .await?;
+                .query(&[("token", token.as_str())]);
+            if let Some(range) = range {
+                request = request.header(reqwest::header::RANGE, range);
+            }
+            let response = request.send().await?;
             if !response.status().is_success() {
                 return Err(ReolinkError::Http(response.status()));
             }
@@ -347,48 +356,4 @@ fn authentication_failed(response: &[Value]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn client() -> Client {
-        Client::new(
-            &ReolinkHostConfig {
-                host: "camera.local".into(),
-                port: 80,
-                username: "haven".into(),
-                password: "private".into(),
-                ..ReolinkHostConfig::default()
-            },
-            2,
-        )
-        .expect("client")
-    }
-
-    #[test]
-    fn accepts_only_origin_locked_rtsp_urls_and_strips_credentials() {
-        assert_eq!(
-            client().private_stream_url("rtsp://admin:secret@camera.local:554/live"),
-            Some("rtsp://camera.local:554/live".into())
-        );
-        assert!(
-            client()
-                .private_stream_url("rtsp://10.0.0.99/live")
-                .is_none()
-        );
-        assert!(
-            client()
-                .private_stream_url("https://camera.local/live")
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn identifies_expired_session_responses() {
-        assert!(authentication_failed(&[
-            json!({"code":1,"error":{"rspCode":-6,"detail":"please login first"}})
-        ]));
-        assert!(!authentication_failed(&[
-            json!({"cmd":"GetDevInfo","code":0,"value":{}})
-        ]));
-    }
-}
+mod tests;

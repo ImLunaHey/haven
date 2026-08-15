@@ -435,8 +435,13 @@ async fn command_reolink(
         .iter()
         .find(|host| host.id.eq_ignore_ascii_case(&channel_target.host_id))
         .ok_or(StatusCode::NOT_FOUND)?;
-    let client = integrations::reolink::Client::new(host, config.timeout_seconds)
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let client = state
+        .reolink_clients
+        .read()
+        .await
+        .get(&host.id)
+        .cloned()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     client
         .set_capability(
             channel_target.channel,

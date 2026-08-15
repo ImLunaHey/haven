@@ -1,4 +1,5 @@
 mod client;
+mod events;
 mod mapping;
 mod recordings;
 

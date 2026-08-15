@@ -1,4 +1,10 @@
-use serde_json::{Value, json};
+mod controls;
+
+use controls::add_ptz_observation;
+pub use controls::command;
+pub(in crate::integrations::reolink) use controls::ptz_command;
+
+use serde_json::Value;
 
 use crate::{
     domain::{CapabilityKind, CapabilityValue},
@@ -13,6 +19,7 @@ pub struct HostSnapshot {
     pub model: String,
     pub firmware: Option<String>,
     pub channels: Vec<ChannelSnapshot>,
+    pub partial_failure: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -31,6 +38,7 @@ pub struct ChannelSnapshot {
     pub visitor: bool,
     pub detections: Vec<String>,
     pub stream_url: Option<String>,
+    pub refresh_succeeded: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,6 +173,7 @@ pub(super) fn snapshot(
                 visitor,
                 detections,
                 stream_url: rtsp_url(state),
+                refresh_succeeded: !state.is_empty() || !descriptor.online,
             }
         })
         .collect();
@@ -173,6 +182,7 @@ pub(super) fn snapshot(
         model: host_model,
         firmware: host_firmware,
         channels,
+        partial_failure: false,
     })
 }
 
@@ -315,77 +325,7 @@ fn add_floodlight_observations(state: &[Value], observations: &mut Vec<ObservedC
     }
 }
 
-fn add_ptz_observation(state: &[Value], observations: &mut Vec<ObservedCapability>) {
-    let Some(presets) = command_value(state, "GetPtzPreset")
-        .and_then(|value| value.get("PtzPreset"))
-        .and_then(Value::as_array)
-    else {
-        return;
-    };
-    let options = presets
-        .iter()
-        .filter(|preset| preset.get("enable").and_then(Value::as_i64) == Some(1))
-        .filter_map(|preset| text(preset.get("name")))
-        .collect::<Vec<_>>();
-    if !options.is_empty() {
-        observations.push(ObservedCapability {
-            name: Some("PTZ preset".into()),
-            kind: CapabilityKind::ButtonEvent,
-            value: CapabilityValue::Text("idle".into()),
-            unit: None,
-            writable: true,
-            options,
-        });
-    }
-}
-
-pub fn command(
-    channel: u8,
-    kind: &CapabilityKind,
-    name: &str,
-    value: &CapabilityValue,
-    presets: &[String],
-) -> Option<Value> {
-    match (kind, value) {
-        (CapabilityKind::Switch, CapabilityValue::Boolean(on))
-            if name.eq_ignore_ascii_case("Floodlight") =>
-        {
-            Some(
-                json!({"cmd":"SetWhiteLed","param":{"WhiteLed":{"channel":channel,"state":u8::from(*on)}}}),
-            )
-        }
-        (CapabilityKind::Brightness, CapabilityValue::Number(level))
-            if name.eq_ignore_ascii_case("Floodlight brightness") =>
-        {
-            Some(
-                json!({"cmd":"SetWhiteLed","param":{"WhiteLed":{"channel":channel,"bright":level.clamp(0.0,100.0).round() as u8}}}),
-            )
-        }
-        (CapabilityKind::Siren, CapabilityValue::Boolean(on)) => Some(
-            json!({"cmd":"SetAudioAlarmV20","param":{"Audio":{"enable":u8::from(*on),"schedule":{"channel":channel}}}}),
-        ),
-        (CapabilityKind::ButtonEvent, CapabilityValue::Text(_)) => {
-            let _ = presets;
-            None
-        }
-        _ => None,
-    }
-}
-
-pub(super) fn ptz_command(channel: u8, response: &[Value], requested: &str) -> Option<Value> {
-    let preset = command_value(response, "GetPtzPreset")
-        .and_then(|value| value.get("PtzPreset"))
-        .and_then(Value::as_array)?
-        .iter()
-        .find(|preset| {
-            preset.get("enable").and_then(Value::as_i64) == Some(1)
-                && text(preset.get("name")).as_deref() == Some(requested)
-        })?;
-    let id = preset.get("id").and_then(Value::as_u64)?;
-    Some(json!({"cmd":"PtzCtrl","action":0,"param":{"channel":channel,"op":"ToPos","id":id}}))
-}
-
-fn command_value<'a>(responses: &'a [Value], command: &str) -> Option<&'a Value> {
+pub(super) fn command_value<'a>(responses: &'a [Value], command: &str) -> Option<&'a Value> {
     responses
         .iter()
         .find(|item| {
@@ -395,7 +335,7 @@ fn command_value<'a>(responses: &'a [Value], command: &str) -> Option<&'a Value>
         .and_then(|item| item.get("value"))
 }
 
-fn text(value: Option<&Value>) -> Option<String> {
+pub(super) fn text(value: Option<&Value>) -> Option<String> {
     value
         .and_then(Value::as_str)
         .map(str::trim)
@@ -460,70 +400,4 @@ fn text_observation(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn maps_nvr_channels_and_optional_camera_features() {
-        let host = vec![
-            json!({"cmd":"GetChannelstatus","code":0,"value":{"count":1,"status":[{"channel":0,"online":1,"name":"Front door","typeInfo":"Video Doorbell WiFi","uid":"abc"}]}}),
-            json!({"cmd":"GetDevInfo","code":0,"value":{"DevInfo":{"name":"NVR","model":"RLN8","firmVer":"v3","channelNum":8}}}),
-        ];
-        let state = vec![
-            json!({"cmd":"GetMdState","code":0,"value":{"state":1}}),
-            json!({"cmd":"GetAiState","code":0,"value":{"channel":0,"people":{"support":1,"alarm_state":1},"vehicle":{"support":1,"alarm_state":0}}}),
-            json!({"cmd":"GetBatteryInfo","code":0,"value":{"Battery":{"batteryPercent":72,"chargeStatus":1}}}),
-            json!({"cmd":"GetWhiteLed","code":0,"value":{"WhiteLed":{"channel":0,"state":1,"bright":80}}}),
-            json!({"cmd":"GetAudioAlarmV20","code":0,"value":{"Audio":{"enable":1}}}),
-            json!({"cmd":"GetEvents","code":0,"value":{"channel":0,"md":{"support":1,"alarm_state":1},"visitor":{"support":1,"alarm_state":1},"ai":{"people":{"support":1,"alarm_state":1}}}}),
-            json!({"cmd":"GetRecV20","code":0,"value":{"Rec":{"scheduleEnable":1}}}),
-        ];
-        let snapshot = snapshot("Configured", &host, &[(0, state)]).expect("snapshot");
-        assert_eq!(snapshot.channels[0].name, "Front door");
-        assert_eq!(snapshot.channels[0].uid.as_deref(), Some("abc"));
-        assert!(snapshot.channels[0].has_smart_detect);
-        assert!(snapshot.channels[0].recording);
-        assert!(snapshot.channels[0].visitor);
-        assert_eq!(snapshot.channels[0].detections, vec!["people"]);
-        assert_eq!(
-            camera_address("nvr", 0, snapshot.channels[0].uid.as_deref()),
-            "reolink:nvr:uid-abc"
-        );
-        assert!(
-            snapshot.channels[0]
-                .observations
-                .iter()
-                .any(|item| item.kind == CapabilityKind::Battery)
-        );
-        assert!(
-            snapshot.channels[0]
-                .observations
-                .iter()
-                .any(|item| item.kind == CapabilityKind::Switch && item.writable)
-        );
-    }
-
-    #[test]
-    fn builds_safe_native_commands() {
-        assert_eq!(
-            command(
-                2,
-                &CapabilityKind::Switch,
-                "Floodlight",
-                &CapabilityValue::Boolean(true),
-                &[],
-            ),
-            Some(json!({"cmd":"SetWhiteLed","param":{"WhiteLed":{"channel":2,"state":1}}}))
-        );
-        assert_eq!(
-            ptz_command(
-                2,
-                &[
-                    json!({"cmd":"GetPtzPreset","code":0,"value":{"PtzPreset":[{"enable":1,"id":7,"name":"Driveway"}]}})
-                ],
-                "Driveway"
-            ),
-            Some(json!({"cmd":"PtzCtrl","action":0,"param":{"channel":2,"op":"ToPos","id":7}}))
-        );
-    }
-}
+mod tests;

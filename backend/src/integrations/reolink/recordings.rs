@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
+use chrono::{Duration, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -13,6 +13,8 @@ pub struct Recording {
     pub info: ReolinkRecordingInfo,
     pub(super) filename: String,
     pub(super) requires_nvr_download: bool,
+    start_local: NaiveDateTime,
+    end_local: NaiveDateTime,
 }
 
 impl Client {
@@ -23,7 +25,9 @@ impl Client {
                 json!({"cmd":"GetDevInfo","action":0,"param":{}}),
             ])
             .await?;
-        let end = device_time(&context).unwrap_or_else(|| Utc::now().naive_utc());
+        let utc_now = Utc::now().naive_utc();
+        let end = device_time(&context).unwrap_or(utc_now);
+        let utc_offset = bounded_utc_offset(end - utc_now);
         let start = end - Duration::days(7);
         let response = self
             .batch(vec![json!({
@@ -38,6 +42,12 @@ impl Client {
                 }}
             })])
             .await?;
+        if response.first().is_none_or(|item| {
+            item.get("cmd").and_then(Value::as_str) != Some("Search")
+                || item.get("code").and_then(Value::as_i64) != Some(0)
+        }) {
+            return Err(ReolinkError::UnsupportedCommand);
+        }
         let requires_nvr_download = is_nvr(&context);
         let files = response
             .iter()
@@ -51,9 +61,9 @@ impl Client {
             .unwrap_or_default();
         let mut recordings = files
             .iter()
-            .filter_map(|file| recording(channel, file, requires_nvr_download))
+            .filter_map(|file| recording(channel, file, requires_nvr_download, utc_offset))
             .collect::<Vec<_>>();
-        recordings.sort_by(|left, right| right.info.started_at.cmp(&left.info.started_at));
+        recordings.sort_by_key(|recording| std::cmp::Reverse(recording.info.started_at));
         recordings.truncate(MAX_RECORDINGS);
         Ok(recordings)
     }
@@ -74,17 +84,21 @@ impl Client {
         &self,
         channel: u8,
         recording: &Recording,
+        range: Option<&str>,
     ) -> Result<reqwest::Response, ReolinkError> {
         let source = if recording.requires_nvr_download {
             self.prepare_nvr_download(channel, recording).await?
         } else {
             recording.filename.clone()
         };
-        self.authenticated_get(&[
-            ("cmd", "Download".into()),
-            ("source", source),
-            ("output", format!("haven-{}.mp4", recording.info.id)),
-        ])
+        self.authenticated_get(
+            &[
+                ("cmd", "Download".into()),
+                ("source", source),
+                ("output", format!("haven-{}.mp4", recording.info.id)),
+            ],
+            range,
+        )
         .await
     }
 
@@ -101,8 +115,8 @@ impl Client {
                     "channel":channel,
                     "iLogicChannel":0,
                     "streamType":recording.info.stream,
-                    "StartTime":reolink_time(recording.info.started_at.naive_utc()),
-                    "EndTime":reolink_time(recording.info.ended_at.naive_utc())
+                    "StartTime":reolink_time(recording.start_local),
+                    "EndTime":reolink_time(recording.end_local)
                 }}
             })])
             .await?;
@@ -126,9 +140,16 @@ impl Client {
     }
 }
 
-fn recording(channel: u8, value: &Value, requires_nvr_download: bool) -> Option<Recording> {
-    let started_at = parse_time(value.get("StartTime")?)?;
-    let ended_at = parse_time(value.get("EndTime")?)?;
+fn recording(
+    channel: u8,
+    value: &Value,
+    requires_nvr_download: bool,
+    utc_offset: Duration,
+) -> Option<Recording> {
+    let start_local = parse_naive_time(value.get("StartTime")?)?;
+    let end_local = parse_naive_time(value.get("EndTime")?)?;
+    let started_at = Utc.from_utc_datetime(&(start_local - utc_offset));
+    let ended_at = Utc.from_utc_datetime(&(end_local - utc_offset));
     if ended_at <= started_at {
         return None;
     }
@@ -164,6 +185,8 @@ fn recording(channel: u8, value: &Value, requires_nvr_download: bool) -> Option<
         },
         filename,
         requires_nvr_download,
+        start_local,
+        end_local,
     })
 }
 
@@ -193,10 +216,6 @@ fn device_time(responses: &[Value]) -> Option<NaiveDateTime> {
     parse_naive_time(value)
 }
 
-fn parse_time(value: &Value) -> Option<DateTime<Utc>> {
-    Some(Utc.from_utc_datetime(&parse_naive_time(value)?))
-}
-
 fn parse_naive_time(value: &Value) -> Option<NaiveDateTime> {
     let date = NaiveDate::from_ymd_opt(
         value.get("year")?.as_i64()?.try_into().ok()?,
@@ -209,6 +228,11 @@ fn parse_naive_time(value: &Value) -> Option<NaiveDateTime> {
         value.get("sec")?.as_u64()?.try_into().ok()?,
     )?;
     Some(NaiveDateTime::new(date, time))
+}
+
+fn bounded_utc_offset(value: Duration) -> Duration {
+    let seconds = value.num_seconds().clamp(-14 * 3_600, 14 * 3_600);
+    Duration::minutes((seconds as f64 / 900.0).round() as i64 * 15)
 }
 
 fn reolink_time(value: NaiveDateTime) -> Value {
@@ -234,7 +258,7 @@ mod tests {
             "name":"/mnt/sda/RecM02_20260815_100000.mp4",
             "size":"12000","width":2560,"height":1440,"type":"main"
         });
-        let recording = recording(2, &value, true).expect("recording");
+        let recording = recording(2, &value, true, Duration::zero()).expect("recording");
         assert_eq!(recording.info.size_bytes, Some(12_000));
         assert_eq!(recording.info.width, Some(2560));
         assert!(Uuid::parse_str(&recording.info.id).is_ok());
@@ -256,5 +280,23 @@ mod tests {
         assert!(safe_filename("").is_none());
         assert!(safe_filename("bad\nfile").is_none());
         assert!(safe_filename(&"x".repeat(513)).is_none());
+    }
+
+    #[test]
+    fn converts_device_local_recording_times_to_utc() {
+        let value = json!({
+            "StartTime":{"year":2026,"mon":8,"day":15,"hour":10,"min":0,"sec":0},
+            "EndTime":{"year":2026,"mon":8,"day":15,"hour":10,"min":2,"sec":0},
+            "name":"clip.mp4","type":"main"
+        });
+        let recording = recording(0, &value, false, Duration::hours(2)).expect("recording");
+        assert_eq!(
+            recording.info.started_at.to_rfc3339(),
+            "2026-08-15T08:00:00+00:00"
+        );
+        assert_eq!(
+            bounded_utc_offset(Duration::seconds(7_110)),
+            Duration::hours(2)
+        );
     }
 }
