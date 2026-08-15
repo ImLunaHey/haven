@@ -3,10 +3,12 @@ import type { FormEvent } from "react";
 import { ArrowRight, Home, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLogin } from "../queries/useLogin";
+import { useGuestLogin } from "../queries/useGuestLogin";
 
 export default function LoginPage() {
   const { t } = useTranslation();
   const login = useLogin();
+  const guestLogin = useGuestLogin();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
@@ -67,6 +69,16 @@ export default function LoginPage() {
               <ArrowRight className="size-[18px]" />
             )}
           </button>
+          <button
+            className="flex h-11 cursor-pointer items-center justify-center rounded-[14px] border border-[var(--separator)] bg-transparent text-[11px] font-semibold text-[var(--text)] disabled:opacity-40"
+            disabled={login.isPending || guestLogin.isPending}
+            onClick={() => guestLogin.mutate()}
+            type="button"
+          >
+            {guestLogin.isPending ? <LoaderCircle className="mr-2 size-4 animate-spin" /> : null}
+            {t("auth.continueAsGuest")}
+          </button>
+          {guestLogin.isError && <p className="m-0 text-[10px] text-[#bc3f4b]" role="alert">{t("auth.guestUnavailable")}</p>}
         </form>
         <div className="mt-[25px] flex items-center gap-2.5 border-t border-[var(--separator)] pt-[21px]">
           <LockKeyhole className="size-4 text-[#398c6b]" />

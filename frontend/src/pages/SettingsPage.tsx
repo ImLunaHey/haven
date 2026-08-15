@@ -24,6 +24,7 @@ import { settingsSectionFromHash, type SettingsSection } from "../settingsSectio
 import { useLocation, useNavigate } from "react-router-dom";
 import type { AppData } from "../appTypes";
 import RuntimeHealthPanel from "../components/RuntimeHealthPanel";
+import AuthSecurityPanel from "../components/AuthSecurityPanel";
 export default function SettingsPage({ connected, data }: { connected: boolean; data: AppData }) {
   const { t } = useTranslation();
   const route = useLocation();
@@ -97,6 +98,7 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
             </>
           )}
         </section>
+        {auth?.enabled && auth.user && <AuthSecurityPanel />}
         <HouseholdPresencePanel />
       </div>}
 

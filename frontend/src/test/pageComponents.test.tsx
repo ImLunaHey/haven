@@ -48,6 +48,11 @@ describe("page components", () => {
       }),
     );
   });
+  it("starts an official Better Auth anonymous guest session", async () => {
+    wrap(<LoginPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+    await waitFor(() => expect(authClient.signIn.anonymous).toHaveBeenCalledOnce());
+  });
   it("renders Dashboard and opens notifications", async () => {
     const fn = vi.fn();
     wrap(<Dashboard data={data} onNotifications={fn} />);

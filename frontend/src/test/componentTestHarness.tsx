@@ -12,7 +12,9 @@ import "../i18n";
 vi.mock("../authClient", () => ({
   authClient: {
     useSession: vi.fn(),
-    signIn: { username: vi.fn() },
+    signIn: { username: vi.fn(), anonymous: vi.fn(), passkey: vi.fn() },
+    passkey: { addPasskey: vi.fn() },
+    useListPasskeys: vi.fn(),
     signOut: vi.fn(),
   },
 }));
@@ -580,6 +582,16 @@ beforeEach(() => {
   vi.mocked(authClient.signIn.username).mockResolvedValue({
     data: { user: { id: "user-id", username: "luna", name: "Luna" } },
     error: null,
+  } as never);
+  vi.mocked(authClient.signIn.anonymous).mockResolvedValue({
+    data: { user: { id: "guest-id", name: "Guest" } },
+    error: null,
+  } as never);
+  vi.mocked(authClient.useListPasskeys).mockReturnValue({
+    data: [],
+    error: null,
+    isPending: false,
+    refetch: vi.fn(),
   } as never);
   vi.mocked(authClient.signOut).mockResolvedValue({
     data: { success: true },
