@@ -9,7 +9,6 @@ use crate::config::RingConfig;
 use super::{Command, DeviceSnapshot, RingError, RingLoginInput, Token, auth, mapping};
 
 const API: &str = "https://api.ring.com";
-const APP: &str = "https://app.ring.com";
 const MAX_JSON_BYTES: usize = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES: usize = 24 * 1024 * 1024;
 
@@ -83,18 +82,20 @@ impl Client {
             Command::Siren(false) => self.put(config, &format!("{API}/clients_api/doorbots/{id}/siren_off")),
             Command::MotionDetection(enabled) => self
                 .http
-                .patch(format!("{APP}/devices/v1/devices/{id}/settings"))
+                .patch(format!("{API}/devices/v1/devices/{id}/settings"))
                 .bearer_auth(&config.access_token)
                 .header("hardware_id", &config.hardware_id)
                 .json(&json!({"motion_settings":{"motion_detection_enabled":enabled}})),
             Command::Volume(volume) => {
                 let path = if family == "chimes" { "chimes" } else { "doorbots" };
                 let key = if family == "chimes" { "chime[settings][volume]" } else { "doorbot[settings][doorbell_volume]" };
-                self.put(config, &format!("{API}/clients_api/{path}/{id}")).query(&[(key, volume)])
+                let maximum = if family == "other" { 8.0 } else { 11.0 };
+                let provider_volume = (f64::from(volume) * maximum / 100.0).round() as u8;
+                self.put(config, &format!("{API}/clients_api/{path}/{id}")).query(&[(key, provider_volume)])
             }
             Command::ChimeSound(kind) => self.post(config, &format!("{API}/clients_api/chimes/{id}/play_sound")).query(&[("kind", kind)]),
             Command::Unlock => self
-                .put(config, &format!("{APP}/commands/v1/devices/{id}/device_rpc"))
+                .put(config, &format!("{API}/commands/v1/devices/{id}/device_rpc"))
                 .json(&json!({"command_name":"device_rpc","request":{"id":uuid::Uuid::new_v4(),"jsonrpc":"2.0","method":"unlock_door","params":{"door_id":0,"user_id":-1}}})),
         };
         let response = request.send().await?;
@@ -135,6 +136,7 @@ impl Client {
             .put(url)
             .bearer_auth(&config.access_token)
             .header("hardware_id", &config.hardware_id)
+            .json(&Value::Null)
     }
 
     async fn json(&self, request: RequestBuilder) -> Result<Value, RingError> {

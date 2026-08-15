@@ -78,7 +78,6 @@ pub async fn login(
         .header("Authorization", basic_authorization())
         .header("User-Agent", "Haven/ring-integration")
         .header("hardware_id", hardware_id)
-        .header("2fa-support", "true")
         .form(&[
             ("grant_type", "password"),
             ("client_id", CLIENT_ID),
@@ -92,7 +91,9 @@ pub async fn login(
         .map(str::trim)
         .filter(|v| !v.is_empty())
     {
-        request = request.header("2fa-code", code);
+        request = request
+            .header("2fa-support", "true")
+            .header("2fa-code", code);
     }
     token_response(request.send().await?).await
 }
@@ -131,22 +132,32 @@ async fn token_response(response: reqwest::Response) -> Result<Token, RingError>
     if status == StatusCode::TOO_MANY_REQUESTS {
         return Err(RingError::RateLimited);
     }
+    let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    let description = value.to_string().to_ascii_lowercase();
+    let needs_code = [
+        "verification code",
+        "verification_code",
+        "2fa",
+        "two-factor",
+    ]
+    .iter()
+    .any(|needle| description.contains(needle));
+    if needs_code && value.get("access_token").is_none() {
+        return Err(RingError::TwoFactorRequired);
+    }
     if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-        let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        let needs_code = ["verification_code", "2fa", "two-factor"]
-            .iter()
-            .any(|needle| value.to_string().to_ascii_lowercase().contains(needle));
         return Err(if needs_code {
             RingError::TwoFactorRequired
         } else {
             RingError::Authentication
         });
     }
+    if value.get("error").is_some() {
+        return Err(RingError::Authentication);
+    }
     if !status.is_success() {
         return Err(RingError::Http(status));
     }
-    let value = serde_json::from_slice(&bytes)
-        .map_err(|error| RingError::InvalidResponse(error.to_string()))?;
     Token::from_value(&value)
 }
 

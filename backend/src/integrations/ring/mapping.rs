@@ -144,7 +144,11 @@ pub fn map_account(devices: &Value, dings: &Value) -> Result<Vec<DeviceSnapshot>
                 observations.push(boolean("Light", CapabilityKind::Switch, on, true));
             }
             if value.get("siren_status").is_some() {
-                let on = text(value.get("siren_status")).is_some_and(|state| state != "off");
+                let on = value
+                    .pointer("/siren_status/seconds_remaining")
+                    .and_then(Value::as_i64)
+                    .is_some_and(|seconds| seconds > 0)
+                    || text(value.get("siren_status")).is_some_and(|state| state != "off");
                 observations.push(boolean("Siren", CapabilityKind::Siren, on, true));
             }
             if let Some(enabled) = value
@@ -164,10 +168,11 @@ pub fn map_account(devices: &Value, dings: &Value) -> Result<Vec<DeviceSnapshot>
                 number(value.pointer("/settings/doorbell_volume"))
             };
             if let Some(volume) = volume {
+                let maximum = if family == "other" { 8.0 } else { 11.0 };
                 observations.push(numeric(
                     "Volume",
                     CapabilityKind::Volume,
-                    volume,
+                    (volume * 100.0 / maximum).clamp(0.0, 100.0),
                     Some("%"),
                     true,
                 ));
@@ -316,7 +321,7 @@ mod tests {
     #[test]
     fn maps_advertised_capabilities_and_active_dings() {
         let devices = json!({
-            "doorbots":[{"id":12,"description":"Front door","kind":"lpd_v4","battery_life":"72","led_status":"off","siren_status":"off","firmware_version":"1.2","settings":{"motion_detection_enabled":true,"doorbell_volume":5}}],
+            "doorbots":[{"id":12,"description":"Front door","kind":"lpd_v4","battery_life":"72","led_status":"off","siren_status":{"seconds_remaining":20},"firmware_version":"1.2","settings":{"motion_detection_enabled":true,"doorbell_volume":5}}],
             "chimes":[{"id":13,"description":"Hall chime","kind":"chime_v2","settings":{"volume":3}}]
         });
         let mapped = map_account(&devices, &json!([{"doorbot_id":12,"kind":"motion"}])).unwrap();
@@ -328,6 +333,15 @@ mod tests {
                 .any(|item| item.kind == CapabilityKind::Motion
                     && item.value == CapabilityValue::Boolean(true))
         );
+        assert!(mapped[0].observations.iter().any(|item| {
+            item.kind == CapabilityKind::Siren && item.value == CapabilityValue::Boolean(true)
+        }));
+        let volume = mapped[0]
+            .observations
+            .iter()
+            .find(|item| item.kind == CapabilityKind::Volume)
+            .expect("volume");
+        assert_eq!(volume.value, CapabilityValue::Number(5.0 * 100.0 / 11.0));
         assert_eq!(
             command(
                 "doorbots",
