@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    access_policy::{AccessRole, authorize},
+    access_policy::{AccessRole, authorize, owner_only},
     domain::{AuthStatus, AuthenticatedUser, UserRole},
 };
 use axum::{
@@ -45,6 +45,17 @@ pub(crate) async fn authorize_request(
     }
     if !authorize(&principal, request.method(), request.uri().path()) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    if owner_only(request.method(), request.uri().path()) && state.auth.step_up_required(&principal)
+    {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "code": "STEP_UP_REQUIRED",
+                "message": "Verify a passkey or recovery code before performing this action"
+            })),
+        )
+            .into_response();
     }
     request.extensions_mut().insert(principal);
     next.run(request).await

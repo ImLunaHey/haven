@@ -15,6 +15,7 @@ pub struct AuthConfig {
     pub max_attempts: usize,
     pub max_ip_attempts: usize,
     pub lockout_seconds: i64,
+    pub step_up_minutes: i64,
     pub check_breached_passwords: bool,
     pub passkey_rp_id: Option<String>,
     pub passkey_origin: Option<String>,
@@ -42,6 +43,7 @@ impl Default for AuthConfig {
             max_attempts: 5,
             max_ip_attempts: 15,
             lockout_seconds: 300,
+            step_up_minutes: 15,
             check_breached_passwords: true,
             passkey_rp_id: None,
             passkey_origin: None,
@@ -76,6 +78,11 @@ pub(super) fn validate(config: &AuthConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
         (30..=86_400).contains(&config.lockout_seconds),
         "{}: auth.lockout_seconds must be between 30 and 86400",
+        path.display()
+    );
+    anyhow::ensure!(
+        (1..=120).contains(&config.step_up_minutes),
+        "{}: auth.step_up_minutes must be between 1 and 120",
         path.display()
     );
     anyhow::ensure!(

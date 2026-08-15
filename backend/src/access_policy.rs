@@ -154,7 +154,7 @@ pub(crate) fn permission_for_request(method: &Method, path: &str) -> HavenPermis
     HavenPermission::HomeRead
 }
 
-fn owner_only(method: &Method, path: &str) -> bool {
+pub(crate) fn owner_only(method: &Method, path: &str) -> bool {
     method == Method::DELETE
         || path == "/api/backups/restore"
         || path == "/api/integrations/settings"
@@ -238,6 +238,7 @@ mod tests {
             guest_grant_id: (role == "guest" && !permissions.is_empty()).then(Uuid::new_v4),
             permissions: permissions.iter().map(|value| (*value).into()).collect(),
             resource_scopes: scopes.iter().map(|value| (*value).into()).collect(),
+            authenticated_at: Utc::now(),
             expires_at: Utc::now() + Duration::hours(1),
         }
     }

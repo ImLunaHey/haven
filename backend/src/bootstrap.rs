@@ -81,6 +81,7 @@ async fn initialize_auth(
     auth_config.max_attempts = config.max_attempts;
     auth_config.max_ip_attempts = config.max_ip_attempts;
     auth_config.lockout_window = chrono::Duration::seconds(config.lockout_seconds);
+    auth_config.step_up_ttl = chrono::Duration::minutes(config.step_up_minutes);
     if config.enabled && config.check_breached_passwords {
         auth_config.password_breach_checker = Some(Arc::new(PwnedPasswordsChecker::new()?));
     }

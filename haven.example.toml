@@ -142,7 +142,13 @@ secure_cookies = false
 passkey_rp_name = "Haven"
 session_hours = 24
 max_attempts = 5
+max_ip_attempts = 15
 lockout_seconds = 300
+# Required-MFA roles must reverify before sensitive actions after this window.
+step_up_minutes = 15
+# Reject new and reset passwords found in Have I Been Pwned.
+check_breached_passwords = true
+# mfa_required_roles = ["owner"]
 
 # Generate a password hash without putting the password in shell history:
 #   cd backend && cargo run -- --hash-password
