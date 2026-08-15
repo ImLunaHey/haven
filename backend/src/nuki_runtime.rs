@@ -5,6 +5,7 @@ use std::{
 };
 
 use chrono::DateTime;
+use tokio::sync::RwLock;
 
 use crate::{
     AppState, DeviceControlPolicy, RealtimeEvent,
@@ -14,6 +15,23 @@ use crate::{
 };
 
 const PROTOCOL: &str = "nuki";
+
+#[derive(Clone)]
+pub(crate) struct NukiRuntimeState {
+    pub(crate) status: Arc<RwLock<String>>,
+    pub(crate) devices: Arc<RwLock<HashMap<String, DeviceSnapshot>>>,
+    pub(crate) clients: Arc<RwLock<HashMap<String, Arc<nuki::Client>>>>,
+}
+
+impl Default for NukiRuntimeState {
+    fn default() -> Self {
+        Self {
+            status: Arc::new(RwLock::new("disabled".into())),
+            devices: Arc::new(RwLock::new(HashMap::new())),
+            clients: Arc::new(RwLock::new(HashMap::new())),
+        }
+    }
+}
 
 pub(crate) async fn nuki_adapter(state: AppState) {
     let mut previous: Option<NukiConfig> = None;
@@ -26,14 +44,14 @@ pub(crate) async fn nuki_adapter(state: AppState) {
                 remove_stale_callbacks(old, &config).await;
             }
             clear_discovery(&state).await;
-            state.nuki_clients.write().await.clear();
+            state.nuki.clients.write().await.clear();
             last_poll = None;
         }
         previous = Some(config.clone());
         if !config.enabled {
-            *state.nuki_status.write().await = "disabled".into();
+            *state.nuki.status.write().await = "disabled".into();
             if changed {
-                state.nuki_devices.write().await.clear();
+                state.nuki.devices.write().await.clear();
             }
         } else if last_poll
             .is_none_or(|last| last.elapsed() >= Duration::from_secs(config.poll_seconds))
@@ -86,8 +104,8 @@ async fn poll(state: &AppState, config: &NukiConfig) {
         }
     }
     mark_missing_unavailable(state, &inventory).await;
-    *state.nuki_devices.write().await = inventory;
-    *state.nuki_status.write().await = if connected_bridges > 0 && failures == 0 {
+    *state.nuki.devices.write().await = inventory;
+    *state.nuki.status.write().await = if connected_bridges > 0 && failures == 0 {
         "connected"
     } else if connected_bridges > 0 {
         "degraded"
@@ -104,11 +122,11 @@ pub(crate) async fn client_for(
     bridge: &crate::config::NukiBridgeConfig,
     timeout_seconds: u64,
 ) -> Result<Arc<nuki::Client>, nuki::NukiError> {
-    if let Some(client) = state.nuki_clients.read().await.get(&bridge.id).cloned() {
+    if let Some(client) = state.nuki.clients.read().await.get(&bridge.id).cloned() {
         return Ok(client);
     }
     let client = Arc::new(nuki::Client::new(bridge, timeout_seconds)?);
-    let mut clients = state.nuki_clients.write().await;
+    let mut clients = state.nuki.clients.write().await;
     if let Some(existing) = clients.get(&bridge.id).cloned() {
         return Ok(existing);
     }
@@ -118,7 +136,8 @@ pub(crate) async fn client_for(
 
 pub(crate) async fn ingest_confirmed_device(state: &AppState, device: &DeviceSnapshot) {
     state
-        .nuki_devices
+        .nuki
+        .devices
         .write()
         .await
         .insert(device.identity(), device.clone());
@@ -133,7 +152,7 @@ pub(crate) async fn ingest_callback(
     callback_state: StateSnapshot,
 ) -> bool {
     let updated = {
-        let mut devices = state.nuki_devices.write().await;
+        let mut devices = state.nuki.devices.write().await;
         let device = devices.values_mut().find(|device| {
             device.bridge_config_id == bridge_config_id
                 && device.nuki_id == nuki_id
@@ -195,7 +214,8 @@ async fn enforce_protected_control(state: &AppState, address: &str) {
 
 async fn mark_missing_unavailable(state: &AppState, current: &HashMap<String, DeviceSnapshot>) {
     let missing = state
-        .nuki_devices
+        .nuki
+        .devices
         .read()
         .await
         .values()

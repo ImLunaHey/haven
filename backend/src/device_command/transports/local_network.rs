@@ -46,7 +46,8 @@ async fn command_nuki(
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let mut device = state
-        .nuki_devices
+        .nuki
+        .devices
         .read()
         .await
         .get(identity)

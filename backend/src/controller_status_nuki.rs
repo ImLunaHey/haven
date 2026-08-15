@@ -6,7 +6,7 @@ pub(crate) async fn status(state: &AppState) -> IntegrationControllerStatus {
         id: "nuki".into(),
         name: "Nuki Bridge".into(),
         enabled: config.enabled,
-        status: state.nuki_status.read().await.clone(),
+        status: state.nuki.status.read().await.clone(),
         detail: if config.bridges.is_empty() {
             "Add a local Nuki Bridge origin and API token.".into()
         } else {
