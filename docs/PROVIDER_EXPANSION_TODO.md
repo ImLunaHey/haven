@@ -1,0 +1,90 @@
+# Provider expansion delivery checklist
+
+This checklist tracks the next native Haven provider programme. Comparison-platform code is used
+only to research provider behavior and fixtures. Production adapters run in Haven's Rust process,
+use provider or device APIs directly, and publish protocol-independent Haven capabilities.
+
+## Shared acceptance criteria
+
+- [ ] Typed, validated, hot-reloaded configuration with redacted credentials and complete examples
+- [ ] Stable provider identities, bounded requests, explicit availability, retries, and restart recovery
+- [ ] Observed or advertised capabilities only; no product-name-only control claims
+- [ ] Confirmed changes use Haven persistence, history, activity, automation, and realtime delivery
+- [ ] Settings covers disabled, incomplete, credential replacement, loading, error, and disconnect states
+- [ ] Fixture tests cover malformed data, authentication, rate limits, partial outages, and commands
+- [ ] Hardware/account-dependent gaps remain explicit in the compatibility matrix
+
+## Ring completion
+
+Cloud-backed use of Ring's account API. Haven retains the existing verification-code login and
+rotating tokens, then adds entitlement-aware event and recording coverage. Ring does not publish a
+supported general-purpose device API or a documented push subscription for this client boundary;
+Haven must not label bounded event reconciliation as provider push.
+
+- [ ] Reconcile account locations and retained doorbell/camera event history without duplicating events
+- [ ] Proxy entitled recordings through opaque Haven identifiers without exposing account tokens or URLs
+- [ ] Import advertised alarm base stations, keypads, contact, motion, flood/freeze, smoke/CO, and range extenders
+- [ ] Map alarm mode, sensor state, battery, tamper, connectivity, siren, and only advertised controls
+- [ ] Preserve active-ding polling as recovery and clearly report subscription/permission limitations
+
+## Google Nest Device Access
+
+Cloud-backed use of Google's official Smart Device Management API. Configuration owns the Device
+Access project, OAuth client, renewable account token, Pub/Sub subscription, and explicit polling
+bounds. Without Google connectivity, Haven retains last confirmed state and marks devices unavailable.
+
+- [ ] Refresh OAuth tokens and enumerate structures/devices through bounded SDM requests
+- [ ] Pull and acknowledge Pub/Sub events with timestamp-based ordering and polling recovery
+- [ ] Map thermostats, cameras, doorbells, displays, connectivity, ambient state, and event images
+- [ ] Send only trait-advertised thermostat mode and setpoint commands
+- [ ] Generate only advertised RTSP/WebRTC streams and keep expiring stream credentials backend-only
+
+## Reolink completion
+
+Hybrid local use of Reolink's HTTPS API plus the camera's advertised ONVIF/RTSP services. Vendor
+capabilities augment open camera standards; Haven reconciles identities rather than creating two
+devices for one physical camera.
+
+- [ ] Prefer host and channel hardware UIDs so identities survive DHCP and recorder channel movement
+- [ ] Reconcile Reolink channels with matching ONVIF devices while preserving provider diagnostics
+- [ ] Add renewable local event subscriptions with bounded long-poll/poll recovery
+- [ ] Expose private RTSP live channels and retained recording search/playback where advertised
+- [ ] Cover multi-channel recorders, permission-limited accounts, session expiry, and partial channels
+
+## Yale Home and August
+
+Cloud-backed use of the Yale Access account service shared by Yale Home and August products. Each
+brand keeps a distinct onboarding identity and device namespace while the focused adapter shares
+authentication, inventory, activity, and command behavior. No bridge or comparison platform is a
+runtime dependency.
+
+- [ ] Implement account login/verification, renewable credentials, regional endpoints, and disconnect
+- [ ] Enumerate houses, locks, doors, keypads, and doorbells with stable provider identifiers
+- [ ] Map lock, door/contact, battery, tamper, keypad/doorbell events, and connectivity
+- [ ] Send lock/unlock only for writable locks and confirm state through polling or account events
+- [ ] Recover event delivery with bounded polling and keep shared/permission-limited devices read-only
+
+## Netatmo
+
+Cloud-backed use of the official Netatmo Connect API. The initial provider slice covers Energy,
+Security, Weather, and Aircare products that the account grants to Haven. OAuth credentials and
+refresh tokens remain backend-only; local HomeKit availability is a separate protocol path.
+
+- [ ] Refresh OAuth tokens and enumerate homes, modules, rooms, schedules, cameras, and weather stations
+- [ ] Map heating mode/setpoints, room temperature, relay/valve state, weather and indoor-air telemetry
+- [ ] Map doors, occupancy, camera health, alarms, battery, signal, and provider events when advertised
+- [ ] Send only supported home mode, thermostat mode/setpoint, camera, light, and siren commands
+- [ ] Support authenticated webhook events when a reachable callback is configured, with polling recovery
+
+## Research and certification record
+
+Protocol research uses Home Assistant Core revision
+`caf876d6eeb9704ad4a6460905f0a888c168cbd4` and the dependency versions pinned by that revision:
+`ring-doorbell 0.9.14`, `google-nest-sdm 9.1.2`, `reolink-aio 0.21.8`, `yalexs 9.2.10`,
+`yalexs-ble 3.3.1`, and `pyatmo 9.7.0`. Official Google Device Access, Discord webhook, and Netatmo
+Connect documentation was checked on 15 August 2026. These inputs establish wire behavior only;
+Haven does not import their entity models, configuration vocabulary, Python runtime, or libraries.
+
+No Ring Alarm, Google Nest Device Access project, Reolink recorder, Yale/August account, or Netatmo
+account is available in this workspace. Software and fixture coverage must therefore remain Partial
+until representative accounts and hardware pass Haven's installation-observed certification.
