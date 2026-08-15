@@ -57,7 +57,7 @@ export default function AuthSecurityPanel() {
   const manage = (passkey: NonNullable<typeof passkeys.data>[number]) => openHavenDialog(dialogs, {
     id: `passkey-${passkey.id}`,
     ariaLabel: `Manage ${passkey.name ?? "passkey"}`,
-    render: (close) => <PasskeyDialog onChanged={() => void passkeys.refetch()} onClose={close} passkey={passkey} />,
+    render: (close) => <PasskeyDialog canDelete={stronglyVerified} onChanged={() => void passkeys.refetch()} onClose={close} passkey={passkey} />,
   });
   const manageRecoveryCodes = () => openHavenDialog(dialogs, {
     id: "recovery-codes",
@@ -75,7 +75,7 @@ export default function AuthSecurityPanel() {
         <span className="flex gap-2">
           {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold disabled:opacity-45" disabled={operation !== null || !stronglyVerified} onClick={manageRecoveryCodes} type="button"><LifeBuoy className="mr-1.5 inline size-3" />Recovery codes</button>}
           {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={verify} type="button"><ShieldCheck className="mr-1.5 inline size-3" />Verify MFA</button>}
-          <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={enroll} type="button">{operation === "enroll" && <LoaderCircle className="mr-1.5 inline size-3 animate-spin" />}Add passkey</button>
+          <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold disabled:opacity-45" disabled={operation !== null || (count > 0 && !stronglyVerified)} onClick={enroll} type="button">{operation === "enroll" && <LoaderCircle className="mr-1.5 inline size-3 animate-spin" />}Add passkey</button>
         </span>
       </div>
       {count > 0 && <div className="mt-2 grid gap-2">{passkeys.data?.map((passkey) => <button className="flex min-h-11 items-center gap-3 rounded-lg border border-[var(--separator)] px-3 text-left" key={passkey.id} onClick={() => manage(passkey)} type="button"><KeyRound className="size-3.5 shrink-0 text-[var(--text-muted)]" /><span className="min-w-0 flex-1"><b className="block truncate text-[10px]">{passkey.name ?? "Unnamed passkey"}</b><small className="block text-[8px] text-[var(--text-muted)]">Added {new Date(passkey.createdAt).toLocaleDateString()}</small></span><Pencil className="size-3.5 text-[var(--text-muted)]" /></button>)}</div>}
