@@ -83,6 +83,8 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         roborock: crate::integration_settings_roborock::snapshot(&config.roborock),
         ring: crate::integration_settings_ring::snapshot(&config.ring),
         nest: crate::integration_settings_nest::snapshot(&config.nest),
+        august: crate::integration_settings_yalexs::snapshot(&config.august),
+        yale: crate::integration_settings_yalexs::snapshot(&config.yale),
         tfl: crate::integration_settings_tfl::snapshot(&config.tfl),
         rail: crate::integration_settings_rail::snapshot(&config.rail),
         usgs_earthquakes: crate::integration_settings_usgs_earthquakes::snapshot(

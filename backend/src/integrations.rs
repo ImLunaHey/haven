@@ -56,6 +56,7 @@ pub mod wake_on_lan;
 pub mod wiz;
 pub mod wled;
 pub mod xbox_360;
+pub mod yalexs;
 mod zigbee2mqtt;
 mod zigbee_clusters;
 

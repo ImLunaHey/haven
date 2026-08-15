@@ -58,11 +58,12 @@ brand keeps a distinct onboarding identity and device namespace while the focuse
 authentication, inventory, activity, and command behavior. No bridge or comparison platform is a
 runtime dependency.
 
-- [ ] Implement account login/verification, renewable credentials, regional endpoints, and disconnect
-- [ ] Enumerate houses, locks, doors, keypads, and doorbells with stable provider identifiers
-- [ ] Map lock, door/contact, battery, tamper, keypad/doorbell events, and connectivity
-- [ ] Send lock/unlock only for writable locks and confirm state through polling or account events
-- [ ] Recover event delivery with bounded polling and keep shared/permission-limited devices read-only
+- [x] Implement separate official OAuth onboarding, renewable credentials, and disconnect for both brands
+- [x] Enumerate account houses, locks, DoorSense state, keypads, and doorbells with stable provider identifiers
+- [x] Map lock, door/contact, battery, doorbell events, snapshots, and connectivity
+- [x] Send lock/unlock only for writable locks and confirm state through account polling
+- [x] Recover doorbell events with bounded activity polling and keep shared/permission-limited locks read-only
+- [ ] Add regional account variants, renewable push delivery, uncommon tamper/keypad activity fields, and live doorbell media when provider contracts advertise them
 
 ## Netatmo
 

@@ -21,6 +21,7 @@ use crate::integration_settings_tfl::TflIntegrationSettings;
 use crate::integration_settings_tp_link::{TpLinkDeviceSettingsInput, TpLinkIntegrationSettings};
 use crate::integration_settings_tuya_cloud::TuyaCloudIntegrationSettings;
 use crate::integration_settings_usgs_earthquakes::UsgsEarthquakesIntegrationSettings;
+use crate::integration_settings_yalexs::YaleXsIntegrationSettings;
 use crate::{
     BluetoothIntegrationSettings, EspHomeDeviceSettingsInput, EspHomeIntegrationSettings,
     GoogleCastIntegrationSettings, HomeKitIntegrationSettings, HueBridgeSettingsInput,
@@ -81,6 +82,8 @@ pub struct IntegrationSettings {
     pub roborock: RoborockIntegrationSettings,
     pub ring: RingIntegrationSettings,
     pub nest: NestIntegrationSettings,
+    pub august: YaleXsIntegrationSettings,
+    pub yale: YaleXsIntegrationSettings,
     pub tfl: TflIntegrationSettings,
     pub rail: RailIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
@@ -433,6 +436,28 @@ pub enum UpdateIntegrationSettingsInput {
         poll_seconds: u64,
         #[ts(type = "number")]
         event_poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        disconnect: bool,
+    },
+    August {
+        enabled: bool,
+        client_id: String,
+        client_secret: Option<String>,
+        redirect_uri: String,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        disconnect: bool,
+    },
+    Yale {
+        enabled: bool,
+        client_id: String,
+        client_secret: Option<String>,
+        redirect_uri: String,
+        #[ts(type = "number")]
+        poll_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
         disconnect: bool,

@@ -474,6 +474,32 @@ poll_seconds = 60
 event_poll_seconds = 10
 timeout_seconds = 20
 
+[august]
+# Official August OAuth account access. Create an OAuth application, register
+# this exact callback, then authorize in Settings. Shared locks stay read-only.
+enabled = false
+client_id = ""
+client_secret = ""
+redirect_uri = "https://haven.example/api/integrations/august/oauth/callback"
+access_token = ""
+refresh_token = ""
+expires_at = 0
+poll_seconds = 30
+timeout_seconds = 20
+
+[yale]
+# Official Yale Home / Yale Access OAuth account access. The transport is shared
+# with August but credentials, namespaces, tokens and onboarding remain separate.
+enabled = false
+client_id = ""
+client_secret = ""
+redirect_uri = "https://haven.example/api/integrations/yale/oauth/callback"
+access_token = ""
+refresh_token = ""
+expires_at = 0
+poll_seconds = 30
+timeout_seconds = 20
+
 [tfl]
 # Official live status, routes, station arrivals and estimated positions for all
 # current London Underground, DLR, Elizabeth line, Overground and Tram services.

@@ -58,6 +58,7 @@ mod wake_on_lan;
 mod weather;
 mod wiz;
 mod wled;
+mod yalexs;
 mod zigbee;
 mod zwave;
 pub use doorbird::*;
@@ -100,6 +101,7 @@ pub use tuya_cloud::*;
 pub use weather::*;
 pub use wiz::*;
 pub use wled::*;
+pub use yalexs::*;
 pub use zigbee::*;
 pub use zwave::*;
 pub use {apple_tv::*, authentication::*, bluetooth::*};
@@ -154,6 +156,8 @@ pub struct Config {
     pub roborock: RoborockConfig,
     pub ring: RingConfig,
     pub nest: NestConfig,
+    pub august: YaleXsConfig,
+    pub yale: YaleXsConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,

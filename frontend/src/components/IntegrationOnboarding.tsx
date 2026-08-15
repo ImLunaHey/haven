@@ -45,6 +45,8 @@ const integrations = [
   { id: "roborock" as const, name: "Roborock", summary: "Account vacuums with live state and native cleaning controls", icon: Bot },
   { id: "ring" as const, name: "Ring", summary: "Account doorbells, cameras, chimes and intercom controls", icon: Cctv },
   { id: "nest" as const, name: "Google Nest", summary: "Official thermostat, camera and doorbell Device Access", icon: Cloud },
+  { id: "august" as const, name: "August", summary: "Official account locks, keypads and doorbells", icon: Cloud },
+  { id: "yale" as const, name: "Yale Home", summary: "Official account locks, keypads and doorbells", icon: Cloud },
   { id: "tfl" as const, name: "Transport for London", summary: "Live rail estimates, routes, and disruption status", icon: TrainFront },
   { id: "rail" as const, name: "European rail", summary: "Live Eurostar, TGV, Intercités and TER estimates", icon: TrainFront },
   { id: "usgs_earthquakes" as const, name: "USGS Earthquakes", summary: "Official past-day hazard feed with magnitude, place and tsunami state", icon: Activity },

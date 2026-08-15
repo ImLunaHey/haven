@@ -17,6 +17,8 @@ pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>
     cameras.extend(reolink);
     cameras.extend(s.ring_cameras.read().await.clone());
     cameras.extend(s.nest_cameras.read().await.clone());
+    cameras.extend(s.august_cameras.read().await.clone());
+    cameras.extend(s.yale_cameras.read().await.clone());
     cameras.extend(s.doorbird_cameras.read().await.clone());
     cameras.extend(s.onvif.cameras().await.into_iter().filter(|camera| {
         camera
@@ -354,6 +356,11 @@ pub(crate) async fn camera_event_thumbnail(
     {
         return reolink_snapshot_for(&s, camera_id).await;
     }
+    if matches!(event.source_type.as_str(), "august" | "yale")
+        && let Some(camera_id) = event.camera_id.as_deref()
+    {
+        return yalexs_snapshot_for(&s, camera_id).await;
+    }
     proxy_protect_media(
         &s,
         format!(
@@ -474,6 +481,9 @@ pub(crate) async fn camera_snapshot(
             .header(header::CACHE_CONTROL, "no-store")
             .body(Body::from(bytes))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    if id.starts_with("august:") || id.starts_with("yale:") {
+        return yalexs_snapshot_for(&s, &id).await;
     }
     if let Some(identity) = id
         .strip_prefix("doorbird:")
@@ -627,6 +637,54 @@ pub(crate) async fn camera_snapshot(
         .header(header::CONTENT_TYPE, "image/jpeg")
         .header(header::CACHE_CONTROL, "no-store, max-age=0")
         .body(Body::from(bytes))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn yalexs_snapshot_for(state: &AppState, id: &str) -> Result<Response, StatusCode> {
+    let (brand, device_id) = if let Some(value) = id.strip_prefix("august:") {
+        (integrations::yalexs::Brand::August, value)
+    } else if let Some(value) = id.strip_prefix("yale:") {
+        (integrations::yalexs::Brand::Yale, value)
+    } else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    if device_id.is_empty() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let config = match brand {
+        integrations::yalexs::Brand::August => state.config.load().august.clone(),
+        integrations::yalexs::Brand::Yale => state.config.load().yale.clone(),
+    };
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = crate::yalexs_runtime::devices(state, brand)
+        .read()
+        .await
+        .get(device_id)
+        .filter(|device| device.family == integrations::yalexs::Family::Doorbell)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = integrations::yalexs::Client::new(brand, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let response = client.image(&device).await.map_err(|error| {
+        tracing::warn!(%error, provider = brand.id(), device_id, "doorbell snapshot failed");
+        match error {
+            integrations::yalexs::Error::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::yalexs::Error::Forbidden => StatusCode::FORBIDDEN,
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })?;
+    let content_type = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .cloned()
+        .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from_stream(response.bytes_stream()))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 

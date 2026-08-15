@@ -61,6 +61,7 @@ use crate::{
     wiz_runtime::wiz_adapter,
     wled_runtime::wled_adapter,
     xbox_360_runtime::xbox_360_adapter,
+    yalexs_runtime::{august_adapter, yale_adapter},
     zigbee::{self, RuntimeEvent as ZigbeeRuntimeEvent},
     zwave::{self, ZWaveRuntimeEvent},
 };
@@ -190,6 +191,8 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(roborock_adapter(state.clone()));
     tokio::spawn(ring_adapter(state.clone()));
     tokio::spawn(nest_adapter(state.clone()));
+    tokio::spawn(august_adapter(state.clone()));
+    tokio::spawn(yale_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));
     tokio::spawn(rail_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));

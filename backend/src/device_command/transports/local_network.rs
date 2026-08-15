@@ -24,9 +24,73 @@ pub(super) async fn dispatch(
         Some("roborock") => command_roborock(state, target, value).await?,
         Some("ring") => command_ring(state, target, value).await?,
         Some("nest") => command_nest(state, target, value).await?,
+        Some("august" | "yale") => command_yalexs(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_yalexs(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let protocol = target
+        .protocol
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let brand = if protocol == "august" {
+        integrations::yalexs::Brand::August
+    } else {
+        integrations::yalexs::Brand::Yale
+    };
+    let prefix = format!("{protocol}:");
+    let id = target
+        .address
+        .as_deref()
+        .and_then(|value| value.strip_prefix(&prefix))
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    if target.capability.kind != CapabilityKind::Lock {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let locked = value.boolean().ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let mut config = if brand == integrations::yalexs::Brand::August {
+        state.config.load().august.clone()
+    } else {
+        state.config.load().yale.clone()
+    };
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = crate::yalexs_runtime::devices(state, brand)
+        .read()
+        .await
+        .get(id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if !device.writable {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let client = integrations::yalexs::Client::new(brand, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if config.expires_at <= chrono::Utc::now().timestamp() + 120 {
+        config = crate::yalexs_runtime::refresh(state, brand, &client)
+            .await
+            .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    }
+    client
+        .set_lock(&config, id, locked)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_id = id, "access lock command failed");
+            match error {
+                integrations::yalexs::Error::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::yalexs::Error::Forbidden => StatusCode::FORBIDDEN,
+                integrations::yalexs::Error::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })?;
+    Ok(())
 }
 
 async fn command_nest(

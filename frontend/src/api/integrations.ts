@@ -38,6 +38,7 @@ import type {
   ZWaveControllerStatus,
   ZWaveNetworkBackup,
   ZWaveOperationInput,
+  YaleXsAuthorizationResult,
 } from "../types";
 import { request, requestStatus } from "./request";
 
@@ -118,6 +119,8 @@ export const integrationsApi = {
     request<NestAuthorizationResult>("/api/integrations/nest/oauth/start", {
       method: "POST",
     }),
+  startYaleXsAuthorization: (brand: "august" | "yale") =>
+    request<YaleXsAuthorizationResult>(`/api/integrations/${brand}/oauth/start`, { method: "POST" }),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>(
       "/api/integrations/matter/commissioning",

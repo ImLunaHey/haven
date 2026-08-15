@@ -1,6 +1,6 @@
 use crate::{
     AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, nest_oauth_api,
-    samsung_tv_api::*, thread_api::*,
+    samsung_tv_api::*, thread_api::*, yalexs_oauth_api,
 };
 use axum::{
     Router,
@@ -44,6 +44,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/api/integrations/nest/oauth/callback",
             get(nest_oauth_api::callback),
+        )
+        .route(
+            "/api/integrations/{brand}/oauth/start",
+            post(yalexs_oauth_api::start),
+        )
+        .route(
+            "/api/integrations/{brand}/oauth/callback",
+            get(yalexs_oauth_api::callback),
         )
         .route(
             "/api/integrations/matter/commissioning",
