@@ -19,10 +19,13 @@ function passkeyUnavailableMessage() {
 
 export default function AuthSecurityPanel() {
   const dialogs = useManager();
+  const session = authClient.useSession();
   const passkeys = authClient.useListPasskeys();
   const [operation, setOperation] = useState<"enroll" | "verify" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const unavailableMessage = passkeyUnavailableMessage();
+  const assurance = (session.data as { session?: { assurance?: string | null } } | null)?.session?.assurance;
+  const stronglyVerified = assurance === "passkey" || assurance === "password_and_passkey" || assurance === "recovery";
 
   const enroll = async () => {
     if (unavailableMessage) {
@@ -47,6 +50,7 @@ export default function AuthSecurityPanel() {
     const result = await authClient.signIn.passkey();
     setOperation(null);
     setMessage(result.error ? (result.error.message ?? "Passkey verification failed") : "Session upgraded with passkey MFA");
+    if (!result.error) await session.refetch();
   };
 
   const count = Array.isArray(passkeys.data) ? passkeys.data.length : 0;
@@ -66,10 +70,10 @@ export default function AuthSecurityPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface-muted)] p-3">
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent)]"><KeyRound className="size-4" /></span>
-          <span><b className="block text-[10px]">{count ? `${count} passkey${count === 1 ? "" : "s"} enrolled` : "No passkeys enrolled"}</b><small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">{unavailableMessage ?? "Enrollment requires your current password session."}</small></span>
+          <span><b className="block text-[10px]">{count ? `${count} passkey${count === 1 ? "" : "s"} enrolled` : "No passkeys enrolled"}</b><small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">{unavailableMessage ?? (count > 0 && !stronglyVerified ? "Verify MFA before managing recovery codes." : "Passkeys provide phishing-resistant account verification.")}</small></span>
         </span>
         <span className="flex gap-2">
-          {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={manageRecoveryCodes} type="button"><LifeBuoy className="mr-1.5 inline size-3" />Recovery codes</button>}
+          {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold disabled:opacity-45" disabled={operation !== null || !stronglyVerified} onClick={manageRecoveryCodes} type="button"><LifeBuoy className="mr-1.5 inline size-3" />Recovery codes</button>}
           {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={verify} type="button"><ShieldCheck className="mr-1.5 inline size-3" />Verify MFA</button>}
           <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={enroll} type="button">{operation === "enroll" && <LoaderCircle className="mr-1.5 inline size-3 animate-spin" />}Add passkey</button>
         </span>

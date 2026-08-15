@@ -596,7 +596,7 @@ beforeEach(() => {
         name: "Local Haven",
         role: "owner",
       },
-      session: { id: "current-session" },
+      session: { id: "current-session", assurance: "password_and_passkey" },
     },
     error: null,
     isPending: false,
