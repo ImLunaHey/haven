@@ -7,7 +7,6 @@ import LocalePicker from "../components/LocalePicker";
 import { useTranslation } from "react-i18next";
 import NativeDiscovery from "../components/NativeDiscovery";
 import { useAuthStatusQuery } from "../queries/useAuthStatusQuery";
-import { useLogout } from "../queries/useLogout";
 import BackupControls from "../components/BackupControls";
 import IntegrationOnboarding from "../components/IntegrationOnboarding";
 import HouseholdPresencePanel from "../components/HouseholdPresencePanel";
@@ -24,14 +23,12 @@ import { settingsSectionFromHash, type SettingsSection } from "../settingsSectio
 import { useLocation, useNavigate } from "react-router-dom";
 import type { AppData } from "../appTypes";
 import RuntimeHealthPanel from "../components/RuntimeHealthPanel";
-import AuthSecurityPanel from "../components/AuthSecurityPanel";
 export default function SettingsPage({ connected, data }: { connected: boolean; data: AppData }) {
   const { t } = useTranslation();
   const route = useLocation();
   const navigate = useNavigate();
   const { data: health } = useHealthQuery();
   const { data: auth } = useAuthStatusQuery();
-  const logout = useLogout();
   const integrations = useIntegrationSettingsQuery();
   const rooms = data.home.rooms;
   const section = settingsSectionFromHash(route.hash);
@@ -74,31 +71,6 @@ export default function SettingsPage({ connected, data }: { connected: boolean; 
       </div>}
 
       {section === "household" && <div className="settings-grid [display:grid] [grid-template-columns:repeat(2,1fr)] [gap:17px] max-[720px]:[grid-template-columns:1fr]">
-        <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
-          <SectionTitle title="Access" />
-          <SettingRow
-            label="Authentication"
-            value={auth?.enabled ? "Protected" : "Local development unlocked"}
-            good={auth?.enabled}
-          />
-          {auth?.user && (
-            <>
-              <SettingRow label="Signed in as" value={auth.user.name} />
-              <SettingRow
-                label="Permission"
-                value={auth.user.role.charAt(0).toUpperCase() + auth.user.role.slice(1)}
-              />
-              <button
-                className="setting-action [width:100%] [margin-top:13px] [padding:10px_12px] [border:1px_solid_var(--separator)] [border-radius:11px] [color:#b2404d] [background:var(--surface-muted)] [font-size:10px] [font-weight:650] [[data-theme=dark]_&]:[color:#e599a1]"
-                disabled={logout.isPending}
-                onClick={() => logout.mutate()}
-              >
-                {logout.isPending ? "Signing out…" : t("auth.signOut")}
-              </button>
-            </>
-          )}
-        </section>
-        {auth?.enabled && auth.user && <AuthSecurityPanel />}
         <HouseholdPresencePanel />
       </div>}
 

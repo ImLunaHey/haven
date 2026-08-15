@@ -14,6 +14,16 @@ vi.mock("../authClient", () => ({
     useSession: vi.fn(),
     signIn: { username: vi.fn(), anonymous: vi.fn(), passkey: vi.fn() },
     passkey: { addPasskey: vi.fn() },
+    admin: {
+      listUsers: vi.fn(),
+      setRole: vi.fn(),
+      banUser: vi.fn(),
+      unbanUser: vi.fn(),
+      impersonateUser: vi.fn(),
+      stopImpersonating: vi.fn(),
+      listUserSessions: vi.fn(),
+      revokeUserSession: vi.fn(),
+    },
     useListPasskeys: vi.fn(),
     signOut: vi.fn(),
   },
@@ -22,6 +32,10 @@ vi.mock("../api", () => ({
   api: {
     exportBackup: vi.fn(),
     restoreBackup: vi.fn(),
+    guestGrants: vi.fn(),
+    issueGuestGrant: vi.fn(),
+    revokeGuestGrant: vi.fn(),
+    auditEvents: vi.fn(),
     health: vi.fn(),
     home: vi.fn(),
     deviceDetail: vi.fn(),
@@ -597,6 +611,18 @@ beforeEach(() => {
     data: { success: true },
     error: null,
   } as never);
+  vi.mocked(authClient.admin.listUsers).mockResolvedValue({ data: { users: [], total: 0, limit: 100, offset: 0 }, error: null } as never);
+  vi.mocked(authClient.admin.setRole).mockResolvedValue({ data: null, error: null } as never);
+  vi.mocked(authClient.admin.banUser).mockResolvedValue({ data: null, error: null } as never);
+  vi.mocked(authClient.admin.unbanUser).mockResolvedValue({ data: null, error: null } as never);
+  vi.mocked(authClient.admin.impersonateUser).mockResolvedValue({ data: null, error: null } as never);
+  vi.mocked(authClient.admin.stopImpersonating).mockResolvedValue({ data: null, error: null } as never);
+  vi.mocked(authClient.admin.listUserSessions).mockResolvedValue({ data: { sessions: [] }, error: null } as never);
+  vi.mocked(authClient.admin.revokeUserSession).mockResolvedValue({ data: { success: true }, error: null } as never);
+  vi.mocked(api.guestGrants).mockResolvedValue({ grants: [] });
+  vi.mocked(api.auditEvents).mockResolvedValue({ events: [] });
+  vi.mocked(api.issueGuestGrant).mockResolvedValue({ grant: { id: "grant", label: "Guest", permissions: ["home:read"], resource_scopes: [], valid_from: new Date().toISOString(), expires_at: new Date(Date.now() + 3_600_000).toISOString(), max_uses: 1, uses: 0, created_by: "owner", revoked_at: null, created_at: new Date().toISOString() }, token: "guest-token" });
+  vi.mocked(api.revokeGuestGrant).mockResolvedValue({ success: true });
   vi.mocked(api.exportBackup).mockResolvedValue(new Blob(["{}"], { type: "application/json" }));
   vi.mocked(api.restoreBackup).mockResolvedValue({
     restored_at: new Date().toISOString(),

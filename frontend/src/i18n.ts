@@ -19,6 +19,7 @@ const resources = {
         history: "History",
         planner: "Planner",
         settings: "Settings",
+        admin: "Admin",
         more: "More",
       },
       home: {
@@ -210,6 +211,7 @@ const resources = {
         history: "Verlauf",
         planner: "Planer",
         settings: "Einstellungen",
+        admin: "Verwaltung",
         more: "Mehr",
       },
       home: {

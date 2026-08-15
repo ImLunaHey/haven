@@ -2,6 +2,9 @@ import type { DlnaSortOrder, RadioStationFilter } from "../types";
 
 export const queryKeys = {
   homeShell: ["home-shell"] as const,
+  adminUsers: ["auth", "admin", "users"] as const,
+  guestGrants: ["auth", "guest-grants"] as const,
+  accessAudit: ["auth", "audit"] as const,
   world: ["world"] as const,
   energyOverview: ["energy-overview"] as const,
   energyMeterTopology: ["energy-meter-topology"] as const,

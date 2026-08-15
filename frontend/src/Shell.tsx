@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   BatteryCharging,
   CalendarDays,
@@ -14,7 +14,9 @@ import {
   HousePlug,
   Network as NetworkIcon,
   Radio,
+  ShieldCheck,
   Tv,
+  UserRound,
   Workflow,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +26,8 @@ import LoginPage from "./pages/LoginPage";
 import MainContentErrorBoundary from "./components/MainContentErrorBoundary";
 import NotificationDrawer from "./components/NotificationDrawer";
 import LoadingDots from "./components/LoadingDots";
+import ImpersonationBanner from "./components/ImpersonationBanner";
+import { authClient } from "./authClient";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomDetail = lazy(() => import("./pages/RoomDetail"));
@@ -38,6 +42,8 @@ const CamerasPage = lazy(() => import("./pages/CamerasPage"));
 const MediaPage = lazy(() => import("./pages/MediaPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const AdminPage = lazy(() => import("./pages/AdminPage"));
 const PlannerPage = lazy(() => import("./pages/PlannerPage"));
 const CertificationsPage = lazy(() => import("./pages/CertificationsPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
@@ -55,20 +61,27 @@ const nav = [
   [HistoryIcon, "history", "/history"],
   [CalendarDays, "planner", "/planner"],
   [Cog, "settings", "/settings"],
+  [ShieldCheck, "admin", "/admin"],
 ] as const;
 const mobileNavLabels = new Set(["home", "rooms", "services", "world", "automations", "energy", "network", "cameras", "media", "settings"]);
 export default function Shell() {
   const { t } = useTranslation();
   const location = useLocation();
   const auth = useAuthStatusQuery();
+  const clientSession = authClient.useSession();
   const accessGranted = auth.data?.authenticated === true;
   const { data, error, connected, notice, load } = useData(accessGranted);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const openNotifications = () => {
     setNotificationOpen(true);
   };
+  const rawSession = clientSession.data as { session?: { impersonatedBy?: string | null }; user?: { name?: string } } | null;
+  const impersonatedBy = rawSession?.session?.impersonatedBy;
+  const currentUser = auth.data?.user;
+  const isOwner = currentUser?.role === "owner" && !impersonatedBy;
+  const visibleNav = nav.filter(([, label]) => label !== "admin" || isOwner);
   const mobileKey =
-    nav.find(([, , to]) =>
+    visibleNav.find(([, , to]) =>
       to === "/" ? location.pathname === "/" : location.pathname.startsWith(to),
     )?.[1];
   const mobileTitle = mobileKey
@@ -92,7 +105,6 @@ export default function Shell() {
   if (!accessGranted) {
     return <LoginPage />;
   }
-  const currentUser = auth.data?.user;
   const initials = currentUser?.name
     .split(/\s+/)
     .map((part) => part[0])
@@ -112,7 +124,7 @@ export default function Shell() {
           </div>
         </div>
         <nav className="grid gap-0.5" aria-label="Desktop navigation">
-          {nav.map(([Icon, label, to]) => (
+          {visibleNav.map(([Icon, label, to]) => (
             <NavLink
               key={label}
               to={to}
@@ -130,14 +142,14 @@ export default function Shell() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-2">
+        <NavLink aria-label="Open profile" className="mt-auto flex items-center gap-2 rounded-lg border border-[var(--separator)] bg-[var(--surface-muted)] p-2 text-[var(--text)] no-underline transition-colors hover:bg-[var(--surface-hover)]" to="/profile">
           <div className="grid size-7.5 shrink-0 place-items-center rounded-md bg-[#20242a] text-[10px] text-white">{initials}</div>
           <span className="flex min-w-0 flex-1 flex-col">
             <b className="truncate text-[11px]">{currentUser?.name ?? data?.home.name ?? "Haven"}</b>
             <small className="truncate text-[9px] capitalize text-[var(--text-muted)]">{currentUser ? `Home ${currentUser.role}` : "Local home"}</small>
           </span>
           <ChevronRight className="size-4 text-[var(--text-muted)]" />
-        </div>
+        </NavLink>
       </aside>
       <main className="col-start-2 w-full max-w-[1600px] px-[clamp(24px,3.2vw,48px)] pb-14 pt-7.5 max-[720px]:px-2.5 max-[720px]:pb-[calc(74px+env(safe-area-inset-bottom))] max-[720px]:pt-0">
         <div className="sticky top-0 z-20 -mx-2.5 mb-2.5 hidden h-12 items-center justify-between border-b border-[var(--separator)] bg-[color-mix(in_srgb,var(--canvas)_90%,transparent)] px-3.5 backdrop-blur-lg max-[720px]:flex">
@@ -145,8 +157,9 @@ export default function Shell() {
             <HomeIcon className="size-3.5" />
           </span>
           <b className="text-xs font-semibold">{mobileTitle}</b>
-          <span className={`size-2 rounded-full ${connected ? "bg-emerald-500" : "bg-amber-500"}`} />
+          <Link aria-label="Open profile" className="relative grid size-7 place-items-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]" to="/profile"><UserRound className="size-3.5" /><span className={`absolute -right-0.5 -top-0.5 size-2 rounded-full ring-2 ring-[var(--canvas)] ${connected ? "bg-emerald-500" : "bg-amber-500"}`} /></Link>
         </div>
+        {impersonatedBy && <ImpersonationBanner name={currentUser?.name ?? "this user"} />}
         {notice && (
           <div className="fixed right-6 top-5 z-30 flex w-[min(350px,calc(100vw-32px))] items-center gap-3 rounded-lg border border-[#34383f] bg-[#1a1c20f2] px-4 py-3 text-white shadow-xl backdrop-blur-xl max-[720px]:right-4">
             <Bell className="size-5 text-[#69a0ff]" />
@@ -208,6 +221,8 @@ export default function Shell() {
               path="/settings"
               element={<SettingsPage connected={connected} data={data} />}
             />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/admin" element={isOwner ? <AdminPage /> : <Navigate replace to="/profile" />} />
             <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
@@ -216,7 +231,7 @@ export default function Shell() {
           <LoadingDots label="Loading home" />
         )}
         <nav className="fixed inset-x-0 bottom-0 z-30 !hidden grid-cols-10 border-t border-[var(--separator)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] px-1.5 pb-[calc(5px+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-1px_2px_#1118270a] backdrop-blur-lg max-[720px]:!grid" aria-label="Primary navigation">
-          {nav
+          {visibleNav
             .filter(([, label]) =>
               mobileNavLabels.has(label),
             )
