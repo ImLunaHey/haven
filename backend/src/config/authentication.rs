@@ -8,6 +8,9 @@ use std::{collections::HashSet, path::Path};
 #[serde(default)]
 pub struct AuthConfig {
     pub enabled: bool,
+    pub secret: String,
+    pub allow_anonymous: bool,
+    pub secure_cookies: bool,
     pub session_hours: i64,
     pub max_attempts: usize,
     pub lockout_seconds: i64,
@@ -26,6 +29,9 @@ impl Default for AuthConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            secret: String::new(),
+            allow_anonymous: false,
+            secure_cookies: false,
             session_hours: 24,
             max_attempts: 5,
             lockout_seconds: 300,
@@ -35,6 +41,11 @@ impl Default for AuthConfig {
 }
 
 pub(super) fn validate(config: &AuthConfig, path: &Path) -> Result<()> {
+    anyhow::ensure!(
+        !config.enabled || config.secret.len() >= 32,
+        "{}: enabled authentication requires auth.secret with at least 32 bytes",
+        path.display()
+    );
     anyhow::ensure!(
         (1..=24 * 30).contains(&config.session_hours),
         "{}: auth.session_hours must be between 1 and 720",
@@ -89,6 +100,7 @@ mod tests {
         let without_owner: Config = toml::from_str(
             r#"[auth]
 enabled = true
+secret = "test-auth-secret-that-is-at-least-32-bytes"
 session_hours = 24"#,
         )
         .expect("valid syntax");
@@ -97,6 +109,7 @@ session_hours = 24"#,
         let with_owner: Config = toml::from_str(
             r#"[auth]
 enabled = true
+secret = "test-auth-secret-that-is-at-least-32-bytes"
 session_hours = 24
 
 [[auth.users]]

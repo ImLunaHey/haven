@@ -32,6 +32,7 @@ futures = "0.3.33"
 hex = "0.4"
 hap-controller = { version = "3.1", features = ["ble"] }
 haven-apple-tv = { path = "crates/haven-apple-tv" }
+lucid-auth = { path = "crates/lucid-auth", features = ["postgres"] }
 ezsp = { version = "15", features = ["apis-saltans"] }
 esphome-native-api = "3.0.0"
 matter-controller = { version = "0.5.0", default-features = false, features = ["ble"] }

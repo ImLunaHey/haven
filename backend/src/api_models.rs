@@ -98,12 +98,6 @@ pub(crate) struct WeatherQuery {
     pub(crate) hours: Option<usize>,
 }
 
-#[derive(Deserialize)]
-pub(crate) struct LoginInput {
-    pub(crate) username: String,
-    pub(crate) password: String,
-}
-
 #[derive(Serialize, Deserialize)]
 pub(crate) struct BackupBundle {
     pub(crate) format: String,

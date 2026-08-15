@@ -9,6 +9,7 @@ use crate::{
 use arc_swap::ArcSwap;
 use btleplug::{api::Characteristic, platform::Peripheral};
 use chrono::{DateTime, Utc};
+use lucid_auth::AuthService;
 use rumqttc::AsyncClient;
 use sqlx::PgPool;
 use std::{
@@ -56,6 +57,7 @@ pub(crate) struct AppState {
     pub(crate) controller_tx: mpsc::UnboundedSender<ControllerCommand>,
     pub(crate) adapter_tx: broadcast::Sender<integrations::AdapterCommand>,
     pub(crate) pool: Option<PgPool>,
+    pub(crate) auth: Arc<AuthService>,
     pub(crate) started_at: DateTime<Utc>,
     pub(crate) previous_checkpoint_at: Option<DateTime<Utc>>,
     pub(crate) config: Arc<ArcSwap<config::Config>>,
@@ -73,8 +75,6 @@ pub(crate) struct AppState {
     pub(crate) mqtt_discovery: Arc<RwLock<HashMap<String, integrations::MqttDiscoveryEntity>>>,
     pub(crate) bthome_counters: Arc<RwLock<HashMap<String, u32>>>,
     pub(crate) bluetooth_gatt_commands: Arc<RwLock<HashMap<String, BluetoothGattCommandTarget>>>,
-    pub(crate) sessions: Arc<RwLock<HashMap<String, AuthSession>>>,
-    pub(crate) login_failures: Arc<RwLock<HashMap<String, VecDeque<DateTime<Utc>>>>>,
     pub(crate) automation_trigger_memory: Arc<Mutex<HashMap<Uuid, AutomationTriggerMemory>>>,
     pub(crate) automation_run_tokens: Arc<Mutex<HashMap<Uuid, Uuid>>>,
     pub(crate) automation_run_locks: Arc<Mutex<HashMap<Uuid, Arc<Mutex<()>>>>>,
@@ -163,6 +163,7 @@ impl AppState {
             controller_tx: services.controller,
             adapter_tx: services.adapter,
             pool: bootstrap.pool,
+            auth: bootstrap.auth,
             started_at: Utc::now(),
             previous_checkpoint_at: bootstrap.previous_checkpoint_at,
             config: Arc::new(ArcSwap::from_pointee(bootstrap.config)),
@@ -180,8 +181,6 @@ impl AppState {
             mqtt_discovery: Arc::new(RwLock::new(HashMap::new())),
             bthome_counters: Arc::new(RwLock::new(HashMap::new())),
             bluetooth_gatt_commands: Arc::new(RwLock::new(HashMap::new())),
-            sessions: Arc::new(RwLock::new(HashMap::new())),
-            login_failures: Arc::new(RwLock::new(HashMap::new())),
             automation_trigger_memory: Arc::new(Mutex::new(HashMap::new())),
             automation_run_tokens: Arc::new(Mutex::new(HashMap::new())),
             automation_run_locks: Arc::new(Mutex::new(HashMap::new())),
@@ -297,12 +296,6 @@ fn empty_network_overview() -> NetworkOverview {
         download_bps: 0.0,
         upload_bps: 0.0,
     }
-}
-
-#[derive(Clone)]
-pub(crate) struct AuthSession {
-    pub(crate) username: String,
-    pub(crate) expires_at: DateTime<Utc>,
 }
 
 #[derive(Clone)]

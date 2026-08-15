@@ -2,7 +2,7 @@ use crate::{
     AppState,
     adapter_api::{adapter_commands, adapter_event, recipe_webhook},
     api_routes,
-    auth_api::{auth_status, authorize_request, login, logout},
+    auth_api::{auth_status, authorize_request},
     health_api::health,
     tts_api::tts_audio,
     upnp_event_api,
@@ -13,7 +13,7 @@ use axum::{
     middleware,
     routing::{any, get, post},
 };
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_http::trace::TraceLayer;
 
 pub(crate) fn router(state: AppState) -> Router {
     let upnp_events = Router::new()
@@ -36,8 +36,7 @@ pub(crate) fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/auth/status", get(auth_status))
-        .route("/api/auth/login", post(login))
-        .route("/api/auth/logout", post(logout))
+        .merge(lucid_auth::axum::router(state.auth.clone()))
         .route("/api/media/tts/audio/{id}", get(tts_audio))
         .route("/api/integrations/events", post(adapter_event))
         .route(
@@ -47,7 +46,6 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/integrations/commands", get(adapter_commands))
         .merge(upnp_events)
         .merge(protected)
-        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }

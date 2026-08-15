@@ -10,14 +10,19 @@ use argon2::{
     password_hash::{SaltString, rand_core::OsRng},
 };
 use chrono::Utc;
+use lucid_auth::{
+    AuthConfig as LucidAuthConfig, AuthService, AuthStore, HashedPasswordUser, MemoryStore,
+    postgres::PostgresStore,
+};
 use sqlx::{PgPool, postgres::PgPoolOptions};
-use std::{collections::VecDeque, path::PathBuf};
+use std::{collections::VecDeque, path::PathBuf, sync::Arc};
 use uuid::Uuid;
 
 pub(crate) struct Bootstrap {
     pub(crate) config: Config,
     pub(crate) config_path: Option<PathBuf>,
     pub(crate) pool: Option<PgPool>,
+    pub(crate) auth: Arc<AuthService>,
     pub(crate) snapshot: storage::PlatformSnapshot,
     pub(crate) initial_activity: VecDeque<ActivityEntry>,
     pub(crate) initial_context: HouseholdContext,
@@ -31,6 +36,7 @@ pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
 
     let (config, config_path) = load_config()?;
     let pool = connect_database(&config).await?;
+    let auth = initialize_auth(pool.as_ref(), &config.auth).await?;
     let previous_checkpoint_at = load_previous_checkpoint(pool.as_ref()).await?;
     let snapshot = load_snapshot(pool.as_ref()).await?;
     let initial_activity = initial_activity(snapshot.activity.clone());
@@ -43,11 +49,54 @@ pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
         config,
         config_path,
         pool,
+        auth,
         snapshot,
         initial_activity,
         initial_context,
         previous_checkpoint_at,
     }))
+}
+
+async fn initialize_auth(
+    pool: Option<&PgPool>,
+    config: &crate::config::AuthConfig,
+) -> anyhow::Result<Arc<AuthService>> {
+    let store: Arc<dyn AuthStore> = if let Some(pool) = pool {
+        let store = PostgresStore::new(pool.clone());
+        store.migrate().await?;
+        Arc::new(store)
+    } else {
+        Arc::new(MemoryStore::default())
+    };
+    let secret = if config.enabled {
+        config.secret.as_bytes().to_vec()
+    } else {
+        vec![0_u8; 32]
+    };
+    let mut auth_config = LucidAuthConfig::new(secret)?;
+    auth_config.session_ttl = chrono::Duration::hours(config.session_hours);
+    auth_config.cookie_secure = config.secure_cookies;
+    auth_config.allow_anonymous = config.allow_anonymous;
+    auth_config.development_bypass = !config.enabled;
+    auth_config.max_attempts = config.max_attempts;
+    auth_config.lockout_window = chrono::Duration::seconds(config.lockout_seconds);
+    let auth = Arc::new(AuthService::new(store, auth_config));
+    for user in &config.users {
+        let role = match user.role {
+            crate::domain::UserRole::Owner => "owner",
+            crate::domain::UserRole::Member => "member",
+            crate::domain::UserRole::Viewer => "viewer",
+        };
+        auth.provision_password_hash_user(HashedPasswordUser {
+            username: user.username.clone(),
+            name: user.name.clone(),
+            email: None,
+            password_hash: user.password_hash.clone(),
+            role: role.into(),
+        })
+        .await?;
+    }
+    Ok(auth)
 }
 
 async fn load_previous_checkpoint(

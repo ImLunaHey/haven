@@ -130,6 +130,12 @@ cache_entries = 32
 # Authentication is opt-in for local development. Enable it before exposing
 # Haven to a shared LAN or tailnet, then add at least one owner below.
 enabled = false
+# Required when enabled. Generate with: openssl rand -base64 32
+secret = ""
+# Open anonymous sessions are read-only and disabled unless explicitly enabled.
+allow_anonymous = false
+# Enable when Haven is served over HTTPS rather than the local HTTP dev proxy.
+secure_cookies = false
 session_hours = 24
 max_attempts = 5
 lockout_seconds = 300
