@@ -16,9 +16,59 @@ pub(super) async fn dispatch(
         Some("smartthings") => command_smartthings(state, target, value).await?,
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         Some("tp_link") => command_tp_link(state, target, value).await?,
+        Some("reolink") => command_reolink(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_reolink(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let address = address
+        .strip_prefix("reolink:")
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let (host_id, channel) = address
+        .rsplit_once(':')
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let channel = channel
+        .parse::<u8>()
+        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().reolink.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let host = config
+        .cameras
+        .iter()
+        .find(|host| host.id.eq_ignore_ascii_case(host_id))
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command = integrations::reolink::command(
+        channel,
+        &target.capability.kind,
+        &target.capability.name,
+        value,
+        &target.capability.options,
+    )
+    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let client = integrations::reolink::Client::new(host, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    client.set(command).await.map_err(|error| {
+        tracing::warn!(%error, host_id, channel, "Reolink capability command failed");
+        match error {
+            integrations::reolink::ReolinkError::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::reolink::ReolinkError::UnsupportedCommand => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })
 }
 
 async fn command_tp_link(

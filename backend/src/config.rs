@@ -26,6 +26,7 @@ mod onvif;
 mod ping;
 mod psn;
 mod rail;
+mod reolink;
 mod rest;
 mod roku;
 mod rpi_power;
@@ -65,6 +66,7 @@ pub use onvif::*;
 pub use ping::*;
 pub use psn::*;
 pub use rail::*;
+pub use reolink::*;
 pub use rest::*;
 pub use roku::*;
 pub use rpi_power::*;
@@ -130,6 +132,7 @@ pub struct Config {
     pub tuya: TuyaCloudConfig,
     pub smart_life: TuyaCloudConfig,
     pub tp_link: TpLinkConfig,
+    pub reolink: ReolinkConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,
