@@ -104,7 +104,7 @@ const implementedClaims = {
   },
   reolink: {
     level: "partial",
-    summary: "Direct camera/NVR inventory, snapshots, polled detections, battery, floodlight, siren and exact advertised PTZ presets work; push events, live RTSP, recording and ONVIF reconciliation remain.",
+    summary: "Direct camera/NVR inventory, stable channel UIDs, snapshots, detections, battery, floodlight, siren and exact PTZ presets work. Renewable local PullPoint events, origin-locked private RTSP live view, bounded retained recording playback, session renewal, partial-channel recovery and ONVIF deduplication are implemented; physical certification remains.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   roborock: {

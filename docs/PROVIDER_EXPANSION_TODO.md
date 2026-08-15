@@ -47,9 +47,9 @@ devices for one physical camera.
 
 - [x] Prefer host and channel hardware UIDs so identities survive DHCP and recorder channel movement
 - [x] Reconcile Reolink channels with matching ONVIF devices while preserving provider diagnostics
-- [ ] Add renewable local event subscriptions with bounded long-poll/poll recovery
-- [ ] Expose private RTSP live channels and retained recording search/playback where advertised
-- [ ] Cover multi-channel recorders, permission-limited accounts, session expiry, and partial channels
+- [x] Add renewable local event subscriptions with bounded long-poll/poll recovery
+- [x] Expose private RTSP live channels and retained recording search/playback where advertised
+- [x] Cover multi-channel recorders, permission-limited accounts, session expiry, and partial channels
 
 ## Yale Home and August
 

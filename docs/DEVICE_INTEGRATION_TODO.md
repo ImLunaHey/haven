@@ -49,10 +49,11 @@ RTSP, recording, replay, PTZ, and event support. The vendor adapter adds only ca
 be obtained reliably from the open camera standards.
 
 - [x] Confirm login/session, channel, event, stream, and doorbell behavior upstream
-- [ ] Add stable UID/channel identity and reconcile with an existing ONVIF camera instead of duplicating it
+- [x] Add stable UID/channel identity and reconcile with an existing ONVIF camera instead of duplicating it
 - [x] Support camera/doorbell status, polled motion/person/vehicle/visitor state, siren, floodlight, snapshots and PTZ presets when advertised
+- [x] Add renewable PullPoint events, private advertised RTSP live view, and bounded retained recording search/playback
 - [x] Keep credentials local and make per-host TLS verification policy explicit
-- [ ] Cover multi-channel recorders, permission-limited accounts, event reconnect, and session expiry
+- [x] Cover multi-channel recorders, permission-limited accounts, event reconnect, session expiry, and partial channel refreshes
 
 ## SmartThings
 
@@ -86,7 +87,7 @@ recordings are available.
 
 - [x] Confirm authentication, 2FA, refresh-token, device inventory, health, event, and recording behavior upstream
 - [x] Implement persisted token refresh and account/device polling with explicit rate-limit handling
-- [ ] Support doorbell/motion events, camera health, battery, siren/light controls, and alarm/sensor state when advertised
+- [x] Support doorbell/motion events, camera health, battery, siren/light controls, and alarm/sensor state when advertised
 - [x] Preserve stable device IDs and poll active dings without duplicating device identity
 - [x] Cover 2FA challenge, revoked tokens, missing subscription features, and shared-device inventory
 
@@ -113,11 +114,11 @@ available in this workspace, so real-account and physical-hardware certification
 before changing these entries from partial to fully certified support.
 
 Known post-MVP boundaries are explicit: TP-Link SMART AES devices and encrypted discovery are not
-yet supported; configured TP-Link hosts do not automatically follow DHCP changes; Reolink does not
-yet reconcile a vendor channel with an existing ONVIF device, subscribe to push events, or provide
-RTSP live view; SmartThings location/room placement is not imported; Roborock non-V1 protocols,
-consumables, maps and fan mode remain read-only/unavailable; Ring uses polled dings and snapshots,
-not push/WebRTC, recordings, or Ring Alarm sensor inventory.
+yet supported; configured TP-Link hosts do not automatically follow DHCP changes; Reolink still
+requires representative camera/NVR certification and recorded-audio validation; SmartThings
+location/room placement is not imported; Roborock non-V1 protocols, consumables, maps and fan mode
+remain read-only/unavailable; Ring uses bounded event reconciliation rather than an undocumented
+push contract, and WebRTC live view plus complete Ring Alarm commands remain unavailable.
 
 Final validation passed with 1,262 backend tests, 417 frontend tests, strict Clippy across every
 backend target, frontend and documentation lint/production builds, 23 documentation catalogue
