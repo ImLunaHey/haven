@@ -34,9 +34,22 @@ pub(crate) async fn initialize() -> anyhow::Result<Option<Bootstrap>> {
         return Ok(None);
     }
 
+    let recovery_username = owner_recovery_username()?;
     let (config, config_path) = load_config()?;
     let pool = connect_database(&config).await?;
     let auth = initialize_auth(pool.as_ref(), &config.auth).await?;
+    if let Some(username) = recovery_username {
+        anyhow::ensure!(
+            pool.is_some(),
+            "local owner recovery requires a configured PostgreSQL database"
+        );
+        let password = rpassword::prompt_password("New temporary password: ")?;
+        let confirmation = rpassword::prompt_password("Confirm temporary password: ")?;
+        anyhow::ensure!(password == confirmation, "passwords do not match");
+        auth.local_recover_sole_owner(&username, password).await?;
+        println!("Recovered sole owner '{username}'. Sign in and choose a private password.");
+        return Ok(None);
+    }
     let previous_checkpoint_at = load_previous_checkpoint(pool.as_ref()).await?;
     let snapshot = load_snapshot(pool.as_ref()).await?;
     let initial_activity = initial_activity(snapshot.activity.clone());
@@ -137,6 +150,10 @@ fn hash_password_requested() -> anyhow::Result<bool> {
     if !std::env::args().any(|argument| argument == "--hash-password") {
         return Ok(false);
     }
+    anyhow::ensure!(
+        !std::env::args().any(|argument| argument == "--recover-owner"),
+        "--hash-password and --recover-owner cannot be used together"
+    );
     let password = rpassword::prompt_password("Password: ")?;
     anyhow::ensure!(!password.is_empty(), "password cannot be empty");
     let salt = SaltString::generate(&mut OsRng);
@@ -145,6 +162,29 @@ fn hash_password_requested() -> anyhow::Result<bool> {
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;
     println!("{hash}");
     Ok(true)
+}
+
+fn owner_recovery_username() -> anyhow::Result<Option<String>> {
+    let mut arguments = std::env::args();
+    let mut username = None;
+    while let Some(argument) = arguments.next() {
+        if argument != "--recover-owner" {
+            continue;
+        }
+        anyhow::ensure!(
+            username.is_none(),
+            "--recover-owner may be provided only once"
+        );
+        let value = arguments
+            .next()
+            .context("--recover-owner requires a username")?;
+        anyhow::ensure!(
+            !value.starts_with('-'),
+            "--recover-owner requires a username"
+        );
+        username = Some(value);
+    }
+    Ok(username)
 }
 
 fn load_config() -> anyhow::Result<(Config, Option<PathBuf>)> {
