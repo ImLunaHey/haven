@@ -82,6 +82,7 @@ async fn poll(
                         reolink::ChannelTarget {
                             host_id: host.id.clone(),
                             channel: channel.channel,
+                            stream_url: channel.stream_url.clone(),
                         },
                     );
                     collect_events(
@@ -137,7 +138,10 @@ fn camera_device(
         name: channel.name,
         model: channel.model,
         integration: PROTOCOL.into(),
-        live_stream_url: None,
+        live_stream_url: channel
+            .stream_url
+            .as_ref()
+            .map(|_| format!("/api/cameras/{id}/reolink/stream")),
         online: channel.online,
         recording: channel.recording,
         recording_mode: if channel.recording {

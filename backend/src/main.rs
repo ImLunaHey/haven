@@ -148,6 +148,7 @@ mod radio_models;
 mod rail_runtime;
 mod realtime_api;
 mod recording_continuity;
+mod reolink_models;
 mod reolink_runtime;
 mod rest_runtime;
 mod ring_media_api;

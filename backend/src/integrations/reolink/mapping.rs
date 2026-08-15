@@ -30,12 +30,14 @@ pub struct ChannelSnapshot {
     pub motion: bool,
     pub visitor: bool,
     pub detections: Vec<String>,
+    pub stream_url: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChannelTarget {
     pub host_id: String,
     pub channel: u8,
+    pub stream_url: Option<String>,
 }
 
 pub(super) struct ChannelDescriptor {
@@ -162,6 +164,7 @@ pub(super) fn snapshot(
                 motion,
                 visitor,
                 detections,
+                stream_url: rtsp_url(state),
             }
         })
         .collect();
@@ -171,6 +174,11 @@ pub(super) fn snapshot(
         firmware: host_firmware,
         channels,
     })
+}
+
+fn rtsp_url(state: &[Value]) -> Option<String> {
+    let value = command_value(state, "GetRtspUrl")?.get("rtspUrl")?;
+    text(value.get("mainStream")).or_else(|| text(value.get("subStream")))
 }
 
 fn add_event_observations(
