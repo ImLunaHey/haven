@@ -6,13 +6,13 @@ use provider or device APIs directly, and publish protocol-independent Haven cap
 
 ## Shared acceptance criteria
 
-- [ ] Typed, validated, hot-reloaded configuration with redacted credentials and complete examples
-- [ ] Stable provider identities, bounded requests, explicit availability, retries, and restart recovery
-- [ ] Observed or advertised capabilities only; no product-name-only control claims
-- [ ] Confirmed changes use Haven persistence, history, activity, automation, and realtime delivery
-- [ ] Settings covers disabled, incomplete, credential replacement, loading, error, and disconnect states
+- [x] Typed, validated, hot-reloaded configuration with redacted credentials and complete examples
+- [x] Stable provider identities, bounded requests, explicit availability, retries, and restart recovery
+- [x] Observed or advertised capabilities only; no product-name-only control claims
+- [x] Confirmed changes use Haven persistence, history, activity, automation, and realtime delivery
+- [x] Settings covers disabled, incomplete, credential replacement, loading, error, and disconnect states
 - [ ] Fixture tests cover malformed data, authentication, rate limits, partial outages, and commands
-- [ ] Hardware/account-dependent gaps remain explicit in the compatibility matrix
+- [x] Hardware/account-dependent gaps remain explicit in the compatibility matrix
 
 ## Ring completion
 
