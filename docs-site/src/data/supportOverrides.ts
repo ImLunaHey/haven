@@ -63,6 +63,36 @@ const implementedClaims = {
       "Read-only NPSSO authentication and bounded polling expose registered platforms, online state, current game, profile, Plus status and trophy progress through Haven's normal device pipeline. Live account certification remains.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  smartthings: {
+    level: "partial",
+    summary: "Native account polling, device status/health, common capability mapping and commands work with secret-safe setup; OAuth, subscriptions, room import and live certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  tuya: {
+    level: "partial",
+    summary: "Official regional OpenAPI signing, token lifecycle, linked-user inventory, common data-point mapping and commands work natively; a real linked project and representative devices still need certification.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  tplink: {
+    level: "partial",
+    summary: "Direct legacy Kasa and authenticated KLAP v1/v2 polling and commands work locally; SMART AES firmware, encrypted discovery, DHCP migration and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  reolink: {
+    level: "partial",
+    summary: "Direct camera/NVR inventory, snapshots, polled detections, battery, floodlight, siren and exact advertised PTZ presets work; push events, live RTSP, recording and ONVIF reconciliation remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  roborock: {
+    level: "partial",
+    summary: "Regional email-code login and encrypted MQTT V1 status and cleaning controls work; other protocol generations, maps, consumables, fan mode and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
+  ring: {
+    level: "partial",
+    summary: "Verification-code OAuth, rotating tokens, account inventory, dings, snapshots and advertised camera/chime/intercom controls work; push, WebRTC, recordings and alarm sensors remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   homekit_controller: {
     level: "partial",
     summary:

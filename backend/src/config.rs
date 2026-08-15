@@ -360,4 +360,10 @@ mod tests {
 
         assert_eq!(loaded, config);
     }
+
+    #[test]
+    fn checked_in_example_configuration_is_valid() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../haven.example.toml");
+        Config::load_path(&path).expect("example configuration should stay valid");
+    }
 }

@@ -316,6 +316,99 @@ repository = ""
 token = ""
 poll_seconds = 600
 
+[smartthings]
+# Create a SmartThings personal access token with device read/control access.
+# The token is stored only in this owner-readable file and redacted from APIs.
+enabled = false
+access_token = ""
+poll_seconds = 60
+timeout_seconds = 20
+
+[tuya]
+# Link a Tuya IoT Cloud project to the app account, then copy its project
+# credentials and linked user ID. Regions are selected from Haven's allowlist.
+enabled = false
+region = "central_europe"
+access_id = ""
+access_secret = ""
+user_id = ""
+poll_seconds = 60
+timeout_seconds = 20
+
+[smart_life]
+# Smart Life uses the same official Tuya OpenAPI transport but remains a
+# separate account identity, setup choice and device namespace in Haven.
+enabled = false
+region = "central_europe"
+access_id = ""
+access_secret = ""
+user_id = ""
+poll_seconds = 60
+timeout_seconds = 20
+
+[tp_link]
+# Legacy Kasa devices are discovered locally. Tapo/Kasa devices using KLAP are
+# added explicitly with their account credentials and remain LAN-controlled.
+enabled = false
+discovery_enabled = true
+scan_seconds = 60
+search_seconds = 3
+poll_seconds = 10
+timeout_seconds = 5
+
+# [[tp_link.devices]]
+# id = "desk-plug"
+# name = "Desk plug"
+# host = "192.0.2.42"
+# protocol = "klap_v2" # legacy, klap, or klap_v2
+# username = "owner@example.com"
+# password = ""
+
+[reolink]
+# Direct local camera/NVR API. Use a dedicated least-privilege camera account.
+enabled = false
+poll_seconds = 10
+timeout_seconds = 10
+
+# [[reolink.cameras]]
+# id = "front"
+# name = "Front camera"
+# host = "camera.local"
+# port = 443
+# use_https = true
+# verify_tls = true
+# username = "haven"
+# password = ""
+
+[roborock]
+# Complete the email-code account flow in Settings. Haven writes the regional
+# account, MQTT and device credentials here without returning them to the UI.
+enabled = false
+email = ""
+base_url = ""
+device_identifier = ""
+token = ""
+rriot_u = ""
+rriot_s = ""
+rriot_h = ""
+rriot_k = ""
+api_url = ""
+mqtt_url = ""
+poll_seconds = 60
+timeout_seconds = 20
+
+[ring]
+# Complete password and verification-code sign in from Settings. The password
+# is never persisted; only Ring's access/refresh tokens and hardware ID are.
+enabled = false
+username = ""
+hardware_id = ""
+access_token = ""
+refresh_token = ""
+expires_at = 0
+poll_seconds = 30
+timeout_seconds = 20
+
 [tfl]
 # Official live status, routes, station arrivals and estimated positions for all
 # current London Underground, DLR, Elizabeth line, Overground and Tram services.
