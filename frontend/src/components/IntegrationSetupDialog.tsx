@@ -4,6 +4,7 @@ import type { IntegrationSettings } from "../types";
 import AppleTvIntegrationForm from "./AppleTvIntegrationForm";
 import BluetoothIntegrationForm from "./BluetoothIntegrationForm";
 import EspHomeIntegrationForm from "./EspHomeIntegrationForm";
+import FloIntegrationForm from "./FloIntegrationForm";
 import GdacsIntegrationForm from "./GdacsIntegrationForm";
 import GithubIntegrationForm from "./GithubIntegrationForm";
 import GoogleCastIntegrationForm from "./GoogleCastIntegrationForm";
@@ -83,6 +84,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "smartthings" && <SmartThingsIntegrationForm settings={settings.smartthings} onCancel={onClose} onSaved={onClose} />}
     {id === "switchbot" && <SwitchBotIntegrationForm settings={settings.switchbot} onCancel={onClose} onSaved={onClose} />}
     {id === "tahoma" && <TahomaIntegrationForm settings={settings.tahoma} onCancel={onClose} onSaved={onClose} />}
+    {id === "flo" && <FloIntegrationForm settings={settings.flo} onCancel={onClose} onSaved={onClose} />}
     {id === "tuya" && <TuyaCloudIntegrationForm id="tuya" name="Tuya" settings={settings.tuya} onCancel={onClose} onSaved={onClose} />}
     {id === "smart_life" && <TuyaCloudIntegrationForm id="smart_life" name="Smart Life" settings={settings.smart_life} onCancel={onClose} onSaved={onClose} />}
     {id === "tp_link" && <TpLinkIntegrationForm settings={settings.tp_link} onCancel={onClose} onSaved={onClose} />}

@@ -142,6 +142,7 @@ pub(crate) async fn integration_controllers(
     statuses.push(crate::controller_status_smartthings::status(&s).await);
     statuses.push(crate::controller_status_switchbot::status(&s).await);
     statuses.push(crate::controller_status_tahoma::status(&s).await);
+    statuses.push(crate::controller_status_flo::status(&s).await);
     statuses.extend(crate::controller_status_tuya_cloud::statuses(&s).await);
     statuses.push(crate::controller_status_tp_link::status(&s).await);
     statuses.push(crate::controller_status_reolink::status(&s).await);

@@ -16,6 +16,7 @@ pub(super) async fn dispatch(
         Some("smartthings") => command_smartthings(state, target, value).await?,
         Some("switchbot") => command_switchbot(state, target, value).await?,
         Some("tahoma") => command_tahoma(state, target, value).await?,
+        Some("flo") => command_flo(state, target, value).await?,
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         Some("tp_link") => command_tp_link(state, target, value).await?,
         Some("reolink") => command_reolink(state, target, value).await?,
@@ -24,6 +25,57 @@ pub(super) async fn dispatch(
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_flo(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let device_id = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("flo:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().flo.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let mut device = state
+        .flo_devices
+        .read()
+        .await
+        .get(device_id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let open = integrations::flo::command_target(&device, &target.capability.kind, value)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let client = state
+        .flo_client
+        .read()
+        .await
+        .clone()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let raw = client
+        .set_valve(&config, device_id, open)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_id, "Flo valve command failed");
+            match error {
+                integrations::flo::FloError::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::flo::FloError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })?;
+    device.raw = raw;
+    state
+        .flo_devices
+        .write()
+        .await
+        .insert(device_id.into(), device.clone());
+    crate::flo_runtime::ingest_confirmed_device(state, &device).await;
+    Ok(())
 }
 
 async fn command_tahoma(

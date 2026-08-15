@@ -1,4 +1,5 @@
 use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
+use crate::integration_settings_flo::FloIntegrationSettings;
 use crate::integration_settings_gdacs::GdacsIntegrationSettings;
 use crate::integration_settings_github::GithubIntegrationSettings;
 use crate::integration_settings_rail::RailIntegrationSettings;
@@ -67,6 +68,7 @@ pub struct IntegrationSettings {
     pub smartthings: SmartThingsIntegrationSettings,
     pub switchbot: SwitchBotIntegrationSettings,
     pub tahoma: TahomaIntegrationSettings,
+    pub flo: FloIntegrationSettings,
     pub tuya: TuyaCloudIntegrationSettings,
     pub smart_life: TuyaCloudIntegrationSettings,
     pub tp_link: TpLinkIntegrationSettings,
@@ -333,6 +335,15 @@ pub enum UpdateIntegrationSettingsInput {
         host: String,
         token: Option<String>,
         verify_tls: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+    },
+    Flo {
+        enabled: bool,
+        username: String,
+        password: Option<String>,
         #[ts(type = "number")]
         poll_seconds: u64,
         #[ts(type = "number")]

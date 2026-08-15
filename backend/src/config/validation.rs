@@ -13,6 +13,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     smartthings::validate(&config.smartthings, path)?;
     switchbot::validate(&config.switchbot, path)?;
     tahoma::validate(&config.tahoma, path)?;
+    flo::validate(&config.flo, path)?;
     tuya_cloud::validate(&config.tuya, "tuya", path)?;
     tuya_cloud::validate(&config.smart_life, "smart_life", path)?;
     tp_link::validate(&config.tp_link, path)?;

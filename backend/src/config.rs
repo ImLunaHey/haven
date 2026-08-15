@@ -7,6 +7,7 @@ mod authentication;
 mod bluetooth;
 mod energy;
 mod esphome;
+mod flo;
 mod gdacs;
 mod generic_camera;
 mod github;
@@ -57,6 +58,7 @@ mod wiz;
 mod wled;
 mod zigbee;
 mod zwave;
+pub use flo::*;
 pub use homekit::*;
 pub use household::*;
 pub use hue::*;
@@ -139,6 +141,7 @@ pub struct Config {
     pub smartthings: SmartThingsConfig,
     pub switchbot: SwitchBotConfig,
     pub tahoma: TahomaConfig,
+    pub flo: FloConfig,
     pub tuya: TuyaCloudConfig,
     pub smart_life: TuyaCloudConfig,
     pub tp_link: TpLinkConfig,

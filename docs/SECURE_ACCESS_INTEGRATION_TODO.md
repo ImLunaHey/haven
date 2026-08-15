@@ -46,11 +46,11 @@ Cloud-polled first-party account integration for Flo shutoff valves and leak det
 used only for token acquisition and never returned through Haven's API. Provider device IDs remain
 stable across refreshes; no offline valve operation is claimed.
 
-- [ ] Enumerate account locations and devices, refresh expiring tokens, and bound every request
-- [ ] Map valve position, leak/problem state, flow, pressure, water temperature, humidity, battery,
+- [x] Enumerate account locations and devices, refresh expiring tokens, and bound every request
+- [x] Map valve position, leak/problem state, flow, pressure, water temperature, humidity, battery,
       daily usage, system mode, and availability when present
-- [ ] Send open/close commands and publish the subsequent confirmed device response
-- [ ] Cover password replacement, authentication failure, partial device outages, and unknown fields
+- [x] Send open/close commands and publish the subsequent confirmed device response
+- [x] Cover password replacement, authentication failure, partial device outages, and unknown fields
 
 ## DoorBird
 

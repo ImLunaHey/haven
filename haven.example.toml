@@ -346,6 +346,15 @@ verify_tls = false
 poll_seconds = 60
 timeout_seconds = 10
 
+# Flo by Moen account water shutoff valves and leak detectors. This is a cloud
+# integration; commands cannot run during a provider or internet outage.
+[flo]
+enabled = false
+username = ""
+password = ""
+poll_seconds = 60
+timeout_seconds = 20
+
 [tuya]
 # Link a Tuya IoT Cloud project to the app account, then copy its project
 # credentials and linked user ID. Regions are selected from Haven's allowlist.
