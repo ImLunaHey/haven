@@ -16,6 +16,13 @@ export function useLogin() {
       if (result.error) {
         throw new Error(result.error.message ?? "Sign in failed");
       }
+      if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
+        const passkey = await authClient.signIn.passkey();
+        if (passkey.error) {
+          await authClient.signOut();
+          throw new Error(passkey.error.message ?? "Passkey verification failed");
+        }
+      }
       return result.data;
     },
     onSuccess: async () => {

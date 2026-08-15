@@ -39,6 +39,9 @@ pub(crate) async fn authorize_request(
         Ok(None) => return StatusCode::UNAUTHORIZED.into_response(),
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
+    if principal.assurance == lucid_auth::Assurance::PasswordPendingPasskey {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     let Some(role) = user_role(&principal.role) else {
         return StatusCode::FORBIDDEN.into_response();
     };

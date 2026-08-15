@@ -11,9 +11,9 @@ type SessionUser = {
 };
 
 export function authStatusFromSession(
-  session: { user: SessionUser } | null,
+  session: { user: SessionUser; session?: { assurance?: string | null } } | null,
 ): AuthStatus {
-  if (!session) {
+  if (!session || session.session?.assurance === "password_pending_passkey") {
     return { enabled: true, authenticated: false, user: null };
   }
   const role = session.user.role;
@@ -33,7 +33,7 @@ export function useAuthStatusQuery() {
   return {
     data: session.isPending
       ? undefined
-      : authStatusFromSession(session.data as { user: SessionUser } | null),
+      : authStatusFromSession(session.data as { user: SessionUser; session?: { assurance?: string | null } } | null),
     error: session.error,
     isError: session.error !== null,
     isPending: session.isPending,
