@@ -240,7 +240,7 @@ fn predictions(
             let platform_name = realtime
                 .and_then(|item| item.stop_time_properties.as_ref())
                 .and_then(|properties| properties.assigned_stop_id.as_deref())
-                .and_then(|assigned| platform_from_stop_id(assigned))
+                .and_then(platform_from_stop_id)
                 .unwrap_or_else(|| stop.platform_name.clone());
             Some(RailStopPrediction {
                 station_id: stop.id.clone(),
