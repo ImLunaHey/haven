@@ -1,4 +1,4 @@
-import { Activity, Bluetooth, Bot, Cast, Check, ChevronRight, CircuitBoard, Cloud, Cpu, Cctv, Gamepad2, Gauge, GitBranch, HousePlug, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, ShieldAlert, Speaker, TrainFront, Tv, Unplug, Wifi, Zap } from "lucide-react";
+import { Activity, Bluetooth, Bot, Cast, Check, ChevronRight, CircuitBoard, Cloud, Cpu, Cctv, Gamepad2, Gauge, GitBranch, HousePlug, KeyRound, Lightbulb, LoaderCircle, Printer, Radio, RadioTower, Router, ShieldAlert, Speaker, TrainFront, Tv, Unplug, Wifi, Zap } from "lucide-react";
 import { useManager } from "@lucid-softworks/dialog-manager";
 import { useIntegrationControllersQuery } from "../queries/useIntegrationControllersQuery";
 import { useIntegrationSettingsQuery } from "../queries/useIntegrationSettingsQuery";
@@ -38,6 +38,7 @@ const integrations = [
   { id: "tahoma" as const, name: "Somfy TaHoma local", summary: "Local coverings, access, heating, alarm panels and sirens", icon: HousePlug },
   { id: "flo" as const, name: "Flo by Moen", summary: "Water shutoff valves, leak detectors, pressure, flow and usage", icon: Cloud },
   { id: "doorbird" as const, name: "DoorBird", summary: "Local doorbell events, snapshots, protected relays and talkback", icon: Cctv },
+  { id: "nuki" as const, name: "Nuki Bridge", summary: "Direct local locks, door sensors and intercom Openers", icon: KeyRound },
   { id: "tuya" as const, name: "Tuya", summary: "Linked cloud-project devices, sensors, energy and control", icon: Cloud },
   { id: "smart_life" as const, name: "Smart Life", summary: "Linked app-account devices through the Tuya cloud API", icon: Cloud },
   { id: "tp_link" as const, name: "TP-Link Kasa & Tapo", summary: "Direct LAN plugs, lights, energy and controls", icon: Wifi },

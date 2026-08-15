@@ -16,6 +16,7 @@ import LifxIntegrationForm from "./LifxIntegrationForm";
 import MatterIntegrationForm from "./MatterIntegrationForm";
 import NestIntegrationForm from "./NestIntegrationForm";
 import NetatmoIntegrationForm from "./NetatmoIntegrationForm";
+import NukiIntegrationForm from "./NukiIntegrationForm";
 import YaleXsIntegrationForm from "./YaleXsIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import PsnIntegrationForm from "./PsnIntegrationForm";
@@ -98,6 +99,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "ring" && <RingIntegrationForm settings={settings.ring} onCancel={onClose} onSaved={onClose} />}
     {id === "nest" && <NestIntegrationForm settings={settings.nest} onCancel={onClose} onSaved={onClose} />}
     {id === "netatmo" && <NetatmoIntegrationForm settings={settings.netatmo} onCancel={onClose} onSaved={onClose} />}
+    {id === "nuki" && <NukiIntegrationForm settings={settings.nuki} onCancel={onClose} onSaved={onClose} />}
     {id === "august" && <YaleXsIntegrationForm brand="august" name="August" settings={settings.august} onCancel={onClose} onSaved={onClose} />}
     {id === "yale" && <YaleXsIntegrationForm brand="yale" name="Yale Home" settings={settings.yale} onCancel={onClose} onSaved={onClose} />}
     {id === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={onClose} onSaved={onClose} />}

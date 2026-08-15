@@ -107,6 +107,7 @@ const settings: IntegrationSettings = {
   ring: { enabled: false, username: "", account_connected: false, poll_seconds: 30, timeout_seconds: 20 },
   nest: { enabled: false, project_id: "", client_id: "", redirect_uri: "", subscription_name: "", client_secret_configured: false, account_connected: false, poll_seconds: 60, event_poll_seconds: 10, timeout_seconds: 20 },
   netatmo: { enabled: false, client_id: "", redirect_uri: "", scopes: "read_thermostat", webhook_url: "", client_secret_configured: false, account_connected: false, webhook_secret_configured: false, poll_seconds: 300, event_poll_seconds: 60, timeout_seconds: 20 },
+  nuki: { enabled: false, poll_seconds: 30, timeout_seconds: 10, bridges: [] },
   august: { enabled: false, client_id: "", redirect_uri: "", client_secret_configured: false, account_connected: false, poll_seconds: 30, timeout_seconds: 20 },
   yale: { enabled: false, client_id: "", redirect_uri: "", client_secret_configured: false, account_connected: false, poll_seconds: 30, timeout_seconds: 20 },
   tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
@@ -161,7 +162,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 44 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 45 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
