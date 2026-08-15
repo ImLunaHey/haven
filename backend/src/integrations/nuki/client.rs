@@ -126,8 +126,14 @@ impl Client {
                 ],
             )
             .await?;
-        serde_json::from_value(value)
-            .map_err(|_| NukiError::InvalidResponse("lock state is malformed".into()))
+        let state: StateSnapshot = serde_json::from_value(value)
+            .map_err(|_| NukiError::InvalidResponse("lock state is malformed".into()))?;
+        if state.success == Some(false) {
+            return Err(NukiError::Rejected(
+                "authoritative state read failed".into(),
+            ));
+        }
+        Ok(state)
     }
 
     pub async fn command(
@@ -347,6 +353,30 @@ mod tests {
         assert!(requests[0].contains("action=1"));
         assert!(requests[0].contains("nowait=0"));
         assert!(requests[1].contains("/lockState?"));
+    }
+
+    #[tokio::test]
+    async fn command_rejects_unsuccessful_state_readback() {
+        let (host, server) = fixture_server(vec![
+            ("200 OK", r#"{"success":true}"#),
+            ("200 OK", r#"{"success":false}"#),
+        ])
+        .await;
+        let client = Client::new(&config(host), 5).unwrap();
+        let device = DeviceSnapshot::from_value(
+            "hall",
+            "123",
+            serde_json::json!({"deviceType":4,"nukiId":10,"name":"Front"}),
+        )
+        .unwrap();
+
+        let error = client
+            .command(&device, Command::Lock(false))
+            .await
+            .unwrap_err();
+        server.await.unwrap();
+
+        assert!(matches!(error, NukiError::Rejected(_)));
     }
 
     #[tokio::test]
