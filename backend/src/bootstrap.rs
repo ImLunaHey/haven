@@ -12,7 +12,7 @@ use argon2::{
 use chrono::Utc;
 use lucid_auth::{
     AuthConfig as LucidAuthConfig, AuthService, AuthStore, HashedPasswordUser, MemoryStore,
-    PasskeyConfig, postgres::PostgresStore,
+    PasskeyConfig, PwnedPasswordsChecker, postgres::PostgresStore,
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{collections::VecDeque, path::PathBuf, sync::Arc};
@@ -80,6 +80,9 @@ async fn initialize_auth(
     auth_config.development_bypass = !config.enabled;
     auth_config.max_attempts = config.max_attempts;
     auth_config.lockout_window = chrono::Duration::seconds(config.lockout_seconds);
+    if config.enabled && config.check_breached_passwords {
+        auth_config.password_breach_checker = Some(Arc::new(PwnedPasswordsChecker::new()?));
+    }
     auth_config.passkeys = config
         .passkey_rp_id
         .as_ref()
