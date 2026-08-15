@@ -75,7 +75,10 @@ export default function IntegrationOnboarding({
     return <section className="panel [[data-theme=dark]_&]:[color:var(--text)] [[data-theme=dark]_&]:[border-color:var(--separator)] [[data-theme=dark]_&]:[background:var(--surface)] [[data-theme=dark]_&]:[box-shadow:var(--panel-shadow)] [background:var(--surface)] [border:1px_solid_var(--separator)] [border-radius:var(--panel-radius)] [padding:16px] [box-shadow:var(--panel-shadow)] [&_.title]:[margin:0_0_12px] max-[720px]:[padding:13px] [color:var(--text)] settings-section [padding:16px_18px] max-[720px]:[padding:13px]">
       <p role="alert" className="m-0 text-xs font-semibold text-[var(--danger)]">Device setup could not be loaded.</p>
       <p className="mb-0 mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">Haven could not read the local integration configuration. Try again after checking the service status.</p>
-      {showErrorDetails && settingsQuery.error instanceof Error && <pre className="mb-0 mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--surface-muted)] p-3 font-mono text-[9px] leading-relaxed text-[var(--text)]" tabIndex={0}>{settingsQuery.error.stack ?? settingsQuery.error.message}</pre>}
+      {showErrorDetails && settingsQuery.error instanceof Error && <div className="mt-3 rounded-md bg-[var(--surface-muted)] p-3 text-left">
+        <p className="m-0 break-words font-mono text-[9px] font-semibold leading-relaxed text-[var(--text)]">{settingsQuery.error.message}</p>
+        {settingsQuery.error.stack && <pre className="mb-0 mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words border-t border-[var(--separator)] pt-2 font-mono text-[9px] leading-relaxed text-[var(--text-muted)]" tabIndex={0}>{settingsQuery.error.stack}</pre>}
+      </div>}
     </section>;
   }
 

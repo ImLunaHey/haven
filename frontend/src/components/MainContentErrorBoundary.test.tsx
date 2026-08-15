@@ -6,6 +6,12 @@ function BrokenContent(): never {
   throw new Error("page failed");
 }
 
+function FirefoxStyleBrokenContent(): never {
+  const error = new Error("owner request failed");
+  error.stack = "FirefoxStyleBrokenContent@https://haven.test/page.tsx:8:9";
+  throw error;
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -35,6 +41,18 @@ it("shows exact crash diagnostics when the caller allows them", async () => {
   expect(screen.getByText("Crash details")).toBeInTheDocument();
   expect(screen.getByText(/Error: page failed/)).toBeInTheDocument();
   expect(await screen.findByText(/React component stack:/)).toBeInTheDocument();
+});
+
+it("retains the error message when a browser stack omits it", () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  render(
+    <MainContentErrorBoundary showDetails>
+      <FirefoxStyleBrokenContent />
+    </MainContentErrorBoundary>,
+  );
+
+  expect(screen.getByText(/Error: owner request failed/)).toBeInTheDocument();
+  expect(screen.getByText(/FirefoxStyleBrokenContent@https:\/\/haven.test/)).toBeInTheDocument();
 });
 
 it("recovers when navigation mounts a boundary for the next complete route", () => {

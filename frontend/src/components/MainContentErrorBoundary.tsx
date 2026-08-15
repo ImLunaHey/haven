@@ -33,7 +33,12 @@ export default class MainContentErrorBoundary extends Component<
     const { componentStack, error } = this.state;
     if (!error) return this.props.children;
 
-    const errorStack = error.stack ?? `${error.name}: ${error.message}`;
+    const errorSummary = `${error.name}: ${error.message}`;
+    const errorStack = error.stack
+      ? error.stack.startsWith(errorSummary)
+        ? error.stack
+        : `${errorSummary}\n${error.stack}`
+      : errorSummary;
     const diagnostics = componentStack
       ? `${errorStack}\n\nReact component stack:${componentStack}`
       : errorStack;

@@ -5,7 +5,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(detail || `Request failed (${response.status})`);
+    const method = (init?.method ?? "GET").toUpperCase();
+    const status = [response.status, response.statusText].filter(Boolean).join(" ");
+    const summary = `${method} ${path} failed (${status})`;
+    throw new Error(detail ? `${summary}: ${detail}` : summary);
   }
   return response.json() as Promise<T>;
 }
