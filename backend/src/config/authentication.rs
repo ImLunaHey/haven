@@ -30,6 +30,8 @@ pub struct AuthUserConfig {
     pub name: String,
     pub password_hash: String,
     pub role: UserRole,
+    #[serde(default)]
+    pub must_change_password: bool,
 }
 
 impl Default for AuthConfig {

@@ -117,6 +117,7 @@ async fn initialize_auth(
             email: None,
             password_hash: user.password_hash.clone(),
             role: role.into(),
+            must_change_password: user.must_change_password,
         })
         .await?;
     }

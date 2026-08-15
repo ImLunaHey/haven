@@ -22,6 +22,26 @@ describe("application components", () => {
     wrap(<Shell />);
     expect(await screen.findByText(/Good (morning|afternoon|evening)/)).toBeInTheDocument();
   });
+  it("locks the application to password change for temporary credentials", async () => {
+    vi.mocked(authClient.useSession).mockReturnValue({
+      data: {
+        user: {
+          id: "user-id",
+          username: "luna",
+          name: "Luna",
+          role: "owner",
+          mustChangePassword: true,
+        },
+        session: { id: "current-session", assurance: "password_and_passkey" },
+      },
+      error: null,
+      isPending: false,
+      refetch: vi.fn(),
+    } as never);
+    wrap(<Shell />);
+    expect(await screen.findByRole("heading", { name: "Choose a private password" })).toBeInTheDocument();
+    expect(api.home).not.toHaveBeenCalled();
+  });
   it("renders App", async () => {
     render(<App />);
     expect(await screen.findByText(/Good (morning|afternoon|evening)/)).toBeInTheDocument();

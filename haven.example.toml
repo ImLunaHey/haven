@@ -157,6 +157,7 @@ check_breached_passwords = true
 # name = "Luna Williams"
 # password_hash = "$argon2id$..."
 # role = "owner" # owner, member, or viewer
+# must_change_password = true # optional; applied while this configured hash is active
 
 [database]
 url = "postgres://haven:haven@localhost:5432/haven"

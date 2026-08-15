@@ -43,6 +43,16 @@ pub(crate) async fn authorize_request(
     if principal.assurance == lucid_auth::Assurance::PasswordPendingPasskey {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    if principal.must_change_password {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "code": "PASSWORD_CHANGE_REQUIRED",
+                "message": "Change the temporary password before using Haven"
+            })),
+        )
+            .into_response();
+    }
     if !authorize(&principal, request.method(), request.uri().path()) {
         return StatusCode::FORBIDDEN.into_response();
     }

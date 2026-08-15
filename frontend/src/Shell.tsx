@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStatusQuery } from "./queries/useAuthStatusQuery";
 import useData from "./hooks/useData";
 import LoginPage from "./pages/LoginPage";
+import PasswordChangeRequiredPage from "./pages/PasswordChangeRequiredPage";
 import MainContentErrorBoundary from "./components/MainContentErrorBoundary";
 import NotificationDrawer from "./components/NotificationDrawer";
 import LoadingDots from "./components/LoadingDots";
@@ -70,12 +71,13 @@ export default function Shell() {
   const auth = useAuthStatusQuery();
   const clientSession = authClient.useSession();
   const accessGranted = auth.data?.authenticated === true;
-  const { data, error, connected, notice, load } = useData(accessGranted);
+  const rawSession = clientSession.data as { session?: { impersonatedBy?: string | null }; user?: { name?: string; mustChangePassword?: boolean } } | null;
+  const passwordChangeRequired = rawSession?.user?.mustChangePassword === true;
+  const { data, error, connected, notice, load } = useData(accessGranted && !passwordChangeRequired);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const openNotifications = () => {
     setNotificationOpen(true);
   };
-  const rawSession = clientSession.data as { session?: { impersonatedBy?: string | null }; user?: { name?: string } } | null;
   const impersonatedBy = rawSession?.session?.impersonatedBy;
   const currentUser = auth.data?.user;
   const isOwner = currentUser?.role === "owner" && !impersonatedBy;
@@ -104,6 +106,9 @@ export default function Shell() {
   }
   if (!accessGranted) {
     return <LoginPage />;
+  }
+  if (passwordChangeRequired) {
+    return <PasswordChangeRequiredPage onChanged={() => void clientSession.refetch()} />;
   }
   const initials = currentUser?.name
     .split(/\s+/)
