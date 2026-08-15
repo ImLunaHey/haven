@@ -40,6 +40,7 @@ mod system_monitor;
 mod tasmota;
 mod tfl;
 mod thread;
+mod tuya_cloud;
 mod unifi;
 mod upnp;
 mod usgs_earthquakes;
@@ -77,6 +78,7 @@ pub use system_monitor::*;
 pub use tasmota::*;
 pub use tfl::*;
 pub use thread::*;
+pub use tuya_cloud::*;
 pub use weather::*;
 pub use wiz::*;
 pub use wled::*;
@@ -123,6 +125,8 @@ pub struct Config {
     pub gdacs: GdacsConfig,
     pub github: GithubConfig,
     pub smartthings: SmartThingsConfig,
+    pub tuya: TuyaCloudConfig,
+    pub smart_life: TuyaCloudConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,

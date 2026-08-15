@@ -14,9 +14,61 @@ pub(super) async fn dispatch(
         }
         Some("rest") => command_rest(state, target, value).await?,
         Some("smartthings") => command_smartthings(state, target, value).await?,
+        Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_tuya_cloud(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let protocol = target
+        .protocol
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let device_id = address
+        .strip_prefix(&format!("{protocol}:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = {
+        let config = state.config.load();
+        match protocol {
+            "tuya" => config.tuya.clone(),
+            "smart_life" => config.smart_life.clone(),
+            _ => return Err(StatusCode::UNPROCESSABLE_ENTITY),
+        }
+    };
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let client = integrations::tuya_cloud::Client::new(&config)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    client
+        .command(
+            device_id,
+            &target.capability.kind,
+            &target.capability.name,
+            value,
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_id, protocol, "Tuya cloud capability command failed");
+            match error {
+                integrations::tuya_cloud::TuyaCloudError::Authentication
+                | integrations::tuya_cloud::TuyaCloudError::Forbidden => StatusCode::UNAUTHORIZED,
+                integrations::tuya_cloud::TuyaCloudError::RateLimited => {
+                    StatusCode::TOO_MANY_REQUESTS
+                }
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })
 }
 
 async fn command_smartthings(
