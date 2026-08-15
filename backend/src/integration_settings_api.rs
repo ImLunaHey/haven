@@ -1,5 +1,19 @@
 use crate::*;
 
+#[derive(Debug, Clone, serde::Deserialize, ts_rs::TS)]
+#[ts(export)]
+pub struct RoborockCodeRequest {
+    pub email: String,
+    pub region: String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, ts_rs::TS)]
+#[ts(export)]
+pub struct RoborockLoginInput {
+    pub context: integrations::roborock::RoborockLoginContext,
+    pub code: String,
+}
+
 pub(crate) async fn integration_settings(
     State(state): State<AppState>,
 ) -> Json<IntegrationSettings> {
@@ -81,6 +95,60 @@ pub(crate) async fn discover_tp_link_devices(
             })
             .collect(),
     ))
+}
+
+pub(crate) async fn request_roborock_code(
+    State(state): State<AppState>,
+    Json(input): Json<RoborockCodeRequest>,
+) -> Result<Json<integrations::roborock::RoborockLoginContext>, (StatusCode, String)> {
+    let timeout = state.config.load().roborock.timeout_seconds;
+    let client = integrations::roborock::Client::new(timeout).map_err(roborock_api_error)?;
+    client
+        .request_code(&input.email, &input.region)
+        .await
+        .map(Json)
+        .map_err(roborock_api_error)
+}
+
+pub(crate) async fn complete_roborock_login(
+    State(state): State<AppState>,
+    Json(input): Json<RoborockLoginInput>,
+) -> Result<Json<IntegrationSettings>, (StatusCode, String)> {
+    let _guard = state.config_write_lock.lock().await;
+    let path = writable_config_path(&state)?;
+    let timeout = state.config.load().roborock.timeout_seconds;
+    let client = integrations::roborock::Client::new(timeout).map_err(roborock_api_error)?;
+    let login = client
+        .login(input.context, &input.code)
+        .await
+        .map_err(roborock_api_error)?;
+    let mut next = (*state.config.load_full()).clone();
+    next.roborock.enabled = true;
+    next.roborock.email = login.context.email;
+    next.roborock.base_url = login.context.base_url;
+    next.roborock.device_identifier = login.context.device_identifier;
+    next.roborock.token = login.token;
+    next.roborock.rriot_u = login.rriot_u;
+    next.roborock.rriot_s = login.rriot_s;
+    next.roborock.rriot_h = login.rriot_h;
+    next.roborock.rriot_k = login.rriot_k;
+    next.roborock.api_url = login.api_url;
+    next.roborock.mqtt_url = login.mqtt_url;
+    let saved = save_config(next, path).await?;
+    state.config.store(Arc::new(saved.clone()));
+    Ok(Json(integration_settings_snapshot::snapshot(&saved, true)))
+}
+
+fn roborock_api_error(error: integrations::roborock::RoborockError) -> (StatusCode, String) {
+    let status = match error {
+        integrations::roborock::RoborockError::Authentication => StatusCode::UNAUTHORIZED,
+        integrations::roborock::RoborockError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+        integrations::roborock::RoborockError::InvalidResponse(_) => {
+            StatusCode::UNPROCESSABLE_ENTITY
+        }
+        _ => StatusCode::BAD_GATEWAY,
+    };
+    (status, error.to_string())
 }
 
 fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusCode, String)> {

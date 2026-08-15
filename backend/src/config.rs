@@ -28,6 +28,7 @@ mod psn;
 mod rail;
 mod reolink;
 mod rest;
+mod roborock;
 mod roku;
 mod rpi_power;
 mod samsung_tv;
@@ -68,6 +69,7 @@ pub use psn::*;
 pub use rail::*;
 pub use reolink::*;
 pub use rest::*;
+pub use roborock::*;
 pub use roku::*;
 pub use rpi_power::*;
 pub use samsung_tv::*;
@@ -133,6 +135,7 @@ pub struct Config {
     pub smart_life: TuyaCloudConfig,
     pub tp_link: TpLinkConfig,
     pub reolink: ReolinkConfig,
+    pub roborock: RoborockConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,

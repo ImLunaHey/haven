@@ -143,6 +143,7 @@ pub(crate) async fn integration_controllers(
     statuses.extend(crate::controller_status_tuya_cloud::statuses(&s).await);
     statuses.push(crate::controller_status_tp_link::status(&s).await);
     statuses.push(crate::controller_status_reolink::status(&s).await);
+    statuses.push(crate::controller_status_roborock::status(&s).await);
     statuses.push(psn::status(&s).await);
     statuses.push(thread_status);
     statuses.push(crate::controller_status_usgs_earthquakes::status(&s).await);

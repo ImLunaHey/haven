@@ -29,6 +29,14 @@ pub(crate) fn routes() -> Router<AppState> {
             get(discover_tp_link_devices),
         )
         .route(
+            "/api/integrations/roborock/request-code",
+            post(request_roborock_code),
+        )
+        .route(
+            "/api/integrations/roborock/login",
+            post(complete_roborock_login),
+        )
+        .route(
             "/api/integrations/matter/commissioning",
             get(matter_commissioning_status).post(commission_matter_device),
         )

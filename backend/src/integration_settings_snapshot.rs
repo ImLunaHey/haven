@@ -76,6 +76,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         smart_life: crate::integration_settings_tuya_cloud::snapshot(&config.smart_life),
         tp_link: crate::integration_settings_tp_link::snapshot(&config.tp_link),
         reolink: crate::integration_settings_reolink::snapshot(&config.reolink),
+        roborock: crate::integration_settings_roborock::snapshot(&config.roborock),
         tfl: crate::integration_settings_tfl::snapshot(&config.tfl),
         rail: crate::integration_settings_rail::snapshot(&config.rail),
         usgs_earthquakes: crate::integration_settings_usgs_earthquakes::snapshot(

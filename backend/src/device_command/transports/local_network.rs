@@ -17,9 +17,54 @@ pub(super) async fn dispatch(
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         Some("tp_link") => command_tp_link(state, target, value).await?,
         Some("reolink") => command_reolink(state, target, value).await?,
+        Some("roborock") => command_roborock(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_roborock(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    if target.capability.kind != CapabilityKind::VacuumCommand {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let id = address
+        .strip_prefix("roborock:")
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let method =
+        integrations::roborock::command_method(value).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().roborock.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .roborock_devices
+        .read()
+        .await
+        .get(id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = integrations::roborock::MqttClient::new(&config)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    client.request(&device, method).await.map_err(|error| {
+        tracing::warn!(%error, device_id = id, method, "Roborock capability command failed");
+        match error {
+            integrations::roborock::RoborockError::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::roborock::RoborockError::UnsupportedDeviceProtocol => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })?;
+    Ok(())
 }
 
 async fn command_reolink(

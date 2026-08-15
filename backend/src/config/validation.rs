@@ -15,6 +15,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     tuya_cloud::validate(&config.smart_life, "smart_life", path)?;
     tp_link::validate(&config.tp_link, path)?;
     reolink::validate(&config.reolink, path)?;
+    roborock::validate(&config.roborock, path)?;
     tfl::validate(&config.tfl, path)?;
     rail::validate(&config.rail, path)?;
     usgs_earthquakes::validate(&config.usgs_earthquakes, path)?;

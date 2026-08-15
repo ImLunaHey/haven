@@ -33,6 +33,7 @@ use crate::{
     recording_continuity,
     reolink_runtime::reolink_adapter,
     rest_runtime::rest_adapter,
+    roborock_runtime::roborock_adapter,
     roku_runtime::roku_adapter,
     rpi_power_runtime::rpi_power_adapter,
     samsung_tv_runtime::samsung_tv_adapter,
@@ -180,6 +181,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(smart_life_adapter(state.clone()));
     tokio::spawn(tp_link_adapter(state.clone()));
     tokio::spawn(reolink_adapter(state.clone()));
+    tokio::spawn(roborock_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));
     tokio::spawn(rail_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));

@@ -3,6 +3,7 @@ use crate::integration_settings_gdacs::GdacsIntegrationSettings;
 use crate::integration_settings_github::GithubIntegrationSettings;
 use crate::integration_settings_rail::RailIntegrationSettings;
 use crate::integration_settings_reolink::{ReolinkHostSettingsInput, ReolinkIntegrationSettings};
+use crate::integration_settings_roborock::RoborockIntegrationSettings;
 use crate::integration_settings_samsung_tv::{
     SamsungTvDeviceSettingsInput, SamsungTvIntegrationSettings,
 };
@@ -65,6 +66,7 @@ pub struct IntegrationSettings {
     pub smart_life: TuyaCloudIntegrationSettings,
     pub tp_link: TpLinkIntegrationSettings,
     pub reolink: ReolinkIntegrationSettings,
+    pub roborock: RoborockIntegrationSettings,
     pub tfl: TflIntegrationSettings,
     pub rail: RailIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
@@ -353,6 +355,14 @@ pub enum UpdateIntegrationSettingsInput {
         #[ts(type = "number")]
         timeout_seconds: u64,
         cameras: Vec<ReolinkHostSettingsInput>,
+    },
+    Roborock {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        disconnect: bool,
     },
     Tfl {
         enabled: bool,

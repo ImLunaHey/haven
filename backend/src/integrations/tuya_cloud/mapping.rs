@@ -88,7 +88,7 @@ fn map_value(
             None,
         ));
     }
-    let mapped = match code {
+    match code {
         "bright_value" | "bright_value_v2" | "brightness" => {
             number(CapabilityKind::Brightness, value, spec, Some("%"))
         }
@@ -159,8 +159,7 @@ fn map_value(
             None,
         )),
         _ => colour_value(code, value),
-    };
-    mapped
+    }
 }
 
 fn colour_value(

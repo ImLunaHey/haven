@@ -507,6 +507,7 @@ dependencies = [
  "ccm",
  "chrono",
  "chrono-tz",
+ "crc32fast",
  "digest_auth",
  "esphome-native-api",
  "ezsp",

@@ -57,7 +57,7 @@ pub fn legacy_candidate(host: &str, response: &Value) -> Option<TpLinkCandidate>
     let raw_id = ["deviceId", "device_id", "mac", "mic_mac"]
         .into_iter()
         .find_map(|key| info.get(key).and_then(Value::as_str))
-        .or_else(|| model.as_deref())?;
+        .or(model.as_deref())?;
     let id = normalize_id(raw_id)?;
     let name = info
         .get("alias")
@@ -156,7 +156,6 @@ fn snapshot_from_info(
         CapabilityKind::Brightness,
         Some("%"),
         true,
-        1.0,
     );
     add_number(
         &mut output,
@@ -166,7 +165,6 @@ fn snapshot_from_info(
         CapabilityKind::ColorHue,
         Some("°"),
         true,
-        1.0,
     );
     add_number(
         &mut output,
@@ -176,7 +174,6 @@ fn snapshot_from_info(
         CapabilityKind::ColorSaturation,
         Some("%"),
         true,
-        1.0,
     );
     add_number(
         &mut output,
@@ -186,7 +183,6 @@ fn snapshot_from_info(
         CapabilityKind::ColorTemperature,
         Some("K"),
         true,
-        1.0,
     );
     add_number(
         &mut output,
@@ -196,7 +192,6 @@ fn snapshot_from_info(
         CapabilityKind::SignalStrength,
         Some("dBm"),
         false,
-        1.0,
     );
     add_number(
         &mut output,
@@ -206,7 +201,6 @@ fn snapshot_from_info(
         CapabilityKind::Duration,
         Some("s"),
         false,
-        1.0,
     );
     if let Some(overheated) = info.get("overheated").and_then(value_bool) {
         output.push(boolean(
@@ -353,12 +347,11 @@ fn add_number(
     kind: CapabilityKind,
     unit: Option<&str>,
     writable: bool,
-    divisor: f64,
 ) {
     let Some(value) = source.get(key).and_then(Value::as_f64) else {
         return;
     };
-    output.push(number(name, kind, value / divisor, unit, writable));
+    output.push(number(name, kind, value, unit, writable));
 }
 
 #[allow(clippy::too_many_arguments)]
