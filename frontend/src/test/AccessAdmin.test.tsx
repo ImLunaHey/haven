@@ -21,6 +21,50 @@ describe("profile and access administration", () => {
     expect(screen.getByRole("heading", { name: "Profile" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Passkey MFA" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change password" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Signed-in devices" })).toBeInTheDocument();
+  });
+
+  it("changes a password through the official Better Auth client", async () => {
+    wrap(<ProfilePage />, "/profile");
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await userEvent.type(screen.getByLabelText("Current password"), "password");
+    await userEvent.type(screen.getByLabelText("New password"), "new-password");
+    await userEvent.type(screen.getByLabelText("Confirm new password"), "new-password");
+    await userEvent.click(screen.getAllByRole("button", { name: "Change password" })[1]);
+    await waitFor(() => expect(authClient.changePassword).toHaveBeenCalledWith({ currentPassword: "password", newPassword: "new-password", revokeOtherSessions: true }));
+    expect(await screen.findByText("Password changed")).toBeInTheDocument();
+  });
+
+  it("lists sessions and signs out other devices through Better Auth", async () => {
+    vi.mocked(authClient.listSessions).mockResolvedValue({ data: [
+      { id: "current-session", token: "current-session", userId: "user-id", userAgent: "Firefox", ipAddress: "100.64.0.1", createdAt: new Date(), updatedAt: new Date(), expiresAt: new Date(Date.now() + 3_600_000) },
+      { id: "other-session", token: "other-session", userId: "user-id", userAgent: "Safari on iPhone", ipAddress: "100.64.0.2", createdAt: new Date(), updatedAt: new Date(), expiresAt: new Date(Date.now() + 3_600_000) },
+    ], error: null } as never);
+    wrap(<ProfilePage />, "/profile");
+    await userEvent.click(screen.getByRole("button", { name: "Signed-in devices" }));
+    expect(await screen.findByText("Firefox (this device)")).toBeInTheDocument();
+    expect(screen.getByText("Safari on iPhone")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out all other devices" }));
+    await waitFor(() => expect(authClient.revokeOtherSessions).toHaveBeenCalledOnce());
+  });
+
+  it("renames and removes passkeys through the official passkey client", async () => {
+    const passkey = { id: "passkey-id", name: "Firefox", publicKey: "key", userId: "user-id", credentialID: "credential", counter: 0, deviceType: "singleDevice", backedUp: false, createdAt: new Date() };
+    vi.mocked(authClient.useListPasskeys).mockReturnValue({ data: [passkey], error: null, isPending: false, refetch: vi.fn() } as never);
+    const view = wrap(<ProfilePage />, "/profile");
+    await userEvent.click(screen.getByRole("button", { name: /Firefox/ }));
+    await userEvent.clear(screen.getByLabelText("Passkey name"));
+    await userEvent.type(screen.getByLabelText("Passkey name"), "Laptop passkey");
+    await userEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await waitFor(() => expect(authClient.passkey.updatePasskey).toHaveBeenCalledWith({ id: "passkey-id", name: "Laptop passkey" }));
+
+    view.unmount();
+    wrap(<ProfilePage />, "/profile");
+    await userEvent.click(screen.getByRole("button", { name: /Firefox/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove passkey" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm remove passkey" }));
+    await waitFor(() => expect(authClient.passkey.deletePasskey).toHaveBeenCalledWith({ id: "passkey-id" }));
   });
 
   it("explains that an insecure address prevents passkey enrollment", async () => {

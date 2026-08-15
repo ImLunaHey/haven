@@ -13,7 +13,12 @@ vi.mock("../authClient", () => ({
   authClient: {
     useSession: vi.fn(),
     signIn: { username: vi.fn(), anonymous: vi.fn(), passkey: vi.fn() },
-    passkey: { addPasskey: vi.fn() },
+    changePassword: vi.fn(),
+    listSessions: vi.fn(),
+    revokeSession: vi.fn(),
+    revokeOtherSessions: vi.fn(),
+    revokeSessions: vi.fn(),
+    passkey: { addPasskey: vi.fn(), deletePasskey: vi.fn(), updatePasskey: vi.fn(), listUserPasskeys: vi.fn() },
     admin: {
       listUsers: vi.fn(),
       setRole: vi.fn(),
@@ -587,7 +592,7 @@ beforeEach(() => {
         name: "Local Haven",
         role: "owner",
       },
-      session: {},
+      session: { id: "current-session" },
     },
     error: null,
     isPending: false,
@@ -607,6 +612,14 @@ beforeEach(() => {
     isPending: false,
     refetch: vi.fn(),
   } as never);
+  vi.mocked(authClient.changePassword).mockResolvedValue({ data: { token: null, user: {} }, error: null } as never);
+  vi.mocked(authClient.listSessions).mockResolvedValue({ data: [], error: null } as never);
+  vi.mocked(authClient.revokeSession).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.revokeOtherSessions).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.revokeSessions).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.passkey.deletePasskey).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.passkey.updatePasskey).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({ data: [], error: null } as never);
   vi.mocked(authClient.signOut).mockResolvedValue({
     data: { success: true },
     error: null,
