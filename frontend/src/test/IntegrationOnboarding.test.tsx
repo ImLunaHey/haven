@@ -98,6 +98,7 @@ const settings: IntegrationSettings = {
   switchbot: { enabled: false, token_configured: false, secret_configured: false, poll_seconds: 60, timeout_seconds: 15 },
   tahoma: { enabled: false, host: "", token_configured: false, verify_tls: false, poll_seconds: 60, timeout_seconds: 10 },
   flo: { enabled: false, username: "", password_configured: false, poll_seconds: 60, timeout_seconds: 20 },
+  doorbird: { enabled: false, poll_seconds: 30, timeout_seconds: 10, devices: [] },
   tuya: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
   smart_life: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
   tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
@@ -156,7 +157,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 39 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 40 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();

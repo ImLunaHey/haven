@@ -17,6 +17,7 @@ pub(super) async fn dispatch(
         Some("switchbot") => command_switchbot(state, target, value).await?,
         Some("tahoma") => command_tahoma(state, target, value).await?,
         Some("flo") => command_flo(state, target, value).await?,
+        Some("doorbird") => command_doorbird(state, target, value).await?,
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         Some("tp_link") => command_tp_link(state, target, value).await?,
         Some("reolink") => command_reolink(state, target, value).await?,
@@ -25,6 +26,51 @@ pub(super) async fn dispatch(
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_doorbird(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let identity = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("doorbird:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().doorbird.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .doorbird_devices
+        .read()
+        .await
+        .get(identity)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let relay = integrations::doorbird::relay_command(
+        &device,
+        &target.capability.name,
+        &target.capability.kind,
+        value,
+    )
+    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let target_config = config
+        .devices
+        .iter()
+        .find(|target| target.id == device.config_id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = integrations::doorbird::Client::new(target_config, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    client.energize_relay(&relay).await.map_err(|error| {
+        tracing::warn!(%error, identity, relay, "DoorBird protected relay command failed");
+        match error {
+            integrations::doorbird::DoorBirdError::Authentication => StatusCode::UNAUTHORIZED,
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })
 }
 
 async fn command_flo(

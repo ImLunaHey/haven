@@ -86,6 +86,12 @@ const implementedClaims = {
       "Native account polling, expiring-token refresh, water telemetry, leak state and confirmed shutoff-valve controls work; provider connectivity and representative-device certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  doorbird: {
+    level: "partial",
+    summary:
+      "Direct LAN identity, snapshots, doorbell/motion monitoring, protected reported relays and bounded browser-to-device G.711 talkback work; physical-device and continuous low-latency audio certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   tuya: {
     level: "partial",
     summary: "Official regional OpenAPI signing, token lifecycle, linked-user inventory, common data-point mapping and commands work natively; a real linked project and representative devices still need certification.",

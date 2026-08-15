@@ -1,4 +1,7 @@
 use crate::integration_settings_apple_tv::AppleTvIntegrationSettings;
+use crate::integration_settings_doorbird::{
+    DoorBirdDeviceSettingsInput, DoorBirdIntegrationSettings,
+};
 use crate::integration_settings_flo::FloIntegrationSettings;
 use crate::integration_settings_gdacs::GdacsIntegrationSettings;
 use crate::integration_settings_github::GithubIntegrationSettings;
@@ -69,6 +72,7 @@ pub struct IntegrationSettings {
     pub switchbot: SwitchBotIntegrationSettings,
     pub tahoma: TahomaIntegrationSettings,
     pub flo: FloIntegrationSettings,
+    pub doorbird: DoorBirdIntegrationSettings,
     pub tuya: TuyaCloudIntegrationSettings,
     pub smart_life: TuyaCloudIntegrationSettings,
     pub tp_link: TpLinkIntegrationSettings,
@@ -348,6 +352,14 @@ pub enum UpdateIntegrationSettingsInput {
         poll_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
+    },
+    Doorbird {
+        enabled: bool,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        devices: Vec<DoorBirdDeviceSettingsInput>,
     },
     Tuya {
         enabled: bool,

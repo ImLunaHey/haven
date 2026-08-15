@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 mod apple_tv;
 mod authentication;
 mod bluetooth;
+mod doorbird;
 mod energy;
 mod esphome;
 mod flo;
@@ -58,6 +59,7 @@ mod wiz;
 mod wled;
 mod zigbee;
 mod zwave;
+pub use doorbird::*;
 pub use flo::*;
 pub use homekit::*;
 pub use household::*;
@@ -142,6 +144,7 @@ pub struct Config {
     pub switchbot: SwitchBotConfig,
     pub tahoma: TahomaConfig,
     pub flo: FloConfig,
+    pub doorbird: DoorBirdConfig,
     pub tuya: TuyaCloudConfig,
     pub smart_life: TuyaCloudConfig,
     pub tp_link: TpLinkConfig,

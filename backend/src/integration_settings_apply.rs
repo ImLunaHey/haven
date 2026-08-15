@@ -1,14 +1,15 @@
 use crate::{
     Config, UpdateIntegrationSettingsInput, config, integration_settings_apple_tv,
-    integration_settings_apply_devices, integration_settings_flo, integration_settings_gdacs,
-    integration_settings_hue, integration_settings_ipp, integration_settings_lan,
-    integration_settings_lifx, integration_settings_matter, integration_settings_onvif,
-    integration_settings_rail, integration_settings_reolink, integration_settings_roborock,
-    integration_settings_roku, integration_settings_rpi_power, integration_settings_samsung_tv,
-    integration_settings_smartthings, integration_settings_snmp, integration_settings_sonos,
-    integration_settings_switchbot, integration_settings_tahoma, integration_settings_tfl,
-    integration_settings_thread, integration_settings_tp_link, integration_settings_tuya_cloud,
-    integration_settings_usgs_earthquakes, integration_settings_wiz,
+    integration_settings_apply_devices, integration_settings_doorbird, integration_settings_flo,
+    integration_settings_gdacs, integration_settings_hue, integration_settings_ipp,
+    integration_settings_lan, integration_settings_lifx, integration_settings_matter,
+    integration_settings_onvif, integration_settings_rail, integration_settings_reolink,
+    integration_settings_roborock, integration_settings_roku, integration_settings_rpi_power,
+    integration_settings_samsung_tv, integration_settings_smartthings, integration_settings_snmp,
+    integration_settings_sonos, integration_settings_switchbot, integration_settings_tahoma,
+    integration_settings_tfl, integration_settings_thread, integration_settings_tp_link,
+    integration_settings_tuya_cloud, integration_settings_usgs_earthquakes,
+    integration_settings_wiz,
 };
 
 #[rustfmt::skip]
@@ -128,6 +129,7 @@ pub(crate) fn apply_update(config: &mut Config, input: UpdateIntegrationSettings
         UpdateIntegrationSettingsInput::Switchbot { enabled, token, secret, poll_seconds, timeout_seconds } => integration_settings_switchbot::apply(&mut config.switchbot, enabled, token, secret, poll_seconds, timeout_seconds),
         UpdateIntegrationSettingsInput::Tahoma { enabled, host, token, verify_tls, poll_seconds, timeout_seconds } => integration_settings_tahoma::apply(&mut config.tahoma, enabled, host, token, verify_tls, poll_seconds, timeout_seconds),
         UpdateIntegrationSettingsInput::Flo { enabled, username, password, poll_seconds, timeout_seconds } => integration_settings_flo::apply(&mut config.flo, enabled, username, password, poll_seconds, timeout_seconds),
+        UpdateIntegrationSettingsInput::Doorbird { enabled, poll_seconds, timeout_seconds, devices } => integration_settings_doorbird::apply(&mut config.doorbird, enabled, poll_seconds, timeout_seconds, devices),
         UpdateIntegrationSettingsInput::Tuya { enabled, region, access_id, access_secret, user_id, poll_seconds, timeout_seconds } => integration_settings_tuya_cloud::apply(&mut config.tuya, integration_settings_tuya_cloud::Update { enabled, region, access_id, access_secret, user_id, poll_seconds, timeout_seconds }),
         UpdateIntegrationSettingsInput::SmartLife { enabled, region, access_id, access_secret, user_id, poll_seconds, timeout_seconds } => integration_settings_tuya_cloud::apply(&mut config.smart_life, integration_settings_tuya_cloud::Update { enabled, region, access_id, access_secret, user_id, poll_seconds, timeout_seconds }),
         UpdateIntegrationSettingsInput::TpLink { enabled, discovery_enabled, scan_seconds, search_seconds, poll_seconds, timeout_seconds, devices } => integration_settings_tp_link::apply(&mut config.tp_link, integration_settings_tp_link::Update { enabled, discovery_enabled, scan_seconds, search_seconds, poll_seconds, timeout_seconds, devices }),

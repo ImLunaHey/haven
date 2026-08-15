@@ -3,6 +3,7 @@ use crate::state_engine::apply_event;
 use crate::unifi_client::shared_authenticated_client;
 use crate::virtual_runtime::device_is_virtual;
 use crate::{activity_runtime::record_activity, automation_runs::persist_platform_now, *};
+use axum::{body::Bytes, http::HeaderMap};
 use serde::Deserialize;
 
 pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
@@ -10,6 +11,7 @@ pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>
     cameras.extend(s.generic_cameras.read().await.clone());
     cameras.extend(s.reolink_cameras.read().await.clone());
     cameras.extend(s.ring_cameras.read().await.clone());
+    cameras.extend(s.doorbird_cameras.read().await.clone());
     cameras.extend(s.onvif.cameras().await);
     let home = s.home.read().await;
     cameras.extend(virtual_cameras(&home));
@@ -140,6 +142,19 @@ pub(crate) async fn update_camera_recording(
     if id.starts_with("ring:") {
         return if s
             .ring_cameras
+            .read()
+            .await
+            .iter()
+            .any(|camera| camera.id == id)
+        {
+            Err(StatusCode::METHOD_NOT_ALLOWED)
+        } else {
+            Err(StatusCode::NOT_FOUND)
+        };
+    }
+    if id.starts_with("doorbird:") {
+        return if s
+            .doorbird_cameras
             .read()
             .await
             .iter()
@@ -458,6 +473,42 @@ pub(crate) async fn camera_snapshot(
             .body(Body::from(bytes))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
     }
+    if let Some(identity) = id
+        .strip_prefix("doorbird:")
+        .filter(|value| !value.is_empty())
+    {
+        let config = s.config.load().doorbird.clone();
+        if !config.enabled {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+        let device = s
+            .doorbird_devices
+            .read()
+            .await
+            .get(identity)
+            .cloned()
+            .ok_or(StatusCode::NOT_FOUND)?;
+        let target = config
+            .devices
+            .iter()
+            .find(|target| target.id == device.config_id)
+            .ok_or(StatusCode::NOT_FOUND)?;
+        let client = integrations::doorbird::Client::new(target, config.timeout_seconds)
+            .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        let bytes = client.snapshot().await.map_err(|error| {
+            tracing::warn!(%error, identity, "DoorBird snapshot failed");
+            match error {
+                integrations::doorbird::DoorBirdError::Authentication => StatusCode::UNAUTHORIZED,
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })?;
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "image/jpeg")
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from(bytes))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    }
     if let Some(target) = s
         .config
         .load()
@@ -575,6 +626,70 @@ pub(crate) async fn camera_snapshot(
         .header(header::CACHE_CONTROL, "no-store, max-age=0")
         .body(Body::from(bytes))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+pub(crate) async fn doorbird_talkback(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    audio: Bytes,
+) -> Result<StatusCode, StatusCode> {
+    let identity = id
+        .strip_prefix("doorbird:")
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    if content_type.split(';').next() != Some("audio/basic")
+        || audio.is_empty()
+        || audio.len() > 80_000
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let address = integrations::doorbird::device_address(identity);
+    let protected = {
+        let home = state.home.read().await;
+        home.devices()
+            .find(|device| device.metadata.address.as_deref() == Some(&address))
+            .is_some_and(|device| {
+                device.metadata.control_policy == Some(DeviceControlPolicy::Protected)
+            })
+    };
+    if !protected {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let config = state.config.load().doorbird.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .doorbird_devices
+        .read()
+        .await
+        .get(identity)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let target = config
+        .devices
+        .iter()
+        .find(|target| target.id == device.config_id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = integrations::doorbird::Client::new(target, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    client
+        .transmit_audio(audio.to_vec())
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, identity, "DoorBird talkback failed");
+            match error {
+                integrations::doorbird::DoorBirdError::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::doorbird::DoorBirdError::TalkbackUnavailable => StatusCode::CONFLICT,
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn reolink_target(id: &str) -> Option<(&str, u8)> {

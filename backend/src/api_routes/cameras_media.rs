@@ -2,7 +2,7 @@ use crate::{
     AppState,
     camera_api::{
         camera_event_clip, camera_event_thumbnail, camera_events, camera_snapshot, camera_stream,
-        cameras, protect_diagnostics, update_camera_recording,
+        cameras, doorbird_talkback, protect_diagnostics, update_camera_recording,
     },
     dlna_api::{dlna_browse, dlna_play, dlna_servers},
     media_api::{
@@ -16,6 +16,7 @@ use crate::{
 };
 use axum::{
     Router,
+    extract::DefaultBodyLimit,
     routing::{get, post, put},
 };
 
@@ -29,6 +30,10 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/cameras/{id}/snapshot", get(camera_snapshot))
         .route("/api/cameras/{id}/stream", get(camera_stream))
+        .route(
+            "/api/cameras/{id}/talkback",
+            post(doorbird_talkback).layer(DefaultBodyLimit::max(80_000)),
+        )
         .route("/api/cameras/{id}/recording", put(update_camera_recording))
         .route("/api/cameras/{id}/onvif", get(onvif_api::details))
         .route("/api/cameras/{id}/onvif/snapshot", get(onvif_api::snapshot))

@@ -40,6 +40,7 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<serde_json::Va
             "switchbot": state.switchbot_status.read().await.clone(),
             "tahoma": state.tahoma_status.read().await.clone(),
             "flo": state.flo_status.read().await.clone(),
+            "doorbird": state.doorbird_status.read().await.clone(),
             "tuya": state.tuya_status.read().await.clone(),
             "smart_life": state.smart_life_status.read().await.clone(),
             "tp_link": state.tp_link_status.read().await.clone(),

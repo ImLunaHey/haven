@@ -62,7 +62,7 @@ pub(crate) async fn claim_discovered_device(
             last_seen: Some(discovery.last_seen),
             energy_role: energy_role
                 .or_else(|| (discovery.protocol == "unifi").then_some(EnergyRole::Load)),
-            control_policy: None,
+            control_policy: claimed_control_policy(&discovery.protocol),
             helper: None,
         },
     };
@@ -95,6 +95,10 @@ pub(crate) async fn claim_discovered_device(
         device: Box::new(device.clone()),
     });
     Ok((StatusCode::CREATED, Json(device)))
+}
+
+fn claimed_control_policy(protocol: &str) -> Option<DeviceControlPolicy> {
+    (protocol == "doorbird").then_some(DeviceControlPolicy::Protected)
 }
 
 fn add_claimed_device(
@@ -146,5 +150,14 @@ mod tests {
             add_claimed_device(&mut home, integrations::DiscoveryScope::Home, device),
             Err(StatusCode::UNPROCESSABLE_ENTITY)
         );
+    }
+
+    #[test]
+    fn doorbird_discoveries_are_protected_when_claimed() {
+        assert_eq!(
+            claimed_control_policy("doorbird"),
+            Some(DeviceControlPolicy::Protected)
+        );
+        assert_eq!(claimed_control_policy("matter"), None);
     }
 }

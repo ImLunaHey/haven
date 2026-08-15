@@ -6,13 +6,13 @@ research only. Every production adapter runs in Haven's Rust process and emits H
 
 ## Shared acceptance criteria
 
-- [ ] Typed, validated, hot-reloaded configuration with redacted credentials
-- [ ] Stable provider identities, bounded requests, explicit availability, and restart recovery
-- [ ] Advertised or observed controls only; no model-name-only capability claims
-- [ ] Confirmed observations use Haven's persistence, history, automation, and realtime pipeline
-- [ ] Settings UI covers disabled, incomplete, replacement-credential, loading, and error states
+- [x] Typed, validated, hot-reloaded configuration with redacted credentials
+- [x] Stable provider identities, bounded requests, explicit availability, and restart recovery
+- [x] Advertised or observed controls only; no model-name-only capability claims
+- [x] Confirmed observations use Haven's persistence, history, automation, and realtime pipeline
+- [x] Settings UI covers disabled, incomplete, replacement-credential, loading, and error states
 - [ ] Fixture tests cover malformed responses, authentication, rate limits, offline devices, and commands
-- [ ] Hardware/account-dependent gaps remain explicit in the compatibility matrix
+- [x] Hardware/account-dependent gaps remain explicit in the compatibility matrix
 
 ## SwitchBot Cloud
 
@@ -58,12 +58,12 @@ Direct LAN integration using DoorBird's published LAN API. A dedicated device us
 credentials. Snapshots and talkback remain proxied through authenticated Haven endpoints, so device
 credentials never reach the browser.
 
-- [ ] Read stable identity and capabilities from `info.cgi`, expose snapshots, and monitor doorbell and
+- [x] Read stable identity and capabilities from `info.cgi`, expose snapshots, and monitor doorbell and
       motion events with reconnects
-- [ ] Support only relays reported by the device and guard door-unlock commands as protected controls
-- [ ] Proxy bounded G.711 mu-law talkback from a browser microphone to `audio-transmit.cgi`
-- [ ] Surface speaker/microphone availability and clear permission/pre-emption failures
-- [ ] Keep cloud recordings and SIP configuration outside this LAN integration
+- [x] Support only relays reported by the device and guard door-unlock commands as protected controls
+- [x] Proxy bounded G.711 mu-law talkback from a browser microphone to `audio-transmit.cgi`
+- [x] Surface speaker/microphone availability and clear permission/pre-emption failures
+- [x] Keep cloud recordings and SIP configuration outside this LAN integration
 
 ## Research and certification record
 

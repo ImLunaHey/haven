@@ -41,4 +41,13 @@ export const camerasApi = {
     if (cameraId) params.set("camera_id", cameraId);
     return request<CameraEvent[]>(`/api/camera-events?${params}`);
   },
+  doorbirdTalkback: (id: string, audio: Uint8Array) => {
+    const body = new Uint8Array(audio.byteLength);
+    body.set(audio);
+    return requestStatus(`/api/cameras/${encodeURIComponent(id)}/talkback`, {
+      method: "POST",
+      headers: { "content-type": "audio/basic" },
+      body: body.buffer,
+    });
+  },
 };
