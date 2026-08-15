@@ -65,15 +65,32 @@ credentials never reach the browser.
 - [x] Surface speaker/microphone availability and clear permission/pre-emption failures
 - [x] Keep cloud recordings and SIP configuration outside this LAN integration
 
+## Nuki Bridge
+
+Local runtime use of Nuki's Bridge HTTP API. Haven reads the Bridge's cached inventory instead of
+repeatedly waking battery locks, serializes all Bridge requests, and keeps the plain API token in
+private configuration. The official discovery service and physical-button authorization are optional
+setup helpers; a manually configured bridge remains local during normal operation.
+
+- [x] Discover published bridges on demand, support physical-button authorization, and retain manual setup
+- [x] Preserve stable device type/ID identities for Smart Locks, Smart Doors, and Openers
+- [x] Map lock/opener state, Door Sensor contact, battery/charging, keypad low-battery, and ring activity
+- [x] Protect lock/unlock, unlatch, electric-strike, and ring-to-open controls and confirm state afterward
+- [x] Register secret-path callbacks without replacing other clients' slots, with bounded polling recovery
+- [x] Cover malformed/partial inventory, authentication, rate limits, offline devices, commands, callback ordering, and credential replacement in fixtures
+- [ ] Certify representative Bridge, Smart Lock, Smart Door, Door Sensor, Keypad, and Opener hardware
+
 ## Research and certification record
 
 Protocol research uses Home Assistant Core revision
 `caf876d6eeb9704ad4a6460905f0a888c168cbd4`, `switchbot-api 2.13.0`, `pyoverkiz 2.1.0`,
 `aioflo 2021.11.0`, Somfy TaHoma Developer Mode revision
-`3eae7a51ba55eee28649319942239aab7b139eb7`, and DoorBird LAN API revision 0.28. These sources define
-wire behavior and fixture cases only; Haven does not import their platform entities or runtime code.
+`3eae7a51ba55eee28649319942239aab7b139eb7`, DoorBird LAN API revision 0.28, `pynuki 1.6.3`,
+and the official Nuki Bridge HTTP API v1.13.0. These sources define wire behavior and fixture cases
+only; Haven does not import their platform entities or runtime code.
 
 No provider accounts or representative hardware are available in this workspace. Software and fixture
 tests can certify parsing, signing, command authoring, secret redaction, lifecycle state, and frontend
 interactions. Real account login, physical motion, motor/lock/valve movement, alarm arming, relay
-operation, audio quality, and reconnect behavior remain hardware-dependent certification gaps.
+operation, Nuki motor/strike movement, audio quality, and reconnect behavior remain hardware-dependent
+certification gaps.

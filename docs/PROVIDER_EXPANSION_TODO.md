@@ -78,15 +78,29 @@ refresh tokens remain backend-only; local HomeKit availability is a separate pro
 - [x] Register secret-path HTTPS webhook events when configured, with bounded polling recovery
 - [ ] Add browser-compatible WebRTC/HLS live view, retained recording playback, uncommon modules, and representative-account certification
 
+## Nuki Bridge
+
+Local runtime use of the official Bridge HTTP API, with optional provider-assisted setup discovery.
+Haven serializes requests because the Bridge accepts only one at a time and reads cached `/list`
+state during normal polling so battery devices are not repeatedly awakened.
+
+- [x] Add guided discovery, manual setup, physical-button authorization, secret redaction, and hot reload
+- [x] Import Smart Locks, Smart Doors, Door Sensors, paired Keypad battery state, and Openers with stable identities
+- [x] Map protected lock/unlock, unlatch, electric-strike, and ring-to-open controls with confirmed readback
+- [x] Register timestamp-ordered secret callbacks while preserving polling recovery and other callback clients
+- [x] Cover malformed/partial inventory, authentication, rate limits, offline devices, command exchange, and callback ordering
+- [ ] Certify representative Bridge and access hardware; keep keypad-user identity and unbridged products explicit gaps
+
 ## Research and certification record
 
 Protocol research uses Home Assistant Core revision
 `caf876d6eeb9704ad4a6460905f0a888c168cbd4` and the dependency versions pinned by that revision:
 `ring-doorbell 0.9.14`, `google-nest-sdm 9.1.2`, `reolink-aio 0.21.8`, `yalexs 9.2.10`,
-`yalexs-ble 3.3.1`, and `pyatmo 9.7.0`. Official Google Device Access, Discord webhook, and Netatmo
-Connect documentation was checked on 15 August 2026. These inputs establish wire behavior only;
+`yalexs-ble 3.3.1`, `pyatmo 9.7.0`, and `pynuki 1.6.3`. Official Google Device Access, Discord webhook,
+Netatmo Connect, and Nuki Bridge HTTP API v1.13.0 documentation was checked on 15 August 2026. These inputs establish wire behavior only;
 Haven does not import their entity models, configuration vocabulary, Python runtime, or libraries.
 
-No Ring Alarm, Google Nest Device Access project, Reolink recorder, Yale/August account, or Netatmo
-account is available in this workspace. Software and fixture coverage must therefore remain Partial
-until representative accounts and hardware pass Haven's installation-observed certification.
+No Ring Alarm, Google Nest Device Access project, Reolink recorder, Yale/August account, Netatmo
+account, or Nuki Bridge/access hardware is available in this workspace. Software and fixture coverage
+must therefore remain Partial until representative accounts and hardware pass Haven's
+installation-observed certification.

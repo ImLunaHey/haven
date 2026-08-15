@@ -92,6 +92,12 @@ const implementedClaims = {
       "Direct LAN identity, snapshots, doorbell/motion monitoring, protected reported relays and bounded browser-to-device G.711 talkback work; physical-device and continuous low-latency audio certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  nuki: {
+    level: "partial",
+    summary:
+      "Direct Bridge inventory, renewable callbacks with poll recovery, lock and Door Sensor state, battery/keypad health, Opener ring activity and protected confirmed controls work locally. Unbridged products, keypad-user identity and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   tuya: {
     level: "partial",
     summary: "Official regional OpenAPI signing, token lifecycle, linked-user inventory, common data-point mapping and commands work natively; a real linked project and representative devices still need certification.",
