@@ -33,12 +33,12 @@ Local-only use of the official TaHoma developer-mode API. Users generate a beare
 Haven talks directly to the gateway over HTTPS. The token, gateway host, and explicit private-CA TLS
 policy are the complete credential boundary. Devices remain useful during an internet outage.
 
-- [ ] Read `/setup`, preserve each `deviceURL`, and map only reported state and command definitions
-- [ ] Support advertised locks, heating controls, shutters, blinds, curtains, gates, garage doors,
+- [x] Read `/setup`, preserve each `deviceURL`, and map only reported state and command definitions
+- [x] Support advertised locks, heating controls, shutters, blinds, curtains, gates, garage doors,
       alarm panels, and sirens
-- [ ] Register/fetch/unregister the local event listener, with setup polling as bounded recovery
-- [ ] Submit commands through `/exec/apply` and reconcile resulting device events
-- [ ] Treat assumed-state RTS devices and unsupported widget-specific controls explicitly
+- [x] Register/fetch/unregister the local event listener, with setup polling as bounded recovery
+- [x] Submit commands through `/exec/apply` and reconcile resulting device events
+- [x] Treat assumed-state RTS devices and unsupported widget-specific controls explicitly
 
 ## Flo by Moen
 

@@ -39,6 +39,7 @@ pub mod sonos;
 pub mod sun;
 pub mod switchbot;
 pub mod system_monitor;
+pub mod tahoma;
 pub mod tasmota;
 pub mod tfl;
 pub mod tp_link;

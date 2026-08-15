@@ -179,6 +179,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(github_adapter(state.clone()));
     tokio::spawn(smartthings_adapter(state.clone()));
     tokio::spawn(crate::switchbot_runtime::switchbot_adapter(state.clone()));
+    tokio::spawn(crate::tahoma_runtime::tahoma_adapter(state.clone()));
     tokio::spawn(tuya_adapter(state.clone()));
     tokio::spawn(smart_life_adapter(state.clone()));
     tokio::spawn(tp_link_adapter(state.clone()));

@@ -35,6 +35,7 @@ const integrations = [
   { id: "github" as const, name: "GitHub repository", summary: "Read-only repository health, activity, and metadata", icon: GitBranch },
   { id: "smartthings" as const, name: "SmartThings", summary: "Account devices, sensors, energy and native control", icon: Cloud },
   { id: "switchbot" as const, name: "SwitchBot", summary: "Account locks, curtains, blinds, garage doors and radiator heating", icon: Cloud },
+  { id: "tahoma" as const, name: "Somfy TaHoma local", summary: "Local coverings, access, heating, alarm panels and sirens", icon: HousePlug },
   { id: "tuya" as const, name: "Tuya", summary: "Linked cloud-project devices, sensors, energy and control", icon: Cloud },
   { id: "smart_life" as const, name: "Smart Life", summary: "Linked app-account devices through the Tuya cloud API", icon: Cloud },
   { id: "tp_link" as const, name: "TP-Link Kasa & Tapo", summary: "Direct LAN plugs, lights, energy and controls", icon: Wifi },

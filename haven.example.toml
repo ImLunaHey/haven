@@ -335,6 +335,17 @@ secret = ""
 poll_seconds = 60
 timeout_seconds = 15
 
+# Local Somfy TaHoma developer-mode gateway. Generate a token in TaHoma and use
+# the gateway's HTTPS origin, normally https://gateway-<pin>.local:8443.
+[tahoma]
+enabled = false
+host = ""
+token = ""
+# Gateway certificates are commonly self-signed; enable only after installing a trusted certificate.
+verify_tls = false
+poll_seconds = 60
+timeout_seconds = 10
+
 [tuya]
 # Link a Tuya IoT Cloud project to the app account, then copy its project
 # credentials and linked user ID. Regions are selected from Haven's allowlist.

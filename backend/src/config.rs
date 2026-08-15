@@ -41,6 +41,7 @@ mod snmp_tracker;
 mod sonos;
 mod switchbot;
 mod system_monitor;
+mod tahoma;
 mod tasmota;
 mod tfl;
 mod thread;
@@ -84,6 +85,7 @@ pub use snmp_tracker::*;
 pub use sonos::*;
 pub use switchbot::*;
 pub use system_monitor::*;
+pub use tahoma::*;
 pub use tasmota::*;
 pub use tfl::*;
 pub use thread::*;
@@ -136,6 +138,7 @@ pub struct Config {
     pub github: GithubConfig,
     pub smartthings: SmartThingsConfig,
     pub switchbot: SwitchBotConfig,
+    pub tahoma: TahomaConfig,
     pub tuya: TuyaCloudConfig,
     pub smart_life: TuyaCloudConfig,
     pub tp_link: TpLinkConfig,

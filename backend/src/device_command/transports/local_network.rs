@@ -15,6 +15,7 @@ pub(super) async fn dispatch(
         Some("rest") => command_rest(state, target, value).await?,
         Some("smartthings") => command_smartthings(state, target, value).await?,
         Some("switchbot") => command_switchbot(state, target, value).await?,
+        Some("tahoma") => command_tahoma(state, target, value).await?,
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         Some("tp_link") => command_tp_link(state, target, value).await?,
         Some("reolink") => command_reolink(state, target, value).await?,
@@ -23,6 +24,44 @@ pub(super) async fn dispatch(
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_tahoma(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let device_url = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("tahoma:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().tahoma.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .tahoma_devices
+        .read()
+        .await
+        .get(device_url)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command = integrations::tahoma::command(&device, &target.capability.kind, value)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let client = integrations::tahoma::Client::new(&config).map_err(|_| StatusCode::BAD_GATEWAY)?;
+    client
+        .send_command(device_url, &command.name, command.parameters)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_url, "TaHoma capability command failed");
+            match error {
+                integrations::tahoma::TahomaError::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::tahoma::TahomaError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })
 }
 
 async fn command_switchbot(
