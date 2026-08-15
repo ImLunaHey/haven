@@ -109,6 +109,7 @@ fn validate_bridge(bridge: &NukiBridgeConfig, path: &Path) -> Result<()> {
             && host.host_str().is_some()
             && host.username().is_empty()
             && host.password().is_none()
+            && host.path() == "/"
             && host.query().is_none()
             && host.fragment().is_none(),
         "{}: Nuki bridge {} host must be a credential-free HTTP origin",

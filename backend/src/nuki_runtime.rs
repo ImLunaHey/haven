@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -25,6 +26,7 @@ pub(crate) async fn nuki_adapter(state: AppState) {
                 remove_stale_callbacks(old, &config).await;
             }
             clear_discovery(&state).await;
+            state.nuki_clients.write().await.clear();
             last_poll = None;
         }
         previous = Some(config.clone());
@@ -49,7 +51,7 @@ async fn poll(state: &AppState, config: &NukiConfig) {
     let mut authentication_failed = false;
     let mut failures = 0;
     for bridge in &config.bridges {
-        let client = match nuki::Client::new(bridge, config.timeout_seconds) {
+        let client = match client_for(state, bridge, config.timeout_seconds).await {
             Ok(client) => client,
             Err(error) => {
                 failures += 1;
@@ -95,6 +97,23 @@ async fn poll(state: &AppState, config: &NukiConfig) {
         "error"
     }
     .into();
+}
+
+pub(crate) async fn client_for(
+    state: &AppState,
+    bridge: &crate::config::NukiBridgeConfig,
+    timeout_seconds: u64,
+) -> Result<Arc<nuki::Client>, nuki::NukiError> {
+    if let Some(client) = state.nuki_clients.read().await.get(&bridge.id).cloned() {
+        return Ok(client);
+    }
+    let client = Arc::new(nuki::Client::new(bridge, timeout_seconds)?);
+    let mut clients = state.nuki_clients.write().await;
+    if let Some(existing) = clients.get(&bridge.id).cloned() {
+        return Ok(existing);
+    }
+    clients.insert(bridge.id.clone(), client.clone());
+    Ok(client)
 }
 
 pub(crate) async fn ingest_confirmed_device(state: &AppState, device: &DeviceSnapshot) {

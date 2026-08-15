@@ -28,8 +28,11 @@ pub struct StateSnapshot {
     pub battery_critical: Option<bool>,
     pub battery_charging: Option<bool>,
     pub battery_charge_state: Option<u8>,
+    pub keypad_battery_critical: Option<bool>,
     pub doorsensor_state: Option<u8>,
     pub doorsensor_state_name: Option<String>,
+    pub ringaction_state: Option<bool>,
+    pub ringaction_timestamp: Option<String>,
     pub timestamp: Option<String>,
     pub success: Option<bool>,
 }
@@ -161,6 +164,17 @@ pub fn observations(device: &DeviceSnapshot) -> Vec<ObservedCapability> {
             vec![],
         ));
     }
+    if device.is_opener()
+        && let Some(ringing) = state.ringaction_state
+    {
+        output.push(observed(
+            "Doorbell",
+            CapabilityKind::ButtonEvent,
+            CapabilityValue::Text(if ringing { "press" } else { "idle" }.into()),
+            false,
+            vec![],
+        ));
+    }
     battery_observations(state, &mut output);
     output
 }
@@ -228,6 +242,15 @@ fn battery_observations(state: &StateSnapshot, output: &mut Vec<ObservedCapabili
             "Battery charging",
             CapabilityKind::BatteryCharging,
             CapabilityValue::Boolean(charging),
+            false,
+            vec![],
+        ));
+    }
+    if let Some(low) = state.keypad_battery_critical {
+        output.push(observed(
+            "Keypad battery low",
+            CapabilityKind::BatteryLow,
+            CapabilityValue::Boolean(low),
             false,
             vec![],
         ));
@@ -370,12 +393,20 @@ mod tests {
         let device = DeviceSnapshot::from_value(
             "hall",
             "bridge-1",
-            json!({"deviceType": 2, "nukiId": 12, "name": "Opener", "lastKnownState": {"state": 3, "stateName": "rto active"}}),
+            json!({"deviceType": 2, "nukiId": 12, "name": "Opener", "lastKnownState": {"state": 3, "stateName": "rto active", "ringactionState": true, "keypadBatteryCritical": true}}),
         )
         .unwrap();
         let values = observations(&device);
         assert!(values.iter().any(|value| {
             value.kind == CapabilityKind::Switch && value.value == CapabilityValue::Boolean(true)
+        }));
+        assert!(values.iter().any(|value| {
+            value.name.as_deref() == Some("Doorbell")
+                && value.value == CapabilityValue::Text("press".into())
+        }));
+        assert!(values.iter().any(|value| {
+            value.name.as_deref() == Some("Keypad battery low")
+                && value.value == CapabilityValue::Boolean(true)
         }));
         assert_eq!(
             command(

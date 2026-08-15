@@ -64,7 +64,8 @@ async fn command_nuki(
         .iter()
         .find(|bridge| bridge.id == device.bridge_config_id)
         .ok_or(StatusCode::NOT_FOUND)?;
-    let client = integrations::nuki::Client::new(bridge, config.timeout_seconds)
+    let client = crate::nuki_runtime::client_for(state, bridge, config.timeout_seconds)
+        .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
     let confirmed = client.command(&device, command).await.map_err(|error| {
         tracing::warn!(%error, %identity, "Nuki protected access command failed");

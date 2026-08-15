@@ -1,10 +1,11 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use futures::StreamExt;
 use reqwest::{StatusCode, Url};
 use serde::Deserialize;
 use serde_json::Value;
 use thiserror::Error;
+use tokio::sync::Mutex;
 
 use crate::config::NukiBridgeConfig;
 
@@ -52,6 +53,7 @@ pub struct Client {
     token: String,
     config_id: String,
     configured_name: String,
+    request_gate: Arc<Mutex<()>>,
 }
 
 impl Client {
@@ -68,6 +70,7 @@ impl Client {
             token: config.token.clone(),
             config_id: config.id.clone(),
             configured_name: config.name.clone(),
+            request_gate: Arc::new(Mutex::new(())),
         })
     }
 
@@ -160,6 +163,7 @@ impl Client {
         endpoint: &str,
         parameters: &[(&str, String)],
     ) -> Result<Value, NukiError> {
+        let _request = self.request_gate.lock().await;
         let mut url = self
             .base_url
             .join(endpoint)
