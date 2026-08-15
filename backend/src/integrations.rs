@@ -30,6 +30,7 @@ pub mod rpi_power;
 pub mod samsung_tv;
 pub mod service_monitor;
 pub mod shelly;
+pub mod smartthings;
 pub mod snmp;
 pub mod sonos;
 pub mod sun;

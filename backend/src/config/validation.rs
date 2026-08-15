@@ -10,6 +10,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     services::validate(&config.services, path)?;
     gdacs::validate(&config.gdacs, path)?;
     github::validate(&config.github, path)?;
+    smartthings::validate(&config.smartthings, path)?;
     tfl::validate(&config.tfl, path)?;
     rail::validate(&config.rail, path)?;
     usgs_earthquakes::validate(&config.usgs_earthquakes, path)?;

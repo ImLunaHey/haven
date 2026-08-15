@@ -38,6 +38,7 @@ use crate::{
     schedule_runtime::schedule_engine,
     service_monitor_runtime::service_monitor_adapter,
     shelly_runtime::shelly_adapter,
+    smartthings_runtime::smartthings_adapter,
     snmp_runtime::snmp_adapter,
     sonos_runtime::sonos_adapter,
     state_engine::{ControllerCommand, controller_command_engine},
@@ -171,6 +172,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(generic_camera_adapter(state.clone()));
     tokio::spawn(gdacs_adapter(state.clone()));
     tokio::spawn(github_adapter(state.clone()));
+    tokio::spawn(smartthings_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));
     tokio::spawn(rail_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));

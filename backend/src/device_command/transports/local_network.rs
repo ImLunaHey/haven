@@ -13,9 +13,57 @@ pub(super) async fn dispatch(
             wake(state, target, value).await?
         }
         Some("rest") => command_rest(state, target, value).await?,
+        Some("smartthings") => command_smartthings(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_smartthings(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let address = target
+        .address
+        .as_deref()
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let device_id = address
+        .strip_prefix("smartthings:")
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let command =
+        integrations::smartthings::command(&target.capability.kind, &target.capability.name, value)
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().smartthings.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let client =
+        integrations::smartthings::Client::new(&config.access_token, config.timeout_seconds)
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    client
+        .command(
+            device_id,
+            &command.component,
+            command.capability,
+            command.command,
+            (!command.arguments.is_empty()).then_some(command.arguments.as_slice()),
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_id, "SmartThings capability command failed");
+            match error {
+                integrations::smartthings::SmartThingsError::Authentication
+                | integrations::smartthings::SmartThingsError::Forbidden => {
+                    StatusCode::UNAUTHORIZED
+                }
+                integrations::smartthings::SmartThingsError::RateLimited => {
+                    StatusCode::TOO_MANY_REQUESTS
+                }
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })
 }
 
 async fn write_bluetooth(

@@ -32,6 +32,7 @@ mod rpi_power;
 mod samsung_tv;
 mod services;
 mod shelly;
+mod smartthings;
 mod snmp;
 mod snmp_tracker;
 mod sonos;
@@ -68,6 +69,7 @@ pub use rpi_power::*;
 pub use samsung_tv::*;
 pub use services::*;
 pub use shelly::*;
+pub use smartthings::*;
 pub use snmp::*;
 pub use snmp_tracker::*;
 pub use sonos::*;
@@ -120,6 +122,7 @@ pub struct Config {
     pub services: ServiceMonitorConfig,
     pub gdacs: GdacsConfig,
     pub github: GithubConfig,
+    pub smartthings: SmartThingsConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,
