@@ -500,6 +500,25 @@ expires_at = 0
 poll_seconds = 30
 timeout_seconds = 20
 
+[netatmo]
+# Official Netatmo Connect OAuth. Register the exact callback URL and grant only
+# the scopes required by the Energy, Security, Weather, and Aircare products in
+# this account. Access and refresh tokens remain backend-only.
+enabled = false
+client_id = ""
+client_secret = ""
+redirect_uri = "https://haven.example/api/integrations/netatmo/oauth/callback"
+scopes = "read_thermostat write_thermostat read_station read_homecoach read_camera write_camera access_camera read_presence write_presence access_presence read_doorbell access_doorbell read_smokedetector read_carbonmonoxidedetector"
+access_token = ""
+refresh_token = ""
+expires_at = 0
+# Optional push recovery. The public HTTPS URL must end in the same secret.
+webhook_url = ""
+webhook_secret = ""
+poll_seconds = 300
+event_poll_seconds = 60
+timeout_seconds = 20
+
 [tfl]
 # Official live status, routes, station arrivals and estimated positions for all
 # current London Underground, DLR, Elizabeth line, Overground and Tram services.

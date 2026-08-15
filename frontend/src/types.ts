@@ -170,6 +170,8 @@ export type { RingLoginInput } from "../../shared/generated/RingLoginInput";
 export type { RingLoginResult } from "../../shared/generated/RingLoginResult";
 export type { NestIntegrationSettings } from "../../shared/generated/NestIntegrationSettings";
 export type { NestAuthorizationResult } from "../../shared/generated/NestAuthorizationResult";
+export type { NetatmoIntegrationSettings } from "../../shared/generated/NetatmoIntegrationSettings";
+export type { NetatmoAuthorizationResult } from "../../shared/generated/NetatmoAuthorizationResult";
 export type { YaleXsIntegrationSettings } from "../../shared/generated/YaleXsIntegrationSettings";
 export type { YaleXsAuthorizationResult } from "../../shared/generated/YaleXsAuthorizationResult";
 export type { TasmotaIntegrationSettings } from "../../shared/generated/TasmotaIntegrationSettings";

@@ -34,9 +34,29 @@ pub(crate) async fn update_integration_settings(
     let _guard = state.config_write_lock.lock().await;
     let path = writable_config_path(&state)?;
     let mut next = (*state.config.load_full()).clone();
+    let drop_netatmo_webhook = matches!(
+        input,
+        UpdateIntegrationSettingsInput::Netatmo {
+            disconnect: true,
+            ..
+        }
+    )
+    .then(|| next.netatmo.clone())
+    .filter(|config| config.connected() && !config.webhook_url.is_empty());
     integration_settings_apply::apply_update(&mut next, input);
     let saved = save_config(next, path.clone()).await?;
     state.config.store(Arc::new(saved.clone()));
+    drop(_guard);
+    if let Some(config) = drop_netatmo_webhook {
+        match integrations::netatmo::Client::new(config.timeout_seconds) {
+            Ok(client) => {
+                if let Err(error) = client.drop_webhook(&config).await {
+                    tracing::warn!(%error, "Netatmo webhook removal failed during local disconnect");
+                }
+            }
+            Err(error) => tracing::warn!(%error, "Netatmo webhook removal client setup failed"),
+        }
+    }
     tracing::info!(path = %path.display(), "integration configuration updated");
     Ok(Json(integration_settings_snapshot::snapshot(&saved, true)))
 }

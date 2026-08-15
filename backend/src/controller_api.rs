@@ -150,6 +150,7 @@ pub(crate) async fn integration_controllers(
     statuses.push(crate::controller_status_roborock::status(&s).await);
     statuses.push(crate::controller_status_ring::status(&s).await);
     statuses.push(crate::controller_status_nest::status(&s).await);
+    statuses.push(crate::controller_status_netatmo::status(&s).await);
     statuses.push(
         crate::controller_status_yalexs::status(&s, crate::integrations::yalexs::Brand::August)
             .await,

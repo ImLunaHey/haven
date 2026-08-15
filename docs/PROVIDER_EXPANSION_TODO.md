@@ -71,11 +71,12 @@ Cloud-backed use of the official Netatmo Connect API. The initial provider slice
 Security, Weather, and Aircare products that the account grants to Haven. OAuth credentials and
 refresh tokens remain backend-only; local HomeKit availability is a separate protocol path.
 
-- [ ] Refresh OAuth tokens and enumerate homes, modules, rooms, schedules, cameras, and weather stations
-- [ ] Map heating mode/setpoints, room temperature, relay/valve state, weather and indoor-air telemetry
-- [ ] Map doors, occupancy, camera health, alarms, battery, signal, and provider events when advertised
-- [ ] Send only supported home mode, thermostat mode/setpoint, camera, light, and siren commands
-- [ ] Support authenticated webhook events when a reachable callback is configured, with polling recovery
+- [x] Refresh OAuth tokens and enumerate homes, modules, rooms, schedules, cameras, weather stations, and Aircare monitors
+- [x] Map reported heating modes/setpoints, boiler activity, room temperature, energy, weather, and indoor-air telemetry
+- [x] Map doors, occupancy, camera health, smoke/CO state, battery, signal, and retained provider events when advertised
+- [x] Send only reported home mode, thermostat mode/setpoint, camera monitoring, floodlight, switch, and brightness commands; retain public-API sirens as read-only
+- [x] Register secret-path HTTPS webhook events when configured, with bounded polling recovery
+- [ ] Add browser-compatible WebRTC/HLS live view, retained recording playback, uncommon modules, and representative-account certification
 
 ## Research and certification record
 

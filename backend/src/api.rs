@@ -4,6 +4,7 @@ use crate::{
     api_routes,
     auth_api::{auth_status, authorize_request},
     health_api::health,
+    netatmo_webhook_api,
     tts_api::tts_audio,
     upnp_event_api,
 };
@@ -20,6 +21,12 @@ pub(crate) fn router(state: AppState) -> Router {
         .route(
             "/api/integrations/upnp/events/{token}",
             any(upnp_event_api::notify),
+        )
+        .layer(DefaultBodyLimit::max(64 * 1024));
+    let netatmo_events = Router::new()
+        .route(
+            "/api/integrations/netatmo/webhook/{secret}",
+            post(netatmo_webhook_api::webhook),
         )
         .layer(DefaultBodyLimit::max(64 * 1024));
     let protected = Router::new()
@@ -45,6 +52,7 @@ pub(crate) fn router(state: AppState) -> Router {
         )
         .route("/api/integrations/commands", get(adapter_commands))
         .merge(upnp_events)
+        .merge(netatmo_events)
         .merge(protected)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

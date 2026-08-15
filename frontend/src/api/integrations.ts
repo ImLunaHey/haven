@@ -17,6 +17,7 @@ import type {
   MatterCommissioningStatus,
   MatterCommissionInput,
   NestAuthorizationResult,
+  NetatmoAuthorizationResult,
   PsnOverview,
   RestoreZWaveNetworkInput,
   RoborockCodeRequest,
@@ -119,6 +120,8 @@ export const integrationsApi = {
     request<NestAuthorizationResult>("/api/integrations/nest/oauth/start", {
       method: "POST",
     }),
+  startNetatmoAuthorization: () =>
+    request<NetatmoAuthorizationResult>("/api/integrations/netatmo/oauth/start", { method: "POST" }),
   startYaleXsAuthorization: (brand: "august" | "yale") =>
     request<YaleXsAuthorizationResult>(`/api/integrations/${brand}/oauth/start`, { method: "POST" }),
   matterCommissioning: () =>

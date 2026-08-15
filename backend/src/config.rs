@@ -23,6 +23,7 @@ mod local_sensors;
 mod matter;
 mod moon;
 mod nest;
+mod netatmo;
 mod notifications;
 mod nut;
 mod onvif;
@@ -70,6 +71,7 @@ pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
 pub use nest::*;
+pub use netatmo::*;
 pub(crate) use notifications::route_complete;
 pub use notifications::*;
 pub use nut::*;
@@ -156,6 +158,7 @@ pub struct Config {
     pub roborock: RoborockConfig,
     pub ring: RingConfig,
     pub nest: NestConfig,
+    pub netatmo: NetatmoConfig,
     pub august: YaleXsConfig,
     pub yale: YaleXsConfig,
     pub tfl: TflConfig,

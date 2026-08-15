@@ -17,6 +17,7 @@ pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>
     cameras.extend(reolink);
     cameras.extend(s.ring_cameras.read().await.clone());
     cameras.extend(s.nest_cameras.read().await.clone());
+    cameras.extend(s.netatmo_cameras.read().await.clone());
     cameras.extend(s.august_cameras.read().await.clone());
     cameras.extend(s.yale_cameras.read().await.clone());
     cameras.extend(s.doorbird_cameras.read().await.clone());
@@ -361,6 +362,11 @@ pub(crate) async fn camera_event_thumbnail(
     {
         return yalexs_snapshot_for(&s, camera_id).await;
     }
+    if event.source_type == "netatmo"
+        && let Some(camera_id) = event.camera_id.as_deref()
+    {
+        return netatmo_snapshot_for(&s, camera_id).await;
+    }
     proxy_protect_media(
         &s,
         format!(
@@ -484,6 +490,9 @@ pub(crate) async fn camera_snapshot(
     }
     if id.starts_with("august:") || id.starts_with("yale:") {
         return yalexs_snapshot_for(&s, &id).await;
+    }
+    if id.starts_with("netatmo:") {
+        return netatmo_snapshot_for(&s, &id).await;
     }
     if let Some(identity) = id
         .strip_prefix("doorbird:")
@@ -672,6 +681,48 @@ async fn yalexs_snapshot_for(state: &AppState, id: &str) -> Result<Response, Sta
         match error {
             integrations::yalexs::Error::Authentication => StatusCode::UNAUTHORIZED,
             integrations::yalexs::Error::Forbidden => StatusCode::FORBIDDEN,
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })?;
+    let content_type = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .cloned()
+        .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from_stream(response.bytes_stream()))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn netatmo_snapshot_for(state: &AppState, id: &str) -> Result<Response, StatusCode> {
+    let device_id = id
+        .strip_prefix("netatmo:")
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let config = state.config.load().netatmo.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .netatmo_devices
+        .read()
+        .await
+        .get(device_id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if integrations::netatmo::camera(&device).is_none() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let client = integrations::netatmo::Client::new(config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let response = client.snapshot(&config, &device).await.map_err(|error| {
+        tracing::warn!(%error, device_id, "Netatmo snapshot failed");
+        match error {
+            integrations::netatmo::Error::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::netatmo::Error::Forbidden => StatusCode::FORBIDDEN,
             _ => StatusCode::BAD_GATEWAY,
         }
     })?;

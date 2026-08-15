@@ -22,6 +22,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     roborock::validate(&config.roborock, path)?;
     ring::validate(&config.ring, path)?;
     nest::validate(&config.nest, path)?;
+    netatmo::validate(&config.netatmo, path)?;
     yalexs::validate(&config.august, "august", path)?;
     yalexs::validate(&config.yale, "yale", path)?;
     tfl::validate(&config.tfl, path)?;
