@@ -11,6 +11,7 @@ pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>
     cameras.extend(s.generic_cameras.read().await.clone());
     cameras.extend(s.reolink_cameras.read().await.clone());
     cameras.extend(s.ring_cameras.read().await.clone());
+    cameras.extend(s.nest_cameras.read().await.clone());
     cameras.extend(s.doorbird_cameras.read().await.clone());
     cameras.extend(s.onvif.cameras().await);
     let home = s.home.read().await;
@@ -334,6 +335,9 @@ pub(crate) async fn camera_event_thumbnail(
         && let Some(camera_id) = event.camera_id.as_deref()
     {
         return crate::onvif_api::snapshot_for(&s, camera_id).await;
+    }
+    if event.source_type == "nest" {
+        return crate::nest_media_api::event_image(&s, &event.id, event.camera_id.as_deref()).await;
     }
     proxy_protect_media(
         &s,

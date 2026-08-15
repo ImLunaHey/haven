@@ -33,10 +33,10 @@ Cloud-backed use of Google's official Smart Device Management API. Configuration
 Access project, OAuth client, renewable account token, Pub/Sub subscription, and explicit polling
 bounds. Without Google connectivity, Haven retains last confirmed state and marks devices unavailable.
 
-- [ ] Refresh OAuth tokens and enumerate structures/devices through bounded SDM requests
-- [ ] Pull and acknowledge Pub/Sub events with timestamp-based ordering and polling recovery
-- [ ] Map thermostats, cameras, doorbells, displays, connectivity, ambient state, and event images
-- [ ] Send only trait-advertised thermostat mode and setpoint commands
+- [x] Refresh OAuth tokens and enumerate devices through bounded SDM requests
+- [x] Pull and acknowledge Pub/Sub events with timestamp-based ordering and polling recovery
+- [x] Map thermostats, cameras, doorbells, connectivity, ambient state, and event images
+- [x] Send only trait-advertised thermostat mode and setpoint commands
 - [ ] Generate only advertised RTSP/WebRTC streams and keep expiring stream credentials backend-only
 
 ## Reolink completion

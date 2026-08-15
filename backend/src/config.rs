@@ -22,6 +22,7 @@ mod lifx;
 mod local_sensors;
 mod matter;
 mod moon;
+mod nest;
 mod notifications;
 mod nut;
 mod onvif;
@@ -67,6 +68,7 @@ pub use hue::*;
 pub use local_sensors::*;
 pub use matter::*;
 pub use moon::*;
+pub use nest::*;
 pub(crate) use notifications::route_complete;
 pub use notifications::*;
 pub use nut::*;
@@ -151,6 +153,7 @@ pub struct Config {
     pub reolink: ReolinkConfig,
     pub roborock: RoborockConfig,
     pub ring: RingConfig,
+    pub nest: NestConfig,
     pub tfl: TflConfig,
     pub rail: RailConfig,
     pub usgs_earthquakes: UsgsEarthquakesConfig,

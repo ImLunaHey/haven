@@ -26,6 +26,7 @@ use crate::{
     local_sensors_runtime::local_sensors_adapter,
     matter::{self, MatterRuntimeEvent},
     mqtt_runtime::mqtt_adapter,
+    nest_runtime::nest_adapter,
     network_probe_runtime::{ping_adapter, wake_on_lan_adapter},
     nut_runtime::nut_adapter,
     onvif_runtime::onvif_adapter,
@@ -188,6 +189,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(reolink_adapter(state.clone()));
     tokio::spawn(roborock_adapter(state.clone()));
     tokio::spawn(ring_adapter(state.clone()));
+    tokio::spawn(nest_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));
     tokio::spawn(rail_adapter(state.clone()));
     tokio::spawn(google_cast_adapter(state.clone()));

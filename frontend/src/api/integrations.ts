@@ -16,6 +16,7 @@ import type {
   MatterCommissionableNode,
   MatterCommissioningStatus,
   MatterCommissionInput,
+  NestAuthorizationResult,
   PsnOverview,
   RestoreZWaveNetworkInput,
   RoborockCodeRequest,
@@ -112,6 +113,10 @@ export const integrationsApi = {
     request<RingLoginResult>("/api/integrations/ring/login", {
       method: "POST",
       body: JSON.stringify(input),
+    }),
+  startNestAuthorization: () =>
+    request<NestAuthorizationResult>("/api/integrations/nest/oauth/start", {
+      method: "POST",
     }),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>(

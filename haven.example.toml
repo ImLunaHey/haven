@@ -455,6 +455,25 @@ expires_at = 0
 poll_seconds = 30
 timeout_seconds = 20
 
+[nest]
+# Official Google Device Access / Smart Device Management API. Create a Device
+# Access project and OAuth web client, then complete account authorization in
+# Settings. Register this exact callback URL with the OAuth client. Access,
+# refresh, and event-image tokens are never returned by Haven's API.
+enabled = false
+project_id = ""
+client_id = ""
+client_secret = ""
+redirect_uri = "https://haven.example/api/integrations/nest/oauth/callback"
+access_token = ""
+refresh_token = ""
+expires_at = 0
+# Optional full Google Cloud Pub/Sub subscription name for camera/doorbell events.
+subscription_name = ""
+poll_seconds = 60
+event_poll_seconds = 10
+timeout_seconds = 20
+
 [tfl]
 # Official live status, routes, station arrivals and estimated positions for all
 # current London Underground, DLR, Elizabeth line, Overground and Tram services.

@@ -168,6 +168,8 @@ export type { RoborockLoginInput } from "../../shared/generated/RoborockLoginInp
 export type { RingIntegrationSettings } from "../../shared/generated/RingIntegrationSettings";
 export type { RingLoginInput } from "../../shared/generated/RingLoginInput";
 export type { RingLoginResult } from "../../shared/generated/RingLoginResult";
+export type { NestIntegrationSettings } from "../../shared/generated/NestIntegrationSettings";
+export type { NestAuthorizationResult } from "../../shared/generated/NestAuthorizationResult";
 export type { TasmotaIntegrationSettings } from "../../shared/generated/TasmotaIntegrationSettings";
 export type { TasmotaDeviceSettings } from "../../shared/generated/TasmotaDeviceSettings";
 export type { EspHomeIntegrationSettings } from "../../shared/generated/EspHomeIntegrationSettings";

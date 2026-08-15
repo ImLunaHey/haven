@@ -18,6 +18,7 @@ mod matter;
 pub mod met_no;
 mod model;
 pub mod moon;
+pub mod nest;
 pub mod notifications;
 pub mod nut;
 pub mod onvif;

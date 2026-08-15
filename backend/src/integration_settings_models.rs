@@ -5,6 +5,7 @@ use crate::integration_settings_doorbird::{
 use crate::integration_settings_flo::FloIntegrationSettings;
 use crate::integration_settings_gdacs::GdacsIntegrationSettings;
 use crate::integration_settings_github::GithubIntegrationSettings;
+use crate::integration_settings_nest::NestIntegrationSettings;
 use crate::integration_settings_rail::RailIntegrationSettings;
 use crate::integration_settings_reolink::{ReolinkHostSettingsInput, ReolinkIntegrationSettings};
 use crate::integration_settings_ring::RingIntegrationSettings;
@@ -79,6 +80,7 @@ pub struct IntegrationSettings {
     pub reolink: ReolinkIntegrationSettings,
     pub roborock: RoborockIntegrationSettings,
     pub ring: RingIntegrationSettings,
+    pub nest: NestIntegrationSettings,
     pub tfl: TflIntegrationSettings,
     pub rail: RailIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
@@ -416,6 +418,21 @@ pub enum UpdateIntegrationSettingsInput {
         enabled: bool,
         #[ts(type = "number")]
         poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        disconnect: bool,
+    },
+    Nest {
+        enabled: bool,
+        project_id: String,
+        client_id: String,
+        client_secret: Option<String>,
+        redirect_uri: String,
+        subscription_name: String,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        event_poll_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
         disconnect: bool,

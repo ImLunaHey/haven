@@ -23,9 +23,57 @@ pub(super) async fn dispatch(
         Some("reolink") => command_reolink(state, target, value).await?,
         Some("roborock") => command_roborock(state, target, value).await?,
         Some("ring") => command_ring(state, target, value).await?,
+        Some("nest") => command_nest(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_nest(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let id = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("nest:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let mut config = state.config.load().nest.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .nest_devices
+        .read()
+        .await
+        .get(id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command = integrations::nest::command(&device, &target.capability.kind, value)
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let client = integrations::nest::Client::new(config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if config.expires_at <= chrono::Utc::now().timestamp() + 120 {
+        config = crate::nest_runtime::refresh_token(state, &client)
+            .await
+            .map_err(map_nest_error)?;
+    }
+    client
+        .command(&config, &device.name, &command)
+        .await
+        .map_err(map_nest_error)
+}
+
+fn map_nest_error(error: integrations::nest::NestError) -> StatusCode {
+    match error {
+        integrations::nest::NestError::Authentication => StatusCode::UNAUTHORIZED,
+        integrations::nest::NestError::Forbidden => StatusCode::FORBIDDEN,
+        integrations::nest::NestError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+        integrations::nest::NestError::InvalidResponse(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        _ => StatusCode::BAD_GATEWAY,
+    }
 }
 
 async fn command_doorbird(

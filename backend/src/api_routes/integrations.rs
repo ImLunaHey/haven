@@ -1,6 +1,6 @@
 use crate::{
-    AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, samsung_tv_api::*,
-    thread_api::*,
+    AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, nest_oauth_api,
+    samsung_tv_api::*, thread_api::*,
 };
 use axum::{
     Router,
@@ -37,6 +37,14 @@ pub(crate) fn routes() -> Router<AppState> {
             post(complete_roborock_login),
         )
         .route("/api/integrations/ring/login", post(complete_ring_login))
+        .route(
+            "/api/integrations/nest/oauth/start",
+            post(nest_oauth_api::start),
+        )
+        .route(
+            "/api/integrations/nest/oauth/callback",
+            get(nest_oauth_api::callback),
+        )
         .route(
             "/api/integrations/matter/commissioning",
             get(matter_commissioning_status).post(commission_matter_device),

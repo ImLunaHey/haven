@@ -14,6 +14,7 @@ import HueIntegrationForm from "./HueIntegrationForm";
 import IppIntegrationForm from "./IppIntegrationForm";
 import LifxIntegrationForm from "./LifxIntegrationForm";
 import MatterIntegrationForm from "./MatterIntegrationForm";
+import NestIntegrationForm from "./NestIntegrationForm";
 import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import PsnIntegrationForm from "./PsnIntegrationForm";
 import RailIntegrationForm from "./RailIntegrationForm";
@@ -93,6 +94,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "reolink" && <ReolinkIntegrationForm settings={settings.reolink} onCancel={onClose} onSaved={onClose} />}
     {id === "roborock" && <RoborockIntegrationForm settings={settings.roborock} onCancel={onClose} onSaved={onClose} />}
     {id === "ring" && <RingIntegrationForm settings={settings.ring} onCancel={onClose} onSaved={onClose} />}
+    {id === "nest" && <NestIntegrationForm settings={settings.nest} onCancel={onClose} onSaved={onClose} />}
     {id === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={onClose} onSaved={onClose} />}
     {id === "rail" && <RailIntegrationForm settings={settings.rail} onCancel={onClose} onSaved={onClose} />}
     {id === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={onClose} onSaved={onClose} />}
