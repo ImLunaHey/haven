@@ -1,7 +1,5 @@
-use crate::*;
-use serde_json::Value;
-
 use super::CapabilityCommandTarget;
+use crate::*;
 
 pub(super) async fn dispatch(
     state: &AppState,
@@ -26,148 +24,9 @@ pub(super) async fn dispatch(
         Some("ring") => command_ring(state, target, value).await?,
         Some("nest") => command_nest(state, target, value).await?,
         Some("august" | "yale") => command_yalexs(state, target, value).await?,
-        Some("netatmo") => command_netatmo(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
-}
-
-async fn command_netatmo(
-    state: &AppState,
-    target: &CapabilityCommandTarget,
-    value: &CapabilityValue,
-) -> Result<(), StatusCode> {
-    let id = target
-        .address
-        .as_deref()
-        .and_then(|address| address.strip_prefix("netatmo:"))
-        .filter(|value| !value.is_empty())
-        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-    let mut config = state.config.load().netatmo.clone();
-    if !config.enabled {
-        return Err(StatusCode::SERVICE_UNAVAILABLE);
-    }
-    let device = crate::netatmo_runtime::devices(state)
-        .read()
-        .await
-        .get(id)
-        .cloned()
-        .ok_or(StatusCode::NOT_FOUND)?;
-    let home_id = device
-        .home_id
-        .as_deref()
-        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-    let client = integrations::netatmo::Client::new(config.timeout_seconds)
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-    if config.expires_at <= chrono::Utc::now().timestamp() + 120 {
-        config = crate::netatmo_runtime::refresh(state, &client)
-            .await
-            .map_err(map_netatmo_error)?;
-    }
-    match target.capability.kind {
-        CapabilityKind::TargetTemperature => {
-            client
-                .set_room(
-                    &config,
-                    home_id,
-                    id,
-                    "manual",
-                    Some(value.number().ok_or(StatusCode::UNPROCESSABLE_ENTITY)?),
-                )
-                .await
-        }
-        CapabilityKind::ClimatePreset => {
-            let CapabilityValue::Text(mode) = value else {
-                return Err(StatusCode::UNPROCESSABLE_ENTITY);
-            };
-            if !matches!(
-                mode.as_str(),
-                "schedule" | "away" | "hg" | "manual" | "home" | "off" | "max"
-            ) {
-                return Err(StatusCode::UNPROCESSABLE_ENTITY);
-            }
-            if device.family == integrations::netatmo::DeviceFamily::Home {
-                client.set_home_mode(&config, home_id, mode).await
-            } else {
-                client.set_room(&config, home_id, id, mode, None).await
-            }
-        }
-        CapabilityKind::Enumeration
-            if target
-                .capability
-                .options
-                .iter()
-                .any(|option| option == "auto") =>
-        {
-            let CapabilityValue::Text(mode) = value else {
-                return Err(StatusCode::UNPROCESSABLE_ENTITY);
-            };
-            if !matches!(mode.as_str(), "auto" | "on" | "off") {
-                return Err(StatusCode::UNPROCESSABLE_ENTITY);
-            }
-            client
-                .set_module_value(
-                    &config,
-                    home_id,
-                    id,
-                    "floodlight",
-                    Value::String(mode.clone()),
-                )
-                .await
-        }
-        CapabilityKind::GenericBoolean => {
-            client
-                .set_module_value(
-                    &config,
-                    home_id,
-                    id,
-                    "monitoring",
-                    Value::String(
-                        if value.boolean().ok_or(StatusCode::UNPROCESSABLE_ENTITY)? {
-                            "on"
-                        } else {
-                            "off"
-                        }
-                        .into(),
-                    ),
-                )
-                .await
-        }
-        CapabilityKind::Switch => {
-            client
-                .set_module_value(
-                    &config,
-                    home_id,
-                    id,
-                    "on",
-                    Value::Bool(value.boolean().ok_or(StatusCode::UNPROCESSABLE_ENTITY)?),
-                )
-                .await
-        }
-        CapabilityKind::Brightness => {
-            client
-                .set_module_value(
-                    &config,
-                    home_id,
-                    id,
-                    "brightness",
-                    serde_json::json!(value.number().ok_or(StatusCode::UNPROCESSABLE_ENTITY)?),
-                )
-                .await
-        }
-        _ => return Err(StatusCode::UNPROCESSABLE_ENTITY),
-    }
-    .map_err(map_netatmo_error)
-}
-
-fn map_netatmo_error(error: integrations::netatmo::Error) -> StatusCode {
-    tracing::warn!(%error, "Netatmo command failed");
-    match error {
-        integrations::netatmo::Error::Authentication => StatusCode::UNAUTHORIZED,
-        integrations::netatmo::Error::Forbidden => StatusCode::FORBIDDEN,
-        integrations::netatmo::Error::RateLimited => StatusCode::TOO_MANY_REQUESTS,
-        _ => StatusCode::BAD_GATEWAY,
-    }
 }
 
 async fn command_yalexs(

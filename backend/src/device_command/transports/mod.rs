@@ -11,6 +11,7 @@ mod lifx;
 mod local_network;
 mod mqtt;
 mod native;
+mod netatmo;
 mod nut;
 mod onvif;
 mod recipe;
@@ -35,6 +36,7 @@ pub(super) async fn dispatch(
         || google_cast::dispatch(state, target, value).await?
         || hue::dispatch(state, target, value).await?
         || lifx::dispatch(state, target, value).await?
+        || netatmo::dispatch(state, target, value).await?
         || local_network::dispatch(state, target, value).await?
         || nut::dispatch(state, target, value).await?
         || onvif::dispatch(state, target, value).await?

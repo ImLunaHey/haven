@@ -87,40 +87,7 @@ pub(super) fn validate(config: &NetatmoConfig, path: &Path) -> Result<()> {
             path.display()
         );
     }
-    for (name, value) in [
-        ("redirect_uri", &config.redirect_uri),
-        ("webhook_url", &config.webhook_url),
-    ] {
-        if !value.is_empty() {
-            let url = reqwest::Url::parse(value)?;
-            anyhow::ensure!(
-                matches!(url.scheme(), "http" | "https"),
-                "{}: netatmo.{name} must be an HTTP or HTTPS URL",
-                path.display()
-            );
-        }
-    }
-    if !config.webhook_url.is_empty() {
-        let url = reqwest::Url::parse(&config.webhook_url)?;
-        anyhow::ensure!(
-            url.scheme() == "https",
-            "{}: netatmo.webhook_url must use HTTPS",
-            path.display()
-        );
-        anyhow::ensure!(
-            config.webhook_secret.len() >= 24,
-            "{}: netatmo webhook delivery requires a secret of at least 24 characters",
-            path.display()
-        );
-        anyhow::ensure!(
-            url.path().ends_with(&format!(
-                "/api/integrations/netatmo/webhook/{}",
-                config.webhook_secret
-            )),
-            "{}: netatmo.webhook_url must end with Haven's Netatmo webhook path and configured secret",
-            path.display()
-        );
-    }
+    validate_urls(config, path)?;
     anyhow::ensure!(
         config
             .scopes
@@ -139,6 +106,41 @@ pub(super) fn validate(config: &NetatmoConfig, path: &Path) -> Result<()> {
             path.display()
         );
     }
+    Ok(())
+}
+
+fn validate_urls(config: &NetatmoConfig, path: &Path) -> Result<()> {
+    if !config.redirect_uri.is_empty() {
+        let url = reqwest::Url::parse(&config.redirect_uri)?;
+        anyhow::ensure!(
+            matches!(url.scheme(), "http" | "https"),
+            "{}: netatmo.redirect_uri must be an HTTP or HTTPS URL",
+            path.display()
+        );
+    }
+    if config.webhook_url.is_empty() {
+        return Ok(());
+    }
+    let url = reqwest::Url::parse(&config.webhook_url)?;
+    anyhow::ensure!(
+        url.scheme() == "https",
+        "{}: netatmo.webhook_url must use HTTPS",
+        path.display()
+    );
+    anyhow::ensure!(
+        config.webhook_secret.len() >= 24,
+        "{}: netatmo webhook delivery requires a secret of at least 24 characters",
+        path.display()
+    );
+    let expected_path = format!(
+        "/api/integrations/netatmo/webhook/{}",
+        config.webhook_secret
+    );
+    anyhow::ensure!(
+        url.path().ends_with(&expected_path),
+        "{}: netatmo.webhook_url must end with Haven's Netatmo webhook path and configured secret",
+        path.display()
+    );
     Ok(())
 }
 
