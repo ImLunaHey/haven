@@ -1,3 +1,4 @@
+mod access_policy;
 mod activity_runtime;
 mod adapter_api;
 mod api;
