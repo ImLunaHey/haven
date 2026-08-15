@@ -37,8 +37,8 @@ function metric(value: number | null | undefined, suffix: string, digits = 0) {
   return value == null ? "—" : `${value.toFixed(digits)}${suffix}`;
 }
 
-export default function WeatherPanel() {
-  const { data, isPending, isError } = useWeatherQuery(48);
+export default function WeatherPanel({ hours = 48 }: { hours?: 24 | 48 }) {
+  const { data, isPending, isError } = useWeatherQuery(hours);
 
   if (isPending) {
     return (
@@ -54,7 +54,9 @@ export default function WeatherPanel() {
   }
 
   const current = data.points[0];
-  const points = data.points.filter((_, index) => index % 6 === 0).slice(0, 8);
+  const points = data.points
+    .filter((_, index) => index % 6 === 0)
+    .slice(0, hours / 6);
   const generated = weatherGeneratedFormatter.format(new Date(data.generated_at));
 
   return (
@@ -97,7 +99,7 @@ export default function WeatherPanel() {
         <div className="min-w-0 border-t border-[var(--separator)] pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <h2 className="m-0 text-sm font-semibold">Next 48 hours</h2>
+              <h2 className="m-0 text-sm font-semibold">Next {hours} hours</h2>
               <p className="mb-0 mt-0.5 text-[10px] text-[var(--text-muted)]">Six-hour intervals from the configured local provider.</p>
             </div>
             <Umbrella className="size-4 shrink-0 text-sky-500" />

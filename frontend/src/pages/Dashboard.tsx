@@ -12,6 +12,7 @@ import HomeRoutineGrid from "../components/HomeRoutineGrid";
 import HomeStatusCard from "../components/HomeStatusCard";
 import MediaActivityCard from "../components/MediaActivityCard";
 import SectionTitle from "../components/SectionTitle";
+import WeatherPanel from "../components/WeatherPanel";
 import { useActivityQuery } from "../queries/useActivityQuery";
 import { useHouseholdContextQuery } from "../queries/useHouseholdContextQuery";
 import { useNotificationsQuery } from "../queries/useNotificationsQuery";
@@ -71,6 +72,10 @@ export default function Dashboard({
           {unread > 0 && <i className="absolute right-1 top-1 size-2 rounded-full border-2 border-[var(--surface)] bg-rose-500" />}
         </button>
       </header>
+
+      <div className="mb-3 grid gap-3">
+        <WeatherPanel hours={24} />
+      </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(260px,.75fr)]">
         <HomeStatusCard context={context} home={data.home} loading={contextLoading} notifications={notifications} />
