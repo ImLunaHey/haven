@@ -18,6 +18,9 @@ import type {
   MatterCommissionInput,
   NestAuthorizationResult,
   NetatmoAuthorizationResult,
+  NukiAuthorizationInput,
+  NukiAuthorizationResult,
+  NukiBridgeCandidate,
   PsnOverview,
   RestoreZWaveNetworkInput,
   RoborockCodeRequest,
@@ -97,6 +100,13 @@ export const integrationsApi = {
     }),
   discoverHueBridges: () =>
     request<HueBridgeCandidate[]>("/api/integrations/hue/discover"),
+  discoverNukiBridges: () =>
+    request<NukiBridgeCandidate[]>("/api/integrations/nuki/discover"),
+  authorizeNukiBridge: (input: NukiAuthorizationInput) =>
+    request<NukiAuthorizationResult>("/api/integrations/nuki/authorize", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   discoverShellyDevices: () =>
     request<ShellyCandidate[]>("/api/integrations/shelly/discover"),
   discoverTpLinkDevices: () =>

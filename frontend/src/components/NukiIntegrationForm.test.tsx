@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api } from "../api";
 import NukiIntegrationForm from "./NukiIntegrationForm";
 
-vi.mock("../api", () => ({ api: { updateIntegrationSettings: vi.fn() } }));
+vi.mock("../api", () => ({ api: { updateIntegrationSettings: vi.fn(), discoverNukiBridges: vi.fn(), authorizeNukiBridge: vi.fn() } }));
 afterEach(cleanup);
 
 const renderForm = () => render(
@@ -41,4 +41,15 @@ test("requires a callback secret when a callback URL is entered", async () => {
   await userEvent.click(screen.getByText("Immediate state callbacks"));
   await userEvent.type(screen.getByLabelText("Nuki Bridge 1 callback URL"), "http://haven.local:8080/api/integrations/nuki/callback/nuki-1/short");
   expect(screen.getByRole("button", { name: "Save Nuki setup" })).toBeDisabled();
+});
+
+test("adds an officially discovered bridge and completes button authorization", async () => {
+  vi.mocked(api.discoverNukiBridges).mockResolvedValue([{ id: "nuki-42", name: "Nuki Bridge 42", host: "http://192.168.1.42:8080" }]);
+  vi.mocked(api.authorizeNukiBridge).mockResolvedValue({ token: "authorized-token" });
+  renderForm();
+  await userEvent.click(screen.getByRole("button", { name: "Find bridges" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add Nuki Bridge 42" }));
+  await userEvent.click(screen.getByRole("button", { name: "Authorize" }));
+  await waitFor(() => expect(api.authorizeNukiBridge).toHaveBeenCalledWith({ host: "http://192.168.1.42:8080" }));
+  expect(await screen.findByRole("button", { name: "Authorized" })).toBeInTheDocument();
 });

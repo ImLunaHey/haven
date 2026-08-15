@@ -36,6 +36,26 @@ pub struct NukiBridgeSettingsInput {
     pub callback_secret: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct NukiBridgeCandidate {
+    pub id: String,
+    pub name: String,
+    pub host: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct NukiAuthorizationInput {
+    pub host: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct NukiAuthorizationResult {
+    pub token: String,
+}
+
 pub(crate) fn snapshot(config: &config::NukiConfig) -> NukiIntegrationSettings {
     NukiIntegrationSettings {
         enabled: config.enabled,

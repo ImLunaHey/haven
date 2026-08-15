@@ -43,6 +43,7 @@ export const queryKeys = {
   appleTvController: ["apple-tv-controller"] as const,
   samsungTvDevices: ["samsung-tv-devices"] as const,
   hueBridgeDiscovery: ["hue-bridge-discovery"] as const,
+  nukiBridgeDiscovery: ["nuki-bridge-discovery"] as const,
   shellyDeviceDiscovery: ["shelly-device-discovery"] as const,
   tpLinkDeviceDiscovery: ["tp-link-device-discovery"] as const,
   matterCommissioning: ["matter-commissioning"] as const,

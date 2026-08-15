@@ -165,6 +165,7 @@ pub(crate) fn owner_only(method: &Method, path: &str) -> bool {
         || (method == Method::POST && path == "/api/integrations/zigbee/backup")
         || (method != Method::GET && path.starts_with("/api/integrations/zwave"))
         || (method != Method::GET && path.starts_with("/api/integrations/apple-tv"))
+        || (method != Method::GET && path.starts_with("/api/integrations/nuki"))
         || is_sensitive_export(path)
         || (method == Method::POST && path.ends_with("/firmware"))
         || path.ends_with("/control-policy")

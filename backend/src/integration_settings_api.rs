@@ -17,6 +17,36 @@ pub struct RoborockLoginInput {
 pub type RingLoginInput = integrations::ring::RingLoginInput;
 pub type RingLoginResult = integrations::ring::RingLoginResult;
 
+pub(crate) async fn discover_nuki_bridges()
+-> Result<Json<Vec<crate::integration_settings_nuki::NukiBridgeCandidate>>, (StatusCode, String)> {
+    integrations::nuki::discover(10)
+        .await
+        .map(|bridges| {
+            Json(
+                bridges
+                    .into_iter()
+                    .map(
+                        |bridge| crate::integration_settings_nuki::NukiBridgeCandidate {
+                            id: bridge.id,
+                            name: bridge.name,
+                            host: bridge.host,
+                        },
+                    )
+                    .collect(),
+            )
+        })
+        .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))
+}
+
+pub(crate) async fn authorize_nuki_bridge(
+    Json(input): Json<crate::integration_settings_nuki::NukiAuthorizationInput>,
+) -> Result<Json<crate::integration_settings_nuki::NukiAuthorizationResult>, (StatusCode, String)> {
+    integrations::nuki::authorize(&input.host, 35)
+        .await
+        .map(|token| Json(crate::integration_settings_nuki::NukiAuthorizationResult { token }))
+        .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))
+}
+
 pub(crate) async fn integration_settings(
     State(state): State<AppState>,
 ) -> Json<IntegrationSettings> {

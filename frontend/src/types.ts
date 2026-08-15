@@ -116,6 +116,9 @@ export type { MediaAutomationReadiness } from "../../shared/generated/MediaAutom
 export type { IntegrationControllerStatus } from "../../shared/generated/IntegrationControllerStatus";
 export type { IntegrationSettings } from "../../shared/generated/IntegrationSettings";
 export type { UpdateIntegrationSettingsInput } from "../../shared/generated/UpdateIntegrationSettingsInput";
+export type { NukiBridgeCandidate } from "../../shared/generated/NukiBridgeCandidate";
+export type { NukiAuthorizationInput } from "../../shared/generated/NukiAuthorizationInput";
+export type { NukiAuthorizationResult } from "../../shared/generated/NukiAuthorizationResult";
 export type { GdacsIntegrationSettings } from "../../shared/generated/GdacsIntegrationSettings";
 export type { GithubIntegrationSettings } from "../../shared/generated/GithubIntegrationSettings";
 export type { UsgsEarthquakesIntegrationSettings } from "../../shared/generated/UsgsEarthquakesIntegrationSettings";
