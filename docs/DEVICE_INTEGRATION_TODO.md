@@ -120,7 +120,8 @@ location/room placement is not imported; Roborock non-V1 protocols, consumables,
 remain read-only/unavailable; Ring uses bounded event reconciliation rather than an undocumented
 push contract, and WebRTC live view plus complete Ring Alarm commands remain unavailable.
 
-Final validation passed with 1,262 backend tests, 417 frontend tests, strict Clippy across every
+Final validation passed with 1,337 backend tests, 436 frontend tests, strict Clippy across every
 backend target, frontend and documentation lint/production builds, 23 documentation catalogue
 tests, and a 100/100 React Doctor result. The structural audit confirmed the new provider adapters
-remain modular and contain no interpreter, CLI, helper-process, or sidecar runtime dependency.
+remain modular and add no interpreter, CLI, helper-process, or sidecar runtime dependency; Reolink
+live view deliberately reuses Haven's existing supervised private camera renderer.
