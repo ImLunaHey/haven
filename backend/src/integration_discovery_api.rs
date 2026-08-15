@@ -98,7 +98,7 @@ pub(crate) async fn claim_discovered_device(
 }
 
 fn claimed_control_policy(protocol: &str) -> Option<DeviceControlPolicy> {
-    (protocol == "doorbird").then_some(DeviceControlPolicy::Protected)
+    matches!(protocol, "doorbird" | "ring").then_some(DeviceControlPolicy::Protected)
 }
 
 fn add_claimed_device(
@@ -159,5 +159,9 @@ mod tests {
             Some(DeviceControlPolicy::Protected)
         );
         assert_eq!(claimed_control_policy("matter"), None);
+        assert_eq!(
+            claimed_control_policy("ring"),
+            Some(DeviceControlPolicy::Protected)
+        );
     }
 }

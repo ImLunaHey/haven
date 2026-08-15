@@ -21,11 +21,11 @@ rotating tokens, then adds entitlement-aware event and recording coverage. Ring 
 supported general-purpose device API or a documented push subscription for this client boundary;
 Haven must not label bounded event reconciliation as provider push.
 
-- [ ] Reconcile account locations and retained doorbell/camera event history without duplicating events
-- [ ] Proxy entitled recordings through opaque Haven identifiers without exposing account tokens or URLs
-- [ ] Import advertised alarm base stations, keypads, contact, motion, flood/freeze, smoke/CO, and range extenders
-- [ ] Map alarm mode, sensor state, battery, tamper, connectivity, siren, and only advertised controls
-- [ ] Preserve active-ding polling as recovery and clearly report subscription/permission limitations
+- [x] Reconcile retained doorbell/camera event history without duplicating events
+- [x] Proxy entitled recordings through opaque Haven identifiers without exposing account tokens or URLs
+- [x] Import advertised alarm base stations, keypads, contact, motion, flood/freeze, smoke/CO, and range extenders
+- [x] Map alarm mode, sensor state, battery, tamper, connectivity, siren, and only advertised controls
+- [x] Preserve active-ding polling as recovery and clearly report subscription/permission limitations
 
 ## Google Nest Device Access
 

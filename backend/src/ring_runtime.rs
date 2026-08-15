@@ -16,6 +16,7 @@ use crate::{
 pub(crate) async fn ring_adapter(state: AppState) {
     let mut previous = None;
     let mut last_poll: Option<Instant> = None;
+    let mut events_initialized = false;
     loop {
         let config = state.config.load().ring.clone();
         let changed = previous.as_ref() != Some(&config);
@@ -27,13 +28,13 @@ pub(crate) async fn ring_adapter(state: AppState) {
                 .is_none_or(|last| last.elapsed() >= Duration::from_secs(config.poll_seconds))
         {
             last_poll = Some(Instant::now());
-            poll(&state, config).await;
+            poll(&state, config, &mut events_initialized).await;
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
 }
 
-async fn poll(state: &AppState, mut config: RingConfig) {
+async fn poll(state: &AppState, mut config: RingConfig, events_initialized: &mut bool) {
     let client = match ring::Client::new(config.timeout_seconds) {
         Ok(client) => client,
         Err(_) => {
@@ -74,6 +75,20 @@ async fn poll(state: &AppState, mut config: RingConfig) {
             ring::observations(device),
         )
         .await;
+    }
+    match client.events(&config, &devices).await {
+        Ok(events) if !*events_initialized => {
+            crate::camera_event_runtime::seed_camera_events(state, events).await;
+            *events_initialized = true;
+        }
+        Ok(events) => {
+            for event in events {
+                crate::camera_event_runtime::record_camera_event(state, event).await;
+            }
+        }
+        Err(error) => {
+            tracing::warn!(%error, "Ring event history update failed; retaining prior events");
+        }
     }
     let cameras = devices
         .iter()
@@ -136,8 +151,12 @@ fn camera(device: &ring::DeviceSnapshot) -> CameraDevice {
         integration: "ring".into(),
         live_stream_url: None,
         online: device.online,
-        recording: false,
-        recording_mode: CameraRecordingMode::Never,
+        recording: device.has_recordings,
+        recording_mode: if device.has_recordings {
+            CameraRecordingMode::Detections
+        } else {
+            CameraRecordingMode::Never
+        },
         motion_detection: motion,
         firmware: device.firmware.clone(),
         ip_address: None,

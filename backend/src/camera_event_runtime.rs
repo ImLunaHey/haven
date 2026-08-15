@@ -87,6 +87,32 @@ pub(crate) async fn record_camera_event(state: &AppState, event: CameraEvent) {
     evaluate_camera_event(state, &event).await;
 }
 
+pub(crate) async fn seed_camera_events(state: &AppState, incoming: Vec<CameraEvent>) {
+    let mut inserted = Vec::new();
+    {
+        let mut events = state.camera_events.write().await;
+        let existing = events
+            .iter()
+            .map(|event| event.id.clone())
+            .collect::<HashSet<_>>();
+        for event in incoming {
+            if !existing.contains(&event.id) {
+                inserted.push(event.clone());
+                events.push_back(event);
+            }
+        }
+        while events.len() > 500 {
+            events.pop_front();
+        }
+    }
+    for event in &inserted {
+        persist_event(state, event).await;
+    }
+    if !inserted.is_empty() {
+        let _ = state.tx.send(RealtimeEvent::CamerasChanged);
+    }
+}
+
 async fn persist_camera_events(state: &AppState) {
     if state.pool.is_none() {
         return;

@@ -1,5 +1,7 @@
+mod alarm;
 mod auth;
 mod client;
+mod history;
 mod mapping;
 
 pub use auth::{RingError, RingLoginInput, RingLoginResult, Token};

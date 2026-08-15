@@ -5,7 +5,7 @@ use crate::{
     integrations::ObservedCapability,
 };
 
-use super::RingError;
+use super::{RingError, alarm};
 
 #[derive(Debug, Clone)]
 pub struct DeviceSnapshot {
@@ -14,9 +14,11 @@ pub struct DeviceSnapshot {
     pub model: String,
     pub family: String,
     pub kind: String,
+    pub location_id: Option<String>,
     pub firmware: Option<String>,
     pub online: bool,
     pub camera: bool,
+    pub has_recordings: bool,
     pub has_speaker: bool,
     pub observations: Vec<ObservedCapability>,
 }
@@ -201,14 +203,20 @@ pub fn map_account(devices: &Value, dings: &Value) -> Result<Vec<DeviceSnapshot>
                 model: kind.replace('_', " "),
                 family: family.into(),
                 kind,
+                location_id: identifier(value.get("location_id")),
                 firmware: text(value.get("firmware_version")),
                 online,
                 camera,
+                has_recordings: value
+                    .pointer("/features/show_recordings")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
                 has_speaker: family != "chimes",
                 observations,
             });
         }
     }
+    alarm::map_devices(devices, &mut output)?;
     output.sort_by(|left, right| left.id.cmp(&right.id));
     output.dedup_by(|left, right| left.id == right.id);
     Ok(output)

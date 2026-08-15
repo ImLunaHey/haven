@@ -138,6 +138,7 @@ mod realtime_api;
 mod recording_continuity;
 mod reolink_runtime;
 mod rest_runtime;
+mod ring_media_api;
 mod ring_runtime;
 mod roborock_runtime;
 mod roku_runtime;

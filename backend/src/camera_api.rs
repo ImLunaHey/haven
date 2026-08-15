@@ -358,6 +358,9 @@ pub(crate) async fn camera_event_clip(
         .find(|event| event.id == id && event.has_clip)
         .cloned()
         .ok_or(StatusCode::NOT_FOUND)?;
+    if event.source_type == "ring" {
+        return crate::ring_media_api::event_clip(&s, &event.id).await;
+    }
     let camera_id = event.camera_id.ok_or(StatusCode::NOT_FOUND)?;
     let end = event.ended_at.ok_or(StatusCode::NOT_FOUND)?;
     proxy_protect_media(

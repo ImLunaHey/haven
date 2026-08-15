@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -5,6 +6,7 @@ use reqwest::{RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 
 use crate::config::RingConfig;
+use crate::domain::CameraEvent;
 
 use super::{Command, DeviceSnapshot, RingError, RingLoginInput, Token, auth, mapping};
 
@@ -65,6 +67,64 @@ impl Client {
             return Err(RingError::InvalidResponse("snapshot is too large".into()));
         }
         Ok(bytes)
+    }
+
+    pub async fn events(
+        &self,
+        config: &RingConfig,
+        devices: &[DeviceSnapshot],
+    ) -> Result<Vec<CameraEvent>, RingError> {
+        self.session(config).await?;
+        let mut events = Vec::new();
+        for device in devices.iter().filter(|device| device.camera).take(32) {
+            let history = self
+                .json(
+                    self.get(
+                        config,
+                        &format!("{API}/clients_api/doorbots/{}/history", device.id),
+                    )
+                    .query(&[("limit", 20_u8)]),
+                )
+                .await?;
+            events.extend(super::history::map_history(&history, devices));
+        }
+        events.sort_by_key(|event| event.started_at);
+        let mut seen = HashSet::new();
+        events.retain(|event| seen.insert(event.id.clone()));
+        if events.len() > 500 {
+            events.drain(..events.len() - 500);
+        }
+        Ok(events)
+    }
+
+    pub async fn recording(
+        &self,
+        config: &RingConfig,
+        event_id: &str,
+    ) -> Result<reqwest::Response, RingError> {
+        if event_id.is_empty()
+            || event_id.len() > 100
+            || !event_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        {
+            return Err(RingError::InvalidResponse(
+                "invalid recording identity".into(),
+            ));
+        }
+        self.session(config).await?;
+        let response = self
+            .get(
+                config,
+                &format!("{API}/clients_api/dings/{event_id}/recording"),
+            )
+            .send()
+            .await?;
+        if response.status().is_success() {
+            Ok(response)
+        } else {
+            Err(status_error(response.status()))
+        }
     }
 
     pub async fn command(
