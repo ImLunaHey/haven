@@ -29,13 +29,15 @@ describe("profile and access administration", () => {
         users: [
           { id: "00000000-0000-0000-0000-000000000000", name: "Luna", email: "luna@users.localhost", username: "luna", role: "owner", createdAt: new Date(), updatedAt: new Date() },
           { id: "casey", name: "Casey", email: "casey@users.localhost", username: "casey", role: "viewer", createdAt: new Date(), updatedAt: new Date() },
+          { id: "guest", name: "Guest", email: "guest@users.localhost", isAnonymous: true, role: "guest", createdAt: new Date(), updatedAt: new Date() },
         ],
-        total: 2,
+        total: 3,
       },
       error: null,
     } as never);
     wrap(<AdminPage />, "/admin");
     expect(await screen.findByRole("heading", { name: "Household accounts" })).toBeInTheDocument();
+    expect(await screen.findByText("2 accounts")).toBeInTheDocument();
     await userEvent.selectOptions(await screen.findByLabelText("Role for Casey"), "member");
     await waitFor(() => expect(authClient.admin.setRole).toHaveBeenCalledWith({ userId: "casey", role: "member" }));
   });

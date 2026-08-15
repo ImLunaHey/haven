@@ -12,11 +12,12 @@ export default function AdminUsersPanel({ currentUserId }: { currentUserId: stri
   const impersonate = useImpersonateUser();
   const openSessions = (user: AdminUser) => openHavenDialog(dialogs, { id: `user-sessions-${user.id}`, ariaLabel: `${user.name} sessions`, render: (close) => <UserSessionsDialog onClose={close} user={user} /> });
   const pending = setRole.isPending || setBan.isPending || impersonate.isPending;
+  const accounts = users.data?.users.filter((user) => !user.isAnonymous) ?? [];
 
   return <section className="overflow-hidden rounded-lg border border-[var(--separator)] bg-[var(--surface)] shadow-[var(--panel-shadow)]" aria-labelledby="admin-users-title">
-    <header className="flex items-center gap-3 border-b border-[var(--separator)] p-4"><span className="grid size-9 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><ShieldCheck className="size-4" /></span><div><h2 className="m-0 text-xs font-semibold" id="admin-users-title">Household accounts</h2><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Roles apply at the API boundary, not only in this interface.</p></div><span className="ml-auto text-[9px] text-[var(--text-muted)]">{users.data?.total ?? 0} accounts</span></header>
+    <header className="flex items-center gap-3 border-b border-[var(--separator)] p-4"><span className="grid size-9 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><ShieldCheck className="size-4" /></span><div><h2 className="m-0 text-xs font-semibold" id="admin-users-title">Household accounts</h2><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Roles apply at the API boundary, not only in this interface.</p></div><span className="ml-auto text-[9px] text-[var(--text-muted)]">{accounts.length} accounts</span></header>
     {users.isPending && <div className="grid min-h-32 place-items-center"><LoaderCircle className="size-5 animate-spin text-[var(--text-muted)]" /></div>}
-    <div>{users.data?.users.filter((user) => !user.isAnonymous).map((user) => {
+    <div>{accounts.map((user) => {
       const self = user.id === currentUserId;
       return <article className="flex min-w-0 flex-wrap items-center gap-3 border-b border-[var(--separator)] p-3.5 last:border-b-0" key={user.id}>
         <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${user.banned ? "bg-[var(--danger-soft)] text-[var(--danger)]" : "bg-[var(--surface-muted)] text-[var(--text-muted)]"}`}>{user.banned ? <Ban className="size-4" /> : <UserRoundCheck className="size-4" />}</span>
