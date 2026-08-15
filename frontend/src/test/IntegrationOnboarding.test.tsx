@@ -24,6 +24,7 @@ import PsnIntegrationForm from "../components/PsnIntegrationForm";
 import TpLinkIntegrationForm from "../components/TpLinkIntegrationForm";
 import ReolinkIntegrationForm from "../components/ReolinkIntegrationForm";
 import RoborockIntegrationForm from "../components/RoborockIntegrationForm";
+import RingIntegrationForm from "../components/RingIntegrationForm";
 
 vi.mock("../api", () => ({
   api: {
@@ -40,6 +41,7 @@ vi.mock("../api", () => ({
     forgetSamsungTvAuthorization: vi.fn(),
     requestRoborockCode: vi.fn(),
     completeRoborockLogin: vi.fn(),
+    completeRingLogin: vi.fn(),
   },
 }));
 
@@ -98,6 +100,7 @@ const settings: IntegrationSettings = {
   tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
   reolink: { enabled: false, poll_seconds: 10, timeout_seconds: 10, cameras: [] },
   roborock: { enabled: false, email: "", account_connected: false, poll_seconds: 60, timeout_seconds: 20 },
+  ring: { enabled: false, username: "", account_connected: false, poll_seconds: 30, timeout_seconds: 20 },
   tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
   rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
   usgs_earthquakes: { enabled: false, poll_seconds: 60 },
@@ -126,6 +129,7 @@ describe("native integration onboarding", () => {
     vi.mocked(api.forgetSamsungTvAuthorization).mockReset();
     vi.mocked(api.requestRoborockCode).mockReset();
     vi.mocked(api.completeRoborockLogin).mockReset();
+    vi.mocked(api.completeRingLogin).mockReset();
     vi.mocked(api.integrationControllers).mockReset().mockResolvedValue([
       { id: "bluetooth", name: "Bluetooth / BTHome", enabled: false, status: "disabled", detail: "Disabled" },
       { id: "zigbee", name: "Native Zigbee", enabled: false, status: "disabled", detail: "Disabled" },
@@ -149,7 +153,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 35 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 36 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -195,6 +199,22 @@ describe("native integration onboarding", () => {
     await userEvent.type(await screen.findByLabelText("Roborock sign-in code"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Connect Roborock" }));
     await waitFor(() => expect(api.completeRoborockLogin).toHaveBeenCalledWith({ context, code: "123456" }));
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it("completes Ring's verification-code challenge without storing the password", async () => {
+    vi.mocked(api.completeRingLogin)
+      .mockResolvedValueOnce({ two_factor_required: true, hardware_id: "ring-hardware" })
+      .mockResolvedValueOnce({ two_factor_required: false, hardware_id: "ring-hardware" });
+    const onSaved = vi.fn();
+    renderWithQuery(<RingIntegrationForm settings={settings.ring} onCancel={vi.fn()} onSaved={onSaved} />);
+    await userEvent.type(screen.getByLabelText("Ring account email"), "luna@example.test");
+    await userEvent.type(screen.getByLabelText("Ring account password"), "private-password");
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Ring" }));
+    await waitFor(() => expect(api.completeRingLogin).toHaveBeenCalledWith({ username: "luna@example.test", password: "private-password", otp_code: null, hardware_id: null }));
+    await userEvent.type(await screen.findByLabelText("Ring verification code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Verify and connect Ring" }));
+    await waitFor(() => expect(api.completeRingLogin).toHaveBeenLastCalledWith({ username: "luna@example.test", password: "private-password", otp_code: "123456", hardware_id: "ring-hardware" }));
     expect(onSaved).toHaveBeenCalled();
   });
 

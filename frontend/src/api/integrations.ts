@@ -21,6 +21,8 @@ import type {
   RoborockCodeRequest,
   RoborockLoginContext,
   RoborockLoginInput,
+  RingLoginInput,
+  RingLoginResult,
   SamsungTvAuthorizationInput,
   SamsungTvDeviceSummary,
   ShellyCandidate,
@@ -103,6 +105,11 @@ export const integrationsApi = {
     }),
   completeRoborockLogin: (input: RoborockLoginInput) =>
     request<IntegrationSettings>("/api/integrations/roborock/login", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  completeRingLogin: (input: RingLoginInput) =>
+    request<RingLoginResult>("/api/integrations/ring/login", {
       method: "POST",
       body: JSON.stringify(input),
     }),

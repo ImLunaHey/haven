@@ -825,6 +825,7 @@ beforeEach(() => {
     tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
     reolink: { enabled: false, poll_seconds: 10, timeout_seconds: 10, cameras: [] },
     roborock: { enabled: false, email: "", account_connected: false, poll_seconds: 60, timeout_seconds: 20 },
+    ring: { enabled: false, username: "", account_connected: false, poll_seconds: 30, timeout_seconds: 20 },
     tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
     rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
     usgs_earthquakes: { enabled: false, poll_seconds: 60 },

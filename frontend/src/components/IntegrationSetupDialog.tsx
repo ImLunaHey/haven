@@ -18,6 +18,7 @@ import RailIntegrationForm from "./RailIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
 import ReolinkIntegrationForm from "./ReolinkIntegrationForm";
 import RoborockIntegrationForm from "./RoborockIntegrationForm";
+import RingIntegrationForm from "./RingIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import SamsungTvIntegrationForm from "./SamsungTvIntegrationForm";
 import ShellyIntegrationForm from "./ShellyIntegrationForm";
@@ -83,6 +84,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "tp_link" && <TpLinkIntegrationForm settings={settings.tp_link} onCancel={onClose} onSaved={onClose} />}
     {id === "reolink" && <ReolinkIntegrationForm settings={settings.reolink} onCancel={onClose} onSaved={onClose} />}
     {id === "roborock" && <RoborockIntegrationForm settings={settings.roborock} onCancel={onClose} onSaved={onClose} />}
+    {id === "ring" && <RingIntegrationForm settings={settings.ring} onCancel={onClose} onSaved={onClose} />}
     {id === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={onClose} onSaved={onClose} />}
     {id === "rail" && <RailIntegrationForm settings={settings.rail} onCancel={onClose} onSaved={onClose} />}
     {id === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={onClose} onSaved={onClose} />}
