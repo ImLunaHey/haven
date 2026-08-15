@@ -66,6 +66,23 @@ pub(crate) async fn discover_shelly_devices()
         .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))
 }
 
+pub(crate) async fn discover_tp_link_devices(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<integrations::tp_link::TpLinkCandidate>>, (StatusCode, String)> {
+    let search_seconds = state.config.load().tp_link.search_seconds;
+    let responses = integrations::tp_link::discover_legacy(search_seconds)
+        .await
+        .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))?;
+    Ok(Json(
+        responses
+            .into_iter()
+            .filter_map(|(address, response)| {
+                integrations::tp_link::legacy_candidate(&address.to_string(), &response)
+            })
+            .collect(),
+    ))
+}
+
 fn writable_config_path(state: &AppState) -> Result<std::path::PathBuf, (StatusCode, String)> {
     state.config_path.as_ref().map(|path| path.as_ref().clone()).ok_or_else(|| {
         (

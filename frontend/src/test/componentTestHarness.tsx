@@ -97,6 +97,7 @@ vi.mock("../api", () => ({
     registerHueBridge: vi.fn(),
     discoverHueBridges: vi.fn(),
     discoverShellyDevices: vi.fn(),
+    discoverTpLinkDevices: vi.fn(),
     discoverOnvifCameras: vi.fn(),
     zigbeeCommissioning: vi.fn(),
     startZigbeeCommissioning: vi.fn(),
@@ -821,6 +822,7 @@ beforeEach(() => {
     smartthings: { enabled: false, access_token_configured: false, poll_seconds: 60, timeout_seconds: 20 },
     tuya: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
     smart_life: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
+    tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
     tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
     rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
     usgs_earthquakes: { enabled: false, poll_seconds: 60 },
@@ -828,6 +830,7 @@ beforeEach(() => {
   vi.mocked(api.registerHueBridge).mockResolvedValue({ app_key: "app", client_key: "client" });
   vi.mocked(api.discoverHueBridges).mockResolvedValue([]);
   vi.mocked(api.discoverShellyDevices).mockResolvedValue([]);
+  vi.mocked(api.discoverTpLinkDevices).mockResolvedValue([]);
   vi.mocked(api.discoverOnvifCameras).mockResolvedValue([]);
   vi.mocked(api.zigbeeCommissioning).mockResolvedValue({
     enabled: true,

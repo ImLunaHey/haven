@@ -25,6 +25,10 @@ pub(crate) fn routes() -> Router<AppState> {
             get(discover_shelly_devices),
         )
         .route(
+            "/api/integrations/tp-link/discover",
+            get(discover_tp_link_devices),
+        )
+        .route(
             "/api/integrations/matter/commissioning",
             get(matter_commissioning_status).post(commission_matter_device),
         )

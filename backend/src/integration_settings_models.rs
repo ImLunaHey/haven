@@ -8,6 +8,7 @@ use crate::integration_settings_samsung_tv::{
 use crate::integration_settings_smartthings::SmartThingsIntegrationSettings;
 use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
 use crate::integration_settings_tfl::TflIntegrationSettings;
+use crate::integration_settings_tp_link::{TpLinkDeviceSettingsInput, TpLinkIntegrationSettings};
 use crate::integration_settings_tuya_cloud::TuyaCloudIntegrationSettings;
 use crate::integration_settings_usgs_earthquakes::UsgsEarthquakesIntegrationSettings;
 use crate::{
@@ -61,6 +62,7 @@ pub struct IntegrationSettings {
     pub smartthings: SmartThingsIntegrationSettings,
     pub tuya: TuyaCloudIntegrationSettings,
     pub smart_life: TuyaCloudIntegrationSettings,
+    pub tp_link: TpLinkIntegrationSettings,
     pub tfl: TflIntegrationSettings,
     pub rail: RailIntegrationSettings,
     pub usgs_earthquakes: UsgsEarthquakesIntegrationSettings,
@@ -328,6 +330,19 @@ pub enum UpdateIntegrationSettingsInput {
         poll_seconds: u64,
         #[ts(type = "number")]
         timeout_seconds: u64,
+    },
+    TpLink {
+        enabled: bool,
+        discovery_enabled: bool,
+        #[ts(type = "number")]
+        scan_seconds: u64,
+        #[ts(type = "number")]
+        search_seconds: u64,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+        devices: Vec<TpLinkDeviceSettingsInput>,
     },
     Tfl {
         enabled: bool,

@@ -1,5 +1,7 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use ts_rs::TS;
 
 use crate::{
     config::TpLinkDeviceConfig,
@@ -17,12 +19,75 @@ pub struct DeviceSnapshot {
     pub observations: Vec<ObservedCapability>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct TpLinkCandidate {
+    pub id: String,
+    pub name: String,
+    pub host: String,
+    pub model: Option<String>,
+    pub protocol: String,
+}
+
 pub fn device_address(id: &str) -> String {
     format!("tp_link:{id}")
 }
 
 pub fn observations(snapshot: &DeviceSnapshot) -> Vec<ObservedCapability> {
     snapshot.observations.clone()
+}
+
+pub fn legacy_candidate(host: &str, response: &Value) -> Option<TpLinkCandidate> {
+    let info = response.pointer("/system/get_sysinfo")?;
+    if info
+        .get("err_code")
+        .and_then(Value::as_i64)
+        .unwrap_or_default()
+        != 0
+    {
+        return None;
+    }
+    let model = info
+        .get("model")
+        .or_else(|| info.get("type"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && value.len() <= 100)
+        .map(str::to_owned);
+    let raw_id = ["deviceId", "device_id", "mac", "mic_mac"]
+        .into_iter()
+        .find_map(|key| info.get(key).and_then(Value::as_str))
+        .or_else(|| model.as_deref())?;
+    let id = normalize_id(raw_id)?;
+    let name = info
+        .get("alias")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && value.len() <= 100)
+        .map(str::to_owned)
+        .or_else(|| model.clone())
+        .unwrap_or_else(|| "TP-Link device".into());
+    Some(TpLinkCandidate {
+        id,
+        name,
+        host: host.into(),
+        model,
+        protocol: "legacy".into(),
+    })
+}
+
+fn normalize_id(value: &str) -> Option<String> {
+    let id = value
+        .chars()
+        .filter_map(|character| {
+            character
+                .is_ascii_alphanumeric()
+                .then(|| character.to_ascii_lowercase())
+                .or_else(|| matches!(character, '-' | '_').then_some('-'))
+        })
+        .take(80)
+        .collect::<String>();
+    (!id.is_empty()).then_some(id)
 }
 
 pub(super) fn legacy_snapshot(
@@ -351,6 +416,18 @@ fn boolean(name: &str, kind: CapabilityKind, value: bool, writable: bool) -> Obs
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_discovery_uses_the_device_identity_instead_of_its_ip() {
+        let candidate = legacy_candidate(
+            "192.0.2.42",
+            &json!({"system":{"get_sysinfo":{"err_code":0,"deviceId":"AA:BB:CC:DD","alias":"Desk plug","model":"HS110"}}}),
+        )
+        .expect("candidate");
+        assert_eq!(candidate.id, "aabbccdd");
+        assert_eq!(candidate.host, "192.0.2.42");
+        assert_eq!(candidate.protocol, "legacy");
+    }
 
     fn config(protocol: &str) -> TpLinkDeviceConfig {
         TpLinkDeviceConfig {

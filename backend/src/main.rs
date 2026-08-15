@@ -91,6 +91,7 @@ mod integration_settings_snmp;
 mod integration_settings_sonos;
 mod integration_settings_tfl;
 mod integration_settings_thread;
+mod integration_settings_tp_link;
 mod integration_settings_tuya_cloud;
 mod integration_settings_upnp;
 mod integration_settings_usgs_earthquakes;

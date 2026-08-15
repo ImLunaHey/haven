@@ -26,6 +26,7 @@ import TuyaCloudIntegrationForm from "./TuyaCloudIntegrationForm";
 import TasmotaIntegrationForm from "./TasmotaIntegrationForm";
 import TflIntegrationForm from "./TflIntegrationForm";
 import ThreadIntegrationForm from "./ThreadIntegrationForm";
+import TpLinkIntegrationForm from "./TpLinkIntegrationForm";
 import UpnpIntegrationForm from "./UpnpIntegrationForm";
 import UsgsEarthquakesIntegrationForm from "./UsgsEarthquakesIntegrationForm";
 import WledIntegrationForm from "./WledIntegrationForm";
@@ -77,6 +78,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "smartthings" && <SmartThingsIntegrationForm settings={settings.smartthings} onCancel={onClose} onSaved={onClose} />}
     {id === "tuya" && <TuyaCloudIntegrationForm id="tuya" name="Tuya" settings={settings.tuya} onCancel={onClose} onSaved={onClose} />}
     {id === "smart_life" && <TuyaCloudIntegrationForm id="smart_life" name="Smart Life" settings={settings.smart_life} onCancel={onClose} onSaved={onClose} />}
+    {id === "tp_link" && <TpLinkIntegrationForm settings={settings.tp_link} onCancel={onClose} onSaved={onClose} />}
     {id === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={onClose} onSaved={onClose} />}
     {id === "rail" && <RailIntegrationForm settings={settings.rail} onCancel={onClose} onSaved={onClose} />}
     {id === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={onClose} onSaved={onClose} />}

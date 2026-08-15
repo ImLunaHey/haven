@@ -23,6 +23,7 @@ import type {
   ShellyCandidate,
   StartZigbeeCommissioningInput,
   ThreadNetworkStatus,
+  TpLinkCandidate,
   UpdateIntegrationSettingsInput,
   ZigbeeBackupStatus,
   ZigbeeCommissioningStatus,
@@ -90,6 +91,8 @@ export const integrationsApi = {
     request<HueBridgeCandidate[]>("/api/integrations/hue/discover"),
   discoverShellyDevices: () =>
     request<ShellyCandidate[]>("/api/integrations/shelly/discover"),
+  discoverTpLinkDevices: () =>
+    request<TpLinkCandidate[]>("/api/integrations/tp-link/discover"),
   matterCommissioning: () =>
     request<MatterCommissioningStatus>(
       "/api/integrations/matter/commissioning",

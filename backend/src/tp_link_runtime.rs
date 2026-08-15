@@ -1,10 +1,14 @@
 use std::time::{Duration, Instant};
 
+use chrono::Utc;
+
 use crate::{
     AppState,
     config::TpLinkConfig,
+    domain::{CapabilityKind, CapabilityValue},
     integration_ingest::{ingest_availability, ingest_observations_with_metadata},
-    integrations::tp_link,
+    integrations::{self, ObservedCapability, tp_link},
+    record_discovery,
 };
 
 const PROTOCOL: &str = "tp_link";
@@ -12,6 +16,7 @@ const PROTOCOL: &str = "tp_link";
 pub(crate) async fn tp_link_adapter(state: AppState) {
     let mut previous = None;
     let mut last_poll: Option<Instant> = None;
+    let mut last_scan: Option<Instant> = None;
     loop {
         let config = state.config.load().tp_link.clone();
         let changed = previous.as_ref() != Some(&config);
@@ -31,8 +36,49 @@ pub(crate) async fn tp_link_adapter(state: AppState) {
             last_poll = Some(Instant::now());
             poll(&state, &config).await;
         }
+        if config.enabled
+            && config.discovery_enabled
+            && last_scan
+                .is_none_or(|last| last.elapsed() >= Duration::from_secs(config.scan_seconds))
+        {
+            last_scan = Some(Instant::now());
+            if let Err(error) = scan(&state, &config).await {
+                tracing::warn!(%error, "TP-Link local discovery failed");
+            }
+        }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
+}
+
+async fn scan(state: &AppState, config: &TpLinkConfig) -> Result<(), tp_link::TpLinkError> {
+    for (host, response) in tp_link::discover_legacy(config.search_seconds).await? {
+        let Some(candidate) = tp_link::legacy_candidate(&host.to_string(), &response) else {
+            continue;
+        };
+        record_discovery(
+            state,
+            integrations::DiscoveredDevice {
+                address: tp_link::device_address(&candidate.id),
+                name: candidate.name,
+                protocol: PROTOCOL.into(),
+                manufacturer: Some("TP-Link Kasa".into()),
+                model: candidate.model,
+                last_seen: Utc::now(),
+                rssi: None,
+                observations: vec![ObservedCapability {
+                    name: Some("Local connectivity".into()),
+                    kind: CapabilityKind::Connectivity,
+                    value: CapabilityValue::Boolean(true),
+                    unit: None,
+                    writable: false,
+                    options: vec![],
+                }],
+                scope: integrations::DiscoveryScope::Room,
+            },
+        )
+        .await;
+    }
+    Ok(())
 }
 
 async fn poll(state: &AppState, config: &TpLinkConfig) {

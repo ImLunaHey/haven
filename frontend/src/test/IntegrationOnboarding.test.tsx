@@ -21,6 +21,7 @@ import LifxIntegrationForm from "../components/LifxIntegrationForm";
 import type { IntegrationSettings } from "../types";
 import SnmpIntegrationForm from "../components/SnmpIntegrationForm";
 import PsnIntegrationForm from "../components/PsnIntegrationForm";
+import TpLinkIntegrationForm from "../components/TpLinkIntegrationForm";
 
 vi.mock("../api", () => ({
   api: {
@@ -30,6 +31,7 @@ vi.mock("../api", () => ({
     registerHueBridge: vi.fn(),
     discoverHueBridges: vi.fn(),
     discoverShellyDevices: vi.fn(),
+    discoverTpLinkDevices: vi.fn(),
     discoverOnvifCameras: vi.fn(),
     samsungTvDevices: vi.fn(),
     authorizeSamsungTv: vi.fn(),
@@ -89,6 +91,7 @@ const settings: IntegrationSettings = {
   smartthings: { enabled: false, access_token_configured: false, poll_seconds: 60, timeout_seconds: 20 },
   tuya: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
   smart_life: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
+  tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
   tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
   rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
   usgs_earthquakes: { enabled: false, poll_seconds: 60 },
@@ -110,6 +113,7 @@ describe("native integration onboarding", () => {
     vi.mocked(api.registerHueBridge).mockReset().mockResolvedValue({ app_key: "hue-app-key", client_key: "hue-client-key" });
     vi.mocked(api.discoverHueBridges).mockReset().mockResolvedValue([]);
     vi.mocked(api.discoverShellyDevices).mockReset().mockResolvedValue([]);
+    vi.mocked(api.discoverTpLinkDevices).mockReset().mockResolvedValue([]);
     vi.mocked(api.discoverOnvifCameras).mockReset().mockResolvedValue([]);
     vi.mocked(api.samsungTvDevices).mockReset().mockResolvedValue([]);
     vi.mocked(api.authorizeSamsungTv).mockReset();
@@ -137,10 +141,26 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 32 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 33 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
+  });
+
+  it("configures an encrypted Tapo device without returning its password", async () => {
+    renderWithQuery(<TpLinkIntegrationForm settings={settings.tp_link} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct TP-Link devices" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add your first Kasa or Tapo device" }));
+    await userEvent.type(screen.getByLabelText("TP-Link device 1 host"), "192.0.2.42");
+    await userEvent.selectOptions(screen.getByLabelText("TP-Link device 1 protocol"), "klap_v2");
+    await userEvent.type(screen.getByLabelText("TP-Link device 1 username"), "owner@example.test");
+    await userEvent.type(screen.getByLabelText("TP-Link device 1 password"), "private-password");
+    await userEvent.click(screen.getByRole("button", { name: "Save TP-Link setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith(expect.objectContaining({
+      integration: "tp_link",
+      enabled: true,
+      devices: [expect.objectContaining({ host: "192.0.2.42", protocol: "klap_v2", password: "private-password" })],
+    })));
   });
 
   it("configures read-only PlayStation activity without echoing the credential", async () => {
