@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Cloud, KeyRound, LoaderCircle, LogOut, RadioTower } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { queryKeys } from "../queries/queryKeys";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
@@ -32,18 +32,18 @@ export default function NestIntegrationForm({ settings, onCancel, onSaved }: {
     && eventPollSeconds >= 5 && eventPollSeconds <= 300
     && timeoutSeconds >= 1 && timeoutSeconds <= 60;
 
+  const connected = useEffectEvent(async (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || event.data?.type !== "haven:nest-connected") return;
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.integrationSettings }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers }),
+    ]);
+    onSaved();
+  });
   useEffect(() => {
-    const connected = async (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.data?.type !== "haven:nest-connected") return;
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.integrationSettings }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers }),
-      ]);
-      onSaved();
-    };
     window.addEventListener("message", connected);
     return () => window.removeEventListener("message", connected);
-  }, [onSaved, queryClient]);
+  }, []);
 
   const input = (disconnect = false): UpdateIntegrationSettingsInput => ({
     integration: "nest",

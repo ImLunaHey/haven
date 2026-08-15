@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Cloud, KeyRound, LoaderCircle, LogOut, RadioTower } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { queryKeys } from "../queries/queryKeys";
 import { useUpdateIntegrationSettings } from "../queries/useUpdateIntegrationSettings";
@@ -23,18 +23,18 @@ export default function NetatmoIntegrationForm({ settings, onCancel, onSaved }: 
   const [timeoutSeconds, setTimeoutSeconds] = useState(settings.timeout_seconds);
   const [oauthError, setOauthError] = useState<string | null>(null);
 
+  const connected = useEffectEvent(async (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || event.data?.type !== "haven:netatmo-connected") return;
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.integrationSettings }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers }),
+    ]);
+    onSaved();
+  });
   useEffect(() => {
-    const connected = async (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.data?.type !== "haven:netatmo-connected") return;
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.integrationSettings }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.integrationControllers }),
-      ]);
-      onSaved();
-    };
     window.addEventListener("message", connected);
     return () => window.removeEventListener("message", connected);
-  }, [onSaved, queryClient]);
+  }, []);
 
   const valid = clientId.trim().length > 0
     && (settings.client_secret_configured || clientSecret.trim().length > 0)
