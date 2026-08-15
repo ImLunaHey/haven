@@ -18,6 +18,7 @@ vi.mock("../authClient", () => ({
     revokeSession: vi.fn(),
     revokeOtherSessions: vi.fn(),
     revokeSessions: vi.fn(),
+    twoFactor: { generateBackupCodes: vi.fn(), verifyBackupCode: vi.fn() },
     passkey: { addPasskey: vi.fn(), deletePasskey: vi.fn(), updatePasskey: vi.fn(), listUserPasskeys: vi.fn() },
     admin: {
       listUsers: vi.fn(),
@@ -609,6 +610,7 @@ beforeEach(() => {
     data: { user: { id: "guest-id", name: "Guest" } },
     error: null,
   } as never);
+  vi.mocked(authClient.signIn.passkey).mockResolvedValue({ data: { user: {} }, error: null } as never);
   vi.mocked(authClient.useListPasskeys).mockReturnValue({
     data: [],
     error: null,
@@ -620,6 +622,9 @@ beforeEach(() => {
   vi.mocked(authClient.revokeSession).mockResolvedValue({ data: { status: true }, error: null } as never);
   vi.mocked(authClient.revokeOtherSessions).mockResolvedValue({ data: { status: true }, error: null } as never);
   vi.mocked(authClient.revokeSessions).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.twoFactor.generateBackupCodes).mockResolvedValue({ data: { status: true, backupCodes: [] }, error: null } as never);
+  vi.mocked(authClient.twoFactor.verifyBackupCode).mockResolvedValue({ data: { token: "recovered", user: {} }, error: null } as never);
+  vi.mocked(authClient.passkey.addPasskey).mockResolvedValue({ data: { id: "passkey-id" }, error: null } as never);
   vi.mocked(authClient.passkey.deletePasskey).mockResolvedValue({ data: { status: true }, error: null } as never);
   vi.mocked(authClient.passkey.updatePasskey).mockResolvedValue({ data: { status: true }, error: null } as never);
   vi.mocked(authClient.passkey.listUserPasskeys).mockResolvedValue({ data: [], error: null } as never);

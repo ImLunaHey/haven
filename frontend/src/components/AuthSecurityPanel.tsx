@@ -1,9 +1,10 @@
 import { useManager } from "@lucid-softworks/dialog-manager";
 import { useState } from "react";
-import { KeyRound, LoaderCircle, Pencil, ShieldCheck } from "lucide-react";
+import { KeyRound, LifeBuoy, LoaderCircle, Pencil, ShieldCheck } from "lucide-react";
 import { authClient } from "../authClient";
 import { openHavenDialog } from "../dialogs";
 import PasskeyDialog from "./PasskeyDialog";
+import RecoveryCodesDialog from "./RecoveryCodesDialog";
 import SectionTitle from "./SectionTitle";
 
 function passkeyUnavailableMessage() {
@@ -54,6 +55,11 @@ export default function AuthSecurityPanel() {
     ariaLabel: `Manage ${passkey.name ?? "passkey"}`,
     render: (close) => <PasskeyDialog onChanged={() => void passkeys.refetch()} onClose={close} passkey={passkey} />,
   });
+  const manageRecoveryCodes = () => openHavenDialog(dialogs, {
+    id: "recovery-codes",
+    ariaLabel: "Manage recovery codes",
+    render: (close) => <RecoveryCodesDialog onClose={close} />,
+  });
   return (
     <section className="panel settings-section col-span-full border border-[var(--separator)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-[var(--panel-shadow)]">
       <SectionTitle title="Passkey MFA" />
@@ -63,6 +69,7 @@ export default function AuthSecurityPanel() {
           <span><b className="block text-[10px]">{count ? `${count} passkey${count === 1 ? "" : "s"} enrolled` : "No passkeys enrolled"}</b><small className="mt-0.5 block text-[9px] text-[var(--text-muted)]">{unavailableMessage ?? "Enrollment requires your current password session."}</small></span>
         </span>
         <span className="flex gap-2">
+          {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={manageRecoveryCodes} type="button"><LifeBuoy className="mr-1.5 inline size-3" />Recovery codes</button>}
           {count > 0 && <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={verify} type="button"><ShieldCheck className="mr-1.5 inline size-3" />Verify MFA</button>}
           <button className="min-h-9 rounded-lg border border-[var(--separator)] px-3 text-[9px] font-semibold" disabled={operation !== null} onClick={enroll} type="button">{operation === "enroll" && <LoaderCircle className="mr-1.5 inline size-3 animate-spin" />}Add passkey</button>
         </span>

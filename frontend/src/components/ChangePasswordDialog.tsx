@@ -60,7 +60,7 @@ export default function ChangePasswordDialog({ onClose }: { onClose: () => void 
   return <section aria-labelledby="change-password-title" className="p-4">
     <header className="flex items-start gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><KeyRound className="size-4" /></span>
-      <div className="min-w-0 flex-1"><h2 className="m-0 text-sm font-semibold" id="change-password-title">Change password</h2><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Use 8–128 characters. Haven stores only a hardened password hash.</p></div>
+      <div className="min-w-0 flex-1"><h2 className="m-0 text-sm font-semibold" id="change-password-title">Change password</h2><p className="m-0 mt-1 text-[9px] text-[var(--text-muted)]">Use 8–128 characters. Known breached passwords are rejected without sending your password.</p></div>
       <button aria-label="Close password dialog" className="grid size-9 place-items-center rounded-lg border border-[var(--separator)]" disabled={pending} onClick={onClose} type="button"><X className="size-4" /></button>
     </header>
     {changed ? <div className="mt-4 grid gap-3 rounded-lg bg-[var(--surface-muted)] p-4"><b className="text-[11px]">Password changed</b><p className="m-0 text-[9px] leading-relaxed text-[var(--text-muted)]">Your new password is active. {revokeOtherSessions ? "Other devices have been signed out." : "Your other sessions remain signed in."}</p><button className="min-h-10 rounded-lg bg-[var(--accent)] px-4 text-[10px] font-semibold text-white" onClick={onClose} type="button">Done</button></div> : <form className="mt-4 grid gap-3" onSubmit={(event) => void submit(event)}>

@@ -79,6 +79,19 @@ describe("profile and access administration", () => {
     await waitFor(() => expect(authClient.passkey.deletePasskey).toHaveBeenCalledWith({ id: "passkey-id" }));
   });
 
+  it("generates one-time recovery codes through the official two-factor client", async () => {
+    const passkey = { id: "passkey-id", name: "Firefox", publicKey: "key", userId: "user-id", credentialID: "credential", counter: 0, deviceType: "singleDevice", backedUp: false, createdAt: new Date() };
+    vi.mocked(authClient.useListPasskeys).mockReturnValue({ data: [passkey], error: null, isPending: false, refetch: vi.fn() } as never);
+    vi.mocked(authClient.twoFactor.generateBackupCodes).mockResolvedValue({ data: { status: true, backupCodes: ["ABCDE-12345", "FGHIJ-67890"] }, error: null } as never);
+    wrap(<ProfilePage />, "/profile");
+    await userEvent.click(screen.getByRole("button", { name: "Recovery codes" }));
+    await userEvent.type(screen.getByLabelText("Current password"), "password");
+    await userEvent.click(screen.getByRole("button", { name: "Generate recovery codes" }));
+    await waitFor(() => expect(authClient.twoFactor.generateBackupCodes).toHaveBeenCalledWith({ password: "password" }));
+    expect(await screen.findByText("ABCDE-12345")).toBeInTheDocument();
+    expect(screen.getByText(/Haven cannot show them again/)).toBeInTheDocument();
+  });
+
   it("explains that an insecure address prevents passkey enrollment", async () => {
     wrap(<ProfilePage />, "/profile");
     await userEvent.click(screen.getByRole("button", { name: "Add passkey" }));

@@ -53,6 +53,27 @@ describe("page components", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
     await waitFor(() => expect(authClient.signIn.anonymous).toHaveBeenCalledOnce());
   });
+  it("offers official Better Auth recovery-code verification when a passkey fails", async () => {
+    vi.mocked(authClient.signIn.username).mockResolvedValue({ data: { twoFactorRedirect: true, mfaSetupRequired: false }, error: null } as never);
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({ data: null, error: { message: "Passkey cancelled" } } as never);
+    wrap(<LoginPage />);
+    await userEvent.type(screen.getByLabelText("Username"), "luna");
+    await userEvent.type(screen.getByLabelText("Password"), "password");
+    await userEvent.click(screen.getByRole("button", { name: /Enter Haven/ }));
+    expect(await screen.findByLabelText("Recovery code")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Recovery code"), "abcde-12345");
+    await userEvent.click(screen.getByRole("button", { name: "Use recovery code" }));
+    await waitFor(() => expect(authClient.twoFactor.verifyBackupCode).toHaveBeenCalledWith({ code: "abcde-12345" }));
+  });
+  it("enrolls a required passkey through the official passkey client", async () => {
+    vi.mocked(authClient.signIn.username).mockResolvedValue({ data: { twoFactorRedirect: true, mfaSetupRequired: true }, error: null } as never);
+    wrap(<LoginPage />);
+    await userEvent.type(screen.getByLabelText("Username"), "luna");
+    await userEvent.type(screen.getByLabelText("Password"), "password");
+    await userEvent.click(screen.getByRole("button", { name: /Enter Haven/ }));
+    await waitFor(() => expect(authClient.passkey.addPasskey).toHaveBeenCalledWith({ name: "Haven passkey" }));
+    expect(authClient.signIn.passkey).not.toHaveBeenCalled();
+  });
   it("renders Dashboard and opens notifications", async () => {
     const fn = vi.fn();
     wrap(<Dashboard data={data} onNotifications={fn} />);

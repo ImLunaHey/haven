@@ -58,7 +58,7 @@ export default function ProfilePage() {
         </section>
 
         <section className="rounded-lg border border-[var(--separator)] bg-[var(--surface)] p-4 shadow-[var(--panel-shadow)]">
-          <div className="flex items-start gap-3"><span className="grid size-9 place-items-center rounded-lg bg-[var(--surface-muted)] text-[var(--accent)]"><KeyRound className="size-4" /></span><div><h2 className="m-0 text-xs font-semibold">Local account</h2><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">This account, its sessions, and its credentials stay on your Haven server.</p></div></div>
+          <div className="flex items-start gap-3"><span className="grid size-9 place-items-center rounded-lg bg-[var(--surface-muted)] text-[var(--accent)]"><KeyRound className="size-4" /></span><div><h2 className="m-0 text-xs font-semibold">Local account</h2><p className="m-0 mt-1 text-[9px] leading-relaxed text-[var(--text-muted)]">Your account and hardened password hash stay on this Haven server. Breach checks send only an anonymous hash prefix.</p></div></div>
           <div className="mt-4 grid grid-cols-2 gap-2 max-sm:grid-cols-1"><button className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--separator)] text-[10px] font-semibold" onClick={changePassword} type="button"><KeyRound className="size-3.5 text-[var(--accent)]" />Change password</button><button className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--separator)] text-[10px] font-semibold" onClick={manageSessions} type="button"><Laptop className="size-3.5 text-[var(--accent)]" />Signed-in devices</button></div>
         </section>
 

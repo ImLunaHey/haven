@@ -16,17 +16,30 @@ export function useLogin() {
       if (result.error) {
         throw new Error(result.error.message ?? "Sign in failed");
       }
-      if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
+      const signIn = result.data as {
+        twoFactorRedirect?: boolean;
+        mfaSetupRequired?: boolean;
+      } | null;
+      if (signIn?.twoFactorRedirect && signIn.mfaSetupRequired) {
+        const enrollment = await authClient.passkey.addPasskey({ name: "Haven passkey" });
+        if (enrollment.error) {
+          throw new Error(enrollment.error.message ?? "Passkey enrollment failed");
+        }
+      } else if (signIn?.twoFactorRedirect) {
         const passkey = await authClient.signIn.passkey();
         if (passkey.error) {
-          await authClient.signOut();
-          throw new Error(passkey.error.message ?? "Passkey verification failed");
+          return {
+            recoveryRequired: true as const,
+            passkeyError: passkey.error.message ?? "Passkey verification failed",
+          };
         }
       }
-      return result.data;
+      return { recoveryRequired: false as const };
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
+    onSuccess: async (result) => {
+      if (!result.recoveryRequired) {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.homeShell });
+      }
     },
   });
 }

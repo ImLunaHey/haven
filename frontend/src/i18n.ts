@@ -175,7 +175,7 @@ const resources = {
         guestUnavailable: "Guest access is unavailable",
         failed: "Those details didn’t match. Please try again.",
         localTitle: "Private by design",
-        localHelp: "Your credentials and home data stay on this system.",
+        localHelp: "Your account stays here; breach checks share only an anonymous hash prefix.",
         signOut: "Sign out",
       },
       backup: {
@@ -367,7 +367,7 @@ const resources = {
         guestUnavailable: "Gastzugang ist nicht verfügbar",
         failed: "Diese Angaben stimmen nicht. Bitte versuche es erneut.",
         localTitle: "Von Grund auf privat",
-        localHelp: "Zugangsdaten und Hausdaten bleiben auf diesem System.",
+        localHelp: "Das Konto bleibt hier; Leckprüfungen teilen nur ein anonymes Hash-Präfix.",
         signOut: "Abmelden",
       },
       backup: {
