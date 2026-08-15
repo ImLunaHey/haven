@@ -13,6 +13,7 @@ pub struct AuthConfig {
     pub secure_cookies: bool,
     pub session_hours: i64,
     pub max_attempts: usize,
+    pub max_ip_attempts: usize,
     pub lockout_seconds: i64,
     pub check_breached_passwords: bool,
     pub passkey_rp_id: Option<String>,
@@ -38,6 +39,7 @@ impl Default for AuthConfig {
             secure_cookies: false,
             session_hours: 24,
             max_attempts: 5,
+            max_ip_attempts: 15,
             lockout_seconds: 300,
             check_breached_passwords: true,
             passkey_rp_id: None,
@@ -62,6 +64,11 @@ pub(super) fn validate(config: &AuthConfig, path: &Path) -> Result<()> {
     anyhow::ensure!(
         (3..=20).contains(&config.max_attempts),
         "{}: auth.max_attempts must be between 3 and 20",
+        path.display()
+    );
+    anyhow::ensure!(
+        (3..=100).contains(&config.max_ip_attempts),
+        "{}: auth.max_ip_attempts must be between 3 and 100",
         path.display()
     );
     anyhow::ensure!(
