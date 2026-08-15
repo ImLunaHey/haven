@@ -324,6 +324,17 @@ access_token = ""
 poll_seconds = 60
 timeout_seconds = 20
 
+[switchbot]
+# SwitchBot's account page provides an API token and client secret. Haven signs
+# every v1.1 request and never returns either credential through its API.
+# This cloud path supports locks, curtains, blind tilt, roller shades, garage
+# openers and smart radiator thermostats reported by the account.
+enabled = false
+token = ""
+secret = ""
+poll_seconds = 60
+timeout_seconds = 15
+
 [tuya]
 # Link a Tuya IoT Cloud project to the app account, then copy its project
 # credentials and linked user ID. Regions are selected from Haven's allowlist.

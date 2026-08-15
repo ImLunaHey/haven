@@ -101,6 +101,9 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) gdacs_status: Arc<RwLock<String>>,
     pub(crate) github_status: Arc<RwLock<String>>,
     pub(crate) smartthings_status: Arc<RwLock<String>>,
+    pub(crate) switchbot_status: Arc<RwLock<String>>,
+    pub(crate) switchbot_devices:
+        Arc<RwLock<HashMap<String, integrations::switchbot::DeviceSnapshot>>>,
     pub(crate) tuya_status: Arc<RwLock<String>>,
     pub(crate) smart_life_status: Arc<RwLock<String>>,
     pub(crate) tp_link_status: Arc<RwLock<String>>,
@@ -230,6 +233,8 @@ impl Default for IntegrationRuntimeState {
             gdacs_status: status(),
             github_status: status(),
             smartthings_status: status(),
+            switchbot_status: status(),
+            switchbot_devices: Arc::new(RwLock::new(HashMap::new())),
             tuya_status: status(),
             smart_life_status: status(),
             tp_link_status: status(),

@@ -34,6 +34,7 @@ const integrations = [
   { id: "gdacs" as const, name: "Global disaster alerts", summary: "Official multi-hazard alerts with configurable severity", icon: ShieldAlert },
   { id: "github" as const, name: "GitHub repository", summary: "Read-only repository health, activity, and metadata", icon: GitBranch },
   { id: "smartthings" as const, name: "SmartThings", summary: "Account devices, sensors, energy and native control", icon: Cloud },
+  { id: "switchbot" as const, name: "SwitchBot", summary: "Account locks, curtains, blinds, garage doors and radiator heating", icon: Cloud },
   { id: "tuya" as const, name: "Tuya", summary: "Linked cloud-project devices, sensors, energy and control", icon: Cloud },
   { id: "smart_life" as const, name: "Smart Life", summary: "Linked app-account devices through the Tuya cloud API", icon: Cloud },
   { id: "tp_link" as const, name: "TP-Link Kasa & Tapo", summary: "Direct LAN plugs, lights, energy and controls", icon: Wifi },

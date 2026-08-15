@@ -11,6 +11,7 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     gdacs::validate(&config.gdacs, path)?;
     github::validate(&config.github, path)?;
     smartthings::validate(&config.smartthings, path)?;
+    switchbot::validate(&config.switchbot, path)?;
     tuya_cloud::validate(&config.tuya, "tuya", path)?;
     tuya_cloud::validate(&config.smart_life, "smart_life", path)?;
     tp_link::validate(&config.tp_link, path)?;

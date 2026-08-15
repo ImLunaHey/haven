@@ -25,6 +25,7 @@ import ShellyIntegrationForm from "./ShellyIntegrationForm";
 import SnmpIntegrationForm from "./SnmpIntegrationForm";
 import SonosIntegrationForm from "./SonosIntegrationForm";
 import SmartThingsIntegrationForm from "./SmartThingsIntegrationForm";
+import SwitchBotIntegrationForm from "./SwitchBotIntegrationForm";
 import TuyaCloudIntegrationForm from "./TuyaCloudIntegrationForm";
 import TasmotaIntegrationForm from "./TasmotaIntegrationForm";
 import TflIntegrationForm from "./TflIntegrationForm";
@@ -79,6 +80,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "gdacs" && <GdacsIntegrationForm settings={settings.gdacs} onCancel={onClose} onSaved={onClose} />}
     {id === "github" && <GithubIntegrationForm settings={settings.github} onCancel={onClose} onSaved={onClose} />}
     {id === "smartthings" && <SmartThingsIntegrationForm settings={settings.smartthings} onCancel={onClose} onSaved={onClose} />}
+    {id === "switchbot" && <SwitchBotIntegrationForm settings={settings.switchbot} onCancel={onClose} onSaved={onClose} />}
     {id === "tuya" && <TuyaCloudIntegrationForm id="tuya" name="Tuya" settings={settings.tuya} onCancel={onClose} onSaved={onClose} />}
     {id === "smart_life" && <TuyaCloudIntegrationForm id="smart_life" name="Smart Life" settings={settings.smart_life} onCancel={onClose} onSaved={onClose} />}
     {id === "tp_link" && <TpLinkIntegrationForm settings={settings.tp_link} onCancel={onClose} onSaved={onClose} />}

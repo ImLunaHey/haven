@@ -72,6 +72,7 @@ pub(crate) fn snapshot(config: &Config, config_writable: bool) -> IntegrationSet
         gdacs: crate::integration_settings_gdacs::snapshot(&config.gdacs),
         github: crate::integration_settings_github::snapshot(&config.github),
         smartthings: crate::integration_settings_smartthings::snapshot(&config.smartthings),
+        switchbot: crate::integration_settings_switchbot::snapshot(&config.switchbot),
         tuya: crate::integration_settings_tuya_cloud::snapshot(&config.tuya),
         smart_life: crate::integration_settings_tuya_cloud::snapshot(&config.smart_life),
         tp_link: crate::integration_settings_tp_link::snapshot(&config.tp_link),

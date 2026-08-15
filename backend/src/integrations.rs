@@ -37,6 +37,7 @@ pub mod smartthings;
 pub mod snmp;
 pub mod sonos;
 pub mod sun;
+pub mod switchbot;
 pub mod system_monitor;
 pub mod tasmota;
 pub mod tfl;

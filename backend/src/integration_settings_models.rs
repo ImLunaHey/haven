@@ -10,6 +10,7 @@ use crate::integration_settings_samsung_tv::{
 };
 use crate::integration_settings_smartthings::SmartThingsIntegrationSettings;
 use crate::integration_settings_snmp::{SnmpDeviceSettingsInput, SnmpIntegrationSettings};
+use crate::integration_settings_switchbot::SwitchBotIntegrationSettings;
 use crate::integration_settings_tfl::TflIntegrationSettings;
 use crate::integration_settings_tp_link::{TpLinkDeviceSettingsInput, TpLinkIntegrationSettings};
 use crate::integration_settings_tuya_cloud::TuyaCloudIntegrationSettings;
@@ -63,6 +64,7 @@ pub struct IntegrationSettings {
     pub gdacs: GdacsIntegrationSettings,
     pub github: GithubIntegrationSettings,
     pub smartthings: SmartThingsIntegrationSettings,
+    pub switchbot: SwitchBotIntegrationSettings,
     pub tuya: TuyaCloudIntegrationSettings,
     pub smart_life: TuyaCloudIntegrationSettings,
     pub tp_link: TpLinkIntegrationSettings,
@@ -310,6 +312,15 @@ pub enum UpdateIntegrationSettingsInput {
     Smartthings {
         enabled: bool,
         access_token: Option<String>,
+        #[ts(type = "number")]
+        poll_seconds: u64,
+        #[ts(type = "number")]
+        timeout_seconds: u64,
+    },
+    Switchbot {
+        enabled: bool,
+        token: Option<String>,
+        secret: Option<String>,
         #[ts(type = "number")]
         poll_seconds: u64,
         #[ts(type = "number")]

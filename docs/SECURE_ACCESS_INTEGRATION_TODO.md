@@ -20,12 +20,12 @@ Cloud-backed use of SwitchBot's signed API v1.1. The account token and client se
 private configuration. Stable `deviceId` values identify devices. Bounded polling remains available
 when webhook delivery is not configured.
 
-- [ ] Discover supported locks, curtains, blind tilts, roller shades, garage openers, and radiator valves
-- [ ] Map lock, cover position/tilt/state, garage-door state, temperature, target temperature, HVAC mode,
+- [x] Discover supported locks, curtains, blind tilts, roller shades, garage openers, and radiator valves
+- [x] Map lock, cover position/tilt/state, garage-door state, temperature, target temperature, HVAC mode,
       climate preset, battery, and connectivity
-- [ ] Send lock/unlock, open/close/stop/position/tilt, thermostat-mode, and target-temperature commands
-- [ ] Handle signed-request authentication, API status codes, offline hubs/devices, and rate limits
-- [ ] Do not promise local/offline operation; retain last confirmed state and mark devices unavailable
+- [x] Send lock/unlock, open/close/stop/position/tilt, thermostat-mode, and target-temperature commands
+- [x] Handle signed-request authentication, API status codes, offline hubs/devices, and rate limits
+- [x] Do not promise local/offline operation; retain last confirmed state and mark devices unavailable
 
 ## Somfy TaHoma local developer mode
 

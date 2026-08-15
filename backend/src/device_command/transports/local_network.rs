@@ -14,6 +14,7 @@ pub(super) async fn dispatch(
         }
         Some("rest") => command_rest(state, target, value).await?,
         Some("smartthings") => command_smartthings(state, target, value).await?,
+        Some("switchbot") => command_switchbot(state, target, value).await?,
         Some("tuya" | "smart_life") => command_tuya_cloud(state, target, value).await?,
         Some("tp_link") => command_tp_link(state, target, value).await?,
         Some("reolink") => command_reolink(state, target, value).await?,
@@ -22,6 +23,52 @@ pub(super) async fn dispatch(
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_switchbot(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let device_id = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("switchbot:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().switchbot.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .switchbot_devices
+        .read()
+        .await
+        .get(device_id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command =
+        integrations::switchbot::command(&device.device_type, &target.capability.kind, value)
+            .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let client = integrations::switchbot::Client::new(config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    client
+        .send_command(&config, device_id, command.name, command.parameter)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, device_id, "SwitchBot capability command failed");
+            match error {
+                integrations::switchbot::SwitchBotError::Authentication => StatusCode::UNAUTHORIZED,
+                integrations::switchbot::SwitchBotError::RateLimited => {
+                    StatusCode::TOO_MANY_REQUESTS
+                }
+                integrations::switchbot::SwitchBotError::Offline => StatusCode::SERVICE_UNAVAILABLE,
+                integrations::switchbot::SwitchBotError::UnsupportedCommand => {
+                    StatusCode::UNPROCESSABLE_ENTITY
+                }
+                _ => StatusCode::BAD_GATEWAY,
+            }
+        })
 }
 
 async fn command_ring(

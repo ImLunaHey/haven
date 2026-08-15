@@ -68,6 +68,12 @@ const implementedClaims = {
     summary: "Native account polling, device status/health, common capability mapping and commands work with secret-safe setup; OAuth, subscriptions, room import and live certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  switchbot_cloud: {
+    level: "partial",
+    summary:
+      "Signed account polling and capability-aware controls cover advertised locks, curtains, blind tilts, roller shades, garage openers and radiator thermostats; webhooks, offline operation and physical-device certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   tuya: {
     level: "partial",
     summary: "Official regional OpenAPI signing, token lifecycle, linked-user inventory, common data-point mapping and commands work natively; a real linked project and representative devices still need certification.",

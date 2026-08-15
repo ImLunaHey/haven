@@ -39,6 +39,7 @@ mod smartthings;
 mod snmp;
 mod snmp_tracker;
 mod sonos;
+mod switchbot;
 mod system_monitor;
 mod tasmota;
 mod tfl;
@@ -81,6 +82,7 @@ pub use smartthings::*;
 pub use snmp::*;
 pub use snmp_tracker::*;
 pub use sonos::*;
+pub use switchbot::*;
 pub use system_monitor::*;
 pub use tasmota::*;
 pub use tfl::*;
@@ -133,6 +135,7 @@ pub struct Config {
     pub gdacs: GdacsConfig,
     pub github: GithubConfig,
     pub smartthings: SmartThingsConfig,
+    pub switchbot: SwitchBotConfig,
     pub tuya: TuyaCloudConfig,
     pub smart_life: TuyaCloudConfig,
     pub tp_link: TpLinkConfig,
