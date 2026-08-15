@@ -36,6 +36,7 @@ const integrations = [
   { id: "tuya" as const, name: "Tuya", summary: "Linked cloud-project devices, sensors, energy and control", icon: Cloud },
   { id: "smart_life" as const, name: "Smart Life", summary: "Linked app-account devices through the Tuya cloud API", icon: Cloud },
   { id: "tp_link" as const, name: "TP-Link Kasa & Tapo", summary: "Direct LAN plugs, lights, energy and controls", icon: Wifi },
+  { id: "reolink" as const, name: "Reolink", summary: "Local cameras, doorbells, recorders, detections and controls", icon: Cctv },
   { id: "tfl" as const, name: "Transport for London", summary: "Live rail estimates, routes, and disruption status", icon: TrainFront },
   { id: "rail" as const, name: "European rail", summary: "Live Eurostar, TGV, Intercités and TER estimates", icon: TrainFront },
   { id: "usgs_earthquakes" as const, name: "USGS Earthquakes", summary: "Official past-day hazard feed with magnitude, place and tsunami state", icon: Activity },

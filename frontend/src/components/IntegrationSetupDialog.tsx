@@ -16,6 +16,7 @@ import OnvifIntegrationForm from "./OnvifIntegrationForm";
 import PsnIntegrationForm from "./PsnIntegrationForm";
 import RailIntegrationForm from "./RailIntegrationForm";
 import RokuIntegrationForm from "./RokuIntegrationForm";
+import ReolinkIntegrationForm from "./ReolinkIntegrationForm";
 import RpiPowerIntegrationForm from "./RpiPowerIntegrationForm";
 import SamsungTvIntegrationForm from "./SamsungTvIntegrationForm";
 import ShellyIntegrationForm from "./ShellyIntegrationForm";
@@ -79,6 +80,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "tuya" && <TuyaCloudIntegrationForm id="tuya" name="Tuya" settings={settings.tuya} onCancel={onClose} onSaved={onClose} />}
     {id === "smart_life" && <TuyaCloudIntegrationForm id="smart_life" name="Smart Life" settings={settings.smart_life} onCancel={onClose} onSaved={onClose} />}
     {id === "tp_link" && <TpLinkIntegrationForm settings={settings.tp_link} onCancel={onClose} onSaved={onClose} />}
+    {id === "reolink" && <ReolinkIntegrationForm settings={settings.reolink} onCancel={onClose} onSaved={onClose} />}
     {id === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={onClose} onSaved={onClose} />}
     {id === "rail" && <RailIntegrationForm settings={settings.rail} onCancel={onClose} onSaved={onClose} />}
     {id === "usgs_earthquakes" && <UsgsEarthquakesIntegrationForm settings={settings.usgs_earthquakes} onCancel={onClose} onSaved={onClose} />}

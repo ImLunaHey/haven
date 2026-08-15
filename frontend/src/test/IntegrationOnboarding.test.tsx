@@ -22,6 +22,7 @@ import type { IntegrationSettings } from "../types";
 import SnmpIntegrationForm from "../components/SnmpIntegrationForm";
 import PsnIntegrationForm from "../components/PsnIntegrationForm";
 import TpLinkIntegrationForm from "../components/TpLinkIntegrationForm";
+import ReolinkIntegrationForm from "../components/ReolinkIntegrationForm";
 
 vi.mock("../api", () => ({
   api: {
@@ -92,6 +93,7 @@ const settings: IntegrationSettings = {
   tuya: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
   smart_life: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
   tp_link: { enabled: false, discovery_enabled: true, scan_seconds: 60, search_seconds: 3, poll_seconds: 10, timeout_seconds: 5, devices: [] },
+  reolink: { enabled: false, poll_seconds: 10, timeout_seconds: 10, cameras: [] },
   tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
   rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
   usgs_earthquakes: { enabled: false, poll_seconds: 60 },
@@ -141,7 +143,7 @@ describe("native integration onboarding", () => {
   it("opens a protocol setup sheet from the real-device overview", async () => {
     renderWithQuery(<IntegrationOnboarding />);
     expect(await screen.findByText("Connect real devices")).toBeInTheDocument();
-    expect(screen.getByText("0 of 33 enabled")).toBeInTheDocument();
+    expect(screen.getByText("0 of 34 enabled")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Configure Bluetooth" }));
     expect(screen.getByRole("dialog", { name: "Set up Bluetooth" })).toBeInTheDocument();
     expect(screen.getByText("1 encrypted BTHome keys · 0 configured GATT devices")).toBeInTheDocument();
@@ -161,6 +163,17 @@ describe("native integration onboarding", () => {
       enabled: true,
       devices: [expect.objectContaining({ host: "192.0.2.42", protocol: "klap_v2", password: "private-password" })],
     })));
+  });
+
+  it("stores a dedicated local Reolink camera account", async () => {
+    renderWithQuery(<ReolinkIntegrationForm settings={settings.reolink} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct Reolink cameras" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add your first Reolink camera or recorder" }));
+    await userEvent.type(screen.getByLabelText("Reolink host 1 address"), "camera.local");
+    await userEvent.type(screen.getByLabelText("Reolink host 1 username"), "haven");
+    await userEvent.type(screen.getByLabelText("Reolink host 1 password"), "private");
+    await userEvent.click(screen.getByRole("button", { name: "Save Reolink setup" }));
+    await waitFor(() => expect(api.updateIntegrationSettings).toHaveBeenCalledWith(expect.objectContaining({ integration: "reolink", enabled: true, cameras: [expect.objectContaining({ host: "camera.local", username: "haven", password: "private" })] })));
   });
 
   it("configures read-only PlayStation activity without echoing the credential", async () => {
