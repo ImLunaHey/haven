@@ -9,6 +9,18 @@ import { authClient } from "../authClient";
 import { wrap } from "./componentTestHarness";
 
 describe("profile and access administration", () => {
+  const mockHouseholdAccounts = () => vi.mocked(authClient.admin.listUsers).mockResolvedValue({
+    data: {
+      users: [
+        { id: "00000000-0000-0000-0000-000000000000", name: "Luna", email: "luna@users.localhost", username: "luna", role: "owner", createdAt: new Date(), updatedAt: new Date() },
+        { id: "casey", name: "Casey", email: "casey@users.localhost", username: "casey", role: "viewer", createdAt: new Date(), updatedAt: new Date() },
+        { id: "guest", name: "Guest", email: "guest@users.localhost", isAnonymous: true, role: "guest", createdAt: new Date(), updatedAt: new Date() },
+      ],
+      total: 3,
+    },
+    error: null,
+  } as never);
+
   it("links the sidebar identity to a dedicated profile and shows owner administration", async () => {
     wrap(<Shell />);
     const profileLinks = await screen.findAllByRole("link", { name: "Open profile" });
@@ -75,21 +87,54 @@ describe("profile and access administration", () => {
   });
 
   it("uses the official Better Auth admin client to change a role", async () => {
-    vi.mocked(authClient.admin.listUsers).mockResolvedValue({
-      data: {
-        users: [
-          { id: "00000000-0000-0000-0000-000000000000", name: "Luna", email: "luna@users.localhost", username: "luna", role: "owner", createdAt: new Date(), updatedAt: new Date() },
-          { id: "casey", name: "Casey", email: "casey@users.localhost", username: "casey", role: "viewer", createdAt: new Date(), updatedAt: new Date() },
-          { id: "guest", name: "Guest", email: "guest@users.localhost", isAnonymous: true, role: "guest", createdAt: new Date(), updatedAt: new Date() },
-        ],
-        total: 3,
-      },
-      error: null,
-    } as never);
+    mockHouseholdAccounts();
     wrap(<AdminPage />, "/admin");
     expect(await screen.findByRole("heading", { name: "Household accounts" })).toBeInTheDocument();
     expect(await screen.findByText("2 accounts")).toBeInTheDocument();
     await userEvent.selectOptions(await screen.findByLabelText("Role for Casey"), "member");
     await waitFor(() => expect(authClient.admin.setRole).toHaveBeenCalledWith({ userId: "casey", role: "member" }));
+  });
+
+  it("creates a household account through the official Better Auth admin client", async () => {
+    mockHouseholdAccounts();
+    wrap(<AdminPage />, "/admin");
+    await userEvent.click(await screen.findByRole("button", { name: "Add account" }));
+    await userEvent.type(screen.getByLabelText("Display name"), "Morgan");
+    await userEvent.type(screen.getByLabelText("Username"), "morgan");
+    await userEvent.type(screen.getByLabelText("Temporary password"), "initial-password");
+    await userEvent.type(screen.getByLabelText("Confirm password"), "initial-password");
+    await userEvent.selectOptions(screen.getByLabelText("Role"), "member");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(authClient.admin.createUser).toHaveBeenCalledWith({
+      name: "Morgan",
+      email: "morgan@users.localhost",
+      password: "initial-password",
+      role: "member",
+      data: { username: "morgan" },
+    }));
+    expect(await screen.findByText("Account created")).toBeInTheDocument();
+  });
+
+  it("resets another account password and signs out its sessions", async () => {
+    mockHouseholdAccounts();
+    wrap(<AdminPage />, "/admin");
+    await userEvent.click(await screen.findByRole("button", { name: "Manage Casey" }));
+    await userEvent.type(screen.getByLabelText("New password"), "replacement-password");
+    await userEvent.type(screen.getByLabelText("Confirm new password"), "replacement-password");
+    await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    await waitFor(() => expect(authClient.admin.setUserPassword).toHaveBeenCalledWith({ userId: "casey", newPassword: "replacement-password" }));
+    expect(await screen.findByText(/Password reset/)).toBeInTheDocument();
+  });
+
+  it("requires confirmation before removing another household account", async () => {
+    mockHouseholdAccounts();
+    wrap(<AdminPage />, "/admin");
+    expect(await screen.findByText("Luna (you)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manage Luna" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Manage Casey" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove account" }));
+    expect(authClient.admin.removeUser).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm remove Casey" }));
+    await waitFor(() => expect(authClient.admin.removeUser).toHaveBeenCalledWith({ userId: "casey" }));
   });
 });

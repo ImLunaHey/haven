@@ -52,6 +52,66 @@ export function useAdminUsersQuery() {
   });
 }
 
+export type CreateAdminUserInput = {
+  name: string;
+  username: string;
+  email?: string;
+  password: string;
+  role: string;
+};
+
+export function useCreateAdminUser() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name, username, email, password, role }: CreateAdminUserInput) => {
+      const result = await authClient.admin.createUser({
+        name,
+        email: email?.trim() || `${username.toLowerCase()}@users.localhost`,
+        password,
+        role: role as "user" | "admin",
+        data: { username },
+      });
+      resultError(result.error, "Account could not be created");
+      return result.data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.adminUsers }),
+        client.invalidateQueries({ queryKey: queryKeys.accessAudit }),
+      ]);
+    },
+  });
+}
+
+export function useSetAdminUserPassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, newPassword }: { userId: string; newPassword: string }) => {
+      const result = await authClient.admin.setUserPassword({ userId, newPassword });
+      resultError(result.error, "Password could not be reset");
+      return result.data;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.accessAudit }),
+  });
+}
+
+export function useRemoveAdminUser() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const result = await authClient.admin.removeUser({ userId });
+      resultError(result.error, "Account could not be removed");
+      return result.data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.adminUsers }),
+        client.invalidateQueries({ queryKey: queryKeys.accessAudit }),
+      ]);
+    },
+  });
+}
+
 export function useSetUserRole() {
   const client = useQueryClient();
   return useMutation({

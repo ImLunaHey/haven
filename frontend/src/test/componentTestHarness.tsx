@@ -21,6 +21,9 @@ vi.mock("../authClient", () => ({
     passkey: { addPasskey: vi.fn(), deletePasskey: vi.fn(), updatePasskey: vi.fn(), listUserPasskeys: vi.fn() },
     admin: {
       listUsers: vi.fn(),
+      createUser: vi.fn(),
+      setUserPassword: vi.fn(),
+      removeUser: vi.fn(),
       setRole: vi.fn(),
       banUser: vi.fn(),
       unbanUser: vi.fn(),
@@ -625,6 +628,9 @@ beforeEach(() => {
     error: null,
   } as never);
   vi.mocked(authClient.admin.listUsers).mockResolvedValue({ data: { users: [], total: 0, limit: 100, offset: 0 }, error: null } as never);
+  vi.mocked(authClient.admin.createUser).mockResolvedValue({ data: { user: {} }, error: null } as never);
+  vi.mocked(authClient.admin.setUserPassword).mockResolvedValue({ data: { status: true }, error: null } as never);
+  vi.mocked(authClient.admin.removeUser).mockResolvedValue({ data: { success: true }, error: null } as never);
   vi.mocked(authClient.admin.setRole).mockResolvedValue({ data: null, error: null } as never);
   vi.mocked(authClient.admin.banUser).mockResolvedValue({ data: null, error: null } as never);
   vi.mocked(authClient.admin.unbanUser).mockResolvedValue({ data: null, error: null } as never);
