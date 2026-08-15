@@ -356,15 +356,13 @@ async fn command_reolink(
         .address
         .as_deref()
         .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-    let address = address
-        .strip_prefix("reolink:")
-        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-    let (host_id, channel) = address
-        .rsplit_once(':')
-        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-    let channel = channel
-        .parse::<u8>()
-        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    let channel_target = state
+        .reolink_targets
+        .read()
+        .await
+        .get(address)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
     let config = state.config.load().reolink.clone();
     if !config.enabled {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
@@ -372,13 +370,13 @@ async fn command_reolink(
     let host = config
         .cameras
         .iter()
-        .find(|host| host.id.eq_ignore_ascii_case(host_id))
+        .find(|host| host.id.eq_ignore_ascii_case(&channel_target.host_id))
         .ok_or(StatusCode::NOT_FOUND)?;
     let client = integrations::reolink::Client::new(host, config.timeout_seconds)
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
     client
         .set_capability(
-            channel,
+            channel_target.channel,
             &target.capability.kind,
             &target.capability.name,
             value,
@@ -386,7 +384,7 @@ async fn command_reolink(
         )
         .await
         .map_err(|error| {
-            tracing::warn!(%error, host_id, channel, "Reolink capability command failed");
+            tracing::warn!(%error, host_id = %channel_target.host_id, channel = channel_target.channel, "Reolink capability command failed");
             match error {
                 integrations::reolink::ReolinkError::Authentication => StatusCode::UNAUTHORIZED,
                 integrations::reolink::ReolinkError::UnsupportedCommand => {

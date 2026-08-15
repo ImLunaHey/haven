@@ -75,10 +75,14 @@ impl Client {
                     vec![
                         json!({"cmd":"GetMdState","action":0,"param":{"channel":channel}}),
                         json!({"cmd":"GetAiState","action":0,"param":{"channel":channel}}),
+                        json!({"cmd":"GetEvents","action":0,"param":{"channel":channel}}),
                         json!({"cmd":"GetBatteryInfo","action":0,"param":{"channel":channel}}),
                         json!({"cmd":"GetWhiteLed","action":0,"param":{"channel":channel}}),
                         json!({"cmd":"GetAudioAlarmV20","action":0,"param":{"channel":channel}}),
                         json!({"cmd":"GetPtzPreset","action":0,"param":{"channel":channel}}),
+                        json!({"cmd":"GetRtspUrl","action":0,"param":{"channel":channel}}),
+                        json!({"cmd":"GetRecV20","action":1,"param":{"channel":channel}}),
+                        json!({"cmd":"GetRec","action":1,"param":{"channel":channel}}),
                     ],
                 )
                 .await?,

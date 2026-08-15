@@ -18,6 +18,7 @@ pub struct HostSnapshot {
 #[derive(Debug, Clone)]
 pub struct ChannelSnapshot {
     pub channel: u8,
+    pub uid: Option<String>,
     pub name: String,
     pub model: String,
     pub online: bool,
@@ -25,17 +26,32 @@ pub struct ChannelSnapshot {
     pub observations: Vec<ObservedCapability>,
     pub has_smart_detect: bool,
     pub has_speaker: bool,
+    pub recording: bool,
+    pub motion: bool,
+    pub visitor: bool,
+    pub detections: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelTarget {
+    pub host_id: String,
+    pub channel: u8,
 }
 
 pub(super) struct ChannelDescriptor {
     pub channel: u8,
+    pub uid: Option<String>,
     pub name: Option<String>,
     pub model: Option<String>,
     pub online: bool,
 }
 
-pub fn camera_address(host_id: &str, channel: u8) -> String {
-    format!("reolink:{host_id}:{channel}")
+pub fn camera_address(host_id: &str, channel: u8, uid: Option<&str>) -> String {
+    let identity = uid
+        .filter(|value| safe_identity(value))
+        .map(|value| format!("uid-{value}"))
+        .unwrap_or_else(|| channel.to_string());
+    format!("reolink:{host_id}:{identity}")
 }
 
 pub fn observations(snapshot: &ChannelSnapshot) -> Vec<ObservedCapability> {
@@ -52,6 +68,7 @@ pub(super) fn channel_descriptors(host: &[Value]) -> Vec<ChannelDescriptor> {
             .filter_map(|item| {
                 Some(ChannelDescriptor {
                     channel: u8::try_from(item.get("channel")?.as_u64()?).ok()?,
+                    uid: text(item.get("uid")),
                     name: text(item.get("name")),
                     model: text(item.get("typeInfo")),
                     online: item
@@ -72,6 +89,7 @@ pub(super) fn channel_descriptors(host: &[Value]) -> Vec<ChannelDescriptor> {
         .filter_map(|channel| u8::try_from(channel).ok())
         .map(|channel| ChannelDescriptor {
             channel,
+            uid: None,
             name: None,
             model: None,
             online: true,
@@ -116,6 +134,7 @@ pub(super) fn snapshot(
                 observations.push(boolean("Motion", CapabilityKind::Motion, value == 1, false));
             }
             let has_smart_detect = add_ai_observations(state, &mut observations);
+            let (motion, visitor, detections) = add_event_observations(state, &mut observations);
             add_battery_observations(state, &mut observations);
             add_floodlight_observations(state, &mut observations);
             let has_speaker = command_value(state, "GetAudioAlarmV20").is_some();
@@ -125,6 +144,7 @@ pub(super) fn snapshot(
             add_ptz_observation(state, &mut observations);
             ChannelSnapshot {
                 channel: descriptor.channel,
+                uid: descriptor.uid,
                 name: descriptor.name.unwrap_or_else(|| {
                     if multiple_channels {
                         format!("{host_name} channel {}", descriptor.channel + 1)
@@ -138,6 +158,10 @@ pub(super) fn snapshot(
                 observations,
                 has_smart_detect,
                 has_speaker,
+                recording: recording_enabled(state),
+                motion,
+                visitor,
+                detections,
             }
         })
         .collect();
@@ -146,6 +170,66 @@ pub(super) fn snapshot(
         model: host_model,
         firmware: host_firmware,
         channels,
+    })
+}
+
+fn add_event_observations(
+    state: &[Value],
+    observations: &mut Vec<ObservedCapability>,
+) -> (bool, bool, Vec<String>) {
+    let events = command_value(state, "GetEvents");
+    let motion = events
+        .and_then(|value| value.get("md"))
+        .filter(|value| value.get("support").and_then(Value::as_i64).unwrap_or(1) == 1)
+        .and_then(|value| value.get("alarm_state"))
+        .and_then(Value::as_i64)
+        .map(|value| value == 1)
+        .or_else(|| {
+            command_value(state, "GetMdState")
+                .and_then(|value| value.get("state"))
+                .and_then(Value::as_i64)
+                .map(|value| value == 1)
+        })
+        .unwrap_or(false);
+    let visitor = events
+        .and_then(|value| value.get("visitor"))
+        .filter(|value| value.get("support").and_then(Value::as_i64) == Some(1))
+        .and_then(|value| value.get("alarm_state"))
+        .and_then(Value::as_i64)
+        == Some(1);
+    let detections = events
+        .and_then(|value| value.get("ai"))
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| {
+            value.get("support").and_then(Value::as_i64) == Some(1)
+                && value.get("alarm_state").and_then(Value::as_i64) == Some(1)
+        })
+        .map(|(name, _)| name.clone())
+        .collect::<Vec<_>>();
+    if visitor {
+        observations.push(text_observation(
+            "Doorbell",
+            CapabilityKind::ButtonEvent,
+            "pressed",
+            false,
+        ));
+    }
+    (motion, visitor, detections)
+}
+
+fn recording_enabled(state: &[Value]) -> bool {
+    ["GetRecV20", "GetRec"].iter().any(|command| {
+        command_value(state, command)
+            .and_then(|value| value.get("Rec"))
+            .is_some_and(|value| {
+                value
+                    .get("scheduleEnable")
+                    .or_else(|| value.get("enable"))
+                    .and_then(Value::as_i64)
+                    == Some(1)
+            })
     })
 }
 
@@ -315,6 +399,14 @@ fn readable(value: &str) -> String {
     value.replace('_', " ").replace("people", "person")
 }
 
+fn safe_identity(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
 fn boolean(name: &str, kind: CapabilityKind, value: bool, writable: bool) -> ObservedCapability {
     ObservedCapability {
         name: Some(name.into()),
@@ -375,10 +467,20 @@ mod tests {
             json!({"cmd":"GetBatteryInfo","code":0,"value":{"Battery":{"batteryPercent":72,"chargeStatus":1}}}),
             json!({"cmd":"GetWhiteLed","code":0,"value":{"WhiteLed":{"channel":0,"state":1,"bright":80}}}),
             json!({"cmd":"GetAudioAlarmV20","code":0,"value":{"Audio":{"enable":1}}}),
+            json!({"cmd":"GetEvents","code":0,"value":{"channel":0,"md":{"support":1,"alarm_state":1},"visitor":{"support":1,"alarm_state":1},"ai":{"people":{"support":1,"alarm_state":1}}}}),
+            json!({"cmd":"GetRecV20","code":0,"value":{"Rec":{"scheduleEnable":1}}}),
         ];
         let snapshot = snapshot("Configured", &host, &[(0, state)]).expect("snapshot");
         assert_eq!(snapshot.channels[0].name, "Front door");
+        assert_eq!(snapshot.channels[0].uid.as_deref(), Some("abc"));
         assert!(snapshot.channels[0].has_smart_detect);
+        assert!(snapshot.channels[0].recording);
+        assert!(snapshot.channels[0].visitor);
+        assert_eq!(snapshot.channels[0].detections, vec!["people"]);
+        assert_eq!(
+            camera_address("nvr", 0, snapshot.channels[0].uid.as_deref()),
+            "reolink:nvr:uid-abc"
+        );
         assert!(
             snapshot.channels[0]
                 .observations

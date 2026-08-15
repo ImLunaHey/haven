@@ -9,11 +9,21 @@ use serde::Deserialize;
 pub(crate) async fn cameras(State(s): State<AppState>) -> Json<Vec<CameraDevice>> {
     let mut cameras = s.cameras.read().await.clone();
     cameras.extend(s.generic_cameras.read().await.clone());
-    cameras.extend(s.reolink_cameras.read().await.clone());
+    let reolink = s.reolink_cameras.read().await.clone();
+    let reolink_hosts = reolink
+        .iter()
+        .filter_map(|camera| camera.ip_address.clone())
+        .collect::<std::collections::HashSet<_>>();
+    cameras.extend(reolink);
     cameras.extend(s.ring_cameras.read().await.clone());
     cameras.extend(s.nest_cameras.read().await.clone());
     cameras.extend(s.doorbird_cameras.read().await.clone());
-    cameras.extend(s.onvif.cameras().await);
+    cameras.extend(s.onvif.cameras().await.into_iter().filter(|camera| {
+        camera
+            .ip_address
+            .as_deref()
+            .is_none_or(|address| !reolink_hosts.contains(address))
+    }));
     let home = s.home.read().await;
     cameras.extend(virtual_cameras(&home));
     Json(cameras)
@@ -339,6 +349,11 @@ pub(crate) async fn camera_event_thumbnail(
     if event.source_type == "nest" {
         return crate::nest_media_api::event_image(&s, &event.id, event.camera_id.as_deref()).await;
     }
+    if event.source_type == "reolink"
+        && let Some(camera_id) = event.camera_id.as_deref()
+    {
+        return reolink_snapshot_for(&s, camera_id).await;
+    }
     proxy_protect_media(
         &s,
         format!(
@@ -436,28 +451,8 @@ pub(crate) async fn camera_snapshot(
     if id.starts_with("onvif:") {
         return crate::onvif_api::snapshot_for(&s, &id).await;
     }
-    if let Some((host_id, channel)) = reolink_target(&id) {
-        let config = s.config.load().reolink.clone();
-        if !config.enabled {
-            return Err(StatusCode::SERVICE_UNAVAILABLE);
-        }
-        let host = config
-            .cameras
-            .iter()
-            .find(|host| host.id.eq_ignore_ascii_case(host_id))
-            .ok_or(StatusCode::NOT_FOUND)?;
-        let client = integrations::reolink::Client::new(host, config.timeout_seconds)
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        let bytes = client.snapshot(channel).await.map_err(|error| {
-            tracing::warn!(%error, host_id, channel, "Reolink snapshot failed");
-            StatusCode::BAD_GATEWAY
-        })?;
-        return Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, "image/jpeg")
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(Body::from(bytes))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+    if id.starts_with("reolink:") {
+        return reolink_snapshot_for(&s, &id).await;
     }
     if let Some(device_id) = id.strip_prefix("ring:").filter(|value| !value.is_empty()) {
         let config = s.config.load().ring.clone();
@@ -699,10 +694,35 @@ pub(crate) async fn doorbird_talkback(
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn reolink_target(id: &str) -> Option<(&str, u8)> {
-    let value = id.strip_prefix("reolink:")?;
-    let (host, channel) = value.rsplit_once(':')?;
-    (!host.is_empty()).then_some((host, channel.parse().ok()?))
+async fn reolink_snapshot_for(state: &AppState, id: &str) -> Result<Response, StatusCode> {
+    let target = state
+        .reolink_targets
+        .read()
+        .await
+        .get(id)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let config = state.config.load().reolink.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let host = config
+        .cameras
+        .iter()
+        .find(|host| host.id.eq_ignore_ascii_case(&target.host_id))
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = integrations::reolink::Client::new(host, config.timeout_seconds)
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let bytes = client.snapshot(target.channel).await.map_err(|error| {
+        tracing::warn!(%error, host_id = %target.host_id, channel = target.channel, "Reolink snapshot failed");
+        StatusCode::BAD_GATEWAY
+    })?;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/jpeg")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from(bytes))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 pub(crate) async fn camera_stream(

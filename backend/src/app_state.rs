@@ -120,6 +120,7 @@ pub(crate) struct IntegrationRuntimeState {
     pub(crate) smart_life_status: Arc<RwLock<String>>,
     pub(crate) tp_link_status: Arc<RwLock<String>>,
     pub(crate) reolink_status: Arc<RwLock<String>>,
+    pub(crate) reolink_targets: Arc<RwLock<HashMap<String, integrations::reolink::ChannelTarget>>>,
     pub(crate) roborock_status: Arc<RwLock<String>>,
     pub(crate) roborock_devices:
         Arc<RwLock<HashMap<String, integrations::roborock::DeviceSnapshot>>>,
@@ -263,6 +264,7 @@ impl Default for IntegrationRuntimeState {
             smart_life_status: status(),
             tp_link_status: status(),
             reolink_status: status(),
+            reolink_targets: Arc::new(RwLock::new(HashMap::new())),
             roborock_status: status(),
             roborock_devices: Arc::new(RwLock::new(HashMap::new())),
             ring_status: status(),

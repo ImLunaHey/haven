@@ -45,8 +45,8 @@ Hybrid local use of Reolink's HTTPS API plus the camera's advertised ONVIF/RTSP 
 capabilities augment open camera standards; Haven reconciles identities rather than creating two
 devices for one physical camera.
 
-- [ ] Prefer host and channel hardware UIDs so identities survive DHCP and recorder channel movement
-- [ ] Reconcile Reolink channels with matching ONVIF devices while preserving provider diagnostics
+- [x] Prefer host and channel hardware UIDs so identities survive DHCP and recorder channel movement
+- [x] Reconcile Reolink channels with matching ONVIF devices while preserving provider diagnostics
 - [ ] Add renewable local event subscriptions with bounded long-poll/poll recovery
 - [ ] Expose private RTSP live channels and retained recording search/playback where advertised
 - [ ] Cover multi-channel recorders, permission-limited accounts, session expiry, and partial channels
