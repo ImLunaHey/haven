@@ -9,8 +9,11 @@ const HAVEN_CPU_USAGE: &str = "Haven process CPU usage";
 const HAVEN_MEMORY_USAGE: &str = "Haven process memory usage";
 const HAVEN_RESIDENT_MEMORY: &str = "Haven resident memory";
 const HAVEN_PROCESS_UPTIME: &str = "Haven process uptime";
+const HOST_CPU_USAGE: &str = "Host CPU usage";
+const HOST_MEMORY_USAGE: &str = "Host memory usage";
 const HOST_MEMORY_USED: &str = "Host memory used";
 const HOST_MEMORY_TOTAL: &str = "Host memory total";
+const HOST_UPTIME: &str = "Host uptime";
 const BYTES_PER_MEBIBYTE: f64 = 1_048_576.0;
 
 pub struct SystemMonitor {
@@ -43,12 +46,22 @@ impl SystemMonitor {
         let total_memory = self.system.total_memory();
         let host_memory_percent = memory_percent(self.system.used_memory(), total_memory);
         let mut values = vec![
-            percentage(
+            named_percentage(
+                HOST_CPU_USAGE,
                 CapabilityKind::CpuUsage,
                 self.system.global_cpu_usage().into(),
             ),
-            percentage(CapabilityKind::MemoryUsage, host_memory_percent),
-            number(CapabilityKind::Uptime, System::uptime() as f64, "s"),
+            named_percentage(
+                HOST_MEMORY_USAGE,
+                CapabilityKind::MemoryUsage,
+                host_memory_percent,
+            ),
+            named_number(
+                HOST_UPTIME,
+                CapabilityKind::Uptime,
+                System::uptime() as f64,
+                "s",
+            ),
             number(
                 CapabilityKind::LoadAverage,
                 System::load_average().one,
@@ -205,6 +218,7 @@ mod tests {
 
     #[test]
     fn named_process_readings_are_distinct_from_host_readings() {
+        let host_cpu = named_percentage(HOST_CPU_USAGE, CapabilityKind::CpuUsage, 42.0);
         let process_cpu = named_percentage(HAVEN_CPU_USAGE, CapabilityKind::CpuUsage, 12.5);
         let resident_memory = named_number(
             HAVEN_RESIDENT_MEMORY,
@@ -213,6 +227,8 @@ mod tests {
             "MiB",
         );
 
+        assert_eq!(host_cpu.name.as_deref(), Some(HOST_CPU_USAGE));
+        assert_ne!(host_cpu.name, process_cpu.name);
         assert_eq!(process_cpu.name.as_deref(), Some(HAVEN_CPU_USAGE));
         assert_eq!(process_cpu.value, CapabilityValue::Number(12.5));
         assert_eq!(resident_memory.name.as_deref(), Some(HAVEN_RESIDENT_MEMORY));
