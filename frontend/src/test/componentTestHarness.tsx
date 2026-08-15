@@ -819,6 +819,8 @@ beforeEach(() => {
     gdacs: { enabled: false, poll_seconds: 360, minimum_alert_level: "orange" },
     github: { enabled: false, owner: "", repository: "", token_configured: false, poll_seconds: 600 },
     smartthings: { enabled: false, access_token_configured: false, poll_seconds: 60, timeout_seconds: 20 },
+    tuya: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
+    smart_life: { enabled: false, region: "central_europe", access_id: "", access_secret_configured: false, user_id: "", poll_seconds: 60, timeout_seconds: 20 },
     tfl: { enabled: false, app_key_configured: false, line_ids: ["victoria", "central", "jubilee"], poll_seconds: 30 },
     rail: { enabled: false, eurostar_enabled: false, sncf_enabled: false, poll_seconds: 30, static_refresh_hours: 12 },
     usgs_earthquakes: { enabled: false, poll_seconds: 60 },
