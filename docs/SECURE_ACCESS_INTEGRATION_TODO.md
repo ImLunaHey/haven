@@ -80,17 +80,37 @@ setup helpers; a manually configured bridge remains local during normal operatio
 - [x] Cover malformed/partial inventory, authentication, rate limits, offline devices, commands, callback ordering, and credential replacement in fixtures
 - [ ] Certify representative Bridge, Smart Lock, Smart Door, Door Sensor, Keypad, and Opener hardware
 
+## Bosch Smart Home Controller
+
+Direct local use of Bosch's published controller API. Haven generates a dedicated RSA client identity,
+registers it during the controller's physical-button pairing window, trusts only Bosch's productive
+controller root CA, and confines every request to the paired literal local IP. The system password,
+certificate, and private key stay in backend configuration; only a paired/redacted marker reaches the UI.
+
+- [x] Discover Controller I/II over mDNS, retain manual local-IP setup, and guide each button gesture
+- [x] Pair with a dedicated restricted client certificate without returning private material to the browser
+- [x] Preserve stable controller/device/service identities and isolate malformed or unavailable devices
+- [x] Map observed climate, valve, shutter/blind, contact, leak, switch, meter, battery, alarm, and siren state
+- [x] Constrain heating, cover, switch, water-valve, and intrusion commands and read authoritative state back
+- [x] Consume JSON-RPC long-poll events, renew subscriptions before expiry, and perform bounded full recovery
+- [x] Protect intrusion and water-alarm domains; keep undocumented direct Outdoor Siren activation read-only
+- [ ] Add representative Controller I/II and heating, covering, alarm, leak, and siren hardware certification
+- [ ] Add Bosch camera media/talkback only if Bosch publishes a stable local contract for it
+
 ## Research and certification record
 
 Protocol research uses Home Assistant Core revision
 `caf876d6eeb9704ad4a6460905f0a888c168cbd4`, `switchbot-api 2.13.0`, `pyoverkiz 2.1.0`,
 `aioflo 2021.11.0`, Somfy TaHoma Developer Mode revision
 `3eae7a51ba55eee28649319942239aab7b139eb7`, DoorBird LAN API revision 0.28, `pynuki 1.6.3`,
-and the official Nuki Bridge HTTP API v1.13.0. These sources define wire behavior and fixture cases
+the official Nuki Bridge HTTP API v1.13.0, Home Assistant Core revision
+`a6a19db11744d50ea31c6bbcdd3160e3ea290c6b`, `boschshcpy 0.6.4` at revision
+`667464524e829fdd3403d18b065803727deb5f5b`, and Bosch's official Local API documentation
+at `https://local.apidocs.bosch-smarthome.com/`, checked on 16 August 2026. These sources define wire behavior and fixture cases
 only; Haven does not import their platform entities or runtime code.
 
 No provider accounts or representative hardware are available in this workspace. Software and fixture
 tests can certify parsing, signing, command authoring, secret redaction, lifecycle state, and frontend
 interactions. Real account login, physical motion, motor/lock/valve movement, alarm arming, relay
-operation, Nuki motor/strike movement, audio quality, and reconnect behavior remain hardware-dependent
+operation, Nuki motor/strike movement, Bosch pairing/device motion/alarm behavior, audio quality, and reconnect behavior remain hardware-dependent
 certification gaps.

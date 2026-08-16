@@ -98,6 +98,12 @@ const implementedClaims = {
       "Direct Bridge inventory, renewable callbacks with poll recovery, lock and Door Sensor state, battery/keypad health, Opener ring activity and protected confirmed controls work locally. Unbridged products, keypad-user identity and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
+  bosch_shc: {
+    level: "partial",
+    summary:
+      "Direct certificate-authenticated local inventory and events cover reported heating, covers, contacts, leaks, alarms, siren state, switches and energy with protected confirmed safety controls. Camera media, uncommon services and physical certification remain.",
+    evidence: "SUPPORT.md#integrations-and-transports",
+  },
   tuya: {
     level: "partial",
     summary: "Official regional OpenAPI signing, token lifecycle, linked-user inventory, common data-point mapping and commands work natively; a real linked project and representative devices still need certification.",
