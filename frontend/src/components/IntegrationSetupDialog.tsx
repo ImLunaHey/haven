@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import type { IntegrationSettings } from "../types";
 import AppleTvIntegrationForm from "./AppleTvIntegrationForm";
 import BluetoothIntegrationForm from "./BluetoothIntegrationForm";
+import BoschShcIntegrationForm from "./BoschShcIntegrationForm";
 import EspHomeIntegrationForm from "./EspHomeIntegrationForm";
 import DoorBirdIntegrationForm from "./DoorBirdIntegrationForm";
 import FloIntegrationForm from "./FloIntegrationForm";
@@ -100,6 +101,7 @@ export default function IntegrationSetupDialog({ id, name, icon: Icon, settings,
     {id === "nest" && <NestIntegrationForm settings={settings.nest} onCancel={onClose} onSaved={onClose} />}
     {id === "netatmo" && <NetatmoIntegrationForm settings={settings.netatmo} onCancel={onClose} onSaved={onClose} />}
     {id === "nuki" && <NukiIntegrationForm settings={settings.nuki} onCancel={onClose} onSaved={onClose} />}
+    {id === "bosch_shc" && <BoschShcIntegrationForm settings={settings.bosch_shc} onCancel={onClose} onSaved={onClose} />}
     {id === "august" && <YaleXsIntegrationForm brand="august" name="August" settings={settings.august} onCancel={onClose} onSaved={onClose} />}
     {id === "yale" && <YaleXsIntegrationForm brand="yale" name="Yale Home" settings={settings.yale} onCancel={onClose} onSaved={onClose} />}
     {id === "tfl" && <TflIntegrationForm settings={settings.tfl} onCancel={onClose} onSaved={onClose} />}

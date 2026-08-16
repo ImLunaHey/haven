@@ -39,6 +39,7 @@ const integrations = [
   { id: "flo" as const, name: "Flo by Moen", summary: "Water shutoff valves, leak detectors, pressure, flow and usage", icon: Cloud },
   { id: "doorbird" as const, name: "DoorBird", summary: "Local doorbell events, snapshots, protected relays and talkback", icon: Cctv },
   { id: "nuki" as const, name: "Nuki Bridge", summary: "Direct local locks, door sensors and intercom Openers", icon: KeyRound },
+  { id: "bosch_shc" as const, name: "Bosch Smart Home", summary: "Direct local heating, covers, alarms, sensors and energy", icon: HousePlug },
   { id: "tuya" as const, name: "Tuya", summary: "Linked cloud-project devices, sensors, energy and control", icon: Cloud },
   { id: "smart_life" as const, name: "Smart Life", summary: "Linked app-account devices through the Tuya cloud API", icon: Cloud },
   { id: "tp_link" as const, name: "TP-Link Kasa & Tapo", summary: "Direct LAN plugs, lights, energy and controls", icon: Wifi },

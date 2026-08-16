@@ -119,6 +119,8 @@ export type { UpdateIntegrationSettingsInput } from "../../shared/generated/Upda
 export type { NukiBridgeCandidate } from "../../shared/generated/NukiBridgeCandidate";
 export type { NukiAuthorizationInput } from "../../shared/generated/NukiAuthorizationInput";
 export type { NukiAuthorizationResult } from "../../shared/generated/NukiAuthorizationResult";
+export type { BoschShcControllerCandidate } from "../../shared/generated/BoschShcControllerCandidate";
+export type { BoschShcPairingInput } from "../../shared/generated/BoschShcPairingInput";
 export type { GdacsIntegrationSettings } from "../../shared/generated/GdacsIntegrationSettings";
 export type { GithubIntegrationSettings } from "../../shared/generated/GithubIntegrationSettings";
 export type { UsgsEarthquakesIntegrationSettings } from "../../shared/generated/UsgsEarthquakesIntegrationSettings";

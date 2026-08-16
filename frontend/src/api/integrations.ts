@@ -5,6 +5,8 @@ import type {
   AppleTvPairFinishResult,
   AppleTvPairStartInput,
   AppleTvPairStartResult,
+  BoschShcControllerCandidate,
+  BoschShcPairingInput,
   CreateZigbeeNetworkInput,
   HomeKitControllerStatus,
   HomeKitPairInput,
@@ -104,6 +106,13 @@ export const integrationsApi = {
     request<NukiBridgeCandidate[]>("/api/integrations/nuki/discover"),
   authorizeNukiBridge: (input: NukiAuthorizationInput) =>
     request<NukiAuthorizationResult>("/api/integrations/nuki/authorize", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  discoverBoschShcControllers: () =>
+    request<BoschShcControllerCandidate[]>("/api/integrations/bosch-shc/discover"),
+  pairBoschShcController: (input: BoschShcPairingInput) =>
+    request<IntegrationSettings>("/api/integrations/bosch-shc/pair", {
       method: "POST",
       body: JSON.stringify(input),
     }),
