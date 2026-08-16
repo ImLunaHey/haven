@@ -24,6 +24,13 @@ pub fn command(
     if let Some(command) = intrusion_command(device, kind, value) {
         return Some(command);
     }
+    if device.id == "water-alarm-system"
+        && name == "Mute water alarm"
+        && *kind == CapabilityKind::ButtonEvent
+        && matches!(value, CapabilityValue::Text(action) if action == "press")
+    {
+        return Some(Command::WaterAlarmMute);
+    }
     device.services.values().find_map(|service| {
         let id = service.id.to_ascii_lowercase();
         let mut patch = service_patch(&id, name, kind, value)?;
@@ -254,6 +261,30 @@ mod tests {
                 "Siren",
                 &CapabilityKind::Siren,
                 &CapabilityValue::Boolean(false)
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn water_alarm_only_maps_the_explicit_mute_press() {
+        let mut water_alarm = device("WaterAlarmSystem", json!({}));
+        water_alarm.id = "water-alarm-system".into();
+        assert_eq!(
+            command(
+                &water_alarm,
+                "Mute water alarm",
+                &CapabilityKind::ButtonEvent,
+                &CapabilityValue::Text("press".into())
+            ),
+            Some(Command::WaterAlarmMute)
+        );
+        assert!(
+            command(
+                &water_alarm,
+                "Mute water alarm",
+                &CapabilityKind::ButtonEvent,
+                &CapabilityValue::Text("idle".into())
             )
             .is_none()
         );

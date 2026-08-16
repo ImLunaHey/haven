@@ -4,6 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod status;
+
 use serde_json::Value;
 use tokio::{
     sync::{RwLock, watch},
@@ -16,6 +18,8 @@ use crate::{
     integration_ingest::{ingest_availability, ingest_observations_with_metadata},
     integrations::bosch_shc::{self, BoschShcError, DeviceSnapshot, EventOutcome},
 };
+
+use status::{record_failure, set_controller_status};
 
 const PROTOCOL: &str = "bosch_shc";
 
@@ -96,6 +100,7 @@ async fn run_controller(
     if let Err(error) = refresh_controller(&state, &controller.id, &client).await {
         record_failure(&state, &controller.id, &error).await;
     }
+    let mut last_refresh = Instant::now();
     loop {
         if *stop.borrow() {
             return;
@@ -104,6 +109,12 @@ async fn run_controller(
             Ok(id) => id,
             Err(error) => {
                 record_failure(&state, &controller.id, &error).await;
+                if last_refresh.elapsed() >= Duration::from_secs(config.poll_seconds) {
+                    if let Err(error) = refresh_controller(&state, &controller.id, &client).await {
+                        record_failure(&state, &controller.id, &error).await;
+                    }
+                    last_refresh = Instant::now();
+                }
                 tokio::select! {
                     _ = stop.changed() => return,
                     _ = tokio::time::sleep(Duration::from_secs(3)) => {}
@@ -115,7 +126,6 @@ async fn run_controller(
             record_failure(&state, &controller.id, &error).await;
         }
         let subscribed = Instant::now();
-        let mut refreshed = Instant::now();
         loop {
             if subscribed.elapsed() >= Duration::from_secs(23 * 60 * 60) {
                 break;
@@ -142,11 +152,11 @@ async fn run_controller(
                     break;
                 }
             }
-            if refreshed.elapsed() >= Duration::from_secs(config.poll_seconds) {
+            if last_refresh.elapsed() >= Duration::from_secs(config.poll_seconds) {
                 if let Err(error) = refresh_controller(&state, &controller.id, &client).await {
                     record_failure(&state, &controller.id, &error).await;
                 }
-                refreshed = Instant::now();
+                last_refresh = Instant::now();
             }
         }
         let _ = client.unsubscribe(&poll_id).await;
@@ -185,11 +195,21 @@ async fn refresh_controller(
     if inventory.skipped_devices > 0 {
         tracing::warn!(controller = %controller_id, skipped = inventory.skipped_devices, "Bosch controller returned malformed device entries");
     }
-    let current = inventory
+    let mut current = inventory
         .devices
         .into_iter()
         .map(|device| (device.identity(), device))
         .collect::<HashMap<_, _>>();
+    let previous = state.bosch_shc.devices.read().await;
+    for (identity, device) in &mut current {
+        if !device.available
+            && device.services.is_empty()
+            && let Some(last) = previous.get(identity)
+        {
+            device.services = last.services.clone();
+        }
+    }
+    drop(previous);
     mark_controller_missing(state, controller_id, &current).await;
     for device in current.values() {
         publish(state, device).await;
@@ -347,38 +367,6 @@ async fn clear_discovery(state: &AppState) {
         .write()
         .await
         .retain(|device| device.protocol != PROTOCOL);
-}
-
-async fn record_failure(state: &AppState, controller_id: &str, error: &BoschShcError) {
-    tracing::warn!(%error, controller = %controller_id, "Bosch controller event or refresh failed; retrying");
-    let status = if matches!(error, BoschShcError::Authentication) {
-        "authentication_required"
-    } else {
-        "error"
-    };
-    set_controller_status(state, controller_id, status).await;
-}
-
-async fn set_controller_status(state: &AppState, controller_id: &str, value: &str) {
-    let statuses = {
-        let mut statuses = state.bosch_shc.controller_status.write().await;
-        statuses.insert(controller_id.into(), value.into());
-        statuses.values().cloned().collect::<Vec<_>>()
-    };
-    *state.bosch_shc.status.write().await =
-        if statuses.iter().all(|status| status == "connected") {
-            "connected"
-        } else if statuses.iter().any(|status| status == "connected") {
-            "degraded"
-        } else if statuses
-            .iter()
-            .any(|status| status == "authentication_required")
-        {
-            "authentication_required"
-        } else {
-            "error"
-        }
-        .into();
 }
 
 #[cfg(test)]

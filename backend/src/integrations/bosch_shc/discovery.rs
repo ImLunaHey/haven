@@ -55,6 +55,7 @@ fn descriptor(info: &ResolvedService) -> Option<DiscoveredController> {
     let compact = instance
         .bytes()
         .filter(|byte| byte.is_ascii_alphanumeric())
+        .take(48)
         .map(char::from)
         .collect::<String>()
         .to_ascii_lowercase();

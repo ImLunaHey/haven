@@ -137,7 +137,7 @@ fn cover(state: &Value, output: &mut Vec<ObservedCapability>) {
             CapabilityKind::CoverState,
             status.to_ascii_lowercase(),
             true,
-            vec!["open".into(), "close".into(), "stop".into()],
+            vec!["open".into(), "close".into()],
         ));
     }
 }
@@ -388,12 +388,16 @@ mod tests {
             "ShutterControl",
             json!({"@type":"shutterControlState","level":0.25,"operationState":"STOPPED"}),
         )]);
+        let values = observations(&blind);
         assert!(
-            observations(&blind)
+            values
                 .iter()
                 .any(|item| item.kind == CapabilityKind::CoverPosition
                     && item.value == CapabilityValue::Number(25.0))
         );
+        assert!(values.iter().any(
+            |item| item.kind == CapabilityKind::CoverState && item.options == ["open", "close"]
+        ));
     }
 
     #[test]

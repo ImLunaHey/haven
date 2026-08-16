@@ -1,6 +1,9 @@
 use serde_json::Value;
 
-use crate::{domain::CapabilityKind, integrations::ObservedCapability};
+use crate::{
+    domain::{CapabilityKind, CapabilityValue},
+    integrations::ObservedCapability,
+};
 
 use super::{bool_at, boolean, text, text_at};
 
@@ -60,4 +63,12 @@ pub(super) fn water_alarm(state: &Value, output: &mut Vec<ObservedCapability>) {
             false,
         ));
     }
+    output.push(ObservedCapability {
+        name: Some("Mute water alarm".into()),
+        kind: CapabilityKind::ButtonEvent,
+        value: CapabilityValue::Text("idle".into()),
+        unit: None,
+        writable: true,
+        options: vec!["press".into()],
+    });
 }
