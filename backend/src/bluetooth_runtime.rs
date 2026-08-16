@@ -31,6 +31,7 @@ pub(crate) async fn record_discovery(s: &AppState, discovery: integrations::Disc
         existing.model = discovery.model;
         existing.last_seen = discovery.last_seen;
         existing.rssi = discovery.rssi;
+        existing.provider = discovery.provider;
         for observation in discovery.observations {
             if let Some(current) = existing
                 .observations

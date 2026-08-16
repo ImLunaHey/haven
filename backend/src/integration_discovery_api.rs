@@ -64,6 +64,7 @@ pub(crate) async fn claim_discovered_device(
                 .or_else(|| (discovery.protocol == "unifi").then_some(EnergyRole::Load)),
             control_policy: claimed_control_policy(&discovery.protocol),
             helper: None,
+            provider: discovery.provider,
         },
     };
     add_claimed_device(&mut home, discovery.scope, device.clone())?;

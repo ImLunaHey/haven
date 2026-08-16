@@ -141,6 +141,7 @@ fn discovered_device(
             .filter_map(attributes::seed_capability)
             .collect(),
         scope: crate::integrations::DiscoveryScope::Room,
+        provider: None,
     }
 }
 

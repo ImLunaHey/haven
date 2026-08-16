@@ -83,6 +83,7 @@ async fn scan(state: &AppState, config: &TpLinkConfig) -> Result<(), tp_link::Tp
                     options: vec![],
                 }],
                 scope: integrations::DiscoveryScope::Room,
+                provider: None,
             },
         )
         .await;

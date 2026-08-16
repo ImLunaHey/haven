@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use thiserror::Error;
 
+mod placement;
+
+pub use placement::DevicePlacement;
+
 const API_ROOT: &str = "https://api.smartthings.com/";
 const API_VERSION: &str = "20250122";
 const MAX_RESPONSE_BYTES: usize = 2 * 1_048_576;
@@ -41,6 +45,13 @@ pub struct DeviceSnapshot {
     pub device: Device,
     pub status: Value,
     pub online: bool,
+    pub placement: DevicePlacement,
+}
+
+#[derive(Debug)]
+pub struct DeviceBatch {
+    pub devices: Vec<DeviceSnapshot>,
+    pub placement_warning: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -130,26 +141,35 @@ impl Client {
         })
     }
 
-    pub async fn devices(&self) -> Result<Vec<DeviceSnapshot>, SmartThingsError> {
+    pub async fn devices(&self) -> Result<DeviceBatch, SmartThingsError> {
         let devices = self.device_inventory().await?;
-        let snapshots = stream::iter(devices.into_iter().map(|device| async move {
-            let device_id = device.device_id.clone();
-            let status_path = format!("v1/devices/{device_id}/status");
-            let health_path = format!("v1/devices/{device_id}/health");
-            let (status, health) = tokio::try_join!(
-                self.get::<Value>(&status_path),
-                self.get::<Health>(&health_path)
-            )?;
-            Ok::<_, SmartThingsError>(DeviceSnapshot {
-                device,
-                status,
-                online: health.state.eq_ignore_ascii_case("ONLINE"),
-            })
+        let placements = self.placement_catalog().await;
+        let placement_warning = placements.warning().map(str::to_owned);
+        let snapshots = stream::iter(devices.into_iter().map(|device| {
+            let placement = placements.for_device(&device);
+            async move {
+                let device_id = device.device_id.clone();
+                let status_path = format!("v1/devices/{device_id}/status");
+                let health_path = format!("v1/devices/{device_id}/health");
+                let (status, health) = tokio::try_join!(
+                    self.get::<Value>(&status_path),
+                    self.get::<Health>(&health_path)
+                )?;
+                Ok::<_, SmartThingsError>(DeviceSnapshot {
+                    device,
+                    status,
+                    online: health.state.eq_ignore_ascii_case("ONLINE"),
+                    placement,
+                })
+            }
         }))
         .buffer_unordered(STATUS_CONCURRENCY)
         .collect::<Vec<_>>()
         .await;
-        snapshots.into_iter().collect()
+        Ok(DeviceBatch {
+            devices: snapshots.into_iter().collect::<Result<_, _>>()?,
+            placement_warning,
+        })
     }
 
     pub async fn command(

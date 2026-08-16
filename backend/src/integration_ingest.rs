@@ -146,6 +146,33 @@ pub(crate) async fn ingest_observations_with_metadata(
         model,
         observations,
         integrations::DiscoveryScope::Room,
+        None,
+    )
+    .await;
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn ingest_provider_observations_with_metadata(
+    s: &AppState,
+    address: &str,
+    name: &str,
+    protocol: &str,
+    manufacturer: Option<String>,
+    model: Option<String>,
+    provider: domain::ProviderDeviceMetadata,
+    observations: Vec<integrations::ObservedCapability>,
+) {
+    ingest_scoped_observations_with_metadata(
+        s,
+        address,
+        name,
+        protocol,
+        None,
+        manufacturer,
+        model,
+        observations,
+        integrations::DiscoveryScope::Room,
+        Some(provider),
     )
     .await;
 }
@@ -171,6 +198,7 @@ pub(crate) async fn ingest_home_observations_with_metadata(
         model,
         observations,
         integrations::DiscoveryScope::Home,
+        None,
     )
     .await;
 }
@@ -186,6 +214,7 @@ async fn ingest_scoped_observations_with_metadata(
     model: Option<String>,
     observations: Vec<integrations::ObservedCapability>,
     scope: integrations::DiscoveryScope,
+    provider: Option<domain::ProviderDeviceMetadata>,
 ) {
     let target = {
         let mut home = s.home.write().await;
@@ -193,12 +222,24 @@ async fn ingest_scoped_observations_with_metadata(
             .find(|device| device.metadata.address.as_deref() == Some(address))
             .map(|device| {
                 let recovered = update_device_availability(device, true, Utc::now());
+                let provider_changed = provider
+                    .as_ref()
+                    .is_some_and(|provider| device.metadata.provider.as_ref() != Some(provider));
+                if let Some(provider) = provider.clone() {
+                    device.metadata.provider = Some(provider);
+                }
                 let (added_capabilities, targets) =
                     reconcile_device_observations(device, &observations);
-                (device.id, recovered, added_capabilities, targets)
+                (
+                    device.id,
+                    recovered,
+                    added_capabilities,
+                    provider_changed,
+                    targets,
+                )
             })
     };
-    if let Some((device_id, recovered, added_capabilities, targets)) = target {
+    if let Some((device_id, recovered, added_capabilities, provider_changed, targets)) = target {
         if recovered {
             let timestamp = Utc::now();
             let _ = s.tx.send(RealtimeEvent::DeviceAvailabilityChanged {
@@ -211,7 +252,10 @@ async fn ingest_scoped_observations_with_metadata(
         for (device, capability, value) in targets {
             let _ = apply_event(s, device, capability, value, protocol).await;
         }
-        if added_capabilities {
+        if provider_changed {
+            persist_platform_now(s).await;
+        }
+        if added_capabilities || provider_changed {
             let _ = s.tx.send(RealtimeEvent::HomeStructureChanged);
         }
     } else {
@@ -227,6 +271,7 @@ async fn ingest_scoped_observations_with_metadata(
                 rssi,
                 observations,
                 scope,
+                provider,
             },
         )
         .await;

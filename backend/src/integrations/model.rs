@@ -2,8 +2,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{
-    CapabilityKind, CapabilityValue, valid_button_configuration, valid_light_matrix,
-    valid_lighting_effect,
+    CapabilityKind, CapabilityValue, ProviderDeviceMetadata, valid_button_configuration,
+    valid_light_matrix, valid_lighting_effect,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +37,8 @@ pub struct DiscoveredDevice {
     pub rssi: Option<i16>,
     pub observations: Vec<ObservedCapability>,
     pub scope: DiscoveryScope,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider: Option<ProviderDeviceMetadata>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]

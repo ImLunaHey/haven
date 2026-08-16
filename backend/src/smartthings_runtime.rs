@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use crate::{
     AppState,
     config::SmartThingsConfig,
-    integration_ingest::{ingest_availability, ingest_observations_with_metadata},
+    integration_ingest::{ingest_availability, ingest_provider_observations_with_metadata},
     integrations::smartthings,
 };
 
@@ -42,8 +42,11 @@ async fn poll(state: &AppState, config: &SmartThingsConfig) {
         }
     };
     match client.devices().await {
-        Ok(devices) => {
-            for snapshot in devices {
+        Ok(batch) => {
+            if let Some(warning) = &batch.placement_warning {
+                tracing::warn!(%warning, "SmartThings placement metadata is temporarily unavailable");
+            }
+            for snapshot in batch.devices {
                 let address = smartthings::device_address(&snapshot.device.device_id);
                 let name = snapshot
                     .device
@@ -53,14 +56,16 @@ async fn poll(state: &AppState, config: &SmartThingsConfig) {
                     .unwrap_or(&snapshot.device.name)
                     .to_owned();
                 let online = snapshot.online;
-                ingest_observations_with_metadata(
+                let previous = provider_metadata(state, &address).await;
+                let provider = smartthings::provider_metadata(&snapshot, previous.as_ref());
+                ingest_provider_observations_with_metadata(
                     state,
                     &address,
                     &name,
                     PROTOCOL,
-                    None,
                     snapshot.device.manufacturer_name.clone(),
                     snapshot.device.presentation_id.clone(),
+                    provider,
                     smartthings::observations(&snapshot),
                 )
                 .await;
@@ -82,6 +87,28 @@ async fn poll(state: &AppState, config: &SmartThingsConfig) {
             .into();
         }
     }
+}
+
+async fn provider_metadata(
+    state: &AppState,
+    address: &str,
+) -> Option<crate::domain::ProviderDeviceMetadata> {
+    let claimed = {
+        let home = state.home.read().await;
+        home.devices()
+            .find(|device| device.metadata.address.as_deref() == Some(address))
+            .and_then(|device| device.metadata.provider.clone())
+    };
+    if claimed.is_some() {
+        return claimed;
+    }
+    state
+        .discoveries
+        .read()
+        .await
+        .iter()
+        .find(|device| device.address == address)
+        .and_then(|device| device.provider.clone())
 }
 
 async fn mark_claimed_devices_unavailable(state: &AppState) {

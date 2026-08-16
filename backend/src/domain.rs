@@ -382,12 +382,29 @@ pub struct DeviceMetadata {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub helper: Option<HelperDefinition>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub provider: Option<ProviderDeviceMetadata>,
 }
 
 impl DeviceMetadata {
     pub fn control_policy(&self) -> DeviceControlPolicy {
         self.control_policy.unwrap_or_default()
     }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProviderDeviceMetadata {
+    pub device_id: String,
+    #[serde(default)]
+    pub location_id: Option<String>,
+    #[serde(default)]
+    pub location_name: Option<String>,
+    #[serde(default)]
+    pub room_id: Option<String>,
+    #[serde(default)]
+    pub room_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]

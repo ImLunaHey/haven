@@ -2,5 +2,6 @@
 import type { DeviceControlPolicy } from "./DeviceControlPolicy";
 import type { EnergyRole } from "./EnergyRole";
 import type { HelperDefinition } from "./HelperDefinition";
+import type { ProviderDeviceMetadata } from "./ProviderDeviceMetadata";
 
-export type DeviceMetadata = { protocol: string | null, integration: string | null, address: string | null, manufacturer: string | null, model: string | null, last_seen: string | null, energy_role: EnergyRole | null, control_policy?: DeviceControlPolicy | null, helper?: HelperDefinition | null, };
+export type DeviceMetadata = { protocol: string | null, integration: string | null, address: string | null, manufacturer: string | null, model: string | null, last_seen: string | null, energy_role: EnergyRole | null, control_policy?: DeviceControlPolicy | null, helper?: HelperDefinition | null, provider?: ProviderDeviceMetadata | null, };

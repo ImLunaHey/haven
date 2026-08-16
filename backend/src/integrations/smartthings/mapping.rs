@@ -1,7 +1,7 @@
 mod commands;
 mod observations;
 
-use crate::integrations::ObservedCapability;
+use crate::{domain::ProviderDeviceMetadata, integrations::ObservedCapability};
 
 use super::client::DeviceSnapshot;
 
@@ -15,12 +15,50 @@ pub fn observations(snapshot: &DeviceSnapshot) -> Vec<ObservedCapability> {
     observations::from_status(&snapshot.status, snapshot.online)
 }
 
+pub fn provider_metadata(
+    snapshot: &DeviceSnapshot,
+    previous: Option<&ProviderDeviceMetadata>,
+) -> ProviderDeviceMetadata {
+    let location_id = snapshot.device.location_id.clone();
+    let room_id = snapshot.device.room_id.clone();
+    ProviderDeviceMetadata {
+        device_id: snapshot.device.device_id.clone(),
+        location_name: current_or_previous_name(
+            snapshot.placement.location_name_current,
+            snapshot.placement.location_name.clone(),
+            previous.filter(|value| value.location_id == location_id),
+            |value| value.location_name.clone(),
+        ),
+        room_name: current_or_previous_name(
+            snapshot.placement.room_name_current,
+            snapshot.placement.room_name.clone(),
+            previous.filter(|value| value.location_id == location_id && value.room_id == room_id),
+            |value| value.room_name.clone(),
+        ),
+        location_id,
+        room_id,
+    }
+}
+
+fn current_or_previous_name(
+    current: bool,
+    resolved: Option<String>,
+    previous: Option<&ProviderDeviceMetadata>,
+    select: impl FnOnce(&ProviderDeviceMetadata) -> Option<String>,
+) -> Option<String> {
+    if current {
+        resolved
+    } else {
+        previous.and_then(select)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
         domain::{CapabilityKind, CapabilityValue},
-        integrations::smartthings::client::{Device, DeviceSnapshot},
+        integrations::smartthings::client::{Device, DevicePlacement, DeviceSnapshot},
     };
     use serde_json::json;
 
@@ -37,6 +75,7 @@ mod tests {
                 components: vec![],
             },
             online: true,
+            placement: DevicePlacement::default(),
             status: json!({"components":{"main":{
                 "switch":{"switch":{"value":"on"}},
                 "powerMeter":{"power":{"value":42.5,"unit":"W"}},
@@ -95,5 +134,47 @@ mod tests {
         )
         .unwrap();
         assert_eq!(outlet.component, "outlet 2");
+    }
+
+    #[test]
+    fn preserves_provider_names_only_during_matching_partial_refreshes() {
+        let mut snapshot = snapshot();
+        snapshot.placement = DevicePlacement {
+            location_name_current: false,
+            room_name_current: false,
+            ..DevicePlacement::default()
+        };
+        let previous = ProviderDeviceMetadata {
+            device_id: "device-id".into(),
+            location_id: Some("location".into()),
+            location_name: Some("Home".into()),
+            room_id: Some("room".into()),
+            room_name: Some("Kitchen".into()),
+        };
+
+        let metadata = provider_metadata(&snapshot, Some(&previous));
+
+        assert_eq!(metadata.location_name.as_deref(), Some("Home"));
+        assert_eq!(metadata.room_name.as_deref(), Some("Kitchen"));
+    }
+
+    #[test]
+    fn clears_deleted_rooms_and_applies_renames_from_complete_refreshes() {
+        let mut snapshot = snapshot();
+        snapshot.placement = DevicePlacement {
+            location_name: Some("Our home".into()),
+            room_name: None,
+            location_name_current: true,
+            room_name_current: true,
+        };
+        let previous = ProviderDeviceMetadata {
+            room_name: Some("Old room".into()),
+            ..ProviderDeviceMetadata::default()
+        };
+
+        let metadata = provider_metadata(&snapshot, Some(&previous));
+
+        assert_eq!(metadata.location_name.as_deref(), Some("Our home"));
+        assert_eq!(metadata.room_name, None);
     }
 }
