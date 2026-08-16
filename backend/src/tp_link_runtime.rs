@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+mod addressing;
+
 use chrono::Utc;
 
 use crate::{
@@ -26,24 +28,26 @@ pub(crate) async fn tp_link_adapter(state: AppState) {
             if changed {
                 clear_discovery(&state).await;
             }
-        } else if changed
-            || last_poll
-                .is_none_or(|last| last.elapsed() >= Duration::from_secs(config.poll_seconds))
-        {
+        } else {
             if changed {
                 clear_discovery(&state).await;
             }
-            last_poll = Some(Instant::now());
-            poll(&state, &config).await;
-        }
-        if config.enabled
-            && config.discovery_enabled
-            && last_scan
-                .is_none_or(|last| last.elapsed() >= Duration::from_secs(config.scan_seconds))
-        {
-            last_scan = Some(Instant::now());
-            if let Err(error) = scan(&state, &config).await {
-                tracing::warn!(%error, "TP-Link local discovery failed");
+            if config.discovery_enabled
+                && last_scan
+                    .is_none_or(|last| last.elapsed() >= Duration::from_secs(config.scan_seconds))
+            {
+                last_scan = Some(Instant::now());
+                if let Err(error) = scan(&state, &config).await {
+                    tracing::warn!(%error, "TP-Link local discovery failed");
+                }
+            }
+            let current = state.config.load().tp_link.clone();
+            if changed
+                || last_poll
+                    .is_none_or(|last| last.elapsed() >= Duration::from_secs(current.poll_seconds))
+            {
+                last_poll = Some(Instant::now());
+                poll(&state, &current).await;
             }
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -51,18 +55,23 @@ pub(crate) async fn tp_link_adapter(state: AppState) {
 }
 
 async fn scan(state: &AppState, config: &TpLinkConfig) -> Result<(), tp_link::TpLinkError> {
-    for (host, response) in tp_link::discover_legacy(config.search_seconds).await? {
-        let Some(candidate) = tp_link::legacy_candidate(&host.to_string(), &response) else {
-            continue;
-        };
+    let candidates = tp_link::discover(config.search_seconds).await?;
+    for candidate in &candidates {
         record_discovery(
             state,
             integrations::DiscoveredDevice {
                 address: tp_link::device_address(&candidate.id),
-                name: candidate.name,
+                name: candidate.name.clone(),
                 protocol: PROTOCOL.into(),
-                manufacturer: Some("TP-Link Kasa".into()),
-                model: candidate.model,
+                manufacturer: Some(
+                    if candidate.protocol == "legacy" {
+                        "TP-Link Kasa"
+                    } else {
+                        "TP-Link Tapo/Kasa"
+                    }
+                    .into(),
+                ),
+                model: candidate.model.clone(),
                 last_seen: Utc::now(),
                 rssi: None,
                 observations: vec![ObservedCapability {
@@ -78,16 +87,21 @@ async fn scan(state: &AppState, config: &TpLinkConfig) -> Result<(), tp_link::Tp
         )
         .await;
     }
+    addressing::reconcile_candidates(state, config, &candidates).await;
     Ok(())
 }
 
 async fn poll(state: &AppState, config: &TpLinkConfig) {
     let mut connected = 0_usize;
+    let mut learned = Vec::new();
     for device in &config.devices {
         let address = tp_link::device_address(&device.id);
         match tp_link::poll(device, config.timeout_seconds).await {
             Ok(snapshot) => {
                 connected += 1;
+                if let Some(update) = addressing::learned_update(device, &snapshot) {
+                    learned.push(update);
+                }
                 ingest_observations_with_metadata(
                     state,
                     &address,
@@ -106,6 +120,7 @@ async fn poll(state: &AppState, config: &TpLinkConfig) {
             }
         }
     }
+    addressing::persist_updates(state, &learned).await;
     *state.tp_link_status.write().await = if config.devices.is_empty() {
         "unconfigured"
     } else if connected == config.devices.len() {

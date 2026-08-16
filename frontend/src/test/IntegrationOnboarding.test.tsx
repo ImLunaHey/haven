@@ -206,6 +206,16 @@ describe("native integration onboarding", () => {
     })));
   });
 
+  it("adds an encrypted TP-Link discovery result with its hardware identity", async () => {
+    vi.mocked(api.discoverTpLinkDevices).mockResolvedValueOnce([{ id: "aabbccdd", name: "Hall plug", host: "192.0.2.43", model: "P110", protocol: "klap_v2" }]);
+    renderWithQuery(<TpLinkIntegrationForm settings={settings.tp_link} onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Direct TP-Link devices" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Hall plug/ }));
+    expect(screen.getByText(/Verified hardware identity/)).toHaveTextContent("aabbccdd");
+    expect(screen.getByLabelText("TP-Link device 1 host")).toHaveValue("192.0.2.43");
+    expect(screen.getByLabelText("TP-Link device 1 protocol")).toHaveValue("klap_v2");
+  });
+
   it("stores a dedicated local Reolink camera account", async () => {
     renderWithQuery(<ReolinkIntegrationForm settings={settings.reolink} onCancel={vi.fn()} onSaved={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Direct Reolink cameras" }));

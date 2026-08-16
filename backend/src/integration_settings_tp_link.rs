@@ -9,6 +9,7 @@ use crate::config;
 #[ts(export)]
 pub struct TpLinkDeviceSettings {
     pub id: String,
+    pub hardware_id: Option<String>,
     pub name: String,
     pub host: String,
     pub protocol: String,
@@ -20,6 +21,7 @@ pub struct TpLinkDeviceSettings {
 #[ts(export)]
 pub struct TpLinkDeviceSettingsInput {
     pub id: String,
+    pub hardware_id: Option<String>,
     pub name: String,
     pub host: String,
     pub protocol: String,
@@ -66,6 +68,7 @@ pub(crate) fn snapshot(config: &config::TpLinkConfig) -> TpLinkIntegrationSettin
             .iter()
             .map(|device| TpLinkDeviceSettings {
                 id: device.id.clone(),
+                hardware_id: (!device.hardware_id.is_empty()).then(|| device.hardware_id.clone()),
                 name: device.name.clone(),
                 host: device.host.clone(),
                 protocol: device.protocol.clone(),
@@ -82,6 +85,11 @@ pub(crate) fn apply(config: &mut config::TpLinkConfig, update: Update) {
         .iter()
         .map(|device| (device.id.clone(), device.password.clone()))
         .collect::<HashMap<_, _>>();
+    let hardware_ids = config
+        .devices
+        .iter()
+        .map(|device| (device.id.clone(), device.hardware_id.clone()))
+        .collect::<HashMap<_, _>>();
     config.enabled = update.enabled;
     config.discovery_enabled = update.discovery_enabled;
     config.scan_seconds = update.scan_seconds;
@@ -96,6 +104,16 @@ pub(crate) fn apply(config: &mut config::TpLinkConfig, update: Update) {
                 .password
                 .unwrap_or_else(|| passwords.get(device.id.trim()).cloned().unwrap_or_default()),
             id: device.id.trim().into(),
+            hardware_id: device
+                .hardware_id
+                .unwrap_or_else(|| {
+                    hardware_ids
+                        .get(device.id.trim())
+                        .cloned()
+                        .unwrap_or_default()
+                })
+                .trim()
+                .to_ascii_lowercase(),
             name: device.name.trim().into(),
             host: device.host.trim().into(),
             protocol: device.protocol.trim().into(),
@@ -113,6 +131,7 @@ mod tests {
         let mut config = config::TpLinkConfig {
             devices: vec![config::TpLinkDeviceConfig {
                 id: "desk".into(),
+                hardware_id: "aabbccdd".into(),
                 name: "Desk".into(),
                 host: "192.0.2.10".into(),
                 protocol: "klap".into(),
@@ -135,6 +154,7 @@ mod tests {
                 timeout_seconds: 6,
                 devices: vec![TpLinkDeviceSettingsInput {
                     id: " desk ".into(),
+                    hardware_id: None,
                     name: " Desk plug ".into(),
                     host: " 192.0.2.11 ".into(),
                     protocol: " klap_v2 ".into(),
@@ -145,6 +165,7 @@ mod tests {
         );
         assert_eq!(config.devices[0].password, "private");
         assert_eq!(config.devices[0].host, "192.0.2.11");
+        assert_eq!(config.devices[0].hardware_id, "aabbccdd");
         assert_eq!(config.devices[0].protocol, "klap_v2");
     }
 }

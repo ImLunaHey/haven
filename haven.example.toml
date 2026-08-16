@@ -438,6 +438,7 @@ timeout_seconds = 5
 
 # [[tp_link.devices]]
 # id = "desk-plug"
+# hardware_id = "" # learned automatically after the first verified response
 # name = "Desk plug"
 # host = "192.0.2.42"
 # protocol = "klap_v2" # legacy, klap, or klap_v2

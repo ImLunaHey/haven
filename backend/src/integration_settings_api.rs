@@ -137,17 +137,10 @@ pub(crate) async fn discover_tp_link_devices(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<integrations::tp_link::TpLinkCandidate>>, (StatusCode, String)> {
     let search_seconds = state.config.load().tp_link.search_seconds;
-    let responses = integrations::tp_link::discover_legacy(search_seconds)
+    let candidates = integrations::tp_link::discover(search_seconds)
         .await
         .map_err(|error| (StatusCode::BAD_GATEWAY, error.to_string()))?;
-    Ok(Json(
-        responses
-            .into_iter()
-            .filter_map(|(address, response)| {
-                integrations::tp_link::legacy_candidate(&address.to_string(), &response)
-            })
-            .collect(),
-    ))
+    Ok(Json(candidates))
 }
 
 pub(crate) async fn request_roborock_code(

@@ -111,7 +111,7 @@ const implementedClaims = {
   },
   tplink: {
     level: "partial",
-    summary: "Direct legacy Kasa and authenticated KLAP v1/v2 polling and commands work locally; SMART AES firmware, encrypted discovery, DHCP migration and physical certification remain.",
+    summary: "Direct legacy Kasa and authenticated KLAP v1/v2 polling and commands work locally. Legacy and RSA-keyed encrypted discovery verify stable hardware identity and persist confirmed DHCP migrations; SMART AES firmware and physical certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   reolink: {

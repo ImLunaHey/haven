@@ -19,6 +19,7 @@ pub struct TpLinkConfig {
 #[serde(default)]
 pub struct TpLinkDeviceConfig {
     pub id: String,
+    pub hardware_id: String,
     pub name: String,
     pub host: String,
     pub protocol: String,
@@ -44,6 +45,7 @@ impl Default for TpLinkDeviceConfig {
     fn default() -> Self {
         Self {
             id: String::new(),
+            hardware_id: String::new(),
             name: String::new(),
             host: String::new(),
             protocol: "legacy".into(),
@@ -75,10 +77,23 @@ pub(super) fn validate(config: &TpLinkConfig, path: &Path) -> Result<()> {
         path.display()
     );
     let mut ids = HashSet::new();
+    let mut hardware_ids = HashSet::new();
+    anyhow::ensure!(
+        config.devices.len() <= 256,
+        "{}: tp_link.devices cannot contain more than 256 devices",
+        path.display()
+    );
     for device in &config.devices {
         anyhow::ensure!(
             valid_id(&device.id) && ids.insert(device.id.to_ascii_lowercase()),
             "{}: TP-Link device IDs must be unique safe identifiers",
+            path.display()
+        );
+        anyhow::ensure!(
+            device.hardware_id.is_empty()
+                || (valid_hardware_id(&device.hardware_id)
+                    && hardware_ids.insert(device.hardware_id.to_ascii_lowercase())),
+            "{}: TP-Link hardware IDs must be unique safe identifiers",
             path.display()
         );
         anyhow::ensure!(
@@ -110,6 +125,10 @@ pub(super) fn validate(config: &TpLinkConfig, path: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+fn valid_hardware_id(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 80 && value.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
 fn valid_id(value: &str) -> bool {
@@ -154,5 +173,31 @@ mod tests {
             };
             assert!(validate(&config, Path::new("test.toml")).is_ok());
         }
+    }
+
+    #[test]
+    fn rejects_duplicate_or_noncanonical_hardware_identities() {
+        let mut config = TpLinkConfig {
+            devices: vec![
+                TpLinkDeviceConfig {
+                    id: "one".into(),
+                    hardware_id: "aabbccdd".into(),
+                    name: "One".into(),
+                    host: "192.0.2.10".into(),
+                    ..TpLinkDeviceConfig::default()
+                },
+                TpLinkDeviceConfig {
+                    id: "two".into(),
+                    hardware_id: "AABBCCDD".into(),
+                    name: "Two".into(),
+                    host: "192.0.2.11".into(),
+                    ..TpLinkDeviceConfig::default()
+                },
+            ],
+            ..TpLinkConfig::default()
+        };
+        assert!(validate(&config, Path::new("test.toml")).is_err());
+        config.devices[1].hardware_id = "aa:bb".into();
+        assert!(validate(&config, Path::new("test.toml")).is_err());
     }
 }

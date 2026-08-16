@@ -3,6 +3,6 @@ mod transport;
 
 pub use mapping::{
     DeviceSnapshot, TpLinkCandidate, command_payload, device_address, legacy_candidate,
-    observations,
+    observations, smart_candidate,
 };
-pub use transport::{TpLinkError, command, discover_legacy, poll};
+pub use transport::{TpLinkError, command, discover, poll};

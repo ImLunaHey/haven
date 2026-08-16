@@ -39,7 +39,7 @@ device. Devices remain controllable without an internet connection after success
 - [x] Confirm discovery, legacy encryption, and authenticated protocol variants from upstream sources
 - [x] Implement bounded local discovery, legacy/KLAP handshake handling, encryption, and polling recovery
 - [x] Support advertised plug, switch, bulb, dimmer, strip and energy state from the implemented transports
-- [ ] Preserve stable hardware identity across DHCP address changes
+- [x] Preserve stable hardware identity across DHCP address changes
 - [x] Cover unsupported firmware, authentication-required devices, and command confirmation
 
 ## Reolink
@@ -100,12 +100,17 @@ recordings are available.
 
 ## Research and validation record
 
-Protocol research used Home Assistant Core revision
-`caf876d6eeb9704ad4a6460905f0a888c168cbd4` and the dependency versions pinned by its manifests:
+Protocol research used Home Assistant Core revisions
+`caf876d6eeb9704ad4a6460905f0a888c168cbd4` and
+`0308f01b295a8ecfef9938b67514aa1b7b95e5bc`, plus the dependency versions pinned by their manifests:
 `tuya-device-sharing-sdk 0.2.14`, `tuya-device-handlers 0.0.26`, `python-kasa 0.10.2`,
 `reolink-aio 0.21.8`, `pysmartthings 4.0.1`, `python-roborock 5.31.1`, and
 `ring-doorbell 0.9.14`. Those sources were used only to establish provider protocol behavior;
 Haven's production adapters are native, in-process Rust implementations.
+
+TP-Link encrypted discovery and address-migration behavior was additionally checked against
+`python-kasa` master revision `a29d0610bacd084a2197a7025cf083d4d2a51b02`. Haven authors the
+RSA-keyed UDP discovery exchange itself and does not execute or bundle that Python implementation.
 
 The transports, cryptography, parsing, state mapping, error handling, secret redaction, generated
 contracts, and onboarding interactions are fixture-tested. No Tuya/Smart Life cloud project,
@@ -113,15 +118,16 @@ SmartThings account, TP-Link device, Reolink camera/NVR, Roborock vacuum, or Rin
 available in this workspace, so real-account and physical-hardware certification remains required
 before changing these entries from partial to fully certified support.
 
-Known post-MVP boundaries are explicit: TP-Link SMART AES devices and encrypted discovery are not
-yet supported; configured TP-Link hosts do not automatically follow DHCP changes; Reolink still
+Known post-MVP boundaries are explicit: TP-Link SMART AES devices are not yet supported; configured
+devices without a discoverable hardware identity cannot automatically follow DHCP changes; Reolink still
 requires representative camera/NVR certification and recorded-audio validation; SmartThings
 location/room placement is not imported; Roborock non-V1 protocols, consumables, maps and fan mode
 remain read-only/unavailable; Ring uses bounded event reconciliation rather than an undocumented
 push contract, and WebRTC live view plus complete Ring Alarm commands remain unavailable.
 
-Final validation passed with 1,337 backend tests, 436 frontend tests, strict Clippy across every
+Final validation passed with 1,389 backend tests, 442 frontend tests, strict Clippy across every
 backend target, frontend and documentation lint/production builds, 23 documentation catalogue
-tests, and a 100/100 React Doctor result. The structural audit confirmed the new provider adapters
-remain modular and add no interpreter, CLI, helper-process, or sidecar runtime dependency; Reolink
+tests, and a 100/100 React Doctor result. The structural audit improved from 73 to 71 legacy signals,
+confirmed the new provider adapters remain modular, and found no interpreter, CLI, helper-process,
+or sidecar runtime dependency; Reolink
 live view deliberately reuses Haven's existing supervised private camera renderer.
