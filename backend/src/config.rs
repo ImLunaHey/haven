@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 mod apple_tv;
 mod authentication;
 mod bluetooth;
+mod bosch_shc;
 mod doorbird;
 mod energy;
 mod esphome;
@@ -63,6 +64,7 @@ mod wled;
 mod yalexs;
 mod zigbee;
 mod zwave;
+pub use bosch_shc::*;
 pub use doorbird::*;
 pub use flo::*;
 pub use homekit::*;
@@ -183,6 +185,7 @@ pub struct Config {
     pub homekit: HomeKitConfig,
     pub zwave: ZWaveConfig,
     pub bluetooth: BluetoothConfig,
+    pub bosch_shc: BoschShcConfig,
     pub adapters: AdapterConfig,
     pub devices: DeviceConfig,
     pub schedules: Vec<ScheduleConfig>,

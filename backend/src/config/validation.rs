@@ -6,6 +6,7 @@ use super::*;
 
 pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
     authentication::validate(&config.auth, path)?;
+    bosch_shc::validate(&config.bosch_shc, path)?;
     notifications::validate(&config.notifications, path)?;
     services::validate(&config.services, path)?;
     gdacs::validate(&config.gdacs, path)?;

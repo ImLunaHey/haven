@@ -1,4 +1,5 @@
 //! Native protocol boundary. Adapters own protocol details and emit only core capabilities.
+pub mod bosch_shc;
 pub mod doorbird;
 pub mod esphome;
 pub mod flo;
