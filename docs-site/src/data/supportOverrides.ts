@@ -65,7 +65,7 @@ const implementedClaims = {
   },
   smartthings: {
     level: "partial",
-    summary: "Native account polling, device status/health, common capability mapping and commands work with secret-safe setup; OAuth, subscriptions, room import and live certification remain.",
+    summary: "Native account polling preserves stable device and location/room metadata, suggests matching Haven rooms without automatic moves, and supports status, health, common capabilities and commands. OAuth, subscriptions and live certification remain.",
     evidence: "SUPPORT.md#integrations-and-transports",
   },
   switchbot_cloud: {

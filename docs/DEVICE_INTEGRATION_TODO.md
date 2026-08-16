@@ -64,7 +64,7 @@ with a complete webhook verification and renewal design.
 - [x] Confirm authorization, pagination, capability status, command, rate-limit, and subscription behavior upstream
 - [x] Implement token-authenticated locations/devices/status/commands with typed error handling
 - [x] Map common switch, light, lock, cover, climate, sensor, battery, and energy capabilities
-- [ ] Preserve provider device IDs and location/room metadata
+- [x] Preserve provider device IDs and location/room metadata
 - [x] Cover revoked tokens, missing scopes, unsupported capabilities, and rate limits
 
 ## Roborock
@@ -112,6 +112,12 @@ TP-Link encrypted discovery and address-migration behavior was additionally chec
 `python-kasa` master revision `a29d0610bacd084a2197a7025cf083d4d2a51b02`. Haven authors the
 RSA-keyed UDP discovery exchange itself and does not execute or bundle that Python implementation.
 
+SmartThings location and room enrichment was additionally checked on 2026-08-16 against the
+[first-party API quick start](https://developer.smartthings.com/docs/getting-started/quickstart) and
+[Core SDK location example](https://developer.smartthings.com/docs/sdks/core/). Location reads use
+the documented `r:locations` scope; provider placement remains advisory and separate from Haven's
+own room identity.
+
 The transports, cryptography, parsing, state mapping, error handling, secret redaction, generated
 contracts, and onboarding interactions are fixture-tested. No Tuya/Smart Life cloud project,
 SmartThings account, TP-Link device, Reolink camera/NVR, Roborock vacuum, or Ring account was
@@ -121,11 +127,13 @@ before changing these entries from partial to fully certified support.
 Known post-MVP boundaries are explicit: TP-Link SMART AES devices are not yet supported; configured
 devices without a discoverable hardware identity cannot automatically follow DHCP changes; Reolink still
 requires representative camera/NVR certification and recorded-audio validation; SmartThings
-location/room placement is not imported; Roborock non-V1 protocols, consumables, maps and fan mode
-remain read-only/unavailable; Ring uses bounded event reconciliation rather than an undocumented
-push contract, and WebRTC live view plus complete Ring Alarm commands remain unavailable.
+OAuth onboarding and verified webhook subscriptions remain unavailable, and provider placement
+never automatically moves a claimed device; Roborock non-V1 protocols, consumables, maps and fan
+mode remain read-only/unavailable; Ring uses bounded event reconciliation rather than an
+undocumented push contract, and WebRTC live view plus complete Ring Alarm commands remain
+unavailable.
 
-Final validation passed with 1,389 backend tests, 442 frontend tests, strict Clippy across every
+Final validation passed with 1,396 backend tests, 443 frontend tests, strict Clippy across every
 backend target, frontend and documentation lint/production builds, 23 documentation catalogue
 tests, and a 100/100 React Doctor result. The structural audit improved from 73 to 71 legacy signals,
 confirmed the new provider adapters remain modular, and found no interpreter, CLI, helper-process,

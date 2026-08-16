@@ -317,7 +317,8 @@ token = ""
 poll_seconds = 600
 
 [smartthings]
-# Create a SmartThings personal access token with device read/control access.
+# Create a SmartThings access token with device read/control and location read
+# access. Personal access tokens are suitable only for short-term testing.
 # The token is stored only in this owner-readable file and redacted from APIs.
 enabled = false
 access_token = ""
