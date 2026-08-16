@@ -9,6 +9,7 @@ export type { LightingEffect } from "../../shared/generated/LightingEffect";
 export type { LightingEffectDirection } from "../../shared/generated/LightingEffectDirection";
 export type { LightingEffectMode } from "../../shared/generated/LightingEffectMode";
 export type { Device } from "../../shared/generated/Device";
+export type { ProviderDeviceMetadata } from "../../shared/generated/ProviderDeviceMetadata";
 export type { DeviceControlPolicy } from "../../shared/generated/DeviceControlPolicy";
 export type { UpdateDeviceControlPolicyInput } from "../../shared/generated/UpdateDeviceControlPolicyInput";
 export type { DeviceDetail } from "../../shared/generated/DeviceDetail";
@@ -293,6 +294,7 @@ export type { TtsSynthesis } from "../../shared/generated/TtsSynthesis";
 
 import type { Automation } from "../../shared/generated/Automation";
 import type { CapabilityValue } from "../../shared/generated/CapabilityValue";
+import type { ProviderDeviceMetadata } from "../../shared/generated/ProviderDeviceMetadata";
 export type AutomationInput = Omit<Automation, "id" | "last_run">;
 export type Health = {
   status: string;
@@ -317,6 +319,7 @@ export type DiscoveredDevice = {
   last_seen: string;
   rssi: number | null;
   scope: "room" | "home";
+  provider?: ProviderDeviceMetadata | null;
   observations: {
     kind: string;
     value: CapabilityValue;

@@ -220,6 +220,38 @@ describe("shared components", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add to Haven" }));
     await waitFor(() => expect(api.claimDiscoveredDevice).toHaveBeenCalledWith({ address: "sensor-2", room_id: "r1", name: "Bathroom humidity" }));
   });
+  it("suggests a matching Haven room for provider placement without coupling them", async () => {
+    const kitchen: Room = { ...lounge, id: "r2", name: "Kitchen", devices: [] };
+    const discovered = {
+      address: "smartthings:device-id",
+      name: "Kitchen plug",
+      protocol: "smartthings",
+      last_seen: new Date().toISOString(),
+      rssi: null,
+      scope: "room" as const,
+      provider: {
+        device_id: "device-id",
+        location_id: "location-id",
+        location_name: "Home",
+        room_id: "room-id",
+        room_name: "Kitchen",
+      },
+      observations: [{ kind: "switch", value: true, writable: true }],
+    };
+    vi.mocked(api.claimDiscoveredDevice).mockResolvedValueOnce(light);
+
+    wrap(<NativeDiscoveryModal device={discovered} rooms={[lounge, kitchen]} onClaimed={vi.fn()} onClose={vi.fn()} />);
+
+    expect(screen.getByRole("combobox", { name: "Room" })).toHaveValue("r2");
+    expect(screen.getByText(/Home · Kitchen/)).toBeInTheDocument();
+    expect(screen.getByText("device-id")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add to Haven" }));
+    await waitFor(() => expect(api.claimDiscoveredDevice).toHaveBeenCalledWith({
+      address: "smartthings:device-id",
+      room_id: "r2",
+      name: "Kitchen plug",
+    }));
+  });
   it("claims a home-wide feed into Services without a room", async () => {
     vi.mocked(api.claimDiscoveredDevice).mockResolvedValueOnce(light);
     wrap(<NativeDiscoveryModal device={{ address: "github:repo", name: "Repository", protocol: "github", last_seen: new Date().toISOString(), rssi: null, scope: "home", observations: [{ kind: "connectivity", value: true }] }} rooms={[lounge]} onClaimed={vi.fn()} onClose={vi.fn()} />);

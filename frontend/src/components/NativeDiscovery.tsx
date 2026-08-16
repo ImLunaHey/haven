@@ -44,9 +44,9 @@ export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
         </span>
         <div className="min-w-0">
           <b className="block text-xs">Native device discovery</b>
-          <small className="mt-0.5 block text-[10px] text-[var(--text-muted)]">Direct adapters · no bridge required</small>
+          <small className="mt-0.5 block text-[10px] text-[var(--text-muted)]">Native adapters and connected providers</small>
         </div>
-        <span className="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[9px] text-[var(--text-muted)]">{devices.length} nearby</span>
+        <span className="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-[9px] text-[var(--text-muted)]">{devices.length} unassigned</span>
       </div>
       {devices.length ? (
         <div>
@@ -62,7 +62,7 @@ export default function NativeDiscovery({ rooms }: { rooms: Room[] }) {
         <p className="m-0 px-4 py-8 text-center text-[11px] text-[var(--text-muted)]">
           {isLoading
             ? "Checking nearby adapters…"
-            : "No unassigned devices nearby. Open Zigbee pairing above or enable Bluetooth discovery in haven.toml."}
+            : "No unassigned devices found. Pair a local device or connect a provider account to discover more."}
         </p>
       )}
     </div>
