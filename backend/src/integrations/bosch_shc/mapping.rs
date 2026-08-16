@@ -1,4 +1,9 @@
-use serde_json::{Map, Value, json};
+mod commands;
+mod safety;
+
+pub use commands::{Command, command};
+
+use serde_json::Value;
 
 use crate::{
     domain::{CapabilityKind, CapabilityValue},
@@ -6,17 +11,6 @@ use crate::{
 };
 
 use super::DeviceSnapshot;
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Command {
-    ServiceState {
-        device_id: String,
-        service_id: String,
-        state: Value,
-    },
-    IntrusionAction(&'static str, Option<Value>),
-    WaterAlarmMute,
-}
 
 pub fn device_address(device: &DeviceSnapshot) -> String {
     format!("bosch-shc:{}", device.identity())
@@ -73,10 +67,10 @@ fn map_service(id: &str, state: &Value, output: &mut Vec<ObservedCapability>) {
         "powermeter" => power(state, output),
         "batterylevel" => battery(state, output),
         "communicationquality" => communication(state, output),
-        "alarm" | "smokedetectorcheck" => alarm(state, output),
-        "outdoorsiren" => siren(state, output),
-        "intrusionsystem" => intrusion(state, output),
-        "wateralarmsystem" => water_alarm(state, output),
+        "alarm" | "smokedetectorcheck" => safety::alarm(state, output),
+        "outdoorsiren" => safety::siren(state, output),
+        "intrusionsystem" => safety::intrusion(state, output),
+        "wateralarmsystem" => safety::water_alarm(state, output),
         _ => {}
     }
 }
@@ -244,188 +238,6 @@ fn communication(state: &Value, output: &mut Vec<ObservedCapability>) {
     }
 }
 
-fn alarm(state: &Value, output: &mut Vec<ObservedCapability>) {
-    if let Some(value) = text_at(state, "value").or_else(|| text_at(state, "state")) {
-        let active = !matches!(value.as_str(), "ALARM_OFF" | "IDLE" | "NO_ALARM" | "OK");
-        let kind = if value.contains("SMOKE") {
-            CapabilityKind::Smoke
-        } else {
-            CapabilityKind::Safety
-        };
-        output.push(boolean("Alarm", kind, active, false));
-    }
-}
-
-fn siren(state: &Value, output: &mut Vec<ObservedCapability>) {
-    let active = bool_at(state, "acousticAlarmOn").unwrap_or(false)
-        || bool_at(state, "visualAlarmOn").unwrap_or(false);
-    output.push(boolean("Siren", CapabilityKind::Siren, active, false));
-    if let Some(tamper) = bool_at(state, "tamperActivated") {
-        output.push(boolean("Tamper", CapabilityKind::Tamper, tamper, false));
-    }
-}
-
-fn intrusion(state: &Value, output: &mut Vec<ObservedCapability>) {
-    if let Some(value) = state.pointer("/armingState/state").and_then(Value::as_str) {
-        let mapped = match value {
-            "SYSTEM_DISARMED" => "disarmed",
-            "SYSTEM_ARMED" => "armed_away",
-            "SYSTEM_ARMING" => "arming",
-            other => other,
-        };
-        output.push(text(
-            "Alarm panel",
-            CapabilityKind::AlarmState,
-            mapped.into(),
-            true,
-            vec!["disarmed".into(), "armed_home".into(), "armed_away".into()],
-        ));
-    }
-    if let Some(value) = state.pointer("/alarmState/value").and_then(Value::as_str) {
-        output.push(boolean(
-            "Alarm active",
-            CapabilityKind::Safety,
-            !matches!(value, "ALARM_OFF"),
-            false,
-        ));
-    }
-}
-
-fn water_alarm(state: &Value, output: &mut Vec<ObservedCapability>) {
-    if let Some(value) = text_at(state, "state").or_else(|| text_at(state, "value")) {
-        output.push(boolean(
-            "Water alarm",
-            CapabilityKind::MoistureDetected,
-            !matches!(value.as_str(), "NO_ALARM" | "ALARM_OFF" | "IDLE"),
-            false,
-        ));
-    }
-}
-
-pub fn command(
-    device: &DeviceSnapshot,
-    name: &str,
-    kind: &CapabilityKind,
-    value: &CapabilityValue,
-) -> Option<Command> {
-    if device.id == "intrusion-system" && *kind == CapabilityKind::AlarmState {
-        let CapabilityValue::Text(mode) = value else {
-            return None;
-        };
-        return match mode.as_str() {
-            "disarmed" => Some(Command::IntrusionAction("disarm", None)),
-            "armed_home" => Some(Command::IntrusionAction(
-                "arm",
-                Some(json!({"@type":"armRequest","profileId":"1"})),
-            )),
-            "armed_away" => Some(Command::IntrusionAction(
-                "arm",
-                Some(json!({"@type":"armRequest","profileId":"0"})),
-            )),
-            _ => None,
-        };
-    }
-    for service in device.services.values() {
-        let id = service.id.to_ascii_lowercase();
-        let mut patch = Map::new();
-        match (id.as_str(), name, kind, value) {
-            ("powerswitch", _, CapabilityKind::Switch, CapabilityValue::Boolean(on)) => {
-                patch.insert("switchState".into(), json!(if *on { "ON" } else { "OFF" }));
-            }
-            ("binaryswitch", _, CapabilityKind::Switch, CapabilityValue::Boolean(on)) => {
-                patch.insert("on".into(), json!(on));
-            }
-            (
-                "roomclimatecontrol" | "heatingcircuit",
-                "Target temperature",
-                CapabilityKind::TargetTemperature,
-                CapabilityValue::Number(value),
-            ) if (5.0..=35.0).contains(value) => {
-                patch.insert("setpointTemperature".into(), json!(value));
-            }
-            (
-                "roomclimatecontrol" | "heatingcircuit",
-                "HVAC mode",
-                CapabilityKind::HvacMode,
-                CapabilityValue::Text(mode),
-            ) if matches!(mode.as_str(), "automatic" | "manual") => {
-                patch.insert("operationMode".into(), json!(mode.to_ascii_uppercase()));
-            }
-            (
-                "roomclimatecontrol" | "heatingcircuit",
-                "Boost" | "Summer mode" | "Low mode",
-                CapabilityKind::Switch,
-                CapabilityValue::Boolean(on),
-            ) => {
-                let key = match name {
-                    "Boost" => "boostMode",
-                    "Summer mode" => "summerMode",
-                    _ => "low",
-                };
-                patch.insert(key.into(), json!(on));
-            }
-            (
-                "shuttercontrol" | "blindscontrol",
-                "Position",
-                CapabilityKind::CoverPosition,
-                CapabilityValue::Number(value),
-            ) if (0.0..=100.0).contains(value) => {
-                patch.insert("level".into(), json!(value / 100.0));
-            }
-            (
-                "shuttercontrol" | "blindscontrol",
-                "Tilt",
-                CapabilityKind::CoverTilt,
-                CapabilityValue::Number(value),
-            ) if (0.0..=100.0).contains(value) => {
-                patch.insert("tilt".into(), json!(value / 100.0));
-            }
-            (
-                "shuttercontrol" | "blindscontrol",
-                "Cover state",
-                CapabilityKind::CoverState,
-                CapabilityValue::Text(action),
-            ) if action == "open" => {
-                patch.insert("level".into(), json!(1.0));
-            }
-            (
-                "shuttercontrol" | "blindscontrol",
-                "Cover state",
-                CapabilityKind::CoverState,
-                CapabilityValue::Text(action),
-            ) if action == "close" => {
-                patch.insert("level".into(), json!(0.0));
-            }
-            (
-                "watervalve" | "watersystem",
-                "Water valve",
-                CapabilityKind::Water,
-                CapabilityValue::Boolean(open),
-            ) => {
-                patch.insert("open".into(), json!(open));
-            }
-            (
-                "watervalve" | "watersystem",
-                "Valve position",
-                CapabilityKind::ValvePosition,
-                CapabilityValue::Number(value),
-            ) if (0.0..=100.0).contains(value) => {
-                patch.insert("position".into(), json!(value / 100.0));
-            }
-            _ => continue,
-        }
-        if let Some(state_type) = service.state.get("@type") {
-            patch.insert("@type".into(), state_type.clone());
-        }
-        return Some(Command::ServiceState {
-            device_id: device.id.clone(),
-            service_id: service.id.clone(),
-            state: Value::Object(patch),
-        });
-    }
-    None
-}
-
 fn push_number(
     output: &mut Vec<ObservedCapability>,
     state: &Value,
@@ -561,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_and_commands_climate_and_cover() {
+    fn maps_climate_and_cover() {
         let thermostat = device(vec![(
             "RoomClimateControl",
             json!({"@type":"roomClimateControlState","setpointTemperature":20.5,"operationMode":"AUTOMATIC","hasDemand":true}),
@@ -572,15 +384,6 @@ mod tests {
                 .iter()
                 .any(|item| item.kind == CapabilityKind::TargetTemperature && item.writable)
         );
-        assert!(matches!(
-            command(
-                &thermostat,
-                "Target temperature",
-                &CapabilityKind::TargetTemperature,
-                &CapabilityValue::Number(21.0)
-            ),
-            Some(Command::ServiceState { .. })
-        ));
         let blind = device(vec![(
             "ShutterControl",
             json!({"@type":"shutterControlState","level":0.25,"operationState":"STOPPED"}),
@@ -604,15 +407,6 @@ mod tests {
             values
                 .iter()
                 .any(|item| item.kind == CapabilityKind::Siren && !item.writable)
-        );
-        assert!(
-            command(
-                &siren,
-                "Siren",
-                &CapabilityKind::Siren,
-                &CapabilityValue::Boolean(false)
-            )
-            .is_none()
         );
     }
 }

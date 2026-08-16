@@ -195,6 +195,7 @@ fn spawn_integration_tasks(state: &AppState) {
     tokio::spawn(nest_adapter(state.clone()));
     tokio::spawn(netatmo_adapter(state.clone()));
     tokio::spawn(nuki_adapter(state.clone()));
+    tokio::spawn(crate::bosch_shc_runtime::adapter(state.clone()));
     tokio::spawn(august_adapter(state.clone()));
     tokio::spawn(yale_adapter(state.clone()));
     tokio::spawn(tfl_adapter(state.clone()));

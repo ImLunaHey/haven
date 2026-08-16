@@ -24,10 +24,62 @@ pub(super) async fn dispatch(
         Some("ring") => command_ring(state, target, value).await?,
         Some("nest") => command_nest(state, target, value).await?,
         Some("nuki") => command_nuki(state, target, value).await?,
+        Some("bosch_shc") => command_bosch_shc(state, target, value).await?,
         Some("august" | "yale") => command_yalexs(state, target, value).await?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+async fn command_bosch_shc(
+    state: &AppState,
+    target: &CapabilityCommandTarget,
+    value: &CapabilityValue,
+) -> Result<(), StatusCode> {
+    let identity = target
+        .address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("bosch-shc:"))
+        .filter(|value| !value.is_empty())
+        .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let config = state.config.load().bosch_shc.clone();
+    if !config.enabled {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let device = state
+        .bosch_shc
+        .devices
+        .read()
+        .await
+        .get(identity)
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let command = integrations::bosch_shc::command(
+        &device,
+        &target.capability.name,
+        &target.capability.kind,
+        value,
+    )
+    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let controller = config
+        .controllers
+        .iter()
+        .find(|candidate| candidate.id == device.controller_config_id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let client = crate::bosch_shc_runtime::client_for(state, controller, config.timeout_seconds)
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let confirmed = client.command(&command).await.map_err(|error| {
+        tracing::warn!(%error, %identity, "Bosch protected local command failed");
+        match error {
+            integrations::bosch_shc::BoschShcError::Authentication => StatusCode::UNAUTHORIZED,
+            integrations::bosch_shc::BoschShcError::NotFound => StatusCode::NOT_FOUND,
+            integrations::bosch_shc::BoschShcError::Rejected(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            _ => StatusCode::BAD_GATEWAY,
+        }
+    })?;
+    crate::bosch_shc_runtime::ingest_confirmed_device(state, confirmed).await;
+    Ok(())
 }
 
 async fn command_nuki(

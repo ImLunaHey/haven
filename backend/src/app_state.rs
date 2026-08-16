@@ -97,6 +97,7 @@ pub(crate) struct AppState {
     pub(crate) homekit: homekit::HomeKitService,
     pub(crate) zwave: zwave::ZWaveService,
     pub(crate) esphome: integrations::esphome::EspHomeService,
+    pub(crate) bosch_shc: crate::bosch_shc_runtime::BoschShcRuntimeState,
 }
 
 #[derive(Clone)]
@@ -247,6 +248,7 @@ impl AppState {
             homekit: services.homekit,
             zwave: services.zwave,
             esphome: integrations::esphome::EspHomeService::default(),
+            bosch_shc: crate::bosch_shc_runtime::BoschShcRuntimeState::default(),
         }
     }
 }

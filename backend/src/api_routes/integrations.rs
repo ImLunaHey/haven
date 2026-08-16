@@ -1,6 +1,6 @@
 use crate::{
-    AppState, apple_tv_api::*, controller_api::*, integration_settings_api::*, nest_oauth_api,
-    netatmo_oauth_api, samsung_tv_api::*, thread_api::*, yalexs_oauth_api,
+    AppState, apple_tv_api::*, bosch_shc_api, controller_api::*, integration_settings_api::*,
+    nest_oauth_api, netatmo_oauth_api, samsung_tv_api::*, thread_api::*, yalexs_oauth_api,
 };
 use axum::{
     Router,
@@ -27,6 +27,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/api/integrations/nuki/authorize",
             post(authorize_nuki_bridge),
+        )
+        .route(
+            "/api/integrations/bosch-shc/discover",
+            get(bosch_shc_api::discover),
+        )
+        .route(
+            "/api/integrations/bosch-shc/pair",
+            post(bosch_shc_api::pair),
         )
         .route(
             "/api/integrations/shelly/discover",

@@ -386,6 +386,24 @@ token = ""
 callback_url = ""
 callback_secret = ""
 
+# Direct Bosch Smart Home Controller local API. Pair from Settings so Haven can
+# generate and store the client certificate and private key without exposing
+# them to the browser. The controller address must be a literal local IP.
+[bosch_shc]
+enabled = false
+poll_seconds = 300
+timeout_seconds = 15
+long_poll_seconds = 30
+
+# Pairing creates these records; certificate values are intentionally omitted
+# from this example. Do not copy credentials between Haven installations.
+# [[bosch_shc.controllers]]
+# id = "home"
+# name = "Home controller"
+# host = "192.168.1.40"
+# client_certificate = ""
+# client_private_key = ""
+
 [tuya]
 # Link a Tuya IoT Cloud project to the app account, then copy its project
 # credentials and linked user ID. Regions are selected from Haven's allowlist.

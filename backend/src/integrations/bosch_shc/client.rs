@@ -7,7 +7,9 @@ use thiserror::Error;
 
 use crate::config::BoschShcControllerConfig;
 
-use super::{Command, DeviceSnapshot, ServiceSnapshot};
+use super::{DeviceSnapshot, ServiceSnapshot};
+
+mod commands;
 
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_DEVICES: usize = 512;
@@ -183,95 +185,6 @@ impl Client {
                 "WaterAlarmSystem",
                 state,
             ));
-        }
-    }
-
-    pub async fn command(&self, command: &Command) -> Result<DeviceSnapshot, BoschShcError> {
-        match command {
-            Command::ServiceState {
-                device_id,
-                service_id,
-                state,
-            } => {
-                let path = format!(
-                    "devices/{}/services/{}/state",
-                    urlencoding::encode(device_id),
-                    urlencoding::encode(service_id)
-                );
-                self.request_json(Method::PUT, &path, Some(state)).await?;
-                let state_path = format!(
-                    "devices/{}/services/{}/state",
-                    urlencoding::encode(device_id),
-                    urlencoding::encode(service_id)
-                );
-                let confirmed = self.request_json(Method::GET, &state_path, None).await?;
-                let info = self
-                    .request_json(
-                        Method::GET,
-                        &format!("devices/{}", urlencoding::encode(device_id)),
-                        None,
-                    )
-                    .await?;
-                let identity = controller_identity(
-                    &self.request_json(Method::GET, "information", None).await?,
-                )
-                .ok_or_else(|| {
-                    BoschShcError::InvalidResponse("controller identity is unavailable".into())
-                })?;
-                let mut device = DeviceSnapshot::from_value(&self.config_id, &identity, &info)?;
-                device.services.insert(
-                    service_id.clone(),
-                    ServiceSnapshot {
-                        id: service_id.clone(),
-                        state: confirmed,
-                    },
-                );
-                Ok(device)
-            }
-            Command::IntrusionAction(action, body) => {
-                self.request_json(
-                    Method::POST,
-                    &format!("intrusion/actions/{action}"),
-                    body.as_ref(),
-                )
-                .await?;
-                let identity = controller_identity(
-                    &self.request_json(Method::GET, "information", None).await?,
-                )
-                .ok_or_else(|| {
-                    BoschShcError::InvalidResponse("controller identity is unavailable".into())
-                })?;
-                let state = self
-                    .request_json(Method::GET, "intrusion/states/system", None)
-                    .await?;
-                Ok(domain_device(
-                    &self.config_id,
-                    &identity,
-                    "intrusion-system",
-                    "Intrusion alarm",
-                    "IntrusionSystem",
-                    state,
-                ))
-            }
-            Command::WaterAlarmMute => {
-                self.request_json(Method::POST, "wateralarm/actions/mute", Some(&json!({})))
-                    .await?;
-                let identity = controller_identity(
-                    &self.request_json(Method::GET, "information", None).await?,
-                )
-                .ok_or_else(|| {
-                    BoschShcError::InvalidResponse("controller identity is unavailable".into())
-                })?;
-                let state = self.request_json(Method::GET, "wateralarm", None).await?;
-                Ok(domain_device(
-                    &self.config_id,
-                    &identity,
-                    "water-alarm-system",
-                    "Water alarm",
-                    "WaterAlarmSystem",
-                    state,
-                ))
-            }
         }
     }
 
