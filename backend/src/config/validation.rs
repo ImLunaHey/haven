@@ -5,9 +5,7 @@ use anyhow::{Context, Result};
 use super::*;
 
 pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
-    authentication::validate(&config.auth, path)?;
-    bosch_shc::validate(&config.bosch_shc, path)?;
-    notifications::validate(&config.notifications, path)?;
+    validate_core(config, path)?;
     services::validate(&config.services, path)?;
     gdacs::validate(&config.gdacs, path)?;
     github::validate(&config.github, path)?;
@@ -84,6 +82,12 @@ pub(super) fn validate(config: &Config, path: &Path) -> Result<()> {
             .with_context(|| format!("schedule {} has invalid time", schedule.id))?;
     }
     bluetooth::validate(&config.bluetooth, path)
+}
+
+fn validate_core(config: &Config, path: &Path) -> Result<()> {
+    authentication::validate(&config.auth, path)?;
+    bosch_shc::validate(&config.bosch_shc, path)?;
+    notifications::validate(&config.notifications, path)
 }
 
 fn validate_legacy_services(config: &Config, path: &Path) -> Result<()> {
