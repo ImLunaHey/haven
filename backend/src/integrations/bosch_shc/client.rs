@@ -46,6 +46,7 @@ pub struct ControllerInventory {
 pub struct Client {
     http: reqwest::Client,
     api: Url,
+    public_information: Url,
     events: Url,
     config_id: String,
     configured_name: String,
@@ -78,6 +79,10 @@ impl Client {
             http,
             api: Url::parse(&format!("https://{host}:8444/smarthome/"))
                 .map_err(|_| BoschShcError::Request)?,
+            public_information: Url::parse(&format!(
+                "https://{host}:8446/smarthome/public/information"
+            ))
+            .map_err(|_| BoschShcError::Request)?,
             events: Url::parse(&format!("https://{host}:8444/remote/json-rpc"))
                 .map_err(|_| BoschShcError::Request)?,
             config_id: config.id.clone(),
@@ -86,7 +91,8 @@ impl Client {
     }
 
     pub async fn inventory(&self) -> Result<ControllerInventory, BoschShcError> {
-        let info = self.request_json(Method::GET, "information", None).await?;
+        self.request_json(Method::GET, "information", None).await?;
+        let info = self.public_information().await?;
         let identity = controller_identity(&info).ok_or_else(|| {
             BoschShcError::InvalidResponse("controller information has no stable identity".into())
         })?;
@@ -124,12 +130,14 @@ impl Client {
             identity,
             name: self.configured_name.clone(),
             model: info
-                .get("hardwareVersion")
+                .get("shcGeneration")
+                .or_else(|| info.get("hardwareVersion"))
                 .and_then(Value::as_str)
                 .unwrap_or("Bosch Smart Home Controller")
                 .into(),
             firmware: info
-                .get("softwareVersion")
+                .pointer("/softwareUpdateState/swInstalledVersion")
+                .or_else(|| info.get("softwareVersion"))
                 .or_else(|| info.get("firmwareVersion"))
                 .and_then(Value::as_str)
                 .map(str::to_owned),
@@ -206,9 +214,22 @@ impl Client {
         seconds: u64,
     ) -> Result<Vec<Value>, BoschShcError> {
         let body = json!([{"jsonrpc":"2.0","method":"RE/longPoll","params":[poll_id,seconds]}]);
-        let value = self.rpc(&body).await?;
+        let response = self
+            .http
+            .post(self.events.clone())
+            .timeout(Duration::from_secs(seconds.saturating_add(5)))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|_| BoschShcError::Request)?;
+        let value = rpc_result(parse_response(response).await?)?;
         let result = value.pointer("/0/result").unwrap_or(&value);
         Ok(result.as_array().cloned().unwrap_or_default())
+    }
+
+    pub async fn unsubscribe(&self, poll_id: &str) -> Result<(), BoschShcError> {
+        let body = json!([{"jsonrpc":"2.0","method":"RE/unsubscribe","params":[poll_id]}]);
+        self.rpc(&body).await.map(|_| ())
     }
 
     async fn rpc(&self, body: &Value) -> Result<Value, BoschShcError> {
@@ -219,7 +240,7 @@ impl Client {
             .send()
             .await
             .map_err(|_| BoschShcError::Request)?;
-        parse_response(response).await
+        rpc_result(parse_response(response).await?)
     }
 
     async fn request_json(
@@ -237,6 +258,16 @@ impl Client {
             request = request.json(body);
         }
         let response = request.send().await.map_err(|_| BoschShcError::Request)?;
+        parse_response(response).await
+    }
+
+    async fn public_information(&self) -> Result<Value, BoschShcError> {
+        let response = self
+            .http
+            .get(self.public_information.clone())
+            .send()
+            .await
+            .map_err(|_| BoschShcError::Request)?;
         parse_response(response).await
     }
 }
@@ -257,9 +288,20 @@ pub(crate) fn controller_host(host: &str) -> Result<String, BoschShcError> {
 }
 
 pub(crate) fn controller_identity(info: &Value) -> Option<String> {
-    ["uniqueId", "serialNumber", "serial"]
+    ["macAddress", "uniqueId", "serialNumber", "serial"]
         .into_iter()
         .find_map(|key| info.get(key)?.as_str().map(str::to_owned))
+}
+
+fn rpc_result(value: Value) -> Result<Value, BoschShcError> {
+    if let Some(error) = value.pointer("/0/error") {
+        let code = error
+            .get("code")
+            .and_then(Value::as_i64)
+            .unwrap_or_default();
+        return Err(BoschShcError::Rejected(format!("JSON-RPC error {code}")));
+    }
+    Ok(value)
 }
 
 fn domain_device(
@@ -334,5 +376,21 @@ mod tests {
         assert_eq!(controller_host("fd00::2").unwrap(), "[fd00::2]");
         assert!(controller_host("controller.local").is_err());
         assert!(controller_host("8.8.8.8").is_err());
+    }
+
+    #[test]
+    fn public_information_mac_is_the_stable_controller_identity() {
+        assert_eq!(
+            controller_identity(&json!({"macAddress":"AA-BB-CC-DD-EE-FF"})).as_deref(),
+            Some("AA-BB-CC-DD-EE-FF")
+        );
+    }
+
+    #[test]
+    fn json_rpc_errors_force_subscription_recovery() {
+        assert!(matches!(
+            rpc_result(json!([{"jsonrpc":"2.0","error":{"code":-32001,"message":"unknown poll id"}}])),
+            Err(BoschShcError::Rejected(message)) if message == "JSON-RPC error -32001"
+        ));
     }
 }

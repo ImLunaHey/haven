@@ -135,7 +135,11 @@ fn generate_identity(client_id: &str) -> Result<(String, String), BoschShcError>
 }
 
 fn controller_pem(certificate: &str) -> String {
-    certificate.lines().collect::<Vec<_>>().join("\r\n")
+    let body = certificate
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect::<String>();
+    format!("-----BEGIN CERTIFICATE-----\r{body}\r-----END CERTIFICATE-----")
 }
 
 #[cfg(test)]
@@ -148,7 +152,9 @@ mod tests {
         assert!(certificate.contains("BEGIN CERTIFICATE"));
         assert!(private_key.contains("BEGIN PRIVATE KEY"));
         reqwest::Identity::from_pem(format!("{certificate}\n{private_key}").as_bytes()).unwrap();
-        assert!(controller_pem(&certificate).contains("\r\n"));
+        let registration = controller_pem(&certificate);
+        assert_eq!(registration.matches('\r').count(), 2);
+        assert!(!registration.contains('\n'));
     }
 
     #[test]

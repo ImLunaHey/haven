@@ -88,8 +88,8 @@ impl Client {
     }
 
     async fn identity(&self) -> Result<String, BoschShcError> {
-        controller_identity(&self.request_json(Method::GET, "information", None).await?).ok_or_else(
-            || BoschShcError::InvalidResponse("controller identity is unavailable".into()),
-        )
+        controller_identity(&self.public_information().await?).ok_or_else(|| {
+            BoschShcError::InvalidResponse("controller identity is unavailable".into())
+        })
     }
 }

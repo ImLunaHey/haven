@@ -5,7 +5,10 @@ use std::{
 };
 
 use serde_json::Value;
-use tokio::{sync::RwLock, task::JoinHandle};
+use tokio::{
+    sync::{RwLock, watch},
+    task::JoinHandle,
+};
 
 use crate::{
     AppState, DeviceControlPolicy, RealtimeEvent,
@@ -37,12 +40,21 @@ impl Default for BoschShcRuntimeState {
 
 pub(crate) async fn adapter(state: AppState) {
     let mut previous: Option<BoschShcConfig> = None;
-    let mut tasks: Vec<JoinHandle<()>> = Vec::new();
+    let mut tasks: Vec<(watch::Sender<bool>, JoinHandle<()>)> = Vec::new();
     loop {
         let config = state.config.load().bosch_shc.clone();
         if previous.as_ref() != Some(&config) {
-            for task in tasks.drain(..) {
-                task.abort();
+            for (stop, task) in tasks.drain(..) {
+                let _ = stop.send(true);
+                tokio::spawn(async move {
+                    let mut task = task;
+                    if tokio::time::timeout(Duration::from_secs(20), &mut task)
+                        .await
+                        .is_err()
+                    {
+                        task.abort();
+                    }
+                });
             }
             state.bosch_shc.clients.write().await.clear();
             state.bosch_shc.controller_status.write().await.clear();
@@ -53,11 +65,13 @@ pub(crate) async fn adapter(state: AppState) {
             } else {
                 *state.bosch_shc.status.write().await = "connecting".into();
                 for controller in config.controllers.clone() {
+                    let (stop, receiver) = watch::channel(false);
                     let state = state.clone();
                     let config = config.clone();
-                    tasks.push(tokio::spawn(async move {
-                        run_controller(state, config, controller).await;
-                    }));
+                    let task = tokio::spawn(async move {
+                        run_controller(state, config, controller, receiver).await;
+                    });
+                    tasks.push((stop, task));
                 }
             }
             previous = Some(config);
@@ -70,6 +84,7 @@ async fn run_controller(
     state: AppState,
     config: BoschShcConfig,
     controller: BoschShcControllerConfig,
+    mut stop: watch::Receiver<bool>,
 ) {
     let client = match client_for(&state, &controller, config.timeout_seconds).await {
         Ok(client) => client,
@@ -82,11 +97,17 @@ async fn run_controller(
         record_failure(&state, &controller.id, &error).await;
     }
     loop {
+        if *stop.borrow() {
+            return;
+        }
         let poll_id = match client.subscribe().await {
             Ok(id) => id,
             Err(error) => {
                 record_failure(&state, &controller.id, &error).await;
-                tokio::time::sleep(Duration::from_secs(3)).await;
+                tokio::select! {
+                    _ = stop.changed() => return,
+                    _ = tokio::time::sleep(Duration::from_secs(3)) => {}
+                }
                 continue;
             }
         };
@@ -99,7 +120,14 @@ async fn run_controller(
             if subscribed.elapsed() >= Duration::from_secs(23 * 60 * 60) {
                 break;
             }
-            match client.long_poll(&poll_id, config.long_poll_seconds).await {
+            let result = tokio::select! {
+                _ = stop.changed() => {
+                    let _ = client.unsubscribe(&poll_id).await;
+                    return;
+                }
+                result = client.long_poll(&poll_id, config.long_poll_seconds) => result,
+            };
+            match result {
                 Ok(events) => {
                     if process_events(&state, &controller.id, &events).await
                         && let Err(error) =
@@ -121,6 +149,7 @@ async fn run_controller(
                 refreshed = Instant::now();
             }
         }
+        let _ = client.unsubscribe(&poll_id).await;
     }
 }
 
